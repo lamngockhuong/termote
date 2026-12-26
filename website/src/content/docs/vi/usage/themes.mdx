@@ -1,0 +1,96 @@
+---
+title: Theme màu
+description: "Nhập theme màu của riêng bạn vào Termote từ file JSON hoặc bảng màu Windows Terminal, chia sẻ theme, hoặc nhờ agent lập trình làm giúp."
+head:
+  - tag: title
+    content: "Theme màu tùy chỉnh cho terminal | Termote"
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Termote có sẵn 24 theme màu, chọn trong [Cài đặt → Giao diện](/vi/usage/settings/#theme-màu). Bạn thêm
+được tối đa 12 theme của riêng mình. Theme chỉ đổi màu: màu của giao diện, terminal, code và sơ đồ
+Mermaid.
+
+## Nhập theme
+
+1. Mở **Cài đặt → Giao diện → Theme của bạn**.
+2. Chọn **Nhập từ file…**, hoặc **Dán JSON** rồi **Xem trước**.
+3. Hộp xem trước vẽ theme cùng 16 màu terminal, và nêu tên những màu khó đọc.
+4. **Lưu và dùng** lưu theme và bật luôn cho từng chế độ mà theme có màu.
+
+Trước khi bạn bấm nút đó thì chưa có gì được lưu. Nếu bạn đã có theme trùng tên, hộp xem trước sẽ báo và
+nút đổi thành **Thay và dùng**. Nếu chế độ nào đang dùng theme cũ mà theme mới không có màu cho nó, chế độ đó
+trở về **Theo kiểu giao diện**.
+
+Theme của bạn đứng đầu danh sách trong **Theme sáng** và **Theme tối**. Chúng chỉ nằm trong trình duyệt
+này; muốn mang sang trình duyệt khác, hãy xuất từng theme, hoặc xuất toàn bộ cài đặt trong
+[Cài đặt → Dữ liệu](/vi/usage/settings/#xuất-và-nhập).
+
+## Xuất hoặc xóa theme
+
+Mỗi theme trong danh sách có một nút để xuất ra file và một nút để xóa. Termote hỏi lại trước khi xóa. Chế
+độ nào đang dùng theme vừa xóa sẽ trở về **Theo kiểu giao diện**.
+
+## Định dạng file
+
+**Tải file mẫu** cho bạn một file có đủ mọi trường để sửa. Theme ngắn nhất trông như sau:
+
+```json
+{
+  "termote": "theme",
+  "v": 1,
+  "name": "Dusk",
+  "dark": {
+    "background": "#181613",
+    "foreground": "#d8d0c3",
+    "accent": "#f0a830",
+    "red": "#ff7b70"
+  }
+}
+```
+
+Theme có `name` dài 1 đến 40 ký tự, và có `dark`, `light` hoặc cả hai. Mỗi bên nhận các trường sau:
+
+| Trường | Màu của | Nếu bỏ trống |
+| ------ | ------- | ------------ |
+| `background`, `foreground` | Nền và chữ | Bắt buộc phải có |
+| `accent` | Nút, liên kết, mục đang chọn | Suy ra từ các màu khác |
+| `surface`, `surfaceRaised`, `border` | Các thanh, khung và đường kẻ | Suy ra từ màu nền |
+| `cursorColor`, `selectionBackground` | Con trỏ terminal và chữ đang chọn | Suy ra từ các màu khác |
+| `black`, `red`, `green`, `yellow`, `blue`, `purple`, `cyan`, `white` | Màu terminal | Màu của Termote |
+| `brightBlack` … `brightWhite` | Các màu terminal sáng | Màu của Termote |
+
+Mọi màu đều viết dạng `#rrggbb`. Các khóa khác trong file bị bỏ qua.
+
+### Bảng màu Windows Terminal
+
+Một bảng màu của Windows Terminal, tức một đối tượng phẳng có `name`, `background`, `foreground` và các màu
+terminal, nhập được nguyên như vậy. Màu nền quyết định nó là theme tối hay theme sáng.
+
+## Những gì bị từ chối
+
+Termote cho biết trường nào sai và vì sao. Các trường hợp bị từ chối:
+
+- file lớn hơn 64 KB, hoặc màu không viết dạng `#rrggbb`;
+- tên bỏ trống, quá dài hoặc có ký tự ẩn;
+- bên `dark` có nền sáng hơn chữ, hoặc bên `light` có nền tối hơn chữ;
+- chữ của bên tối có độ tương phản với nền dưới 3:1;
+- nền của bên sáng tối đến mức chữ đen trên đó có độ tương phản dưới 4,5:1 (tối hơn khoảng `#757575`).
+
+Màu terminal dưới 4,5:1 trên nền tối vẫn được giữ, và hộp xem trước nêu tên các màu đó. Với theme sáng, chúng
+được làm đậm hơn cho tới khi đọc được. Chữ và màu nhấn của giao diện được chỉnh sáng hoặc đậm hơn ở chỗ cần.
+
+## Nhờ agent làm theme
+
+Agent lập trình chạy trên máy của server có thể đề xuất theme bằng `termote settings propose`. Bạn chỉ cần
+nói bằng lời thường, chẳng hạn "làm cho tôi một theme Termote theo màu của logo này". Lệnh
+`termote settings schema` cho agent biết các trường và quy tắc.
+
+Sau đó mỗi trình duyệt đều hiện đề xuất. Nút **Xem** liệt kê từng theme cùng màu trước và sau, và chưa có gì
+thay đổi cho tới khi bạn chọn **Áp dụng**. Đề xuất chỉ thêm theme hoặc thay theme mà nó nêu tên, không bao giờ
+xóa theme. Xem [Cài đặt agent đề xuất](/vi/usage/settings/#cài-đặt-do-agent-đề-xuất).
+
+<Aside type="note">
+Bản cài bằng container không cho agent đề xuất. Hãy nhờ agent viết JSON rồi tự nhập vào.
+</Aside>

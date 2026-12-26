@@ -190,6 +190,17 @@ include `key` to keep a custom chord. A proposal replaces the one before and wai
 user to open Termote: every browser shows the proposal, and Review lists each setting before and
 after. Nothing changes until the user applies it, and only in that browser.
 
+A color theme of the user's own goes in `customThemes`, and `darkTheme` or `lightTheme` set to
+`custom:<id>` uses it:
+
+```bash
+termote settings propose '{"customThemes":{"dusk":{"name":"Dusk","dark":{"background":"#181613","foreground":"#d8d0c3","accent":"#f0a830"}}},"darkTheme":"custom:dusk"}'
+```
+
+`termote settings schema` lists the colors a side takes and their rules. A theme that is there under
+the same id is replaced whole; the others stay. Give the 16 terminal colors a contrast of 4.5:1 on a
+dark background: the table names those below it.
+
 Notifications and the app badge are not proposed: turning them on asks for a permission, so the
 user turns them on in Settings. Never change a browser's settings any other way (its storage, a
 script). `propose` works with the native server only: in container mode it says so; tell the user

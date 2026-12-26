@@ -271,6 +271,10 @@ export default {
   'settings.themes.usedBoth': 'The app will use it in light and dark mode.',
   'settings.themes.replaces':
     'You already have a theme called {name}. Saving replaces it.',
+  'settings.themes.losesLight':
+    'Light mode uses it, and goes back to the colors of the interface style.',
+  'settings.themes.losesDark':
+    'Dark mode uses it, and goes back to the colors of the interface style.',
   'settings.themes.saveUse': 'Save and use',
   'settings.themes.replaceUse': 'Replace and use',
   'settings.themes.error.tooLarge': 'This is larger than {size} KB',
@@ -1148,6 +1152,7 @@ export default {
     'Skipped: this browser has no such theme for that mode',
   'settings.diff.skip.themesFull': 'Skipped: there are already {max} themes',
   'settings.diff.colorTheme': 'Your theme',
+  'settings.diff.themeNew': 'none',
   'settings.diff.themeInUse': 'in use',
   'settings.diff.changed':
     'Your themes changed in another tab, so nothing was applied. Check the list again.',

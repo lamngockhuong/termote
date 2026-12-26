@@ -107,14 +107,14 @@ export type ThemeWrite = 'ok' | 'full' | 'failed'
 // Adds or replaces the themes named, or removes those given as null, and
 // leaves every other one. What another tab wrote is read right before.
 export function writeCustomThemes(
-  patch: Readonly<Record<string, CustomTheme | null>>,
+  patch: Readonly<Record<string, unknown>>,
 ): ThemeWrite {
   try {
     const raw = { ...readRaw() }
     const before = readable(raw).length
     for (const [id, theme] of Object.entries(patch)) {
-      if (theme) raw[id] = theme
-      else delete raw[id]
+      if (theme === null) delete raw[id]
+      else raw[id] = theme
     }
     const count = readable(raw).length
     if (count > CUSTOM_THEMES_MAX && count > before) return 'full'
@@ -127,6 +127,18 @@ export function writeCustomThemes(
   }
   notify()
   return 'ok'
+}
+
+// What the storage holds under each id, readable or not, and null for none:
+// written back, it undoes a write
+export function savedEntries(ids: readonly string[]): Record<string, unknown> {
+  let raw: Record<string, unknown> = {}
+  try {
+    raw = readRaw()
+  } catch {}
+  return Object.fromEntries(
+    ids.map((id) => [id, Object.hasOwn(raw, id) ? raw[id] : null]),
+  )
 }
 
 // FNV-1a over what the theme is, never over its name alone: "Hổ phách" and

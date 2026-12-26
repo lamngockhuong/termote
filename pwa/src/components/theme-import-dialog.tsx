@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { type RefObject, useMemo, useState } from 'react'
+import { useSettings } from '../hooks/use-settings'
 import { useT } from '../i18n/i18n-context'
 import {
   CUSTOM_THEMES_MAX,
@@ -17,6 +18,7 @@ import {
 } from '../themes/derive-theme'
 import { saveAndUse } from '../themes/manage-themes'
 import type { CustomTheme } from '../themes/parse-theme'
+import { lostModes } from '../themes/theme-choice'
 import { faintColors, fittedColors } from '../themes/theme-notes'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { Button } from './ui/button'
@@ -89,11 +91,13 @@ export function ThemeImportDialog({
   theme,
   onClose,
   onSaved,
+  focusFallback,
 }: {
   // null: closed
   theme: CustomTheme | null
   onClose: () => void
   onSaved: (theme: CustomTheme) => void
+  focusFallback: RefObject<HTMLElement | null>
 }) {
   const { t } = useT()
   return (
@@ -101,6 +105,7 @@ export function ThemeImportDialog({
       isOpen={theme !== null}
       onClose={onClose}
       title={t('settings.themes.previewTitle')}
+      focusFallback={focusFallback}
     >
       {theme && (
         <ImportPreview theme={theme} onClose={onClose} onSaved={onSaved} />
@@ -128,9 +133,14 @@ function ImportPreview({
 }) {
   const { t } = useT()
   const themes = useCustomThemes()
+  const { settings } = useSettings()
   const [failed, setFailed] = useState(false)
   const [, setLooked] = useState(0)
   const { replaced, asks } = replaces(theme, themes)
+  const lost =
+    replaced === undefined
+      ? []
+      : lostModes(themes, { ...themes, [replaced]: theme }, settings)
   const full =
     replaced === undefined && Object.keys(themes).length >= CUSTOM_THEMES_MAX
 
@@ -169,6 +179,10 @@ function ImportPreview({
           {t('settings.themes.replaces', {
             name: visibleUnsafe(themes[replaced].name),
           })}
+          {lost.map(
+            (mode) =>
+              ` ${t(mode === 'light' ? 'settings.themes.losesLight' : 'settings.themes.losesDark')}`,
+          )}
         </p>
       )}
       {(full || failed) && (

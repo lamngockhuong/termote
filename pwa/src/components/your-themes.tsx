@@ -56,6 +56,8 @@ export function YourThemes({
   const [previewed, setPreviewed] = useState<CustomTheme | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
   const doomed = deleting === null ? undefined : customTheme(deleting, themes)
+  // Another tab deleted it: the question does not come back with the theme
+  if (deleting !== null && !doomed) setDeleting(null)
   const inUse = (id: string) =>
     (themes[id].light && settings.lightTheme === customChoice(id)) ||
     (themes[id].dark && settings.darkTheme === customChoice(id))
@@ -106,8 +108,6 @@ export function YourThemes({
     if (deleteTheme(id) === 'ok')
       tell(null, t('settings.themes.deleted', { name: visibleUnsafe(name) }))
     else tell(t('settings.themes.storageFailed'))
-    // Its button is gone with it
-    importRef.current?.focus()
   }
 
   return (
@@ -221,6 +221,8 @@ export function YourThemes({
         </a>
         <ThemeImportDialog
           theme={previewed}
+          // Saving folds the paste field with the button that opened this
+          focusFallback={importRef}
           onClose={() => setPreviewed(null)}
           onSaved={(theme) => {
             setPreviewed(null)
@@ -240,6 +242,8 @@ export function YourThemes({
           confirmLabel={t('settings.themes.deleteConfirm')}
           destructive
           defaultAction="cancel"
+          // A deleted theme's button is gone with it
+          focusFallback={importRef}
           onConfirm={() => doomed && remove(deleting as string, doomed.name)}
           onCancel={() => setDeleting(null)}
         >

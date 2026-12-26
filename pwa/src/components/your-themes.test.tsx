@@ -303,4 +303,37 @@ describe('YourThemes', () => {
     ).toHaveAttribute('href', THEMES_DOCS_URL.vi)
     expect(screen.getByRole('button', { name: 'Tải file mẫu' })).toBeVisible()
   })
+
+  it('says which mode loses its colors to a theme of one side', async () => {
+    writeCustomThemes({ mine: { ...NIGHT, light } })
+    writeSettingsPatch({ lightTheme: 'custom:mine', darkTheme: 'custom:mine' })
+    render(<Row />)
+    await pick(themeFile(NIGHT))
+    expect(within(preview()).getByRole('alert')).toHaveTextContent(
+      'Saving replaces it. Light mode uses it, and goes back to the colors',
+    )
+    press('Replace and use', preview())
+    expect(readSettings()).toMatchObject({
+      lightTheme: 'auto',
+      darkTheme: 'custom:mine',
+    })
+    await pick(themeFile({ name: 'Night', light }))
+    expect(within(preview()).getByRole('alert')).toHaveTextContent(
+      'Dark mode uses it',
+    )
+  })
+
+  it('does not ask again about a theme another tab deleted, once it is back', () => {
+    writeCustomThemes({ night: NIGHT })
+    render(<Row />)
+    press('Delete Night')
+    act(() => {
+      writeCustomThemes({ night: null })
+    })
+    act(() => {
+      writeCustomThemes({ night: NIGHT })
+    })
+    expect(list()).toHaveTextContent('Night')
+    expect(screen.queryByRole('dialog', { name: 'Delete Night?' })).toBeNull()
+  })
 })

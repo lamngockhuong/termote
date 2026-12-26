@@ -55,6 +55,23 @@ function find(
   return side && { name: theme.name, side }
 }
 
+// The modes whose chosen theme has their colors in before and would not in
+// after: such a choice goes back to the style's
+export function lostModes(
+  before: CustomThemes,
+  after: CustomThemes,
+  chosen: Record<'lightTheme' | 'darkTheme', ThemeChoice>,
+): ThemeMode[] {
+  return (['light', 'dark'] as const).filter((mode) => {
+    const id = customIdOf(chosen[`${mode}Theme`])
+    return (
+      id !== undefined &&
+      customTheme(id, before)?.[mode] &&
+      !customTheme(id, after)?.[mode]
+    )
+  })
+}
+
 // Whether a choice may be saved for that mode: what the server checks too,
 // which does not know the user's own themes
 export function validThemeChoice(choice: ThemeChoice, mode: ThemeMode) {

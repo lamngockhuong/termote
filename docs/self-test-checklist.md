@@ -335,6 +335,8 @@ Native with `--lan`.
 - [ ] A theme picked under Settings → Appearance → Dark theme colors the app, the terminal and code at once in dark mode
       only; Follow style brings the style's colors back
 - [ ] On a phone the theme of the mode not on screen is folded to its name, and opens with a tap
+- [ ] Your themes: the sample, edited, imports through the preview, is used at once and after a reload; a wrong
+      color names its field; the same name asks to replace; deleting it brings Follow style back
 - [ ] With reduced motion enabled in the OS, animations are off
 - [ ] Color mode and themes persist after reload
 

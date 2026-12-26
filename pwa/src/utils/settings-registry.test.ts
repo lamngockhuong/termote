@@ -677,4 +677,45 @@ describe('color themes of the user', () => {
     expect(readCustomThemes()).toEqual(themes)
     expect(diffSettings(parsed.values)).toEqual([])
   })
+
+  it('takes a mode back to the style when its theme loses that side', () => {
+    writeCustomThemes({ a: theme('A', { dark, light }) })
+    writeSettingsPatch({ lightTheme: 'custom:a', darkTheme: 'custom:a' })
+    const rows = diffSettings({ customThemes: { a: theme('A') } })
+    expect(rows.slice(1)).toEqual([
+      { key: 'lightTheme', before: 'custom:a', after: 'auto' },
+    ])
+    expect(applySettings(rows)).toBe(2)
+    expect(readSettings()).toMatchObject({
+      lightTheme: 'auto',
+      darkTheme: 'custom:a',
+    })
+    // The proposal says itself what that mode takes
+    writeCustomThemes({ a: theme('A', { dark, light }) })
+    writeSettingsPatch({ lightTheme: 'custom:a' })
+    expect(
+      diffSettings({ customThemes: { a: theme('A') }, lightTheme: 'nope' })
+        .slice(1)
+        .map((r) => [r.key, r.skip]),
+    ).toEqual([['lightTheme', 'invalid']])
+  })
+
+  it('shows an entry it cannot read before replacing it, and puts it back', () => {
+    const newer = { name: 'Newer', sepia: dark }
+    localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify({ a: newer }))
+    const kept = stored()
+    const values = { customThemes: { a: theme('A') }, editorVim: true }
+    const rows = diffSettings(values)
+    expect(rows[0]).toMatchObject({ before: newer, after: theme('A') })
+    const setItem = Storage.prototype.setItem
+    const spy = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(function (this: Storage, key, value) {
+        if (key === 'termote-settings') throw new DOMException('', 'Quota')
+        setItem.call(this, key, value)
+      })
+    expect(applyReviewed(values, rows)).toEqual({ failed: true })
+    spy.mockRestore()
+    expect(stored()).toBe(kept)
+  })
 })

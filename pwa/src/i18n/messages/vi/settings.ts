@@ -264,6 +264,10 @@ export default {
     'Ứng dụng sẽ dùng theme này ở cả chế độ sáng và tối.',
   'settings.themes.replaces':
     'Bạn đã có theme tên {name}. Lưu theme này sẽ thay theme đó.',
+  'settings.themes.losesLight':
+    'Chế độ sáng đang dùng theme đó và sẽ trở về màu của kiểu giao diện.',
+  'settings.themes.losesDark':
+    'Chế độ tối đang dùng theme đó và sẽ trở về màu của kiểu giao diện.',
   'settings.themes.saveUse': 'Lưu và dùng',
   'settings.themes.replaceUse': 'Thay và dùng',
   'settings.themes.error.tooLarge': 'Nội dung lớn hơn {size} KB',
@@ -1112,6 +1116,7 @@ export default {
     'Bỏ qua: trình duyệt này không có theme đó cho chế độ này',
   'settings.diff.skip.themesFull': 'Bỏ qua: đã có {max} theme',
   'settings.diff.colorTheme': 'Theme của bạn',
+  'settings.diff.themeNew': 'chưa có',
   'settings.diff.themeInUse': 'đang dùng',
   'settings.diff.changed':
     'Theme của bạn vừa thay đổi ở tab khác nên chưa có gì được áp dụng. Hãy xem lại bảng này.',

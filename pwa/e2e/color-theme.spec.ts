@@ -242,6 +242,15 @@ test('a theme file is previewed, saved, still there after a reload, and deleted'
   await settings.getByRole('button', { name: 'Delete Hổ phách' }).click()
   await page.getByRole('dialog', { name: 'Delete Hổ phách?' }).getByRole('button', { name: 'Delete' }).click()
   await expect.poll(() => ground(page)).toBe(before)
+  // The buttons that opened the dialogs are gone, and a page behind a modal
+  // dialog takes no focus: it goes on from the import button
+  const importFile = settings.getByRole('button', { name: 'Import a file…' })
+  await expect(importFile).toBeFocused()
+  await settings.getByRole('button', { name: 'Paste JSON' }).click()
+  await settings.getByLabel('A theme as JSON').fill(JSON.stringify(OWN))
+  await settings.getByRole('button', { name: 'Preview', exact: true }).click()
+  await preview.getByRole('button', { name: 'Save and use' }).click()
+  await expect(importFile).toBeFocused()
 })
 
 test.describe('with the service worker', () => {

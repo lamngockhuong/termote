@@ -46,8 +46,10 @@ export function formatSettingValue(
   t: Translate<MessageKey>,
   apple: boolean,
 ): string {
-  if (v === undefined)
+  if (v === undefined) {
+    if (row.themeId !== undefined) return t('settings.diff.themeNew')
     return row.command ? t('settings.diff.default') : t('settings.diff.unset')
+  }
   const word =
     (typeof v === 'string' || typeof v === 'number') &&
     Object.hasOwn(VALUE_LABEL, row.key) &&
@@ -217,9 +219,10 @@ export function SettingsDiffDialog({
                       <td className="py-1.5 pr-2 wrap-anywhere text-fg-muted">
                         {formatSettingValue(row, row.before, t, apple)}
                         {row.inUse && ` (${t('settings.diff.themeInUse')})`}
-                        {row.themeId !== undefined && !!row.before && (
-                          <ThemeDetails theme={row.before as CustomTheme} />
-                        )}
+                        {row.themeId !== undefined &&
+                          !themeProblem(row.before) && (
+                            <ThemeDetails theme={row.before as CustomTheme} />
+                          )}
                       </td>
                       <td className="py-1.5 wrap-anywhere text-fg">
                         <span className={row.skip ? 'line-through' : ''}>

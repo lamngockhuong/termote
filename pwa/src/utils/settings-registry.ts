@@ -31,6 +31,7 @@ import {
   customTheme,
   readCustomThemes,
   sameTheme,
+  savedEntries,
   validThemeId,
   writeCustomThemes,
 } from '../themes/custom-themes'
@@ -40,6 +41,7 @@ import {
   AUTO_THEME,
   customChoice,
   customIdOf,
+  lostModes,
   themeName,
   validThemeChoice,
 } from '../themes/theme-choice'
@@ -179,8 +181,11 @@ function themeChanges(
   planned: Record<string, CustomTheme>,
 ): SettingChange[] {
   const rows: SettingChange[] = []
+  // One this version cannot read is replaced like any other, and shows
+  const saved = savedEntries(Object.keys(value))
   for (const [id, entry] of Object.entries(value)) {
-    const before = customTheme(id, planned)
+    const known = customTheme(id, planned)
+    const before = known ?? saved[id] ?? undefined
     const row = { key: 'customThemes', themeId: id, before }
     if (!validThemeId(id) || themeProblem(entry)) {
       rows.push({ ...row, after: entry, skip: 'invalid' })
@@ -188,13 +193,13 @@ function themeChanges(
     }
     const after = toTheme(entry)
     if (sameTheme(before, after)) continue
-    if (!before && Object.keys(planned).length >= CUSTOM_THEMES_MAX) {
+    if (!known && Object.keys(planned).length >= CUSTOM_THEMES_MAX) {
       rows.push({ ...row, after, skip: 'themesFull' })
       continue
     }
     planned[id] = after
     const inUse = (['light', 'dark'] as const).some(
-      (mode) => chooses(mode, id) && (before?.[mode] || after[mode]),
+      (mode) => chooses(mode, id) && (known?.[mode] || after[mode]),
     )
     rows.push({ ...row, after, ...(inUse && { inUse }) })
   }
@@ -278,7 +283,8 @@ function shortcutChange(
 }
 
 // What values would change here: one row per setting (per command for the
-// shortcuts, per theme for the color themes) whose value differs, those that cannot apply marked skip
+// shortcuts, per theme for the color themes) whose value differs, those that
+// cannot apply marked skip
 export function diffSettings(
   values: Record<string, unknown>,
   apple = isApplePlatform(),
@@ -338,13 +344,21 @@ export function diffSettings(
       })
     }
   }
+  // A theme in use replaced by one without that mode's colors
+  const settings = readSettings()
+  for (const mode of lostModes(readCustomThemes(), planned, settings)) {
+    const key = `${mode}Theme` as const
+    if (!rows.some((r) => r.key === key))
+      rows.push({ key, before: settings[key], after: AUTO_THEME })
+  }
   return rows
 }
 
 // Apply the rows that are not skipped, each store written once; every view
 // shows them at once. Returns how many were applied, or null when the browser's
-// storage refused them, with nothing changed. Never writes a device-only
-// setting.
+// storage refused the color themes or termote-settings, with nothing changed.
+// The color mode, the font size and the shortcuts come last and do not say
+// when they are refused. Never writes a device-only setting.
 export function applySettings(rows: SettingChange[]): number | null {
   const patch: Record<string, unknown> = {}
   const shortcuts: Partial<Record<CommandId, SavedShortcut | null>> = {}
@@ -367,10 +381,7 @@ export function applySettings(rows: SettingChange[]): number | null {
   }
   // The themes first: a setting may choose one of them
   const ids = Object.keys(themes)
-  const saved = readCustomThemes()
-  const undo = Object.fromEntries(
-    ids.map((id) => [id, customTheme(id, saved) ?? null]),
-  )
+  const undo = savedEntries(ids)
   if (ids.length && writeCustomThemes(themes) !== 'ok') return null
   try {
     if (Object.keys(patch).length)

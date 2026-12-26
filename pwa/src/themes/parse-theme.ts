@@ -1,6 +1,6 @@
 // A theme of the user's own: what one may hold, and reading it from a file,
 // either Termote's or a Windows Terminal color scheme. The server checks a
-// proposed theme by the same rules (checkColorThemes, server/pwa_settings.go);
+// proposed theme by the same rules (checkColorThemes, server/pwa_themes.go);
 // both run server/testdata/pwa-settings-cases.json.
 import { hiddenChars, trimName } from '../utils/prompt-templates'
 import { contrast, luminance } from './color-math'

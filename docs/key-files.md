@@ -89,6 +89,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/ui-style.ts`                             | Interface styles (neutral, terminal, native) and accent colors      |
 | `pwa/src/themes/`                                 | Color themes: palettes, derived colors, contrast pairs, painting    |
 | `pwa/src/components/theme-picker.tsx`             | Settings → Appearance: the light and the dark theme, with previews  |
+| `pwa/src/components/your-themes.tsx`              | Settings > Appearance: your own themes: import, export, delete      |
+| `pwa/src/themes/parse-theme.ts`                   | Theme files, a theme's rules (server: `server/pwa_themes.go`)       |
 | `pwa/src/markdown-style.ts`                       | Markdown styles of Chat replies and Files previews                  |
 | `pwa/src/chat-width.ts`                           | Chat view column widths (`useChatColumn` applies them)              |
 | `pwa/src/components/toast.tsx`                    | Toast notification component                                        |

@@ -250,7 +250,7 @@ describe('settingName and value words', () => {
         {
           key: 'customThemes',
           themeId: 'd',
-          before: undefined,
+          before: { name: 'Newer', sepia: dark },
           after: { name: 'Thirteenth', dark },
           skip: 'themesFull',
         },
@@ -279,10 +279,13 @@ describe('settingName and value words', () => {
     expect(rows[0]).toHaveTextContent('Your themeOld (in use)Dark')
     expect(rows[0]).toHaveTextContent(/New.*Hard to read.*: red/)
     expect(rows[0].querySelectorAll('[data-theme-swatches]')).toHaveLength(2)
-    expect(rows[1]).toHaveTextContent('not setDaySkipped')
+    expect(rows[1]).toHaveTextContent('Your themenoneDaySkipped')
     expect(rows[1]).toHaveTextContent("light side's background is too dark")
     expect(rows[1].querySelector('[data-theme-swatches]')).toBeNull()
-    expect(rows[2]).toHaveTextContent('not setcSkipped')
+    expect(rows[2]).toHaveTextContent('Your themenonecSkipped')
+    // An entry this version cannot read: its name, no colors
+    expect(rows[3]).toHaveTextContent('Your themeNewerThirteenth')
+    expect(rows[3].querySelectorAll('[data-theme-swatches]')).toHaveLength(1)
     expect(rows[3]).toHaveTextContent('Skipped: there are already 12 themes')
     expect(rows[5]).toHaveTextContent('Follow styleNew')
     expect(rows[6]).toHaveTextContent('no such theme for that mode')
