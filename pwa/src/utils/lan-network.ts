@@ -149,12 +149,3 @@ export function opensOverLan(loc: PageLocation = window.location): boolean {
     /^127(\.\d+){3}$/.test(host)
   )
 }
-
-// Whether no longer trusting n may cut this page off
-export function forgetCutsOff(
-  v: LanNetworkView,
-  n: TrustedLan,
-  loc: PageLocation = window.location,
-): boolean {
-  return v.block && n.inUse && opensOverLan(loc)
-}

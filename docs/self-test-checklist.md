@@ -318,11 +318,12 @@ Native with `--lan`.
       `--no-auth` and blocking off it is red and has no Later
 - [ ] Trust this network hides it on every device; Later hides it in that tab, also after a reload, until the
       machine is on another network
-- [ ] Settings → LAN network lists the trusted networks with the one in use marked; Stop trusting brings the banner back
+- [ ] Settings → LAN network lists the trusted networks with the one in use marked; in a tab
+      where Later was not chosen, Stop trusting brings the banner back
 - [ ] From a phone, turning on Block other devices on unknown networks asks first when it may cut the phone off, and a
       connection cut by it is told as that, not as an error
 - [ ] Without `--lan`, in the container, on a view-only device: neither the banner nor the group
-- [ ] Desktop app: turning LAN access on says the current network becomes trusted, and no banner follows
+- [ ] Desktop app: turning LAN access on says the networks in use become trusted, and no banner follows
 
 ### Theme
 

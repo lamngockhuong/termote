@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  forgetCutsOff,
   type LanNetworkRef,
-  type LanNetworkView,
   lanLaterKey,
   lanPutOff,
   opensOverLan,
@@ -157,27 +155,5 @@ describe('opensOverLan', () => {
 
   it("reads this page's address", () => {
     expect(opensOverLan()).toBe(false)
-  })
-})
-
-describe('forgetCutsOff', () => {
-  const net = { id: 'a', subnet: '192.0.2.0/24', addedAt: '', inUse: true }
-  const view = (o: Partial<LanNetworkView> = {}): LanNetworkView => ({
-    state: 'trusted',
-    block: false,
-    fileUnusable: false,
-    networks: [net],
-    unidentified: [],
-    ...o,
-  })
-  const lan = at('http://192.0.2.7:7680/')
-
-  it('no longer trusting the network in use, while blocking', () => {
-    expect(forgetCutsOff(view({ block: true }), net, lan)).toBe(true)
-    expect(forgetCutsOff(view(), net, lan)).toBe(false)
-    expect(
-      forgetCutsOff(view({ block: true }), { ...net, inUse: false }, lan),
-    ).toBe(false)
-    expect(forgetCutsOff(view({ block: true }), net)).toBe(false)
   })
 })

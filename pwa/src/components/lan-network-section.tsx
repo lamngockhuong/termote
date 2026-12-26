@@ -4,7 +4,6 @@ import { RequestError } from '../hooks/use-mux-api'
 import { formatDate } from '../i18n/format'
 import { useT } from '../i18n/i18n-context'
 import {
-  forgetCutsOff,
   type LanNetworkView,
   opensOverLan,
   type TrustedLan,
@@ -69,7 +68,8 @@ export function LanNetworkSection({
     else void run(false, () => state.setBlock(on))
   }
   const forget = (network: TrustedLan) => {
-    if (forgetCutsOff(view, network)) setPending({ kind: 'forget', network })
+    // Even with blocking off here: it may have been turned on elsewhere since
+    if (opensOverLan()) setPending({ kind: 'forget', network })
     else void run(false, () => state.forget(network.id))
   }
   const confirm = () => {

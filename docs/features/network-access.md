@@ -89,11 +89,12 @@ subnet (`server/lan_network.go#lanNetwork`). The state is one of (`server/lan_ne
 - Settings > LAN network lists the trusted networks, the cards on a network not identified, and has the blocking
   switch. It is not there without LAN access, in the container, or with a server that predates it
   (`pwa/src/hooks/use-mux-api.ts#fetchLanNetwork`). A change that may cut the page off asks first
-  (`pwa/src/utils/lan-network.ts#opensOverLan`, `#forgetCutsOff`); when the connection closes before the answer,
+  (`pwa/src/utils/lan-network.ts#opensOverLan`); when the connection closes before the answer,
   the page reads the state again and does not call it an error (`pwa/src/hooks/use-lan-network.ts#useLanNetwork`).
 - The desktop app passes `--trust-network` only when the user turns LAN access on in its options, and its dialog
   says so; never when it puts options back after a failed change
-  (`desktop/internal/core/start_options.go#StartChange.Flags`).
+  (`desktop/internal/core/start_options.go#StartChange.Flags`). A network trusted by that change stays trusted,
+  and the error says so (`#StartOptions.Apply`).
 - Blocking is off by default. When on, another machine is served only from the subnet of a trusted network
   this one is on now (`server/lan_network_gate.go#lanMonitor.lanVerdict`), and not when another card is on
   a network not identified with an overlapping subnet. The source address decides, not the card it came in

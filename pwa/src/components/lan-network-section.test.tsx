@@ -1,13 +1,13 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { RequestError } from '../hooks/use-mux-api'
+import { formatDate } from '../i18n/format'
 import type { LanNetworkView } from '../utils/lan-network'
 
 const mock = vi.hoisted(() => ({ cuts: false }))
 vi.mock('../utils/lan-network', async (orig) => ({
   ...(await orig<typeof import('../utils/lan-network')>()),
   opensOverLan: () => mock.cuts,
-  forgetCutsOff: () => mock.cuts,
 }))
 
 import { LanNetworkSection } from './lan-network-section'
@@ -63,7 +63,9 @@ describe('LanNetworkSection', () => {
     expect(screen.getByText('192.0.2.0/24')).toBeInTheDocument()
     expect(screen.getByText('198.51.100.0/24')).toBeInTheDocument()
     expect(screen.getAllByText('In use')).toHaveLength(1)
-    expect(screen.getAllByText('Added Dec 1, 2026')).toHaveLength(2)
+    // The day in the time zone of the machine the test runs on
+    const day = formatDate(Date.parse(HOME.addedAt), 'en')
+    expect(screen.getAllByText(`Added ${day}`)).toHaveLength(2)
     expect(screen.queryByText('Not identified')).toBeNull()
   })
 
@@ -116,6 +118,8 @@ describe('LanNetworkSection', () => {
     await press('Stop trusting 192.0.2.0/24')
     expect(state.forget).not.toHaveBeenCalled()
     expect(screen.getByText(/termote network trust/)).toBeInTheDocument()
+    // Blocking is off in this view: it may have been turned on elsewhere
+    expect(screen.getByText(/^You opened .* If blocking is on/)).toBeVisible()
     await press('Stop trusting')
     expect(state.forget).toHaveBeenCalledWith('a')
   })
@@ -139,7 +143,7 @@ describe('LanNetworkSection', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'may not have been made',
     )
-    expect(screen.queryByText(/now blocked/)).toBeNull()
+    expect(screen.queryByText(/now be blocked/)).toBeNull()
   })
 
   it('says what went wrong', async () => {

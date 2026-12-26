@@ -1096,9 +1096,9 @@ export default {
   'settings.lan.cutBlockBody':
     'You opened this page from another device, which Termote may refuse once blocking is on. To undo it, open Termote on the computer it runs on, or run there: termote network block off',
   'settings.lan.cutForgetBody':
-    'You opened this page from another device, and Termote refuses other devices once this network is no longer trusted. To undo it, open Termote on the computer it runs on, or run there: termote network trust',
+    'You opened this page from another device. If blocking is on and this device is on this network, Termote refuses it once the network is no longer trusted. To undo it, open Termote on the computer it runs on, or run there: termote network trust',
   'settings.lan.lost':
-    'The connection closed before Termote answered. The change has most likely been made, and this device is now blocked.',
+    'The connection closed before Termote answered. The change has most likely been made, and this device may now be blocked.',
   'settings.lan.noAnswer':
     'Termote did not answer, so the change may not have been made. Check again once it is connected.',
   'settings.lan.undone':

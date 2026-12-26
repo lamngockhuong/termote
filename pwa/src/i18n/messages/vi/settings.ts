@@ -1064,9 +1064,9 @@ export default {
   'settings.lan.cutBlockBody':
     'Bạn đang mở trang này từ một thiết bị khác, và Termote có thể chặn thiết bị đó khi bật tự chặn. Muốn hoàn tác, hãy mở Termote trên chính máy đang chạy Termote, hoặc chạy trên máy đó: termote network block off',
   'settings.lan.cutForgetBody':
-    'Bạn đang mở trang này từ một thiết bị khác, và Termote sẽ chặn thiết bị khác khi mạng này không còn được tin cậy. Muốn hoàn tác, hãy mở Termote trên chính máy đang chạy Termote, hoặc chạy trên máy đó: termote network trust',
+    'Bạn đang mở trang này từ một thiết bị khác. Nếu tự chặn đang bật và thiết bị này ở trong mạng đó, Termote sẽ chặn nó khi mạng không còn được tin cậy. Muốn hoàn tác, hãy mở Termote trên chính máy đang chạy Termote, hoặc chạy trên máy đó: termote network trust',
   'settings.lan.lost':
-    'Kết nối bị đóng trước khi Termote trả lời. Nhiều khả năng thay đổi đã được áp dụng và thiết bị này đang bị chặn.',
+    'Kết nối bị đóng trước khi Termote trả lời. Nhiều khả năng thay đổi đã được áp dụng và có thể thiết bị này đang bị chặn.',
   'settings.lan.noAnswer':
     'Termote không trả lời nên có thể chưa có gì thay đổi. Hãy kiểm tra lại khi đã kết nối.',
   'settings.lan.undone': 'Kết nối bị ngắt và chưa có gì thay đổi. Hãy thử lại.',

@@ -100,10 +100,13 @@ describe('useLanNetwork', () => {
     api.read.mockResolvedValue(view({ block: true }))
     expect(await change(() => result.current.setBlock(true))).toBe('done')
     expect(await change(() => result.current.forget('a'))).toBe('undone')
+    expect(await change(() => result.current.forget('b'))).toBe('done')
+    // Reached, but it tells no networks any more (LAN access off): nothing
+    // says whether the change was made
     api.read.mockResolvedValue(null)
-    expect(await change(() => result.current.setBlock(false))).toBe('done')
-    expect(await change(() => result.current.forget('a'))).toBe('done')
-    expect(onChanged).toHaveBeenCalledTimes(3)
+    expect(await change(() => result.current.setBlock(false))).toBe('lost')
+    expect(await change(() => result.current.forget('a'))).toBe('lost')
+    expect(onChanged).toHaveBeenCalledTimes(2)
   })
 
   it('shows nothing more once blocking without effect is off', async () => {
@@ -113,6 +116,29 @@ describe('useLanNetwork', () => {
     api.block.mockResolvedValue(view({ state: 'unsupported' }))
     expect(await change(() => result.current.setBlock(false))).toBe('done')
     expect(result.current.view).toBeNull()
+  })
+
+  it('keeps a change when a read begun meanwhile tells what was before', async () => {
+    const { result, rerender } = await mount()
+    let answer: (v: LanNetworkView) => void = () => {}
+    api.block.mockReturnValue(new Promise((r) => (answer = r)))
+    let how: Promise<LanChange> | undefined
+    act(() => {
+      how = result.current.setBlock(true)
+    })
+    // Settings closed and opened again before the server made the change
+    rerender({ on: false, version: '' })
+    rerender({ on: true, version: '' })
+    await act(async () => {})
+    expect(result.current.view?.block).toBe(false)
+    api.read.mockRejectedValue(cut())
+    await act(async () => {
+      answer(view({ block: true }))
+      await how
+    })
+    // Read once more, and kept when that read fails
+    expect(api.read).toHaveBeenCalledTimes(3)
+    expect(result.current.view?.block).toBe(true)
   })
 
   it('drops an answer older than the latest', async () => {

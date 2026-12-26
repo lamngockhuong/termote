@@ -2435,6 +2435,31 @@ describe('SettingsModal for a view-only device or with devices', () => {
     }
   })
 
+  it('drops "No settings match" when the LAN networks are read during a search', () => {
+    const props = {
+      isOpen: true,
+      onClose: vi.fn(),
+      settings: DEFAULT_SETTINGS,
+      onUpdateSetting: vi.fn(),
+    }
+    try {
+      const { rerender } = render(<SettingsModal {...props} />, {
+        wrapper: ThemeProvider,
+      })
+      fireEvent.change(
+        screen.getByRole('searchbox', { name: 'Search settings' }),
+        { target: { value: 'wifi' } },
+      )
+      expect(screen.getByRole('status')).toHaveTextContent('No settings match')
+      lan.view = { state: 'trusted' }
+      rerender(<SettingsModal {...props} />)
+      expect(screen.getByTestId('lan-network-section')).toBeInTheDocument()
+      expect(screen.queryByText('No settings match')).toBeNull()
+    } finally {
+      lan.view = null
+    }
+  })
+
   it('drops "No settings match" when the Starting agents page comes in during a search', () => {
     desktop.isDesktop.mockReturnValue(true)
     startFlags.shown = false

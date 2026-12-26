@@ -8,9 +8,9 @@ import {
 } from './use-mux-api'
 
 // How a change of the LAN networks ended when the server did not refuse it:
-// done; lost, no answer and the server is not reached any more, as when the
-// change blocked this device; undone, it
-// closed but the server says nothing changed
+// done; lost, no answer and nothing tells how it ended: the server is not
+// reached any more, as when the change blocked this device, or no longer
+// tells its networks; undone, it closed but the server says nothing changed
 export type LanChange = 'done' | 'lost' | 'undone'
 
 export interface LanNetworkState {
@@ -32,6 +32,7 @@ export function useLanNetwork(
   const [view, setView] = useState<LanNetworkView | null>(null)
   // Only the latest read or change lands
   const seqRef = useRef(0)
+  const changeRef = useRef(0)
   const changedRef = useRef(onChanged)
   changedRef.current = onChanged
 
@@ -52,12 +53,17 @@ export function useLanNetwork(
   const change = useCallback(
     async (
       call: () => Promise<LanNetworkView>,
-      took: (v: LanNetworkView | null) => boolean,
+      took: (v: LanNetworkView) => boolean,
     ): Promise<LanChange> => {
+      const mine = ++changeRef.current
       const seq = ++seqRef.current
       try {
         const v = shownLanView(await call())
-        if (seq === seqRef.current) setView(v)
+        if (mine === changeRef.current) {
+          setView(v)
+          // A read begun meanwhile may tell what was before the change
+          if (seq !== seqRef.current) read().catch(() => {})
+        }
       } catch (err) {
         if (err instanceof RequestError) {
           read().catch(() => {})
@@ -70,6 +76,7 @@ export function useLanNetwork(
         } catch {
           return 'lost'
         }
+        if (!now) return 'lost'
         if (!took(now)) return 'undone'
       }
       changedRef.current?.()
@@ -82,7 +89,7 @@ export function useLanNetwork(
     (on: boolean) =>
       change(
         () => blockUnknownLan(on),
-        (v) => (v?.block ?? false) === on,
+        (v) => v.block === on,
       ),
     [change],
   )
@@ -90,7 +97,7 @@ export function useLanNetwork(
     (id: string) =>
       change(
         () => forgetLanNetwork(id),
-        (v) => !v?.networks.some((n) => n.id === id),
+        (v) => !v.networks.some((n) => n.id === id),
       ),
     [change],
   )

@@ -1439,7 +1439,7 @@ export function SettingsModal({
           '[data-found], [data-setting]:not([hidden])',
         ),
     )
-  }, [searching, words, startFlagsOn])
+  }, [searching, words, startFlagsOn, !!lan.view])
 
   const openFromResults = (
     id: SettingsGroupId,
