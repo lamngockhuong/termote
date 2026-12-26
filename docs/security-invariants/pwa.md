@@ -1,6 +1,6 @@
 # Security invariants: PWA
 
-Part of the [security invariants](README.md): notifications, settings proposals, the UI debug mode and the interactive demo.
+Part of the [security invariants](README.md): notifications, settings proposals, color themes, the UI debug mode and the interactive demo.
 
 - **Notifications / Web Push** (`/api/mux/push/*`, `caps.push`): the setting "Notify when an
   agent needs me" notifies when an agent becomes `blocked` or ends a turn (`working` →
@@ -189,6 +189,26 @@ Part of the [security invariants](README.md): notifications, settings proposals,
   skipped, never replaced by a default. Limits: the container has no local socket, so `settings
   propose` refuses there; a proposal is lost when the server restarts; every browser open on the
   server sees it, and one Dismiss there is enough
+- **Color themes** (settings `lightTheme` and `darkTheme`; `pwa/src/themes/apply-theme.ts`,
+  `themes/theme-choice.ts`, `hooks/use-active-theme.ts`, the inline script of `pwa/index.html`): the
+  colors of the chosen themes go into one `<style id="tm-theme">`, and into `localStorage`
+  (`termote-theme-paint`) for the inline script to draw before the first paint. Anything on the
+  origin can write there, so no CSS text is ever kept or read: both places build the rules from a
+  fixed list of variable names (`THEME_VARIABLES`) and from values that match `THEME_COLOR` whole
+  (`#rrggbb`, or `rgb(r g b / a)`), and a name outside the list is ignored. One value missing or
+  wrong drops that mode's whole rule, so half a theme never covers the style's colors. The selector
+  is fixed text; an id or a name of a theme never goes into CSS or markup. The script uses the kept
+  colors only when their version, `lightTheme`, `darkTheme` and `uiAccent` equal the saved settings;
+  it has a `try` of its own, so bad data leaves the page in the style's colors, and the app then
+  writes the element again from the settings. Without a theme the element and the key are removed.
+  The script's copy of the names, the pattern and the checks is held to the TypeScript by
+  `apply-theme.test.ts`, which runs both on the same data: change them together. The CSP is
+  unchanged: the server and the desktop app hash the inline script from the page they serve, and
+  `style-src` already allowed inline styles. Code is colored with `var(--tm-code-<role>)`, a fixed
+  name per role (`utils/code-theme.ts`), and Mermaid and the terminal get the derived colors as
+  values. The server checks a proposed `themeChoice` against the schema's ids for that mode, or the
+  form `custom:[a-z0-9-]{1,40}` (`customThemeChoice`); the PWA reads a saved one by its form alone
+  (`resolveThemeChoice`), and one it does not know draws the style's colors.
 - **UI debug mode** (`POST /api/mux/debug/ui`, `caps.clientDebug`, `server/client_debug.go`, `termote logs client`,
   `pwa/src/hooks/use-ui-debug.ts`, `pwa/src/utils/ui-debug*.ts`, `pwa/src/components/ui-debug-mark.tsx`): a device
   sends its layout measurements, written to `client-debug.log` in the log dir, never to the server's own log. The
