@@ -177,7 +177,7 @@ stop                 Stop the server (it starts again at the next login)
 restart [options]    Stop and start with the saved options; start's options (--fresh too) change them
                      first, without registering the service again (the service keeps its PATH)
 status [--json]      Show what the running server reports (alias: health; --no-probe skips the Cloudflare Access check)
-network <cmd>        The networks --lan is trusted on (native, local socket): status [--json], trust, forget <id>,
+network <cmd>        The networks --lan is trusted on (native, local socket): status [--json], trust [<id>], forget <id>,
                      block on|off (other machines only from a trusted network, server/cli_network.go, server/lan_network*.go)
 url [options]        Print the link to open, or a deep link to one session (termote:// with web off)
 panel                Status, links and a QR code, with keys to open, copy, start, stop

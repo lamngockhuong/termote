@@ -59,7 +59,19 @@ func TestNetworkCommand(t *testing.T) {
 		tc, m := networkCLI(t, f, noAuth)
 		wantText(t, tc.network(t, 0), "not trusted", "192.0.2.0/24 (not trusted)", "Blocking: off", "Trusted networks: none", "termote network trust")
 		wantText(t, tc.network(t, 0, "block", "on"), "Blocking is on", "no other machine is served now")
-		wantText(t, tc.network(t, 0, "trust"), "Trusted: 192.0.2.0/24")
+		// The id shown stands for that network only: not for one the machine
+		// moved to since.
+		id := m.ref(notHere).ID
+		wantText(t, tc.network(t, 0), "Trust it with: termote network trust "+id)
+		f.strange()
+		m.mustRefresh(t)
+		wantText(t, tc.network(t, 1, "trust", id), "changed meanwhile")
+		if n := len(m.status().saved.Networks); n != 0 {
+			t.Fatalf("%d networks trusted", n)
+		}
+		f.home()
+		m.mustRefresh(t)
+		wantText(t, tc.network(t, 0, "trust", id), "Trusted: 192.0.2.0/24")
 		wantText(t, tc.network(t, 0, "trust"), "trusted already")
 		wantText(t, tc.network(t, 0, "status"), "on a trusted network", "in use", "Blocking: on")
 		var v lanNetworkView

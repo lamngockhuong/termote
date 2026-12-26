@@ -1,7 +1,9 @@
 package main
 
 import (
+	"cmp"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,7 +22,7 @@ import (
 // server's local socket, so it works over SSH when the browser is blocked and
 // with --no-auth too.
 
-const networkUsage = "usage: termote network [status] [--json] | trust | forget <id> | block on|off"
+const networkUsage = "usage: termote network [status] [--json] | trust [<id>] | forget <id> | block on|off"
 
 // networkCallWait is longer than the server's wait for a gateway.
 const networkCallWait = 15 * time.Second
@@ -41,8 +43,8 @@ func (c *cli) cmdNetwork(args []string) error {
 	case cmd == "status" && len(pos) <= 1:
 		return c.networkStatus(asJSON)
 	case asJSON:
-	case cmd == "trust" && len(pos) == 1:
-		return c.networkTrust()
+	case cmd == "trust" && len(pos) <= 2:
+		return c.networkTrust(strings.Join(pos[1:], ""))
 	case cmd == "forget" && len(pos) == 2:
 		return c.networkForget(pos[1])
 	case cmd == "block" && len(pos) == 2 && (pos[1] == "on" || pos[1] == "off"):
@@ -206,11 +208,21 @@ func (c *cli) printNetwork(v lanNetworkView) {
 		c.warnf("%s", c.lanFileUnusable())
 	}
 	if v.State == string(lanUnknown) {
-		c.infof("Trust it with: termote network trust")
+		cmd := "termote network trust"
+		if v.LANNetworkRef != nil {
+			cmd += " " + stripUnsafeRunes(v.ID)
+		}
+		c.infof("Trust it with: %s", cmd)
 	}
 }
 
-func (c *cli) networkTrust() error {
+// networkTrust trusts the networks id stands for, as termote network showed
+// them: when the machine is on others by now, the server refuses. Without an
+// id, those it is on now.
+func (c *cli) networkTrust(id string) error {
+	if b, err := hex.DecodeString(id); id != "" && (err != nil || len(b) != 16) {
+		return usageError("%q is not the id termote network shows to trust this network", id)
+	}
 	port := c.networkPort()
 	v, err := c.networkCall(port, http.MethodGet, "", nil, networkCallWait)
 	if err != nil {
@@ -227,7 +239,7 @@ func (c *cli) networkTrust() error {
 	case v.LANNetworkRef == nil:
 		return errors.New("unexpected answer from the server: no network to trust")
 	}
-	v, err = c.networkCall(port, http.MethodPost, "/trust", map[string]string{"id": v.ID}, networkCallWait)
+	v, err = c.networkCall(port, http.MethodPost, "/trust", map[string]string{"id": cmp.Or(id, v.ID)}, networkCallWait)
 	if err != nil {
 		return err
 	}

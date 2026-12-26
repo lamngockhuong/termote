@@ -531,8 +531,8 @@ Commands:
   signins              List the browsers signed in with the password;
                        signins revoke <id> | --all signs them out
   network [status]     The network this machine is on and those trusted for --lan [--json];
-                       trust (this one), forget <id>, block on|off (serve other machines
-                       only on a trusted network; native only)
+                       trust [<id>] (this one), forget <id>, block on|off (serve other
+                       machines only on a trusted network; native only)
   container <cmd>      Run the server in a container: up, down, logs [-f], status
   update               Update to the latest release
   uninstall [--purge]  Remove the service, the command, the install, caches and the skill,

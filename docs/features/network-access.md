@@ -73,7 +73,8 @@ subnet (`server/lan_network.go#lanNetwork`). The state is one of (`server/lan_ne
   it trusts nothing unless `--trust-network` is given, which needs LAN access on
   (`server/cli_start.go#cli.stopAndSave`, `server/cli_network.go#cli.trustNetworkNow`). A network that
   cannot be identified only gives a warning.
-- `termote network` shows the state, `trust` trusts the current networks, `forget <id>` stops trusting one,
+- `termote network` shows the state, `trust` trusts the current networks (with the id
+  `termote network` shows, only the ones it showed: refused once the machine is on others), `forget <id>` stops trusting one,
   `block on|off` turns blocking on or off (`server/cli_network.go#cli.cmdNetwork`). They go to the running
   server over its local socket, so they work over SSH. `termote status` adds a line on an `unknown` or
   `unidentified` network.
