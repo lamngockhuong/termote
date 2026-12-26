@@ -604,6 +604,8 @@ Commands:
   gate caches          What the caches of build tools and package managers take, and the command
                        that cleans each [--json]; caches clean [<name>...] asks for each one,
                        in a terminal only, and has its own tool clean it
+  gate advise          Whether more or fewer slots would suit this machine, from its commands of the
+                       last 14 days [--json]; it changes nothing
   gate config <cmd>    Its settings: list, get <key>, set <key> <value>, unset <key>
                        [--project] (this repository's .termote/gate.json) [--json]
   debug profile <kind> The running server's Go profile (cpu, heap, goroutine, allocs) into a file

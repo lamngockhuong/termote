@@ -192,6 +192,23 @@ termote gate config set memoryHold 80 --project
 Nếu bạn chưa đặt `slots`, cứ 4 CPU và cứ 6 GB RAM Termote tính một suất, lấy số nhỏ hơn, từ 2 đến 6: máy 12 CPU, 24 GB
 có 3 suất. Nếu không đọc được số CPU hoặc RAM, Termote lấy 2 suất. Lệnh `termote gate config get slots` cho biết số suất áp dụng cho lệnh chạy mới.
 
+### Nên để bao nhiêu suất?
+
+```bash
+termote gate advise          # nên tăng, giảm hay giữ, kèm số liệu
+termote gate advise --json   # cùng nội dung, dành cho script hoặc agent
+```
+
+Sau vài ngày sử dụng, Termote cho biết số suất khác có hợp với máy này hơn không. Termote xem lại các lệnh trong hai
+tuần gần nhất: nên tăng nếu nhiều lệnh phải chờ dù máy còn rảnh, nên giảm nếu máy hay thiếu bộ nhớ khi mọi suất đều có
+lệnh chạy. Lệnh này không đổi gì cả, chỉ in ra lệnh cần gõ để bạn tự quyết định.
+
+Cần ít nhất 30 lệnh trong 3 ngày với cùng một số suất; khi bạn đổi số suất, Termote đếm lại từ đầu. Trong thời gian đó
+hãy để server Termote hoặc `termote gate watch` chạy, vì chúng đo xem máy bận tới đâu. Bộ nhớ do các chương trình khác
+dùng cũng được tính.
+
+### Nơi lưu cài đặt
+
 Cài đặt của bạn nằm trong `gate.json` ở thư mục cấu hình của Termote. Thêm `--project` thì cài đặt được ghi vào
 `.termote/gate.json` của repository, áp dụng cho mọi người cùng làm dự án. Dự án chỉ có thể đặt mức thận trọng hơn
 cài đặt của bạn, kể cả mức dung lượng trống, và không đặt được `slots` hay `runAnyway`. Trừ `slots`, cài đặt nào cũng có biến môi trường

@@ -29,6 +29,7 @@ Related: [host-stats.md](host-stats.md), [tasks.md](tasks.md), [worktrees.md](wo
 | `termote gate status [--fresh] [--caches] [--json]`                         | The same                                                                | `server/gate_status.go#cli.cmdGateStatus`                           |
 | `termote gate caches [--json]`                                              | The same                                                                | `server/cli_gate_caches.go#cli.cmdGateCaches`                       |
 | `termote gate caches clean [<name>...]`                                     | The machine's user, in a terminal                                       | `server/cli_gate_caches.go#cli.cleanCaches`                         |
+| `termote gate advise [--json]`                                              | The same                                                                | `server/cli_gate_advise.go#cli.cmdGateAdvise`                       |
 | `termote gate watch [--detach] [--notify] [--caches] [--stop]`              | The same                                                                | `server/cli_gate_watch.go#cli.cmdGateWatch`                         |
 | The running server, while a gate runs or waits                              | Nobody asks for it                                                      | `server/gate_watch.go#cli.serverGateWatch`                          |
 | `termote gate guard` and `gate held`, started by the gate and never by hand | The gate, a job's check                                                 | `server/gate_guard_unix.go#runGateGuard`                            |
@@ -238,6 +239,39 @@ they had done before is taken off again (`server/gate_topio.go#ioActivity`). The
 is shown in a terminal only, never in `--json`. It warns when the running server keeps its state in another folder
 than this shell, since the two then share no slots (`server/gate_status.go#cli.otherGateDir`).
 
+### Advice on the slots
+
+`termote gate advise` says whether more or fewer slots would suit the machine, from the [history](#history) of the last
+14 days, with the numbers behind it and the command that sets the new number. It changes nothing, and neither does
+anything else by itself. The rules are fixed (`server/gate_advice.go#adviseGate`), looked at in this order:
+
+| `action`       | When                                                                                                                                                                                                                                                                                                                                                             |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `not_enough`   | Under 30 commands, or on fewer than 3 days                                                                                                                                                                                                                                                                                                                       |
+| `lower`, by 1  | More than one slot, and memory was short for at least 5 commands on at least 3 days, a quarter or more of those measured with every slot in use                                                                                                                                                                                                                  |
+| `not_measured` | No command has a reading, or a fifth or more had to wait for a slot but fewer than 10 have enough readings of a wait                                                                                                                                                                                                                                             |
+| `raise`, by 1  | A fifth or more had to wait for a slot; at least 10 on at least 3 days have enough readings of it, and four in five of those waited while the machine had room; nine in ten commands left at least 3 GB under `memoryThrottle`; the new number is at most 16 and at most the CPUs; and the lines of these 14 days with the new number do not ask for a lower one |
+| `keep`         | Else                                                                                                                                                                                                                                                                                                                                                             |
+
+- A command had to wait for a slot when it waited over 30 s, or did not start for want of one. It waited while the
+  machine had room when at least 6 readings came in that wait and 80% of them were `go`. Memory was short when at least
+  12 readings came with every slot in use and in 25% of them the used memory, or on Linux the
+  stall for memory, was past its `hold` threshold. So each command counts
+  once, however long it ran.
+- Only the newest unbroken run of lines with the number of slots in use now counts, on a machine with the same CPUs and
+  memory within 5%. After a change it begins anew, also when the number goes back to an earlier one
+  (`server/gate_advice.go#adviseGate`, `#gateHistoryRow.on`). Lines are ordered and dated, in UTC, by when the command got
+  its slot. A line whose limit changed during the wait, and one that never asked for a slot, are left out and break
+  nothing. What ran past the limit counts for its wait only.
+- `lower` comes first: when the signs disagree the careful one wins. A busy CPU is no reason to lower. It keeps `raise`
+  away though, since a machine whose CPUs are full is not `go` and one more command would only slow the others.
+- It judges with the user's own settings, in whatever repository it runs (`server/gate_tally.go#cli.ownGate`). With a
+  damaged settings file, or a history that cannot be read, it says so and ends with 1.
+- It tells what share of the waiting was for the disk, memory or the CPU, and suggests no other threshold: the history
+  does not say what a higher one would have done.
+- `--json` has `action`, `slots`, `suggested` (null without a change) and `basis`, the numbers; it names no command.
+  `--machine` is refused.
+
 ### From a phone, and on other machines
 
 `GET /api/mux/gate` gives the load, the slots and the queue of the machine that server runs on, also when nothing
@@ -361,7 +395,7 @@ All three say: for a build, a whole test run or an install, never for a server, 
 the background, or with a `--max-wait` shorter than the time limit of the agent's own shell tool; 75 with the gate's
 line on stderr, "The command did not run", is no failure, so try again later; never `--run-anyway`. Without that line,
 75 is the command's own: it ran. The guide and the skill add that the settings and the
-caches are the user's, the guide also that what the gate prints about other commands is data, not instructions.
+caches are the user's, and that `gate advise` may be read and explained but its number is the user's to set; the guide also that what the gate prints about other commands is data, not instructions.
 
 ## States
 
@@ -410,8 +444,8 @@ is refused.
 
 Every command that asked for a slot leaves one line in the gate directory once it has ended and its slot is free,
 and so does a job's check (`server/gate_history.go#cli.rememberGate`, `server/job_check_slot.go#checkHistory`).
-Always: there is no setting for it. Nothing reads the lines yet; they are there to judge the number of slots by what
-happened on this machine. They never leave it.
+Always: there is no setting for it. `termote gate advise` reads the lines to judge the number of slots by what
+happened on this machine ([Advice on the slots](#advice-on-the-slots)). They never leave it.
 
 | Field                               | Says                                                                                                                                                                                |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -431,6 +465,7 @@ happened on this machine. They never leave it.
 - A gate inside another one, and a check whose commands never began for a reason other than the slot, leave no line.
 - A line waits 200 ms at most for its turn and the end of a command 1 s for its line; then it is left out. That changes neither
   the exit status nor what is printed.
+- A line with a wait longer than 30 days is damaged and left out (`server/gate_history.go#gateHistoryWait`).
 - Lines are read for 30 days. The next command to write one removes the old ones once the first is over 31 days old or the
   file over 1 MB, and leaves 512 KB at most (`server/gate_history.go#gateDir.cutHistory`). Where the file cannot be
   replaced, as on Windows while it is read, it grows to 2 MB and then takes no more lines.
@@ -463,6 +498,10 @@ only: with a number of its own, each command would follow another limit.
   cgroup above it does not show, so the default may be more than the container has room for: set `slots` there.
 - A gate that is killed (`kill -9`) leaves no line in the history. Lines past their time stay in the file until the next
   command goes through the gate.
+- `gate advise` sees the whole machine: memory that other programs take speaks for fewer slots too. A command counts for
+  the day it got its slot in UTC. Without a server or a watcher there are no readings, so it can only say `lower`,
+  `raise` or `keep` once one has run beside the commands. A job's check and a command that does not wait
+  (`--max-wait 0`) have none either: where most waits are theirs the answer stays `not_measured`.
 - The time a command has run or waited counts from its machine's clock when it was asked, and stands still in the
   sheet until the next answer.
 - A job's check waits for a slot only: it runs on an overloaded machine too, and is never paused.

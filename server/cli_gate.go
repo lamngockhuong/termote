@@ -19,6 +19,7 @@ const gateUsage = `usage: termote gate [options] -- <command> [arguments]
        termote gate status [--fresh] [--caches] [--json] | --machine <label|id> [--json] | --all-machines [--json]
        termote gate watch [--interval <5s>] [--detach] [--notify] [--caches] [--idle-exit <30m>] | --stop
        termote gate caches [--json] | clean [<name>...]
+       termote gate advise [--json]
        termote gate config [list | get <key> | set <key> <value> | unset <key>] [--project] [--json]
 (see: termote help)`
 
@@ -36,6 +37,8 @@ func (c *cli) cmdGate(args []string) error {
 			return c.cmdGateConfig(args[1:])
 		case "status":
 			return c.cmdGateStatus(args[1:])
+		case "advise":
+			return c.cmdGateAdvise(args[1:])
 		case "watch":
 			return c.cmdGateWatch(args[1:])
 		case "caches":

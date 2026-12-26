@@ -197,6 +197,8 @@ Manual testing checklist for Termote features before release.
 - [ ] `termote gate status --all-machines` lists this machine and every other one, with the reason where one gave no answer
 - [ ] After `termote gate config unset slots`, `termote gate config get slots` gives one for every 4 CPUs and 6 GB of
       memory, whichever is less, from 2 to 6 (2 where Termote cannot read either). If the number noted first was yours, set it again
+- [ ] `termote gate advise` says to raise, lower or keep the slots, or why it cannot tell yet, with the numbers behind it;
+      `termote gate config get slots` is the same afterwards
 - [ ] Once those three commands have ended, `termote gate caches` lists the caches of your tools with sizes;
       `termote gate caches clean` asks for each one, and
       Enter, Ctrl-C and Ctrl-D clean nothing

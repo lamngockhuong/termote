@@ -75,6 +75,7 @@ it waited, for what, and ran, how it ended for the gate, the limit it ran under,
 loaded the machine was. The command is named only when it is a known tool, such as `go test`; any other is "a command".
 Its other arguments, output, label, folder and agent are not in it.
 
+`termote gate advise` reads them, on the same machine, to say whether more or fewer commands should run at once.
 Nothing sends this file anywhere. It is always kept and there is no setting to turn it off. It takes at most 2 MB. Lines
 over 30 days old are no longer used. They are removed when a command goes through the gate once the oldest line is over
 31 days old or the file is over 1 MB, so they can stay longer when you do not use the gate. You can delete the file at

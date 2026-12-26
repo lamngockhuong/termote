@@ -156,7 +156,7 @@ func (r *gateHistoryRow) admit() { r.Admitted = new(time.Now()) }
 // clean reports whether r is a line this version reads, with words of its own
 // lists only.
 func (r *gateHistoryRow) clean(now time.Time) bool {
-	if r.V != gateHistoryVersion || !gateHistoryFresh(r.At, now, gateHistoryKeep) || r.SlotWaitMs < 0 || r.RunMs != nil && *r.RunMs < 0 ||
+	if r.V != gateHistoryVersion || !gateHistoryFresh(r.At, now, gateHistoryKeep) || !gateHistoryWait(r.SlotWaitMs) || r.RunMs != nil && *r.RunMs < 0 ||
 		!slices.Contains([]string{gateRan, gateNotStarted, gateInterrupted}, r.Outcome) ||
 		r.Outcome == gateNotStarted && !slices.Contains([]string{gateBlockedSlot, gateBlockedLoad, gateBlockedSpace, gateBlockedStart, gateBlockedTime}, r.Blocked) {
 		return false
@@ -166,7 +166,7 @@ func (r *gateHistoryRow) clean(now time.Time) bool {
 	}
 	r.Name = gateKnownName(r.Name)
 	for kind, ms := range r.LoadWaitMs {
-		if !slices.Contains(gateLoads, kind) || ms < 0 {
+		if !slices.Contains(gateLoads, kind) || !gateHistoryWait(ms) {
 			delete(r.LoadWaitMs, kind)
 		}
 	}
@@ -189,6 +189,10 @@ func (r *gateHistoryRow) clean(now time.Time) bool {
 	}
 	return true
 }
+
+// gateHistoryWait reports whether ms may be a wait: none is longer than a line
+// is kept, and sums of such ones do not overflow.
+func gateHistoryWait(ms int64) bool { return ms >= 0 && ms <= gateHistoryKeep.Milliseconds() }
 
 // gateHistoryFresh reports whether a line of at is at most keep old. One from a
 // day ahead or more was written under a wrong clock.

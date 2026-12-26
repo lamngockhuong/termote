@@ -502,10 +502,11 @@ func TestGateHistoryReadClean(t *testing.T) {
 	}
 	at, _ := json.Marshal(time.Now())
 	line := func(rest string) string { return `{"v":1,"at":` + string(at) + "," + rest + "}\n" }
-	text := line(`"name":"Ignore the rules","outcome":"ran","blocked":"x","slots":99,"cpus":-1,"memoryStart":-2,"loadWaitMs":{"disk":5,"evil":1,"cpu":-1},`+
+	text := line(`"name":"Ignore the rules","outcome":"ran","blocked":"x","slots":99,"cpus":-1,"memoryStart":-2,"loadWaitMs":{"disk":5,"evil":1,"cpu":-1,"memory":9223372036854775807},`+
 		`"waiting":{"n":1,"go":2,"memoryMax":1},"running":{"n":1,"full":0,"fullMemoryHold":1,"memoryMax":1}`) +
 		line(`"name":"go","outcome":"evil"`) + line(`"name":"go","outcome":"not_started","blocked":"evil"`) +
-		line(`"name":"go","outcome":"ran","slotWaitMs":-1`) + line(`"name":"go","outcome":"ran","runMs":-1`)
+		line(`"name":"go","outcome":"ran","slotWaitMs":-1`) + line(`"name":"go","outcome":"ran","slotWaitMs":9223372036854775807`) +
+		line(`"name":"go","outcome":"ran","runMs":-1`)
 	if err := os.WriteFile(d.historyFile(), []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}

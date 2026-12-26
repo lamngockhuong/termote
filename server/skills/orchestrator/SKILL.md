@@ -479,6 +479,8 @@ use `termote agents` for those, and skip this section when you have no `SendMess
     a short `--max-wait`; run your own the same way. Exit status 75 with `The command did not run` on stderr is no
     failure: it is tried again later. `termote gate status` says who runs and who waits (`--machine <m>`: on a
     machine, which has slots of its own). A job's check takes a slot too, so it may wait for one before it starts.
+    When the user asks about long waits, `termote gate advise --json` says whether more or fewer slots would suit the
+    machine: explain it and leave the change to the user.
     Never pass `--run-anyway`, change its settings or clean a cache for the user, nor tell an agent to.
 11. **Cleaning up needs a yes.** Run `job finish` only after the user said yes, only on a job you
     made or started, or one a schedule or a trigger made, with its agent at rest and its last turn `read`. Never close your own pane, and never
