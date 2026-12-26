@@ -189,13 +189,14 @@ Manual testing checklist for Termote features before release.
 
 ### Command Gate
 
+- [ ] `termote gate config` first: note the value of `slots` and whether it is yours (`user`) or the `default`
 - [ ] The Host sheet shows **Heavy commands**: after `termote gate config set slots 2`, two commands started with `termote gate -- sleep 60` (Windows:
       `termote gate -- powershell -NoProfile -Command "Start-Sleep 60"`) run, a third waits for a slot; a view-only device
       sees only how many. **Other machines** shows the same for each machine that is not disabled, and one
       that is offline holds up no other
 - [ ] `termote gate status --all-machines` lists this machine and every other one, with the reason where one gave no answer
 - [ ] After `termote gate config unset slots`, `termote gate config get slots` gives one for every 4 CPUs and 6 GB of
-      memory, whichever is less, from 2 to 6
+      memory, whichever is less, from 2 to 6. If the number noted first was yours, set it again
 - [ ] Once those three commands have ended, `termote gate caches` lists the caches of your tools with sizes;
       `termote gate caches clean` asks for each one, and
       Enter, Ctrl-C and Ctrl-D clean nothing
