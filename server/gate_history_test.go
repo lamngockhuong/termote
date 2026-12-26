@@ -644,6 +644,18 @@ func TestCheckSlotHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.begun()
+	if _, err := s.run(t.Context(), filepath.Join(wt, "gone"), h.vars, "exit 0", io.Discard); err == nil {
+		t.Fatal("a command started in no folder")
+	}
+	s.close()
+	s.ended()
+	if rows := historyOf(t, h.gates()); len(rows) != 0 {
+		t.Fatalf("lines of a check whose command could not start: %+v", rows)
+	}
+	if s, err = (&checkGate{c}).wait(t.Context(), wt, nil, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	s.begun()
 	if code, err := s.run(t.Context(), wt, h.vars, "exit 3", io.Discard); err != nil || code != 3 {
 		t.Fatalf("ran: %d, %v", code, err)
 	}

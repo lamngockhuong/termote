@@ -264,6 +264,11 @@ func (d gateDir) appendHistory(row gateHistoryRow) error {
 		if err := makeOwnerOnly(file); err != nil {
 			return err
 		}
+	} else if size == 0 {
+		// Left by a writer that ended before it could restrict it.
+		if err := restrictToOwner(file); err != nil {
+			return err
+		}
 	}
 	f, err := os.OpenFile(file, os.O_RDWR|os.O_APPEND, 0o600)
 	if err != nil {

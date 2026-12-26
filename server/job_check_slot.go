@@ -183,13 +183,15 @@ func (s *checkSlot) run(ctx context.Context, dir string, env []string, line stri
 	if s.kept {
 		return 0, errors.New("a process of an earlier command cannot be ended")
 	}
-	s.began = true
 	var locks []*os.File
 	if s.ticket != nil {
 		locks = []*os.File{s.ticket.lock, s.ticket.slot}
 	}
 	code, kept, err := runGuardedCommand(ctx, s.exe, locks, dir, env, line, lg)
 	s.kept = kept
+	if err == nil { // else the command could not start
+		s.began = true
+	}
 	return code, err
 }
 
