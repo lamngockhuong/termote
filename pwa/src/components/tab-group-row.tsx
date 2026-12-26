@@ -58,6 +58,13 @@ export function TabGroupRows({ rows, active, onSelect, onAdd, onMove }: Props) {
   const movable = !!onMove && rows.length > 1
   const order = rows.map((r) => r.name ?? '').join('\n')
   const more = useScrollArrows(scrollRef, order)
+  // The picked group stays in view, clear of the arrows
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another group picked
+  useEffect(() => {
+    scrollRef
+      .current!.querySelector('[aria-selected="true"]')
+      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [active])
   const latest = useRef({ order, onMove })
   latest.current = { order, onMove }
   // A dropped group and the ones that made room stay where they were drawn
@@ -230,7 +237,7 @@ export function TabGroupRows({ rows, active, onSelect, onAdd, onMove }: Props) {
           role="tablist"
           aria-label={t('shell.tabGroups.row')}
           onKeyDown={onKeyDown}
-          className="flex min-w-0 items-center gap-1 overflow-x-auto scroll-px-8 scrollbar-hide"
+          className="flex min-w-0 items-center gap-1 overflow-x-auto scroll-px-[32px] scrollbar-hide"
           style={more.style}
         >
           {rows.map((row) => {

@@ -4,7 +4,8 @@ import { IconButton } from '../components/ui/button'
 import { useT } from '../i18n/i18n-context'
 import { scrollEdgeMask, useScrollEdges } from './use-scroll-edges'
 
-// Width of an arrow, in px (w-6): it covers that much of a row's end
+// Width of an arrow (w-[24px], not in rem: the same at any browser font size):
+// it covers that much of a row's end
 export const ARROW_PX = 24
 
 // Shows that a row of tabs, whose scrollbar is hidden, goes on past an end:
@@ -45,7 +46,7 @@ export function useScrollArrows(
         tabIndex={-1}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => scroll(dir)}
-        className={`absolute z-10 w-6 pointer-coarse:w-6 ${className} ${dir < 0 ? 'left-0' : 'right-0'}`}
+        className={`absolute z-10 w-[24px] pointer-coarse:w-[24px] ${className} ${dir < 0 ? 'left-0' : 'right-0'}`}
         aria-label={label}
         title={label}
       >

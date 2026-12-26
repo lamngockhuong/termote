@@ -151,9 +151,11 @@ describe('FileTabBar', () => {
       block: 'nearest',
       inline: 'nearest',
     })
-    expect(scroll.mock.contexts[scroll.mock.contexts.length - 1]).toBe(
-      tab(/^c\.md/),
-    )
+    // The whole tab, its close button too
+    expect(scroll.mock.contexts.at(-1)).toBe(tab(/^c\.md/).parentElement)
+    // The list's entry is the button itself
+    p.rerender(<FileTabBar {...p} activeId={null} />)
+    expect(scroll.mock.contexts.at(-1)).toBe(tab('Files'))
   })
 
   it('hides its scrollbar and turns the mouse wheel sideways', () => {

@@ -455,6 +455,11 @@ describe('SessionTabs', () => {
       Element.prototype.scrollIntoView = scroll
       rerender(<SessionTabs {...defaultProps} activeId="code" />)
       expect(scroll).toHaveBeenCalledTimes(scrolls ? 1 : 0)
+      // The whole tab, its close button too
+      if (scrolls)
+        expect(scroll.mock.contexts[0]).toBe(
+          screen.getByRole('tab', { selected: true }).parentElement,
+        )
       rect.mockRestore()
     },
   )

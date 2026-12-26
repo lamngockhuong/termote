@@ -139,9 +139,10 @@ export function FileTabBar({
 
   // The tab shown stays in view as the bar scrolls sideways
   useEffect(() => {
-    items.current
-      .get(activeId)
-      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    const el = items.current.get(activeId)
+    // The whole tab, its close button too (the list's entry has none)
+    const whole = el?.closest('[data-tab]') ?? el
+    whole?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
   }, [activeId])
 
   const onKeyDown = (e: KeyboardEvent, id: string | null) => {
@@ -318,7 +319,7 @@ export function FileTabBar({
           ref={barRef}
           role="tablist"
           aria-label={t('files.tabs.open')}
-          className="flex overflow-x-auto scroll-px-8 scrollbar-hide"
+          className="flex overflow-x-auto scroll-px-[32px] scrollbar-hide"
           style={more.style}
         >
           <button

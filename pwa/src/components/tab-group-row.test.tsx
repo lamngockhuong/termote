@@ -63,6 +63,26 @@ describe('TabGroupRows', () => {
     expect(arrow('right')).toBeNull()
   })
 
+  it('scrolls the picked group into view, without the focus', () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    const props = { rows: ROWS, onSelect: vi.fn() }
+    const { rerender } = render(<TabGroupRows {...props} active="review" />)
+    scroll.mockClear()
+    rerender(<TabGroupRows {...props} active="coding" />)
+    expect(scroll).toHaveBeenCalledExactlyOnceWith({
+      block: 'nearest',
+      inline: 'nearest',
+    })
+    expect(scroll.mock.contexts[0]).toBe(row(/coding/))
+    expect(document.body).toHaveFocus()
+    // A group no longer in the row
+    scroll.mockClear()
+    rerender(<TabGroupRows {...props} active="gone" />)
+    expect(scroll).not.toHaveBeenCalled()
+    delete (Element.prototype as Partial<Element>).scrollIntoView
+  })
+
   it('draws the picked group in its colour, the others with a dot of theirs', () => {
     renderRow('review')
     expect(row(/review/).className).toMatch(/bg-avatar-\d/)

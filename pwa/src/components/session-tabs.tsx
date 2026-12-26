@@ -643,7 +643,8 @@ export function SessionTabs({
   // Scroll active tab into view only if not visible
   // biome-ignore lint/correctness/useExhaustiveDependencies: activeId triggers scroll when tab changes
   useEffect(() => {
-    const el = activeRef.current
+    // The whole tab, its close button too
+    const el = activeRef.current?.closest('[data-key]')
     const container = scrollRef.current
     /* v8 ignore next */
     if (!el || !container) return
@@ -1097,7 +1098,7 @@ export function SessionTabs({
           role="tablist"
           aria-label={t('shell.tabs.label')}
           onKeyDown={onKeyDown}
-          className="flex min-w-0 items-end gap-1 overflow-x-auto scroll-px-8 px-2 scrollbar-hide"
+          className="flex min-w-0 items-end gap-1 overflow-x-auto scroll-px-[32px] px-2 scrollbar-hide"
           style={more.style}
         >
           {entries.map(({ item, key, leaving }) => {
