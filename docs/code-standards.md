@@ -314,8 +314,8 @@ Two separate pairs of scripts, not one:
   never start the server and hold no `start`/`update`/service logic — that all lives in Go
   (`server/cli*.go`, see above).
 - **`scripts/termote.sh`/`termote.ps1`** are checkout-only dev shims: they build the PWA if
-  missing, rebuild `server/termote-dev[.exe]` when a Go source or the PWA build is newer, then
-  `exec` it with the same arguments. They never run an installed release, and flags use the
+  missing, rebuild `server/termote-dev[.exe]` when a Go source or the PWA build is newer than
+  the start of its last build, then `exec` it with the same arguments. They never run an installed release, and flags use the
   same Go syntax on every OS (no `-Flag`-to-`--flag` mapping needed in 1.0).
 
 Both use `$(uname)`/`$(uname -m)` for OS/arch detection on Unix, and `CDPATH= cd -P` plus a

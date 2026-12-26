@@ -42,19 +42,18 @@ if ((Test-Path (Join-Path $pwa 'package.json')) -and -not (Test-Path $pwaIndex))
     }
 }
 
-# Rebuild when a Go source or the PWA build is newer than the binary.
+# Rebuild when a Go source or the PWA build (any top file: sw.js is written
+# last) is newer than the binary, which is dated when its build started.
 function Test-Stale {
     if (-not (Test-Path $bin)) { return $true }
     $built = (Get-Item $bin).LastWriteTime
-    # Read again on each call: a source may change while another build runs.
-    $newest = Get-ChildItem $api, (Join-Path $api 'webui') -File |
-        Where-Object { $_.Extension -eq '.go' -or $_.Name -in @('go.mod', 'go.sum') } |
-        Sort-Object LastWriteTime -Descending | Select-Object -First 1
-    ($newest.LastWriteTime -gt $built) -or ((Test-Path $pwaIndex) -and (Get-Item $pwaIndex).LastWriteTime -gt $built)
+    $sources = @(Get-ChildItem $api, (Join-Path $api 'webui') -File |
+        Where-Object { $_.Extension -eq '.go' -or $_.Name -in @('go.mod', 'go.sum') })
+    if (Test-Path $pwaIndex) { $sources += Get-ChildItem (Split-Path $pwaIndex) -File }
+    [bool]($sources | Where-Object { $_.LastWriteTime -gt $built } | Select-Object -First 1)
 }
-# One build at a time (the desktop app runs several commands at once, and
-# builds racing over webui\dist and the binary all fail); the others wait,
-# then run what it built. Windows releases the mutex of a killed build.
+# One build at a time (races over webui\dist and the binary all fail); the
+# others wait, then run it. Windows releases the mutex of a killed build.
 $mutex = $null
 if (Test-Stale) {
     $key = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($api.ToLowerInvariant()))) -replace '-'
@@ -70,6 +69,7 @@ try {
     if ($mutex -and (Test-Stale)) {
         if (Get-Command go -ErrorAction SilentlyContinue) {
             Write-Host "[INFO] Building Termote..." -ForegroundColor Green
+            $started = Get-Date
             if (Test-Path $pwaIndex) {
                 $embed = Join-Path $api 'webui\dist'
                 New-Item -ItemType Directory -Path $embed -Force | Out-Null
@@ -80,6 +80,7 @@ try {
             $env:CGO_ENABLED = '0'
             try { & go build -ldflags="-s -w" -o termote-dev.exe . } finally { Pop-Location }
             if ($LASTEXITCODE -ne 0) { Stop-WithError "Build failed" }
+            (Get-Item $bin).LastWriteTime = $started
         } elseif (Test-Path $bin) {
             Write-Host "[WARN] Go not found; running the existing (older) Termote build" -ForegroundColor Yellow
         } else {
@@ -87,8 +88,7 @@ try {
         }
     }
 } finally {
-    # Also on Stop-WithError's exit: a session that stays open keeps the
-    # thread that owns the mutex, so the mutex would never be abandoned.
+    # Also on Stop-WithError's exit: a session left open never abandons it.
     if ($mutex) { $mutex.ReleaseMutex(); $mutex.Dispose() }
 }
 

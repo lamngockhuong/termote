@@ -33,10 +33,11 @@ if [[ -f "$pwa/package.json" && ! -f "$pwa/dist/index.html" ]]; then
     fi
 fi
 
-# Rebuild when a Go source or the PWA build is newer than the binary.
+# Rebuild when a Go source or the PWA build (any top file: sw.js is written
+# last) is newer than the binary, which is dated when its build started.
 stale() {
     [[ ! -x "$bin" || -n "$(find "$api" "$api/webui" -maxdepth 1 \( -name '*.go' -o -name 'go.mod' -o -name 'go.sum' \) -newer "$bin" | head -n 1)" ||
-        ( -f "$pwa/dist/index.html" && "$pwa/dist/index.html" -nt "$bin" ) ]]
+        ( -f "$pwa/dist/index.html" && -n "$(find "$pwa/dist" -maxdepth 1 -type f -newer "$bin" | head -n 1)" ) ]]
 }
 # One build at a time (the desktop app runs several commands at once, and
 # builds racing over webui/dist and the binary all fail); the others wait,
@@ -53,11 +54,12 @@ fi
 if [[ -n "$locked" ]] && stale; then
     if command -v go >/dev/null 2>&1; then
         info "Building Termote..."
+        touch "$lock"
         if [[ -f "$pwa/dist/index.html" ]]; then
             find "$api/webui/dist" -mindepth 1 ! -name .gitkeep -delete 2>/dev/null || true
             mkdir -p "$api/webui/dist" && cp -R "$pwa/dist/." "$api/webui/dist/"
         fi
-        (cd "$api" && CGO_ENABLED=0 go build -ldflags="-s -w" -o termote-dev .) || die "Build failed"
+        (cd "$api" && CGO_ENABLED=0 go build -ldflags="-s -w" -o termote-dev . && touch -r "$lock" termote-dev) || die "Build failed"
     elif [[ -x "$bin" ]]; then
         warn "Go not found; running the existing (older) Termote build"
     else
