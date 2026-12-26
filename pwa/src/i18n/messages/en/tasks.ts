@@ -301,9 +301,9 @@ export default {
   'tasks.command.attachImage': 'Terminal: attach image',
   'tasks.command.ime': 'Terminal: IME input',
   'tasks.command.tmuxCopy': 'Terminal: tmux copy mode',
-  'tasks.command.themeLight': 'Theme: light',
-  'tasks.command.themeDark': 'Theme: dark',
-  'tasks.command.themeSystem': 'Theme: follow the system',
+  'tasks.command.themeLight': 'Color mode: light',
+  'tasks.command.themeDark': 'Color mode: dark',
+  'tasks.command.themeSystem': 'Color mode: follow the system',
   // Why a command cannot run now
   'tasks.commandOff.viewOnly': 'View only',
   'tasks.commandOff.noFiles': 'Not available for this pane',

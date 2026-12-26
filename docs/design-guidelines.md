@@ -5,8 +5,8 @@ The logo, its colours and where each asset goes: [brand-identity.md](brand-ident
 ## Interface Styles and Tokens
 
 Three interface styles (Neutral, the default; Terminal; Native) are chosen in Settings →
-Appearance and applied at once. The style is independent of the theme (light, dark, system),
-which is set in the "More" overflow menu.
+Appearance and applied at once. The style is independent of the color mode (light, dark, system),
+which is set in the same place.
 
 Why tokens: every component takes its colours, radii, fonts and motion from one semantic set, so
 a new style or theme is a new token block, not a component change.
@@ -27,7 +27,7 @@ a new style or theme is a new token block, not a component change.
 ### Accent color
 
 The accent color (Settings → Appearance → Accent color, setting `uiAccent`) is a second axis,
-independent of the style the way the theme is. "Follow style" (`auto`, the default) sets nothing
+independent of the style the way the color mode is. "Follow style" (`auto`, the default) sets nothing
 and keeps each style's own accent; each of the seven colors has one light and one dark pair shared
 by every style.
 
@@ -45,10 +45,25 @@ by every style.
 - With a color chosen, the terminal cursor and selection take it (`terminalTheme` in
   `terminal-view.tsx`); with `auto` the terminal is unchanged.
 - Settings draws each style's own accent (`UI_STYLES[].accent`) for "Follow style" and the style
-  previews, never `bg-accent`, which is the chosen color.
+  previews, never `bg-accent`, which is the chosen color. Each half of the "Follow style" dot is the
+  accent of that mode's color theme where one is chosen, and the choice is called "Follow theme"
+  while the mode on screen has one.
 - A new color must pass `theme-tokens.test.ts` and `terminal-view.test.tsx` on every style and
   mode: 4.5:1 for buttons, accent text, selected terminal text and `--tm-accent-text` on the tint.
   The same test fails a component class that pairs `bg-accent-soft` with `text-accent`.
+
+### Color themes
+
+A color theme (settings `lightTheme` and `darkTheme`, one per mode) replaces the style's colors and
+nothing else: radii, fonts and spacing stay the style's. `pwa/src/themes/` holds the palettes and
+derives every token from them.
+
+- A preview is drawn in the theme's own colors (`themeOptions`), never with the tokens on screen. The
+  "Follow style" card takes them from `UI_STYLES[].ground` and `accent`; `theme-tokens.test.ts` holds
+  those to `index.css`.
+- `previewTheme` gives the few colors a preview needs. Do not call `deriveTheme` for every theme on
+  one screen: it is far slower.
+- The theme of the mode on screen comes first. On a phone the other one is folded to its name.
 
 ### Markdown style
 
@@ -103,7 +118,7 @@ Values per style and theme are in `pwa/src/index.css`; do not copy them here.
   stay distinct.
 - Interactive elements have visible focus states.
 
-### Theme
+### Color mode
 
 - Theme context provides `theme`, `setTheme`, `resolvedTheme`; options `light`, `dark`, `system`.
 - Tailwind v4 reads its configuration from `index.css`; there is no `tailwind.config.js`.
@@ -159,7 +174,7 @@ There is no bottom navigation: the terminal takes that height.
   current session on one line (Edit, Move up/down and Delete in its ⋯ menu) and the agent filter
   (All, Needs you, Working, Agents); the other rows keep swipe.
   Creating a session closes the sheet.
-- The "More" menu holds font size, theme, Settings, Help (Help & gestures on a phone, the only
+- The "More" menu holds font size, Settings, Help (Help & gestures on a phone, the only
   layout with touch gestures), About, Copy link and Clear cache & reload.
 
 ### Desktop

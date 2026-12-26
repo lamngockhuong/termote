@@ -325,15 +325,18 @@ Native with `--lan`.
 - [ ] Without `--lan`, in the container, on a view-only device: neither the banner nor the group
 - [ ] Desktop app: turning LAN access on says the networks in use become trusted, and no banner follows
 
-### Theme
+### Color mode and themes
 
 - [ ] Light mode theme (GitHub-style light palette)
 - [ ] Dark mode theme (Monokai-style dark palette)
 - [ ] System mode (follows OS preference)
-- [ ] Theme (Light / Dark / System) in Settings → Appearance and the command palette, not in the More menu
-- [ ] Each theme works with each interface style
+- [ ] Color mode (Light / Dark / System) in Settings → Appearance and the command palette, not in the More menu
+- [ ] Each color mode works with each interface style
+- [ ] A theme picked under Settings → Appearance → Dark theme colors the app, the terminal and code at once in dark mode
+      only; Follow style brings the style's colors back
+- [ ] On a phone the theme of the mode not on screen is folded to its name, and opens with a tap
 - [ ] With reduced motion enabled in the OS, animations are off
-- [ ] Theme persists after reload
+- [ ] Color mode and themes persist after reload
 
 ### Install/Offline
 

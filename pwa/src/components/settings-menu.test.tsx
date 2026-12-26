@@ -74,14 +74,14 @@ describe('SettingsMenu', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
-  it('opens the menu with the dialogs and no theme choice', () => {
+  it('opens the menu with the dialogs and no color mode choice', () => {
     renderWithTheme()
     open()
     expect(item('Settings')).toBeInTheDocument()
     expect(item('Help')).toBeInTheDocument()
     expect(item('About')).toBeInTheDocument()
-    // The theme is picked in Settings and the palette
-    expect(screen.queryByRole('group', { name: 'Theme' })).toBeNull()
+    // The color mode is picked in Settings and the palette
+    expect(screen.queryByRole('group', { name: 'Color mode' })).toBeNull()
     expect(screen.queryByRole('menuitemradio')).toBeNull()
   })
 

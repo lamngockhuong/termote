@@ -59,7 +59,7 @@ test.describe('theme toggle', () => {
 
   const pickTheme = async (page: Page, name: 'Light' | 'Dark') => {
     await openSettingsGroup(page, 'Appearance')
-    await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name }).click()
+    await page.getByRole('radiogroup', { name: 'Color mode' }).getByRole('radio', { name }).click()
     await page.keyboard.press('Escape')
   }
 
@@ -870,7 +870,7 @@ test.describe('settings on a phone', () => {
   test('picks the colour mode in Appearance', async ({ page }) => {
     await openFromMenu(page, 'Settings')
     await list(page).getByRole('button', { name: 'Appearance' }).click()
-    await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Dark' }).click()
+    await page.getByRole('radiogroup', { name: 'Color mode' }).getByRole('radio', { name: 'Dark' }).click()
     await expect(page.locator('html')).toHaveClass(/\bdark\b/)
     await back(page).click()
     await expect(list(page).getByRole('button', { name: 'Appearance' })).toContainText('Dark')

@@ -205,7 +205,8 @@ Part of the [security invariants](README.md): notifications, settings proposals,
   fixed list of variable names (`THEME_VARIABLES`) and from values that match `THEME_COLOR` whole
   (`#rrggbb`, or `rgb(r g b / a)`), and a name outside the list is ignored. One value missing or
   wrong drops that mode's whole rule, so half a theme never covers the style's colors. The selector
-  is fixed text; an id or a name of a theme never goes into CSS or markup. The script uses the kept
+  is fixed text; an id or a name of a theme never goes into CSS; Settings shows a
+  name as text only, and draws its cards from the derived colors through React's `style`. The script uses the kept
   colors only when their version, `lightTheme`, `darkTheme` and `uiAccent` equal the saved settings;
   it has a `try` of its own, so bad data leaves the page in the style's colors, and the app then
   writes the element again from the settings. Without a theme the element and the key are removed.

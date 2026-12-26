@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import schemaJson from '../../../server/pwa_settings_schema.json?raw'
 import { BUILTIN_THEMES } from './builtin-themes'
+import { contrast } from './color-math'
 import {
   chosenTheme,
   resolveThemeChoice,
+  themeAccent,
   themeName,
+  themeOptions,
   validThemeChoice,
 } from './theme-choice'
 
@@ -83,5 +86,35 @@ describe('chosenTheme', () => {
     } finally {
       theme.side = own
     }
+  })
+
+  it.each(['light', 'dark'] as const)(
+    'offers each %s theme drawn in the colors it is applied in',
+    (mode) => {
+      const options = themeOptions(mode)
+      expect(options.map((o) => [o.choice, o.name])).toEqual(
+        BUILTIN_THEMES.filter((t) => t.mode === mode).map((t) => [
+          t.id,
+          t.name,
+        ]),
+      )
+      for (const { choice, preview } of options) {
+        const tokens = chosenTheme(choice, mode, 'auto')?.tokens
+        expect([preview.background, preview.surface, preview.accent]).toEqual([
+          tokens?.['--tm-bg'],
+          tokens?.['--tm-surface'],
+          tokens?.['--tm-accent'],
+        ])
+        for (const ground of [preview.background, preview.surface])
+          expect(contrast(preview.foreground, ground)).toBeGreaterThan(4.5)
+      }
+      expect(themeOptions(mode)).toBe(options)
+    },
+  )
+
+  it('has the accent of a theme of that mode only', () => {
+    expect(themeAccent('dracula', 'dark')).toBe('#bd93f9')
+    expect(themeAccent('dracula', 'light')).toBeUndefined()
+    expect(themeAccent('auto', 'dark')).toBeUndefined()
   })
 })

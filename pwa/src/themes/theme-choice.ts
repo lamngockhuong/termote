@@ -5,7 +5,9 @@ import { BUILTIN_THEMES } from './builtin-themes'
 import {
   type DerivedTheme,
   deriveTheme,
+  previewTheme,
   type ThemeMode,
+  type ThemePreview,
   type ThemeSide,
 } from './derive-theme'
 
@@ -44,6 +46,38 @@ export function themeName(
   mode: ThemeMode,
 ): string | undefined {
   return builtin(choice, mode)?.name
+}
+
+// A theme as Settings offers it
+export interface ThemeOption {
+  choice: ThemeChoice
+  name: string
+  preview: ThemePreview
+}
+
+// The themes to choose from for a mode. Made once: Settings draws them on
+// every change.
+const options = new Map<ThemeMode, readonly ThemeOption[]>()
+export function themeOptions(mode: ThemeMode): readonly ThemeOption[] {
+  let list = options.get(mode)
+  if (!list) {
+    list = BUILTIN_THEMES.filter((t) => t.mode === mode).map((t) => ({
+      choice: t.id,
+      name: t.name,
+      preview: previewTheme(t.side, mode),
+    }))
+    options.set(mode, list)
+  }
+  return list
+}
+
+// The accent a chosen theme has of its own, or undefined when there is none
+// here
+export function themeAccent(
+  choice: ThemeChoice,
+  mode: ThemeMode,
+): string | undefined {
+  return themeOptions(mode).find((o) => o.choice === choice)?.preview.accent
 }
 
 // By palette, so by its colours and never by the theme's id: a theme whose

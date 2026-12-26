@@ -4,12 +4,34 @@
 // of resolveUiStyle; theme-tokens.test.ts keeps the two in step.
 
 // Settings names each one (STYLE_LABEL in components/settings-modal.tsx).
-// accent is the style's own --tm-accent (light, dark): Settings draws it even
-// while an accent color overrides the token.
+// accent is the style's own --tm-accent (light, dark), and ground its
+// [--tm-bg, --tm-surface, --tm-fg]: Settings draws them even while an accent
+// color, a color theme or the other mode overrides the tokens.
 export const UI_STYLES = [
-  { id: 'neutral', accent: { light: '#4f46e5', dark: '#818cf8' } },
-  { id: 'terminal', accent: { light: '#0d7a41', dark: '#3ddc84' } },
-  { id: 'native', accent: { light: '#0062cc', dark: '#4c9cf8' } },
+  {
+    id: 'neutral',
+    accent: { light: '#4f46e5', dark: '#818cf8' },
+    ground: {
+      light: ['#f7f7f8', '#f0f0f2', '#27272a'],
+      dark: ['#1a1a1d', '#202024', '#c5c5cb'],
+    },
+  },
+  {
+    id: 'terminal',
+    accent: { light: '#0d7a41', dark: '#3ddc84' },
+    ground: {
+      light: ['#f7f8f6', '#eef1ed', '#262b28'],
+      dark: ['#0f1110', '#161917', '#bdc6c0'],
+    },
+  },
+  {
+    id: 'native',
+    accent: { light: '#0062cc', dark: '#4c9cf8' },
+    ground: {
+      light: ['#f2f2f7', '#ffffff', '#1c1c1e'],
+      dark: ['#121214', '#1c1c1e', '#c4c4c8'],
+    },
+  },
 ] as const
 
 export type UiStyle = (typeof UI_STYLES)[number]['id']

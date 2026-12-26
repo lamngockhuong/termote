@@ -10,6 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetFilesStores, useFiles } from '../hooks/use-files'
 import { type FindResponse, RequestError } from '../hooks/use-mux-api'
 import { resetAllShortcuts, setShortcut } from '../hooks/use-shortcuts'
+import type { Locale } from '../i18n'
+import { renderWithLocale } from '../i18n/test-utils'
 import type { Session, SessionPane } from '../types/session'
 import type { AppCommand } from '../utils/app-commands'
 import { takeDraftInsert } from '../utils/chat-draft'
@@ -142,7 +144,10 @@ function commands(): AppCommand[] {
   ]
 }
 
-function renderPalette(over: Partial<CommandPaletteProps> = {}) {
+function renderPalette(
+  over: Partial<CommandPaletteProps> = {},
+  locale?: Locale,
+) {
   const props: CommandPaletteProps = {
     mode: 'files',
     onClose: vi.fn(),
@@ -174,7 +179,8 @@ function renderPalette(over: Partial<CommandPaletteProps> = {}) {
     selectSession: vi.fn(),
     ...over,
   }
-  const view = render(<CommandPalette {...props} />)
+  const ui = <CommandPalette {...props} />
+  const view = locale ? renderWithLocale(ui, locale) : render(ui)
   return { ...props, ...view }
 }
 
@@ -560,6 +566,22 @@ describe('CommandPalette', () => {
         'View: Toggle the Files panel',
       ])
     })
+
+    it.each(['en', 'vi'] as const)(
+      'finds a command by its other words, never shown, in %s',
+      (locale) => {
+        const worded = commands().map((c) =>
+          c.id === 'app.help' ? { ...c, words: 'manual' } : c,
+        )
+        renderPalette({ mode: 'commands', commands: worded }, locale)
+        type('>manual')
+        expect(options()).toHaveLength(1)
+        expect(options()[0]).not.toHaveTextContent('manual')
+        // Together with its English name, whatever the language
+        type('>manual help')
+        expect(options()).toHaveLength(1)
+      },
+    )
 
     it('shows the key on Apple as symbols', () => {
       platform.apple = true

@@ -32,6 +32,8 @@ export interface AppCommand extends ShortcutCommand {
   // Keys of the messages, read through t() where shown
   title: MessageKey
   category: CommandCategory
+  // Other words the palette finds it by
+  words?: string
   disabledReason?: MessageKey
   // Run from the palette, focus goes back where it was before (the command
   // moves it nowhere, or opens a dialog that gives it back there on close);
@@ -160,6 +162,7 @@ function allCommands(ctx: AppCommandContext): AppCommand[] {
     id: `theme.${t}`,
     title,
     category: 'tasks.category.app',
+    words: 'theme',
     restoreFocus: true,
     run: () => ctx.setTheme(t),
   })

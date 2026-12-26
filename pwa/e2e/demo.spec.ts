@@ -148,7 +148,7 @@ test.describe('demo on a desktop', () => {
     await page.getByRole('button', { name: 'More' }).click()
     await page.getByRole('menuitem', { name: 'Settings' }).click()
     await page
-      .getByRole('radiogroup', { name: 'Theme' })
+      .getByRole('radiogroup', { name: 'Color mode' })
       .getByRole('radio', { name: dark ? 'Light' : 'Dark' })
       .click()
     await expect(html).toHaveClass(dark ? /light/ : /dark/)

@@ -105,3 +105,107 @@ test('without a theme nothing is kept and nothing is painted', async ({ page }) 
   await expect(themed(page)).toHaveCount(0)
   expect(await page.evaluate((key) => localStorage.getItem(key), PAINT_KEY)).toBeNull()
 })
+
+// Settings, at the group of the themes
+async function openAppearance(page: Page) {
+  await page.getByRole('button', { name: /^More/ }).click()
+  await page.getByRole('menuitem', { name: 'Settings' }).click()
+  const settings = page.getByRole('dialog')
+  await settings.getByRole('navigation').getByRole('button', { name: 'Appearance' }).click()
+  return settings
+}
+
+for (const [device, use] of [
+  ['desktop', { viewport: { width: 1280, height: 800 } }],
+  ['phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }],
+] as const) {
+  test.describe(`picked in Settings on a ${device}`, () => {
+    test.use(use)
+
+    test('a dark theme colors the app and the terminal, and light keeps the style', async ({ page }) => {
+      await page.goto('/')
+      await page.waitForSelector('[data-testid="terminal-view"] .xterm')
+      const settings = await openAppearance(page)
+      const dark = settings.getByRole('radiogroup', { name: 'Dark theme' })
+      const light = settings.getByRole('radiogroup', { name: 'Light theme' })
+      await expect(dark).toHaveAccessibleDescription('In use now')
+      const cards = await dark.getByRole('radio').all()
+      const first = (await cards[0].boundingBox())!
+      const second = (await cards[1].boundingBox())!
+      const third = (await cards[2].boundingBox())!
+      expect(first.height).toBeGreaterThanOrEqual(44)
+      expect(second.y).toBe(first.y)
+      if (device === 'phone') expect(third.y).toBeGreaterThan(first.y)
+      // Nothing to scroll sideways
+      expect(await dark.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+
+      // Nor the dialog around the page, whose title would go out of sight
+      expect(await settings.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1)
+
+      const { tokens, terminal } = theme('dracula')
+      await dark.getByRole('radio', { name: 'Dracula' }).click()
+      await expect.poll(() => ground(page)).toBe(rgb(tokens['--tm-bg']))
+      const drawn = page.locator('[data-testid="terminal-view"] .xterm-scrollable-element, [data-testid="terminal-view"] .xterm-viewport')
+      await expect(drawn.first()).toHaveCSS('background-color', rgb(terminal.background))
+
+      await expect(settings.locator('[data-accent-name]')).toHaveText('Follow theme')
+
+      // The other mode's theme changes nothing on screen. On a phone it is
+      // folded to its name until it is asked for.
+      if (device === 'phone') {
+        await expect(light).toBeHidden()
+        const toggle = settings.getByRole('button', { name: 'Light theme: Follow style' })
+        expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+        await toggle.focus()
+        await page.keyboard.press('Enter')
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      }
+      await light.getByRole('radio', { name: 'Gruvbox Light' }).click()
+      expect(await ground(page)).toBe(rgb(tokens['--tm-bg']))
+      await light.getByRole('radio', { name: 'Follow style' }).click()
+
+      await settings.getByRole('radiogroup', { name: 'Color mode' }).getByRole('radio', { name: 'Light' }).click()
+      // --tm-bg of the neutral style in light
+      await expect.poll(() => ground(page)).toBe('rgb(247, 247, 248)')
+      await expect(light).toHaveAccessibleDescription('In use now')
+    })
+  })
+}
+
+test.describe('searched for on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+
+  test('a theme of the other mode shows in the results and in its page', async ({ page }) => {
+    await page.goto('/')
+    await page.waitForSelector('[data-testid="terminal-view"] .xterm')
+    await page.getByRole('button', { name: /^More/ }).click()
+    await page.getByRole('menuitem', { name: 'Settings' }).click()
+    const settings = page.getByRole('dialog')
+    await settings.getByRole('searchbox').fill('gruvbox light')
+    const found = settings.getByRole('radio', { name: 'Gruvbox Light' })
+    await expect(found).toBeVisible()
+    await settings.locator('[data-search-group="appearance"]').click()
+    await expect(settings.getByRole('button', { name: 'Back to Settings' })).toBeVisible()
+    await found.scrollIntoViewIfNeeded()
+    await expect(found).toBeInViewport()
+  })
+})
+
+test.describe('with the service worker', () => {
+  test.use({ serviceWorkers: 'allow' })
+
+  test('the credits open as the text file, not as the app', async ({ page }) => {
+    await page.goto('/')
+    await page.waitForSelector('[data-testid="terminal-view"] .xterm')
+    await page.evaluate(() => navigator.serviceWorker.ready)
+    // In charge of the page, so of what it opens too
+    await page.reload()
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+    const settings = await openAppearance(page)
+    const opened = page.waitForEvent('popup')
+    await settings.getByRole('link', { name: 'Sources and licenses' }).click()
+    const credits = await opened
+    await expect(credits.locator('body')).toContainText('Colour themes in Termote: sources and licenses')
+    await expect(credits.locator('#root')).toHaveCount(0)
+  })
+})
