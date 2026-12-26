@@ -690,14 +690,48 @@ describe('color themes of the user', () => {
       lightTheme: 'auto',
       darkTheme: 'custom:a',
     })
-    // The proposal says itself what that mode takes
+    // A choice that does not apply does not keep the mode from going back
     writeCustomThemes({ a: theme('A', { dark, light }) })
     writeSettingsPatch({ lightTheme: 'custom:a' })
     expect(
       diffSettings({ customThemes: { a: theme('A') }, lightTheme: 'nope' })
         .slice(1)
         .map((r) => [r.key, r.skip]),
-    ).toEqual([['lightTheme', 'invalid']])
+    ).toEqual([
+      ['lightTheme', 'invalid'],
+      ['lightTheme', undefined],
+    ])
+    const kept = diffSettings({
+      customThemes: { a: theme('A') },
+      lightTheme: 'custom:a',
+    })
+    expect(kept.slice(1).map((r) => [r.key, r.skip, r.after])).toEqual([
+      ['lightTheme', 'noTheme', 'custom:a'],
+      ['lightTheme', undefined, 'auto'],
+    ])
+    expect(applySettings(kept)).toBe(2)
+    expect(readSettings().lightTheme).toBe('auto')
+    // The proposal says itself what that mode takes
+    writeCustomThemes({ a: theme('A', { dark, light }) })
+    writeCustomThemes({ b: theme('B', { light }) })
+    writeSettingsPatch({ lightTheme: 'custom:a' })
+    expect(
+      diffSettings({ customThemes: { a: theme('A') }, lightTheme: 'custom:b' })
+        .slice(1)
+        .map((r) => [r.key, r.skip, r.after]),
+    ).toEqual([['lightTheme', undefined, 'custom:b']])
+  })
+
+  it('asks again when a chosen theme got other colors under its name', () => {
+    writeCustomThemes({ a: theme('A') })
+    const values = { darkTheme: 'custom:a' }
+    const rows = diffSettings(values)
+    const red = theme('A', { dark: { ...dark, red: '#ff0000' } })
+    localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify({ a: red }))
+    const result = applyReviewed(values, rows)
+    if (!('changed' in result)) throw new Error('applied')
+    expect(readSettings().darkTheme).toBe('auto')
+    expect(applyReviewed(values, result.changed)).toEqual({ applied: 1 })
   })
 
   it('shows an entry it cannot read before replacing it, and puts it back', () => {

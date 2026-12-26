@@ -1,5 +1,5 @@
 import { type RefObject, useMemo, useState } from 'react'
-import { useSettings } from '../hooks/use-settings'
+import { readSettings, type Settings, useSettings } from '../hooks/use-settings'
 import { useT } from '../i18n/i18n-context'
 import {
   CUSTOM_THEMES_MAX,
@@ -28,9 +28,16 @@ import { Sheet } from './ui/sheet'
 // give them, and what to know about those colors
 function SidePreview({ side, mode }: { side: ThemeSide; mode: ThemeMode }) {
   const { t } = useT()
-  const theme = useMemo(() => deriveTheme(side, mode), [side, mode])
+  // An accent the user picked stays over the theme's once it is saved
+  const { uiAccent } = useSettings().settings
+  const theme = useMemo(
+    () => deriveTheme(side, mode, uiAccent),
+    [side, mode, uiAccent],
+  )
   const { tokens, terminal } = theme
-  const fitted = fittedColors(side, mode, theme)
+  const fitted = fittedColors(side, mode, theme).filter(
+    (field) => field !== 'accent' || uiAccent === 'auto',
+  )
   const faint = mode === 'dark' ? faintColors(side) : []
   return (
     <section className="flex flex-col gap-2">
@@ -114,12 +121,21 @@ export function ThemeImportDialog({
   )
 }
 
-// The theme already here that saving this one replaces, and whether to ask: the
-// same theme again takes nothing away
-function replaces(theme: CustomTheme, themes: CustomThemes) {
+// What saving this theme takes away: the theme already here that it replaces
+// and the modes left without colors. The same theme again takes nothing.
+function losses(
+  theme: CustomTheme,
+  themes: CustomThemes,
+  settings: Settings,
+): { replaced?: string; old?: CustomTheme; lost: ThemeMode[] } {
   const replaced = replacedTheme(theme, themes)
-  const asks = replaced !== undefined && !sameTheme(themes[replaced], theme)
-  return { replaced, asks }
+  if (replaced === undefined) return { lost: [] }
+  if (sameTheme(themes[replaced], theme)) return { replaced, lost: [] }
+  return {
+    replaced,
+    old: themes[replaced],
+    lost: lostModes(themes, { ...themes, [replaced]: theme }, settings),
+  }
 }
 
 function ImportPreview({
@@ -136,19 +152,16 @@ function ImportPreview({
   const { settings } = useSettings()
   const [failed, setFailed] = useState(false)
   const [, setLooked] = useState(0)
-  const { replaced, asks } = replaces(theme, themes)
-  const lost =
-    replaced === undefined
-      ? []
-      : lostModes(themes, { ...themes, [replaced]: theme }, settings)
+  const shown = losses(theme, themes, settings)
+  const { replaced, old, lost } = shown
   const full =
     replaced === undefined && Object.keys(themes).length >= CUSTOM_THEMES_MAX
 
   const save = () => {
-    // Another tab may have saved one since this was drawn: the user sees what
-    // would be replaced before it is
-    const now = replaces(theme, readCustomThemes())
-    if (now.asks && !(asks && now.replaced === replaced)) {
+    // Another tab may have changed the themes or the settings since this was
+    // drawn: the user sees what would be lost before it is
+    const now = losses(theme, readCustomThemes(), readSettings())
+    if (now.old && !sameTheme(now, shown)) {
       setLooked((n) => n + 1)
       return
     }
@@ -174,10 +187,10 @@ function ImportPreview({
               : 'settings.themes.usedLight',
         )}
       </p>
-      {asks && replaced !== undefined && (
+      {old && (
         <p role="alert" className="m-0 text-sm break-words text-warning">
           {t('settings.themes.replaces', {
-            name: visibleUnsafe(themes[replaced].name),
+            name: visibleUnsafe(old.name),
           })}
           {lost.map(
             (mode) =>
@@ -195,7 +208,7 @@ function ImportPreview({
       <div className="flex justify-end gap-2">
         <Button onClick={onClose}>{t('common.cancel')}</Button>
         <Button variant="primary" disabled={full} onClick={save}>
-          {t(asks ? 'settings.themes.replaceUse' : 'settings.themes.saveUse')}
+          {t(old ? 'settings.themes.replaceUse' : 'settings.themes.saveUse')}
         </Button>
       </div>
     </div>

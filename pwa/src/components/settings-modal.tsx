@@ -1443,6 +1443,10 @@ export function SettingsModal({
     }
   }, [searching, activeGroup, isMobile])
 
+  // The user's own themes are rows a search finds, and one of them may be the
+  // theme on screen: another tab may change them or take them away
+  const customThemes = useCustomThemes()
+
   // Whether a search found nothing, read from the rows once drawn: each row
   // decides itself whether it matches
   const [noMatch, setNoMatch] = useState(false)
@@ -1454,7 +1458,7 @@ export function SettingsModal({
           '[data-found], [data-setting]:not([hidden])',
         ),
     )
-  }, [searching, words, startFlagsOn, !!lan.view])
+  }, [searching, words, startFlagsOn, !!lan.view, customThemes])
 
   const openFromResults = (
     id: SettingsGroupId,
@@ -1485,9 +1489,7 @@ export function SettingsModal({
   )
   const pasteOption = pasteOptions.find((o) => o.value === settings.pasteSource)
 
-  // The color theme on screen, whose accent "auto" then follows. One of the
-  // user's own may change or go in another tab.
-  useCustomThemes()
+  // The color theme on screen, whose accent "auto" then follows
   const shownTheme =
     resolvedTheme === 'dark'
       ? themeName(settings.darkTheme, 'dark')

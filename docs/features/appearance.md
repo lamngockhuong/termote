@@ -86,6 +86,8 @@ Related: [settings.md](settings.md), [interface-language.md](interface-language.
   `pwa/src/themes/custom-themes.ts#replacedTheme`).
 - Export writes one theme as a file; a sample with every field can be downloaded
   (`pwa/src/themes/parse-theme.ts#themeFile`, `pwa/src/themes/sample-theme.ts#SAMPLE_THEME`).
+- Where another tab changed what would be replaced or deleted since the question was drawn, nothing is
+  written: the preview shows the new state, the delete question closes.
 - Delete asks first, and puts the modes that used the theme back to "Follow style"
   (`pwa/src/themes/manage-themes.ts#deleteTheme`).
 

@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '../contexts/theme-context'
 import { viewerClosing } from '../hooks/use-history-close'
 import { FIND_EXCLUDES_DEFAULT, type Settings } from '../hooks/use-settings'
+import { writeCustomThemes } from '../themes/custom-themes'
 import { SettingsModal } from './settings-modal'
 
 const notify = vi.hoisted(() => ({
@@ -2507,6 +2508,32 @@ describe('SettingsModal for a view-only device or with devices', () => {
       startFlags.shown = true
       desktop.isDesktop.mockReturnValue(false)
     }
+  })
+
+  it('keeps "No settings match" to the themes another tab adds and deletes', () => {
+    render(
+      <SettingsModal
+        isOpen
+        onClose={vi.fn()}
+        settings={DEFAULT_SETTINGS}
+        onUpdateSetting={vi.fn()}
+      />,
+      { wrapper: ThemeProvider },
+    )
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: 'Search settings' }),
+      { target: { value: 'zzdusk' } },
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('No settings match')
+    const side = { background: '#181613', foreground: '#d8d0c3' }
+    act(() => {
+      writeCustomThemes({ a: { name: 'Zzdusk', dark: side } })
+    })
+    expect(screen.queryByText('No settings match')).toBeNull()
+    act(() => {
+      writeCustomThemes({ a: null })
+    })
+    expect(screen.getByText('No settings match')).toBeInTheDocument()
   })
 
   it('drops "No settings match" when the LAN networks are read during a search', () => {

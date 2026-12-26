@@ -35,7 +35,7 @@ import {
   validThemeId,
   writeCustomThemes,
 } from '../themes/custom-themes'
-import type { ThemeMode } from '../themes/derive-theme'
+import type { ThemeMode, ThemeSide } from '../themes/derive-theme'
 import { type CustomTheme, themeProblem, toTheme } from '../themes/parse-theme'
 import {
   AUTO_THEME,
@@ -122,6 +122,8 @@ export interface SettingChange {
   inUse?: boolean
   // For a chosen theme of the user's own: its name once the rows apply
   chosenName?: string
+  // and its colors, which another tab may change under the same name
+  chosenSide?: ThemeSide
   before: unknown
   // undefined: back to the default (a shortcut)
   after: unknown
@@ -332,23 +334,23 @@ export function diffSettings(
     if (skip) rows.push({ key, before, after: value, skip })
     else if (!sameValue(before, value)) {
       const mode = THEME_MODE[key]
-      const chosenName =
-        mode && customIdOf(value as string) !== undefined
-          ? themeName(value as string, mode, planned)
-          : undefined
+      const id = mode && customIdOf(value as string)
+      const chosen = id === undefined ? undefined : customTheme(id, planned)
       rows.push({
         key,
         before,
         after: value,
-        ...(chosenName && { chosenName }),
+        ...(mode &&
+          chosen && { chosenName: chosen.name, chosenSide: chosen[mode] }),
       })
     }
   }
-  // A theme in use replaced by one without that mode's colors
+  // A theme in use replaced by one without that mode's colors, unless a row
+  // that applies chooses another
   const settings = readSettings()
   for (const mode of lostModes(readCustomThemes(), planned, settings)) {
     const key = `${mode}Theme` as const
-    if (!rows.some((r) => r.key === key))
+    if (!rows.some((r) => r.key === key && !r.skip))
       rows.push({ key, before: settings[key], after: AUTO_THEME })
   }
   return rows

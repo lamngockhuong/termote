@@ -336,4 +336,56 @@ describe('YourThemes', () => {
     expect(list()).toHaveTextContent('Night')
     expect(screen.queryByRole('dialog', { name: 'Delete Night?' })).toBeNull()
   })
+
+  it('previews with the accent the user picked, which stays', async () => {
+    const pink = { ...NIGHT, dark: { ...dark, accent: '#ff70b0' } }
+    const button = () => within(preview()).getByText('Button', { exact: false })
+    render(<Row />)
+    await pick(themeFile(pink))
+    const own = button().style.background
+    act(() => writeSettingsPatch({ uiAccent: 'teal' }))
+    expect(button().style.background).not.toBe(own)
+    // Nothing of the theme was adjusted: the accent is the user's
+    expect(preview()).not.toHaveTextContent('accent')
+  })
+
+  it('asks again when the same theme gained a mode in another tab', async () => {
+    writeCustomThemes({ mine: NIGHT })
+    writeSettingsPatch({ lightTheme: 'custom:mine', darkTheme: 'custom:mine' })
+    render(<Row />)
+    const other = { ...NIGHT, dark: { ...dark, red: '#ff0000' } }
+    await pick(themeFile(other))
+    expect(within(preview()).getByRole('alert')).not.toHaveTextContent(
+      'Light mode uses it',
+    )
+    const both = { ...NIGHT, light }
+    localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify({ mine: both }))
+    press('Replace and use', preview())
+    expect(readCustomThemes()).toEqual({ mine: both })
+    expect(within(preview()).getByRole('alert')).toHaveTextContent(
+      'Light mode uses it',
+    )
+    press('Replace and use', preview())
+    expect(readCustomThemes()).toEqual({ mine: other })
+    expect(readSettings().lightTheme).toBe('auto')
+  })
+
+  it('does not delete what another tab put in the place of the theme asked about', () => {
+    writeCustomThemes({ night: NIGHT })
+    render(<Row />)
+    const other = { ...NIGHT, dark: { ...dark, red: '#ff0000' } }
+    press('Delete Night')
+    const dialog = screen.getByRole('dialog', { name: 'Delete Night?' })
+    // Not told yet: the storage event comes later
+    localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify({ night: other }))
+    press('Delete', dialog)
+    expect(readCustomThemes()).toEqual({ night: other })
+    // Told while the question shows: it goes
+    press('Delete Night')
+    act(() => {
+      writeCustomThemes({ night: NIGHT })
+    })
+    expect(screen.queryByRole('dialog', { name: 'Delete Night?' })).toBeNull()
+    expect(readCustomThemes()).toEqual({ night: NIGHT })
+  })
 })

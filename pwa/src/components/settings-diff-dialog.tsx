@@ -206,7 +206,7 @@ export function SettingsDiffDialog({
                       : undefined
                   return (
                     <tr
-                      key={`${row.key}/${row.command ?? row.themeId ?? ''}`}
+                      key={`${row.key}/${row.command ?? row.themeId ?? row.skip ?? ''}`}
                       data-skip={row.skip}
                       className="border-t border-border align-top"
                     >

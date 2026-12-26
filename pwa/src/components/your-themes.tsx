@@ -54,10 +54,18 @@ export function YourThemes({
   const [problem, setProblem] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
   const [previewed, setPreviewed] = useState<CustomTheme | null>(null)
-  const [deleting, setDeleting] = useState<string | null>(null)
-  const doomed = deleting === null ? undefined : customTheme(deleting, themes)
-  // Another tab deleted it: the question does not come back with the theme
-  if (deleting !== null && !doomed) setDeleting(null)
+  const [deleting, setDeleting] = useState<{
+    id: string
+    theme: CustomTheme
+  } | null>(null)
+  // The question is about the theme it was asked for: another tab may have
+  // put other colors under the id
+  const doomed =
+    deleting && customTheme(deleting.id, themes) === deleting.theme
+      ? deleting
+      : null
+  // Nor does the question come back with a theme that another tab deleted
+  if (deleting && !doomed) setDeleting(null)
   const inUse = (id: string) =>
     (themes[id].light && settings.lightTheme === customChoice(id)) ||
     (themes[id].dark && settings.darkTheme === customChoice(id))
@@ -103,10 +111,15 @@ export function YourThemes({
     ).catch(() => tell(t('settings.themes.exportFailed')))
   }
 
-  const remove = (id: string, name: string) => {
+  const remove = (id: string, theme: CustomTheme) => {
     setDeleting(null)
+    // Changed in another tab, which this one has not drawn yet
+    if (customTheme(id) !== theme) return
     if (deleteTheme(id) === 'ok')
-      tell(null, t('settings.themes.deleted', { name: visibleUnsafe(name) }))
+      tell(
+        null,
+        t('settings.themes.deleted', { name: visibleUnsafe(theme.name) }),
+      )
     else tell(t('settings.themes.storageFailed'))
   }
 
@@ -160,7 +173,7 @@ export function YourThemes({
                     variant="danger"
                     aria-label={t('settings.themes.delete', { name })}
                     title={t('settings.themes.delete', { name })}
-                    onClick={() => setDeleting(id)}
+                    onClick={() => setDeleting({ id, theme })}
                   >
                     <Trash2 size={16} aria-hidden="true" />
                   </IconButton>
@@ -235,19 +248,19 @@ export function YourThemes({
           }}
         />
         <ConfirmDialog
-          isOpen={doomed !== undefined}
+          isOpen={doomed !== null}
           title={t('settings.themes.deleteTitle', {
-            name: visibleUnsafe(doomed?.name ?? ''),
+            name: visibleUnsafe(doomed?.theme.name ?? ''),
           })}
           confirmLabel={t('settings.themes.deleteConfirm')}
           destructive
           defaultAction="cancel"
           // A deleted theme's button is gone with it
           focusFallback={importRef}
-          onConfirm={() => doomed && remove(deleting as string, doomed.name)}
+          onConfirm={() => doomed && remove(doomed.id, doomed.theme)}
           onCancel={() => setDeleting(null)}
         >
-          {doomed && inUse(deleting as string) && (
+          {doomed && inUse(doomed.id) && (
             <p className="mt-0">{t('settings.themes.deleteInUse')}</p>
           )}
           <p className="m-0">{t('settings.themes.deleteBody')}</p>

@@ -36,10 +36,9 @@ export function saveAndUse(theme: CustomTheme): ThemeWrite {
   return 'ok'
 }
 
-// Deletes a theme; a mode that used it goes back to the style's colors
+// Deletes a theme; a mode that used it goes back to the style's colors, first:
+// a choice left behind would take up a theme saved under the same id later
 export function deleteTheme(id: string): ThemeWrite {
-  const written = writeCustomThemes({ [id]: null })
-  if (written !== 'ok') return written
   const { lightTheme, darkTheme } = readSettings()
   const choice = customChoice(id)
   if (lightTheme === choice || darkTheme === choice)
@@ -49,7 +48,7 @@ export function deleteTheme(id: string): ThemeWrite {
         ...(darkTheme === choice && { darkTheme: AUTO_THEME }),
       })
     } catch {
-      // The choice stays and shows as the style's colors all the same
+      return 'failed'
     }
-  return 'ok'
+  return writeCustomThemes({ [id]: null })
 }

@@ -238,11 +238,11 @@ describe('saving and deleting', () => {
     expect(deleteTheme('a')).toBe('ok')
     writeSettingsPatch({ darkTheme: 'custom:b' })
     writeCustomThemes({ c: theme('C') })
-    // The settings alone refuse: the theme is gone and shows as auto
+    // The settings alone refuse: the theme stays, to delete again
     const spy = full('termote-settings')
-    expect(deleteTheme('b')).toBe('ok')
+    expect(deleteTheme('b')).toBe('failed')
     expect(readSettings().darkTheme).toBe('custom:b')
-    expect(themeName('custom:b', 'dark')).toBeUndefined()
+    expect(themeName('custom:b', 'dark')).toBe('B')
     spy.mockRestore()
     writeCustomThemes({ d: theme('D') })
     full()
