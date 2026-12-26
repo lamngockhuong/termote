@@ -183,6 +183,27 @@ try {
     $synced = (Test-Path (Join-Path $embed "assets/app.js")) -and (Test-Path (Join-Path $embed ".gitkeep")) -and -not (Test-Path (Join-Path $embed "old-asset.js"))
     Write-TestResult "Rebuilds with a newer PWA build copied into webui\dist" ((($out -join " ") -match "Building") -and $synced) ($out -join " | ")
 
+    # A PWA build that ends while the server builds is not in that binary: the
+    # next run embeds it. go.cmd stands in for go, and writes it meanwhile.
+    $index = Join-Path $pwaBuild "index.html"
+    (Get-Item $index).LastWriteTime = (Get-Date).AddMinutes(-5)
+    $slow = Join-Path $Tmp "slow-go"
+    New-Item -ItemType Directory -Path $slow -Force | Out-Null
+    Set-Content -Path (Join-Path $slow "go.cmd") -Value @(
+        "@echo off", "echo newer>`"$index`"", "`"$((Get-Command go).Source)`" %*")
+    (Get-Item (Join-Path $server "termote-dev.exe")).LastWriteTime = (Get-Date).AddMinutes(-10)
+    $oldPath = $env:PATH
+    $env:PATH = "$slow;$oldPath"
+    try { $null = Invoke-Shim $Launchers[0] $cshim @("version") } finally { $env:PATH = $oldPath }
+    $out = Invoke-Shim $Launchers[0] $cshim @("version")
+    Test-Equal "Embeds a PWA build that ended during the last build" "newer" (Get-Content (Join-Path $embed "index.html") -Raw).Trim()
+    # Its service worker is written last, after index.html
+    Set-Content -Path (Join-Path $pwaBuild "sw.js") -Value "worker"
+    $null = Invoke-Shim $Launchers[0] $cshim @("version")
+    Write-TestResult "Embeds a PWA build whose last file is newer" (Test-Path (Join-Path $embed "sw.js"))
+    $out = Invoke-Shim $Launchers[0] $cshim @("version")
+    Write-TestResult "Then builds no more" (-not (($out -join " ") -match "Building")) ($out -join " | ")
+
     # A binary that cannot start (blocked, corrupt) must not look like success
     Set-Content -Path (Join-Path $server "termote-dev.exe") -Value "not a program"
     (Get-Item (Join-Path $server "termote-dev.exe")).LastWriteTime = (Get-Date).AddMinutes(5)

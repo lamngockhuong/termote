@@ -212,6 +212,30 @@ test_checkout() {
     else
         fail "PWA copy" "webui/dist synced" "$(ls -A "$embed" | paste -sd' ' -)"
     fi
+
+    # A PWA build that ends while the server builds (make build beside another
+    # command) is not in that binary: the next run embeds it.
+    mkdir -p "$TMP/slow-go"
+    cat >"$TMP/slow-go/go" <<EOF
+#!/bin/bash
+sleep 1
+echo '<html>newer</html>' >"$dir/pwa/dist/index.html"
+sleep 1
+exec "$(command -v go)" "\$@"
+EOF
+    chmod +x "$TMP/slow-go/go"
+    sleep 1
+    touch "$dir/server/main.go"
+    PATH="$TMP/slow-go:$PATH" "$dir/scripts/termote.sh" version >/dev/null 2>&1
+    "$dir/scripts/termote.sh" version >/dev/null 2>"$TMP/build.err"
+    check "embeds a PWA build that ended during the last build" "<html>newer</html>" "$(cat "$embed/index.html")"
+    # Its service worker is written last, after index.html
+    sleep 1
+    echo 'worker' >"$dir/pwa/dist/sw.js"
+    "$dir/scripts/termote.sh" version >/dev/null 2>&1
+    check "embeds a PWA build whose last file is newer" "worker" "$(cat "$embed/sw.js" 2>/dev/null)"
+    "$dir/scripts/termote.sh" version >/dev/null 2>"$TMP/build.err"
+    check "then builds no more" "0" "$(grep -c "Building" "$TMP/build.err")"
 }
 
 test_real_binary() {
