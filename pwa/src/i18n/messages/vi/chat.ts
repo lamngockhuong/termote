@@ -58,6 +58,7 @@ export default {
   'chat.find.down': 'Tin mới hơn',
   'chat.find.downTitle': 'Tin mới hơn (Shift+Enter, Shift+F3)',
   'chat.find.older': 'Tìm trong tin cũ hơn',
+  'chat.find.tools': 'Tìm cả trong lệnh và kết quả',
   'chat.rail.label': 'Tin nhắn của bạn',
   'chat.rail.goTo': 'Tới tin nhắn {n}',
   'chat.rail.goToText': 'Tới tin nhắn {n}: {text}',

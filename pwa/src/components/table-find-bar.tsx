@@ -35,6 +35,8 @@ interface Props {
   searching?: boolean
   // Matches are messages, counted from the last: the next one is above
   upward?: boolean
+  // Beside the toggles: one of the view's own
+  moreToggles?: ReactNode
   // Shown under the bar's own row
   children?: ReactNode
 }
@@ -89,6 +91,7 @@ export function TableFindBar({
   f3 = true,
   searching = false,
   upward = false,
+  moreToggles,
   children,
 }: Props) {
   const { t } = useT()
@@ -150,6 +153,7 @@ export function TableFindBar({
           </IconButton>
         ),
       )}
+      {moreToggles}
       {/* Kept together when the bar takes two lines */}
       <div className="ml-auto flex items-center gap-1">
         <span

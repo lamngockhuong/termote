@@ -36,9 +36,18 @@ function transcript(cwd: string) {
     })
     const said =
       i === 3 ? 'The **marmalade** `recipe` is here.' : `Reply number ${i}.\n\nA second paragraph.`
+    const question = row('user', 0, i === 150 ? 'More Marmalade please' : `Question number ${i}`)
+    const reply = row('assistant', 3, [{ type: 'text', text: said }])
+    if (i !== 200) return [question, reply]
+    // A command whose output says it early, past the last lines a card shows
+    const output = ['quince found', ...Array.from({ length: 40 }, (_, n) => `output line ${n}`)].join('\n')
+    const call = { type: 'tool_use', id: 'toolu_find', name: 'Bash', input: { command: 'make jam' } }
+    const result = { type: 'tool_result', tool_use_id: 'toolu_find', content: output }
     return [
-      row('user', 0, i === 150 ? 'More Marmalade please' : `Question number ${i}`),
-      row('assistant', 1, [{ type: 'text', text: said }]),
+      question,
+      { ...row('assistant', 1, [call]), uuid: `call-${i}` },
+      { ...row('user', 2, [result]), uuid: `result-${i}` },
+      reply,
     ]
   }).flat()
   return `${rows.map((r) => JSON.stringify(r)).join('\n')}\n`
@@ -127,6 +136,27 @@ test.describe('find in a conversation', () => {
     expect(await currentMatch(page)).toBeNull()
   })
 
+  test('finds what a command printed, once asked, and unfolds it', async ({ page }) => {
+    tmux('select-window', '-t', windowId)
+    await page.goto('/')
+    await page.getByRole('tab', { name: new RegExp(windowName) }).click()
+    await page.getByRole('tablist', { name: 'View' }).getByRole('tab', { name: 'Chat' }).click({ timeout: 15000 })
+    await page.getByRole('button', { name: 'Find in conversation' }).click()
+    const box = page.getByRole('textbox', { name: 'Find', exact: true })
+    await box.fill('quince')
+    await expect(page.getByText('No matches', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Search commands and output too' }).click()
+    await expect(page.getByText('Message 1 of 1', { exact: true })).toBeVisible()
+    await expect.poll(() => currentMatch(page)).toEqual({ text: 'quince', shows: true })
+
+    // Gone from: folded again
+    const conversation = page.getByRole('region', { name: 'Conversation' })
+    await expect(conversation).toContainText('output line 5')
+    await box.fill('marmalade recipe')
+    await expect.poll(() => currentMatch(page)).toEqual({ text: 'marmalade recipe', shows: true })
+    await expect(conversation).not.toContainText('output line 5')
+  })
+
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true })
 
@@ -140,6 +170,10 @@ test.describe('find in a conversation', () => {
       await expect(page.getByText('Message 1 of 2', { exact: true })).toBeVisible()
       await page.getByRole('button', { name: 'Older message' }).click()
       await expect.poll(() => currentMatch(page)).toEqual({ text: 'marmalade', shows: true })
+      const tools = page.getByRole('button', { name: 'Search commands and output too' })
+      await tools.click()
+      await page.getByRole('textbox', { name: 'Find', exact: true }).fill('quince')
+      await expect.poll(() => currentMatch(page)).toEqual({ text: 'quince', shows: true })
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
       await page.screenshot({ path: testInfo.outputPath('phone.png') })
     })

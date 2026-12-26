@@ -1,17 +1,19 @@
 import { ChevronRight } from 'lucide-react'
-import type { ReactElement, SyntheticEvent } from 'react'
+import {
+  type ReactElement,
+  type SyntheticEvent,
+  useMemo,
+  useState,
+} from 'react'
 import type { TranscriptEntry, TranscriptPart } from '../hooks/use-mux-api'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
+import { isSkillCall } from '../utils/tool-part'
 import { formatElapsed } from './chat-activity-row'
+import type { FoundTool } from './chat-found-tool'
 import { ChatMessage, chatSide, REVEAL, Step, Time } from './chat-message'
 import { useServerSeconds } from './chat-subagents'
-import {
-  isSkillCall,
-  STEP_ROW,
-  type StepKind,
-  stepKind,
-} from './chat-tool-card'
+import { STEP_ROW, type StepKind, stepKind } from './chat-tool-card'
 
 // The agent's steps one after another (tool calls, thinking), one call
 // alone too, fold into one line saying what they were, so a turn of twenty
@@ -134,6 +136,8 @@ export interface RunState {
   tails: Map<string, string>
   follow: boolean
   clockOffset?: number
+  // The step find went to: its run is open (useFoundRun)
+  found?: string
   setMode: (ids: string[], mode: RunMode) => void
   // The reader pressed or focused inside the entry id of a run
   keep: (id: string) => void
@@ -151,6 +155,39 @@ export function keepRunAt(e: SyntheticEvent, runs: RunState) {
   const at = (e.target as Element).closest?.('[data-run-entry]')
   const id = at?.getAttribute('data-run-entry')
   if (id) runs.keep(id)
+}
+
+// The list's runs with the one find went to open, whole, until find goes to
+// another message. The reader's own choice for it, made meanwhile, stays:
+// folded from its header, or kept by a press inside.
+export function useFoundRun(
+  entries: TranscriptEntry[],
+  found: FoundTool | null,
+) {
+  const [pressed, setPressed] = useState<object>()
+  const ids = useMemo(() => {
+    const at = found ? entries.findIndex((e) => e.id === found.id) : -1
+    if (at < 0) return []
+    const run = chatItems(entries).find(
+      (i) => i.kind === 'run' && i.start <= at && at < i.end,
+    )
+    return run?.kind === 'run'
+      ? entries.slice(run.start, run.end).map((e) => e.id)
+      : []
+  }, [entries, found])
+  return (runs: RunState): RunState => {
+    if (!found || !ids.length || pressed === found.stop) return runs
+    const setMode = (of: string[], mode: RunMode) => {
+      runs.setMode(of, mode)
+      if (of.includes(found.id)) setPressed(found.stop)
+    }
+    return {
+      ...runs,
+      found: found.id,
+      setMode,
+      keep: (id) => (ids.includes(id) ? setMode(ids, 'open') : runs.keep(id)),
+    }
+  }
 }
 
 // Where a run sits in its conversation. key: the id of the run's first
@@ -275,7 +312,8 @@ export function toolRunRows(
   const setMode = (mode: RunMode) => state.setMode(ids, mode)
   const tail =
     (!chosen || chosen === 'kept') && ids.some((id) => state.held.has(id))
-  const open = chosen === 'open' || tail
+  const foundAt = state.found ? ids.indexOf(state.found) : -1
+  const open = chosen === 'open' || tail || foundAt >= 0
   let start = 0
   if (tail) {
     const kept = state.tails.get(runKey)
@@ -286,6 +324,7 @@ export function toolRunRows(
         ? Math.max(0, entries.length - LIVE_TAIL)
         : Math.max(0, ids.indexOf(kept))
     state.tails.set(runKey, ids[start])
+    if (foundAt >= 0) start = Math.min(start, foundAt)
   }
   const earlier = toolsOf(entries.slice(0, start)).length
   const label =

@@ -24,19 +24,14 @@ import { htmlAsText, safeUrl } from '../utils/markdown-safety'
 import { exportName } from '../utils/mermaid-export'
 import { commandDescription, type SlashCommand } from '../utils/slash-commands'
 import { tableCsv, tableMarkdown } from '../utils/table-copy'
+import { isSkillCall } from '../utils/tool-part'
 import { userMessageTokens } from '../utils/user-message-tokens'
 import { CopyButton } from './chat-copy-button'
 import { SentFileChips } from './chat-file-chips'
 import { FileRef } from './chat-file-link'
 import { ChatImageThumb } from './chat-image-thumb'
 import { ChatImageContext } from './chat-image-viewer'
-import {
-  isSkillCall,
-  STEP_ROW,
-  ToolCard,
-  ToolStep,
-  toolDot,
-} from './chat-tool-card'
+import { STEP_ROW, ToolCard, ToolStep, toolDot } from './chat-tool-card'
 import { CodeFence } from './fenced-code'
 
 // One entry of an agent's transcript. Agent text is untrusted (a prompt

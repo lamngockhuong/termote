@@ -69,24 +69,15 @@ import {
 } from './chat-activity-row'
 import { ChatAsks } from './chat-asks'
 import { ChatFileLinkContext } from './chat-file-link'
-import { ChatFindBar, ChatFindButton } from './chat-find-bar'
+import { ChatFindBar, ChatFindButton, ChatFound } from './chat-find-bar'
 import { ChatImageViewer } from './chat-image-viewer'
-import {
-  ChatCommandsContext,
-  ChatFoundContext,
-  ChatMarkdownContext,
-} from './chat-message'
+import { ChatCommandsContext, ChatMarkdownContext } from './chat-message'
 import { ChatOutgoing } from './chat-outgoing'
 import { ChatPendingFirst } from './chat-pending-first'
 import { ChatQueued } from './chat-queued'
 import { ChatRunningCard } from './chat-running'
 import { ChatSubagents } from './chat-subagents'
-import {
-  keepRun,
-  keepRunAt,
-  type RunMode,
-  type RunState,
-} from './chat-tool-run'
+import { keepRun, keepRunAt, type RunMode, useFoundRun } from './chat-tool-run'
 import { ChatTranscriptList, useChatMarkdown } from './chat-transcript-list'
 import {
   ChatTurnRail,
@@ -796,6 +787,8 @@ function AgentChat({
     },
   })
 
+  const foundRun = useFoundRun(t.entries, find.foundTool)
+
   // The rail's ticks: pressing one brings that message to the top of the
   // list, drawing the entries from it on first when it is not drawn yet
   const turns = useMemo(() => railTurns(t.entries), [t.entries])
@@ -886,7 +879,7 @@ function AgentChat({
   }
 
   const visible = t.entries.slice(hidden)
-  const runs: RunState = {
+  const runs = foundRun({
     modes: runModes,
     held: heldRef.current,
     tails: tailsRef.current,
@@ -898,7 +891,7 @@ function AgentChat({
         ...Object.fromEntries(ids.map((id) => [id, mode])),
       })),
     keep: (id) => setRunModes((m) => keepRun(m, id)),
-  }
+  })
   // A call left without a result (an interrupted one) keeps nothing open
   // once the agent says it is done.
   const settled = status === 'idle' || status === 'done'
@@ -984,7 +977,7 @@ function AgentChat({
             <ChatImageViewer paneId={paneId} notify={notify}>
               <ChatMarkdownContext.Provider value={markdown}>
                 <ChatCommandsContext.Provider value={commands}>
-                  <ChatFoundContext.Provider value={find.foundId}>
+                  <ChatFound find={find}>
                     <div
                       ref={contentRef}
                       data-chat-column
@@ -1069,7 +1062,7 @@ function AgentChat({
                         )
                       )}
                     </div>
-                  </ChatFoundContext.Provider>
+                  </ChatFound>
                 </ChatCommandsContext.Provider>
               </ChatMarkdownContext.Provider>
             </ChatImageViewer>

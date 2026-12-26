@@ -66,6 +66,7 @@ export default {
   'chat.find.down': 'Newer message',
   'chat.find.downTitle': 'Newer message (Shift+Enter, Shift+F3)',
   'chat.find.older': 'Search older messages',
+  'chat.find.tools': 'Search commands and output too',
   // The rail of the reader's own messages beside the conversation
   // (components/chat-turn-rail.tsx)
   'chat.rail.label': 'Your messages',

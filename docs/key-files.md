@@ -191,6 +191,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/components/chat-find-bar.tsx`            | Find in a conversation: its bar and the button that opens it        |
 | `pwa/src/hooks/use-chat-find.ts`                  | Find in a conversation: matches, older pages, painting, keys        |
 | `pwa/src/utils/chat-find.ts`                      | Which messages of a conversation hold the words                     |
+| `pwa/src/utils/tool-part.ts`                      | What a tool call's card shows, and find searches of it              |
+| `pwa/src/components/chat-found-tool.ts`           | What find went to in tool calls, opened until it goes elsewhere     |
 | `pwa/src/components/recent-sessions.tsx`          | Latest sessions of an idle pane's folder, to resume                 |
 | `pwa/src/hooks/use-agent-history.ts`              | Reads the history of a pane, page by page (no polling)              |
 | `pwa/src/hooks/use-history-search.ts`             | Searches what was said in old sessions, reply by reply              |

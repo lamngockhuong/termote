@@ -115,8 +115,8 @@ Setting it up from scratch? Follow [Control Claude Code from your phone](/guides
 ### Finding in the Conversation
 
 Press **Ctrl+F** (**Cmd+F** on a Mac) in the Chat view or its message box, or the magnifier in its header, and
-type what to look for. It finds your messages and the agent's replies, not tool calls or their output, and
-starts at the newest message that has the words, which are highlighted.
+type what to look for. It finds your messages and the agent's replies, and starts at the newest message that has
+the words, which are highlighted.
 
 | Keys                      | What they do                |
 | ------------------------- | --------------------------- |
@@ -126,6 +126,10 @@ starts at the newest message that has the words, which are highlighted.
 | Escape                    | Close find                  |
 
 - `Message 3 of 12` counts messages, however many times each one has the words.
+- To search what the agent ran too, press the wrench in the find bar: commands, file names, output and changed
+  lines. Each step found unfolds as you reach it, and folds again when you go on, unless you pressed something in
+  it. A long output is shortened before it reaches Chat, so what was cut is not found. A view-only device has no
+  wrench, as it is not sent these steps.
 - Earlier messages not loaded yet are read as you search, up to 2,000 entries (messages and tool steps). In a
   longer conversation, **Search older messages** goes on from there.
 - It works the same in an old session opened from the history and in a subagent's conversation, and on a
