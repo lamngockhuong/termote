@@ -103,7 +103,7 @@
 }
 /* Its links, and the button that unfolds a long one, on that tint: without a
    color theme, the colors their classes give */
-[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="user"][data-chat-own] > [data-chat-bubble] .text-accent {
+[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="user"][data-chat-own] > [data-chat-bubble] [data-chat-text] > a {
   color: var(--tm-tint-link, var(--tm-accent));
 }
 [data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="user"][data-chat-own] > [data-chat-bubble] > button:not(:hover) {
