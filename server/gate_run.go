@@ -41,6 +41,7 @@ type gateRun struct {
 	pauseCheck time.Duration
 
 	signals *gateInterrupts
+	tally   *gateTally  // for the history
 	ticket  *gateTicket // nil when slots cannot be used
 	marker  string      // TERMOTE_GATE_ENTRY of the command
 
@@ -72,7 +73,7 @@ func (c *cli) newGateRun(set gateResolved, path string, argv []string, label, di
 		loadWaits: []time.Duration{15 * time.Second, 30 * time.Second, time.Minute},
 		slotPoll:  gateSlotPoll, slotSay: time.Minute, fresh: 5 * time.Second,
 		pauseEvery: gatePauseEvery, pauseCheck: gatePauseCheck,
-		signals: newGateInterrupts()}
+		signals: newGateInterrupts(), tally: c.newGateTally(argv, sampler.scope)}
 }
 
 func (c *cli) gatef(format string, a ...any) {
@@ -87,6 +88,8 @@ func (g *gateRun) run() (int, error) {
 	g.began = time.Now()
 	stop := g.signals.listen()
 	defer stop()
+	go g.tally.watch()
+	defer g.remember() // once the slot is free
 	over, err := g.admit()
 	if g.ticket != nil {
 		defer func() { g.ticket.close() }()
@@ -100,6 +103,11 @@ func (g *gateRun) run() (int, error) {
 	return g.command(over)
 }
 
+// blocked notes why the command does not start.
+func (g *gateRun) blocked(why string) {
+	g.tally.note(func(r *gateHistoryRow) { r.Outcome, r.Blocked = gateNotStarted, why })
+}
+
 func (g *gateRun) notRun(why string) error {
 	return &exitError{code: gateExitNotRun, msg: fmt.Sprintf("The command did not run: %s (waited %s).", why, gateWait(g.began))}
 }
@@ -107,6 +115,7 @@ func (g *gateRun) notRun(why string) error {
 const gateNotBegun = "Interrupted while waiting; the command did not run."
 
 func (g *gateRun) interrupted(said string) int {
+	g.tally.note(func(r *gateHistoryRow) { r.Outcome, r.Blocked = gateInterrupted, "" })
 	n, _ := g.signals.first().(syscall.Signal)
 	g.c.gatef("%s", said)
 	return gateExitSignalBase + int(n)
@@ -118,22 +127,27 @@ func (g *gateRun) admit() (over bool, err error) {
 	if err := g.checkSpace(gateReading{}); err != nil {
 		return false, err
 	}
-	if err := g.register(); err == errGateAnyway {
+	g.tally.on(tallySlot)
+	err = g.register()
+	g.tally.on(tallyNone)
+	if err == errGateAnyway {
 		g.c.gatef("Running anyway after %s: another termote gate holds the queue.", gateWait(g.began))
 		return true, nil
 	} else if err != nil {
 		return false, err
 	}
 	deadline := g.began.Add(g.set.cfg.MaxWait)
-	timedOut := func(why string) (bool, error) {
+	timedOut := func(blocked, why string) (bool, error) {
 		if g.set.cfg.RunAnyway {
 			g.c.gatef("Running anyway after %s: %s.", gateWait(g.began), why)
 			g.record(gateOver, "")
 			if g.ticket != nil {
 				g.ticket.giveBack()
+				g.tally.note(func(r *gateHistoryRow) { r.Admitted = nil })
 			}
 			return true, nil
 		}
+		g.blocked(blocked)
 		return false, g.notRun(why)
 	}
 	if g.set.cfg.MaxWait == 0 {
@@ -141,7 +155,7 @@ func (g *gateRun) admit() (over bool, err error) {
 		if ok, err := g.takeSlot(); err != nil || ok {
 			return false, err
 		}
-		return timedOut(g.slotReason())
+		return timedOut(gateBlockedSlot, g.slotReason())
 	}
 	for try := 0; ; try++ {
 		if err := g.measure(gateSnapshotFresh); err != nil {
@@ -149,14 +163,16 @@ func (g *gateRun) admit() (over bool, err error) {
 		}
 		if stuck := g.blockers(); len(stuck) > 0 {
 			g.loadWaited = true
+			g.tally.on(stuck[0].Kind)
 			why := g.loadReason(stuck)
 			if g.ticket != nil {
 				g.ticket.giveBack()
+				g.tally.note(func(r *gateHistoryRow) { r.Admitted = nil })
 			}
 			g.record(gateWaitLoad, stuck[0].Kind)
 			left := time.Until(deadline)
 			if left <= 0 {
-				return timedOut(why)
+				return timedOut(gateBlockedLoad, why)
 			}
 			wait := min(g.loadWaits[min(try, len(g.loadWaits)-1)], left)
 			g.c.gatef("Waiting for %s: %s; looking again in %s.", gateAutoLabel(g.argv), why, gateSeconds(wait))
@@ -165,6 +181,7 @@ func (g *gateRun) admit() (over bool, err error) {
 			}
 			continue
 		}
+		g.tally.on(tallySlot)
 		said, saidAt := "", time.Time{}
 		for {
 			ok, err := g.takeSlot()
@@ -176,7 +193,7 @@ func (g *gateRun) admit() (over bool, err error) {
 			}
 			why := g.slotReason()
 			if time.Now().After(deadline) {
-				return timedOut(why)
+				return timedOut(gateBlockedSlot, why)
 			}
 			if why != said || time.Since(saidAt) >= g.slotSay {
 				g.c.gatef("Waiting for %s: %s (%s so far).", gateAutoLabel(g.argv), why, gateWait(g.began))
@@ -186,6 +203,7 @@ func (g *gateRun) admit() (over bool, err error) {
 				return false, errGateInterrupted
 			}
 		}
+		g.tally.on(tallyNone)
 		if time.Since(g.readAt) <= g.fresh {
 			return false, nil
 		}
@@ -220,6 +238,7 @@ func (g *gateRun) register() error {
 			g.marker = gateDirectMark + strconv.Itoa(os.Getpid())
 			return errGateAnyway
 		} else if late {
+			g.blocked(gateBlockedSlot)
 			return &exitError{code: gateExitNotRun, msg: "The command did not run: another termote gate holds the queue."}
 		}
 		if err = nil; !g.signals.sleep(g.slotPoll) {
@@ -263,6 +282,7 @@ func (g *gateRun) record(state, reason string) {
 	}
 	g.ticket.update(func(e *gateEntry) {
 		e.State, e.Reason = state, reason
+		e.NoSlot = e.NoSlot || state == gateOver
 		if e.hasCommand() && e.Started.IsZero() {
 			e.Started = time.Now()
 		}
@@ -279,11 +299,18 @@ func (g *gateRun) takeSlot() (bool, error) {
 	if g.ticket == nil {
 		return true, nil
 	}
-	g.set.cfg.Slots = g.c.gateSlots(g.set.cfg.Slots)
-	ok, err := g.ticket.take(g.set.cfg.Slots)
+	n := g.c.gateSlots(g.set.cfg.Slots)
+	g.set.cfg.Slots = n
+	g.tally.note(func(r *gateHistoryRow) { r.limit(n) })
+	ok, err := g.ticket.take(n)
 	if err != nil && !errors.Is(err, errGateBusy) {
 		g.unlimited(err)
+		// No limit holds here, whatever the settings say.
+		g.tally.note(func(r *gateHistoryRow) { r.Slots, r.LimitChanged = nil, false })
 		return true, nil
+	}
+	if ok {
+		g.tally.note((*gateHistoryRow).admit)
 	}
 	return ok, nil
 }
@@ -333,8 +360,11 @@ func (g *gateRun) measure(maxAge time.Duration) error {
 // checkSpace judges r with the volumes as they are now: under the hard floor
 // nothing starts, and waiting would not help; above it a full disk is said once.
 func (g *gateRun) checkSpace(r gateReading) error {
-	g.judged = judgeGate(r, g.volumes(g.signals.ctx), g.set.cfg)
+	vols := g.volumes(g.signals.ctx)
+	g.tally.volumes(vols)
+	g.judged = judgeGate(r, vols, g.set.cfg)
 	if full := g.judged.space(true); len(full) > 0 {
+		g.blocked(gateBlockedSpace)
 		return &exitError{code: gateExitNotRun, msg: fmt.Sprintf("The command did not run: %s. Free some space first (termote gate caches shows what build caches take).", gateReasonText(full[0]))}
 	}
 	if low := g.judged.space(false); len(low) > 0 && !g.warned {
@@ -381,6 +411,7 @@ func (g *gateRun) command(over bool) (int, error) {
 	}
 	// Last, as measuring, the slot and the record may each have taken long.
 	if c := g.set.cfg; !over && !c.RunAnyway && c.MaxWait > 0 && time.Since(g.began) > c.MaxWait {
+		g.tally.late()
 		return gateExitNotRun, g.notRun(fmt.Sprintf("the longest wait, %s, was over before it could start", formatGateValue(c.MaxWait)))
 	}
 	child, err := g.start(g.signals.ctx, spec)
@@ -388,8 +419,10 @@ func (g *gateRun) command(over bool) (int, error) {
 		return g.interrupted("Interrupted: the command did not start in time and was ended."), nil
 	}
 	if err != nil {
+		g.blocked(gateBlockedStart)
 		return gateStartError(g.argv[0], err)
 	}
+	g.tally.began(over, g.read.Memory)
 	g.signals.attach(child)
 	if g.set.cfg.PauseOnHold {
 		ctx, stop := context.WithCancel(context.Background())

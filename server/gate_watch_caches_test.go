@@ -90,7 +90,7 @@ func TestGateWatchCaches(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer w.release()
-	w.publish(t.Context(), gateReading{}, nil, time.Now())
+	w.publish(t.Context(), gateReading{}, nil, true, time.Now())
 	if w.caches.came != nil {
 		t.Error("the watcher did not ask")
 	}
@@ -123,7 +123,7 @@ func TestGateWatchCachesNotWhileOverloaded(t *testing.T) {
 	w.report = func(res gateResult, _ gateReading) { told = append(told, res.Verdict) }
 	runs := []gateEntry{{State: gateRunning}}
 	for range 3 {
-		w.publish(t.Context(), gateReading{CPU: ptr(99.0)}, runs, time.Now())
+		w.publish(t.Context(), gateReading{CPU: ptr(99.0)}, runs, true, time.Now())
 	}
 	if w.caches.came != nil {
 		t.Error("measured while the CPU is overloaded")
@@ -132,7 +132,7 @@ func TestGateWatchCachesNotWhileOverloaded(t *testing.T) {
 		t.Errorf("reported %v", told)
 	}
 	for range 2 {
-		w.publish(t.Context(), gateReading{CPU: ptr(9.0)}, runs, time.Now())
+		w.publish(t.Context(), gateReading{CPU: ptr(9.0)}, runs, true, time.Now())
 	}
 	<-asked
 }

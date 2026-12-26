@@ -45,6 +45,8 @@ type checkSlot struct {
 	ticket *gateTicket // nil when slots cannot be used here
 	marker string      // TERMOTE_GATE_ENTRY of the commands
 	stop   chan struct{}
+	hist   *checkHistory
+	began  bool // a command was run
 	kept   bool // a guard still holds the slot, for a process that does not end
 }
 
@@ -59,18 +61,24 @@ func (g *checkGate) wait(ctx context.Context, wt string, off <-chan struct{}, lg
 		wt = real
 	}
 	began := time.Now()
+	s.hist = &checkHistory{c: g.c, row: newGateHistoryRow(checkSlotLabel), since: began}
 	deadline := began.Add(checkSlotWait)
 	limit := gateDefaultSlots()
 	for said := false; ; said = true {
 		limit = g.c.gateSlots(limit)
+		s.hist.row.limit(limit)
 		ok, err := s.take(g.c, wt, limit, time.Since(began) >= checkUnsureMost)
 		if err != nil && !errors.Is(err, errGateBusy) {
 			log.Printf("job check: %s cannot be used (%v): the number of commands running at once is not limited", g.c.gateDir(), err)
 			fmt.Fprintln(lg, "\nruns without a slot: Termote cannot use its state folder, so checks and commands are not limited")
 			s.close()
+			s.hist.row.Slots, s.hist.row.LimitChanged = nil, false
+			s.hist.start()
 			return s, nil
 		}
 		if ok {
+			s.hist.row.admit()
+			s.hist.start()
 			return s, nil
 		}
 		if !said {
@@ -78,6 +86,7 @@ func (g *checkGate) wait(ctx context.Context, wt string, off <-chan struct{}, lg
 		}
 		if !time.Now().Before(deadline) {
 			s.close()
+			s.hist.noRoom()
 			return nil, errCheckNoRoom
 		}
 		select {
@@ -180,7 +189,50 @@ func (s *checkSlot) run(ctx context.Context, dir string, env []string, line stri
 	}
 	code, kept, err := runGuardedCommand(ctx, s.exe, locks, dir, env, line, lg)
 	s.kept = kept
+	if err == nil { // else the command could not start
+		s.began = true
+	}
 	return code, err
+}
+
+// ended writes the check's line of the history. A check whose commands never
+// began has none.
+func (s *checkSlot) ended() {
+	if s.began {
+		s.hist.ran()
+	}
+}
+
+// checkHistory is the line of a check (gate_history.go): it waits for a slot
+// only, and the machine's load is not looked at. It does not need the ticket,
+// which is gone where slots cannot be used.
+type checkHistory struct {
+	c     *cli
+	row   gateHistoryRow
+	since time.Time
+}
+
+// start ends the wait.
+func (h *checkHistory) start() {
+	now := time.Now()
+	h.row.SlotWaitMs, h.since = now.Sub(h.since).Milliseconds(), now
+}
+
+func (h *checkHistory) ran() {
+	h.row.Outcome, h.row.RunMs = gateRan, new(time.Since(h.since).Milliseconds())
+	h.write()
+}
+
+func (h *checkHistory) noRoom() {
+	h.start()
+	h.row.Outcome, h.row.Blocked = gateNotStarted, gateBlockedSlot
+	h.write()
+}
+
+func (h *checkHistory) write() {
+	if err := h.c.rememberGate(h.row); err != nil {
+		log.Printf("job check: not in the gate's history: %v", err)
+	}
 }
 
 // close frees the slot and leaves the queue, unless a guard keeps both.

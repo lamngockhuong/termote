@@ -165,6 +165,7 @@ func (fakeSlot) run(ctx context.Context, dir string, env []string, line string, 
 	return 0, ctx.Err()
 }
 func (s fakeSlot) close() { *s.closed = true }
+func (fakeSlot) ended()   {}
 
 // The time a check waits is not the commands': two minutes of it end no check
 // that may run for one.
