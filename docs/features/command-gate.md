@@ -309,6 +309,14 @@ machine that is not disabled, this server too while another one is open; a tap s
 asks by itself, waits 5 s at most and asks again 5 s after an answer, only while the sheet is open and the page
 visible (`pwa/src/hooks/use-gate-status.ts#useGateStatus`), so a slow machine holds up no other.
 
+The slots in use of the open machine are a button for a client with full access. It opens a block in the section
+(`pwa/src/components/gate-slots.tsx#GateSlotsPanel`) with the number to change, the machine's default, **Save**, and
+**Use the default** when the user set one. Nothing is sent before **Save**, since the number is the whole machine's.
+Advice for another number shows without opening it, with a button that only fills the number in; the other answers of
+the advice show in the block. A client that may not change the number gets the CLI command instead. The number is
+asked with the first status, until an answer came, after a save that failed, and when a status tells another limit (`pwa/src/hooks/use-gate-slots.ts#useGateSlots`), never for
+a view-only device nor for **Other machines**; a machine whose Termote does not have the route shows the slots as text.
+
 | Row says       | When                                                                                                                |
 | -------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Asking…        | No answer yet                                                                                                       |

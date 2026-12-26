@@ -6,8 +6,9 @@ import {
   type LucideIcon,
   TriangleAlert,
 } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { agentLabel } from '../chat-agents'
+import { useGateSlots } from '../hooks/use-gate-slots'
 import { type GateState, LOST, useGateStatus } from '../hooks/use-gate-status'
 import { useMachines } from '../hooks/use-machines'
 import { useT } from '../i18n/i18n-context'
@@ -24,6 +25,7 @@ import {
 import { formatBytes, formatMinutes, hostPercent } from '../utils/host-format'
 import { errorKey } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
+import { GateSlotsPanel } from './gate-slots'
 import { Section } from './host-section'
 import { FOCUS_RING } from './ui/button'
 
@@ -59,19 +61,75 @@ const elapsed = (seconds: number, t: T) =>
 // waiting there, and the load it goes by. Mounted only while the Host sheet
 // is open, so nothing is asked otherwise.
 export function GateSection() {
+  const base = apiBase()
+  // Another machine's numbers are never shown for this one
+  return <OpenMachine key={base} base={base} />
+}
+
+function OpenMachine({ base }: { base: string }) {
   const { t } = useT()
-  const state = useGateStatus(apiBase())
+  const { state, again } = useGateStatus(base)
+  const gate = state.is === 'ok' ? state.gate : null
+  const control = useGateSlots(base, gate)
+  const [open, setOpen] = useState(false)
+  // The status a save came after: it still tells the number from before
+  const [before, setBefore] = useState<GateState | null>(null)
+  const id = useId()
+  const { slots } = control
+  // A status may come while a save goes on
+  const latest = useRef(state)
+  useEffect(() => {
+    latest.current = state
+  }, [state])
+  const limit =
+    slots && (!gate || before === state) ? slots.slots : gate?.slots.limit
+  const text =
+    limit === undefined
+      ? undefined
+      : slotsText({ limit, used: gate?.slots.used ?? null }, t)
   return (
     <Section
       title={t('shell.gate.title')}
-      aside={state.is === 'ok' ? slotsText(state.gate, t) : undefined}
+      aside={
+        text && slots ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={id}
+            onClick={() => setOpen((v) => !v)}
+            className={`-my-1.5 -mr-1.5 inline-flex min-h-8 items-center gap-1 rounded-control px-1.5 tabular-nums hover:text-fg pointer-coarse:-my-3 pointer-coarse:min-h-touch ${FOCUS_RING}`}
+          >
+            {text}
+            <ChevronDown
+              size={14}
+              aria-hidden="true"
+              className={`shrink-0 ${open ? 'rotate-180' : ''}`}
+            />
+          </button>
+        ) : (
+          text
+        )
+      }
     >
+      {slots && (
+        <GateSlotsPanel
+          id={id}
+          slots={slots}
+          control={control}
+          open={open}
+          onOpen={() => setOpen(true)}
+          onSaved={() => {
+            setBefore(latest.current)
+            again()
+          }}
+        />
+      )}
       <GateBody state={state} />
     </Section>
   )
 }
 
-const slotsText = ({ slots }: GateStatus, t: T) =>
+const slotsText = (slots: GateStatus['slots'], t: T) =>
   slots.used === null
     ? t('shell.gate.slotsUnknown', { limit: slots.limit })
     : t('shell.gate.slots', { used: slots.used, limit: slots.limit })
@@ -105,7 +163,7 @@ export function OtherMachines() {
 // own, so one that does not answer keeps no other waiting.
 function MachineRow({ base, label }: { base: string; label: string }) {
   const { t } = useT()
-  const state = useGateStatus(base)
+  const { state } = useGateStatus(base)
   const [open, setOpen] = useState(false)
   const id = useId()
   return (
@@ -132,7 +190,7 @@ function MachineRow({ base, label }: { base: string; label: string }) {
           <div className="flex flex-col gap-3">
             {state.is === 'ok' && (
               <p className="m-0 text-xs tabular-nums text-fg-muted">
-                {slotsText(state.gate, t)}
+                {slotsText(state.gate.slots, t)}
               </p>
             )}
             <GateBody state={state} />

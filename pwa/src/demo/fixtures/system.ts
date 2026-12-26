@@ -40,6 +40,17 @@ export function demoHostStats(now: number): HostStats {
   }
 }
 
+// GET /api/mux/gate/slots: the demo runs no commands, so there is no number to
+// change
+export const demoGateSlots = () => ({
+  slots: 2,
+  default: 2,
+  custom: false,
+  max: 16,
+  canChange: false,
+  advice: null,
+})
+
 // GET /api/mux/gate: two slots, one command on, one held up by the disk now
 // and then
 export function demoGate(now: number) {

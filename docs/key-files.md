@@ -257,6 +257,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/components/host-chip.tsx`                | Header chip: CPU, RAM, battery of Termote's machine                 |
 | `pwa/src/components/host-sheet.tsx`               | Host sheet: scope, CPU/RAM lines, load, meters                      |
 | `pwa/src/components/gate-section.tsx`             | Host sheet: heavy commands here, and the other machines             |
+| `pwa/src/components/gate-slots.tsx`               | Host sheet: the number of slots, its advice and a change of it      |
+| `pwa/src/hooks/use-gate-slots.ts`                 | Asks and saves the open machine's number of slots                   |
 | `pwa/src/hooks/use-gate-status.ts`                | Polls one machine's gate (5 s) while shown and visible              |
 | `pwa/src/utils/gate.ts`                           | `/api/mux/gate`'s answer, checked and bounded                       |
 | `pwa/src/components/sparkline.tsx`                | Inline SVG line of the last values, gaps for nulls                  |

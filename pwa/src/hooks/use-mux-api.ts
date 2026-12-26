@@ -4,8 +4,10 @@ import { apiBase, currentMachine, LOCAL_API } from '../utils/api-base'
 import { clearBadge } from '../utils/app-badge'
 import {
   GATE_MAX_BYTES,
+  type GateSlots,
   type GateStatus,
   parseGate,
+  parseGateSlots,
   readUpTo,
 } from '../utils/gate'
 import {
@@ -925,6 +927,42 @@ export async function fetchGate(base: string): Promise<GateStatus> {
   if (!res.ok)
     throw await requestError(new Response(body, { status: res.status }), true)
   return parseGate(JSON.parse(body))
+}
+
+// Both answer alike, and an answer may be another machine's (fetchGate)
+async function gateSlotsAnswer(res: Response): Promise<GateSlots> {
+  const body = await readUpTo(res, GATE_MAX_BYTES)
+  if (!res.ok)
+    throw await requestError(new Response(body, { status: res.status }), true)
+  return parseGateSlots(JSON.parse(body))
+}
+
+// How many heavy commands run at once on the machine behind base, and what
+// its history advises (GET /api/mux/gate/slots). Full access only.
+export async function fetchGateSlots(base: string): Promise<GateSlots> {
+  return gateSlotsAnswer(
+    await fetch(`${base}/gate/slots`, {
+      // It reads the settings and the history, each given a few seconds
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    }),
+  )
+}
+
+// Sets that number, or goes back to the machine's default (null): a browser
+// signed in with the password or as a paired device only. Throws
+// RequestError (gate_slots_invalid, gate_settings_unreadable, run_user_only).
+export async function saveGateSlots(
+  base: string,
+  slots: number | null,
+): Promise<GateSlots> {
+  return gateSlotsAnswer(
+    await fetch(`${base}/gate/slots`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slots }),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    }),
+  )
 }
 
 // One subagent of a Claude session. status is running until the transcript

@@ -33,9 +33,12 @@ describe('useGateStatus', () => {
   it('asks at once and after each answer, until unmounted', async () => {
     fetchMock.mockImplementation(async () => answer({ verdict: 'go' }))
     const { result, unmount } = renderHook(() => useGateStatus('/api/mux'))
-    expect(result.current).toEqual({ is: 'loading' })
+    expect(result.current.state).toEqual({ is: 'loading' })
     await tick()
-    expect(result.current).toMatchObject({ is: 'ok', gate: { verdict: 'go' } })
+    expect(result.current.state).toMatchObject({
+      is: 'ok',
+      gate: { verdict: 'go' },
+    })
     expect(fetchMock.mock.calls[0][0]).toBe('/api/mux/gate')
     expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal)
     await tick(GATE_POLL)
@@ -51,38 +54,44 @@ describe('useGateStatus', () => {
     )
     const { result } = renderHook(() => useGateStatus('/api/machines/x/mux'))
     await tick()
-    expect(result.current).toEqual({ is: 'old' })
+    expect(result.current.state).toEqual({ is: 'old' })
     fetchMock.mockImplementationOnce(async () =>
       answer({ error: 'x', code: 'machine_offline' }, 502),
     )
     await tick(GATE_POLL)
-    expect(result.current).toEqual({ is: 'lost', code: 'machine_offline' })
+    expect(result.current.state).toEqual({
+      is: 'lost',
+      code: 'machine_offline',
+    })
     fetchMock.mockImplementationOnce(async () =>
       answer({ error: 'x', code: 'machine_unknown' }, 404),
     )
     await tick(GATE_POLL)
-    expect(result.current).toEqual({ is: 'lost', code: 'machine_unknown' })
+    expect(result.current.state).toEqual({
+      is: 'lost',
+      code: 'machine_unknown',
+    })
     fetchMock.mockRejectedValueOnce(new DOMException('late', 'TimeoutError'))
     await tick(GATE_POLL)
-    expect(result.current).toEqual({ is: 'lost', code: 'late' })
+    expect(result.current.state).toEqual({ is: 'lost', code: 'late' })
     fetchMock.mockImplementationOnce(async () => new Response('<html>'))
     await tick(GATE_POLL)
-    expect(result.current).toEqual({ is: 'lost', code: 'unreadable' })
+    expect(result.current.state).toEqual({ is: 'lost', code: 'unreadable' })
     fetchMock.mockImplementationOnce(async () => answer({}))
     await tick(GATE_POLL)
-    expect(result.current).toEqual({ is: 'lost', code: 'unreadable' })
+    expect(result.current.state).toEqual({ is: 'lost', code: 'unreadable' })
     fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
     await tick(GATE_POLL)
-    expect(result.current).toEqual({ is: 'lost', code: 'unreached' })
+    expect(result.current.state).toEqual({ is: 'lost', code: 'unreached' })
     fetchMock.mockImplementationOnce(async () => answer({}, 500))
     await tick(GATE_POLL)
-    expect(result.current).toEqual({ is: 'lost', code: 'error' })
+    expect(result.current.state).toEqual({ is: 'lost', code: 'error' })
     // An error of any length is not read whole
     fetchMock.mockImplementationOnce(async () =>
       answer({ error: 'x'.repeat(300 * 1024) }, 500),
     )
     await tick(GATE_POLL)
-    expect(result.current).toEqual({ is: 'lost', code: 'unreadable' })
+    expect(result.current.state).toEqual({ is: 'lost', code: 'unreadable' })
   })
 
   it('asks nothing while the page is hidden, and at once when back', async () => {
@@ -114,7 +123,36 @@ describe('useGateStatus', () => {
     unmount()
     done(answer({}))
     await tick(GATE_POLL * 2)
-    expect(result.current).toEqual({ is: 'loading' })
+    expect(result.current.state).toEqual({ is: 'loading' })
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks again after a change, and drops an answer from before it', async () => {
+    const done: ((r: Response) => void)[] = []
+    fetchMock.mockImplementation(() => new Promise((r) => done.push(r)))
+    const { result, unmount } = renderHook(() => useGateStatus('/api/mux'))
+    const { again } = result.current
+    // Twice while a read goes on is one more read
+    again()
+    again()
+    done[0](answer({ verdict: 'hold' }))
+    await tick()
+    expect(result.current.state).toEqual({ is: 'loading' })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    done[1](answer({ verdict: 'go' }))
+    await tick()
+    expect(result.current.state).toMatchObject({ gate: { verdict: 'go' } })
+    // Between two reads it asks at once, and the next waits its turn
+    again()
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    done[2](answer({ verdict: 'clean' }))
+    await tick(GATE_POLL - 1)
+    expect(result.current.state).toMatchObject({ gate: { verdict: 'clean' } })
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    await tick(1)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+    unmount()
+    again()
+    expect(fetchMock).toHaveBeenCalledTimes(4)
   })
 })

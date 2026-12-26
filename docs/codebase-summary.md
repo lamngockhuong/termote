@@ -113,7 +113,7 @@ described in [`system-architecture.md`](system-architecture.md), conventions in
 | Proposed pull request triggers (server)      | `server/pr_trigger_proposal.go`, `pr_trigger_proposal_store.go`, `pr_trigger_match.go`, `cli_agents_trigger.go`                                                                                                             |
 | Job schedules (server)                       | `server/cron_expr.go`, `schedule_store.go`, `schedule_runner.go`, `schedule_routes.go`, `schedule_proposal.go`, `cli_agents_schedule.go`                                                                                    |
 | Plan tab and questions (PWA)                 | `components/overview-jobs.tsx`, `job-card.tsx`, `job-detail.tsx`, `overview-asks.tsx`, `review-ask-files.tsx`, `chat-asks.tsx`, `orchestrator-icon.tsx`, `hooks/use-jobs.ts`, `utils/orchestrators.ts`                      |
-| Command gate                                 | `server/cli_gate.go`, `gate_run.go`, `gate_slots.go`, `gate_pressure.go`, `gate_guard_*.go`, `gate_watch.go`, `gate_routes.go`, `gate_caches.go`; PWA `components/gate-section.tsx`, `utils/gate.ts`                        |
+| Command gate                                 | `server/cli_gate.go`, `gate_run.go`, `gate_slots.go`, `gate_pressure.go`, `gate_guard_*.go`, `gate_watch.go`, `gate_routes.go`, `gate_caches.go`; PWA `components/gate-section.tsx`, `gate-slots.tsx`, `utils/gate.ts`      |
 | CLI                                          | `server/cli.go` (dispatch), then the `cli_<command>.go` file (see [CLI](#cli-go-servercligo))                                                                                                                               |
 
 Two things the code does not explain on its own:

@@ -1,7 +1,7 @@
 import { type ClaudeHookState, MUX_API_VERSION } from '../hooks/use-mux-api'
 import { APP_INFO } from '../utils/app-info'
 import { ACME_SUBAGENT, ACME_SUBAGENT_TRANSCRIPT } from './fixtures/agent'
-import { demoGate, demoHostStats } from './fixtures/system'
+import { demoGate, demoGateSlots, demoHostStats } from './fixtures/system'
 import { DEMO_CAPS, DEMO_HOME } from './fixtures/workspace'
 import { fail, type Handler, json, unsupported } from './http'
 import { gitStatus } from './repo'
@@ -442,6 +442,7 @@ export const MUX_ROUTES: Record<string, Handler> = {
   'GET /panes/{id}/agent/usage/summary': usageSummary,
   'GET /system': ({ state }) => json(demoHostStats(state.now())),
   'GET /gate': ({ state }) => json(demoGate(state.now())),
+  'GET /gate/slots': () => json(demoGateSlots()),
   // The demo reaches no other machine
   'GET /machines': () => json({ machines: [] }),
   'POST /machines/retry': () =>
