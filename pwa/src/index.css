@@ -892,13 +892,15 @@ body {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 28%, transparent);
   color: var(--color-fg);
 }
-/* In a quote the tint is there already: a second one would leave the text too
-   little contrast */
-[data-markdown-style="editorial"] .md-styled blockquote :not(pre, a, button) > code {
-  background: none;
-}
 [data-markdown-style="editorial"] .md-styled th {
   background: var(--color-accent-soft);
+}
+/* In a quote or a header cell the tint is there already: a second one would
+   leave the text too little contrast. A quote in a quote keeps its bar, and
+   inline code its outline. */
+[data-markdown-style="editorial"] .md-styled blockquote blockquote,
+[data-markdown-style="editorial"] .md-styled :is(blockquote, th) code:not(:is(pre, a, button) > code) {
+  background: none;
 }
 
 /* Tinted: each color 45% toward the text, so it reads as a shade of it */
@@ -931,9 +933,11 @@ body {
   color: var(--md-subheading);
 }
 
-/* A link in a quote with a ground of its own: a color theme gives one that
-   reads there (themes/derive-theme.ts), else it keeps its class's color */
-:is([data-markdown-style="editorial"], [data-markdown-style="tinted"]) .md-styled blockquote .text-accent {
+/* A link in a quote or a header cell with a ground of its own: a color theme
+   gives one that reads there (themes/derive-theme.ts), else it keeps its
+   class's color */
+:is([data-markdown-style="editorial"], [data-markdown-style="tinted"]) .md-styled blockquote .text-accent,
+[data-markdown-style="editorial"] .md-styled th .text-accent {
   color: var(--tm-tint-link, var(--tm-accent));
 }
 

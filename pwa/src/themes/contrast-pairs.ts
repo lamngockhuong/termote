@@ -47,7 +47,7 @@ export const BUBBLE_TINT = 0.24
 // Tokens only a theme sets, which index.css and chat-cards.css read with a
 // fallback: without a theme their rules draw what they always did. The
 // ground of the reader's own bubble in Chat, its muted text, and a link on
-// that bubble or in a quote with a ground of its own.
+// that bubble, or in a quote or a header cell with a ground of its own.
 export const THEME_ONLY = [
   '--tm-chat-bubble',
   '--tm-chat-bubble-muted',
@@ -120,14 +120,25 @@ export const SHARED_PAIRS: readonly ContrastPair[] = [
       ground: (read) => flatten(read('--tm-accent-soft'), read(under)),
     }),
   ),
-  // An editorial quote, inline code and the editor's active line
-  ...SURFACES.map(
-    (under): ContrastPair => ({
-      group: 'onAccentSoft',
-      name: `--tm-fg on --tm-accent-soft over ${under}`,
-      text: (read) => read('--tm-fg'),
-      ground: (read) => flatten(read('--tm-accent-soft'), read(under)),
-    }),
+  // The editor's active line and what the editorial style tints. Each lies on
+  // one tint: index.css takes the inner one away where two would meet.
+  ...[
+    "the editor's active line",
+    'editorial inline code',
+    'an editorial quote',
+    'a quote in an editorial quote',
+    'inline code in an editorial quote',
+    'an editorial header cell',
+    'inline code in an editorial header cell',
+  ].flatMap((place) =>
+    SURFACES.map(
+      (under): ContrastPair => ({
+        group: 'onAccentSoft',
+        name: `--tm-fg in ${place} over ${under}`,
+        text: (read) => read('--tm-fg'),
+        ground: (read) => flatten(read('--tm-accent-soft'), read(under)),
+      }),
+    ),
   ),
   ...SURFACES.flatMap((under): ContrastPair[] => [
     {
@@ -196,7 +207,7 @@ export function themePairs(mode: 'light' | 'dark'): readonly ContrastPair[] {
     ...SURFACES.flatMap((under): ContrastPair[] => [
       {
         group: 'quoteLink',
-        name: `--tm-tint-link in an editorial quote over ${under}`,
+        name: `--tm-tint-link in an editorial quote or header cell over ${under}`,
         text: (read) => read('--tm-tint-link'),
         ground: (read) => flatten(read('--tm-accent-soft'), read(under)),
       },

@@ -1,7 +1,7 @@
 // Static checks on the token sources: index.css (tokens), index.html (pre-paint
 // script, theme-color) and vite.config.ts (manifest). jsdom does not load the
 // stylesheet, so the files are imported as text.
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import html from '../index.html?raw'
 import viteConfig from '../vite.config.ts?raw'
 import chatCss from './chat-cards.css?raw'
@@ -160,9 +160,98 @@ describe('tokens of a colour theme', () => {
     }
   })
 
-  it('lay one tint under inline code in an editorial quote', () => {
-    expect(css).toMatch(
-      /\[data-markdown-style="editorial"\] \.md-styled blockquote :not\(pre, a, button\) > code \{\s*background: none;\s*\}/,
+  // The editorial rules themselves, on real elements: jsdom resolves the
+  // cascade, so a rule that no longer wins is caught too
+  describe('in the editorial Markdown style', () => {
+    const rules = [
+      ...css.matchAll(
+        /^(?::is\()?\[data-markdown-style="editorial"\][^{]*\{[^}]*\}/gm,
+      ),
+    ]
+      .map((m) => m[0].replaceAll('var(--color-accent-soft)', 'rgb(1, 2, 3)'))
+      .join('\n')
+    let sheet: HTMLStyleElement
+    let body: HTMLElement
+
+    beforeEach(() => {
+      sheet = document.createElement('style')
+      sheet.textContent = rules
+      document.head.append(sheet)
+      document.documentElement.dataset.markdownStyle = 'editorial'
+      body = document.createElement('div')
+      body.className = 'md-styled'
+      document.body.append(body)
+    })
+    afterEach(() => {
+      sheet.remove()
+      body.remove()
+      delete document.documentElement.dataset.markdownStyle
+    })
+
+    // How many tints lie under the element marked with an id
+    function tints(markup: string) {
+      body.innerHTML = markup
+      let count = 0
+      for (
+        let el = body.querySelector('#at');
+        el && el !== body;
+        el = el.parentElement
+      ) {
+        if (getComputedStyle(el).backgroundColor === 'rgb(1, 2, 3)') count++
+      }
+      return count
+    }
+
+    it.each([
+      ['a quote', '<blockquote><p id="at">a</p></blockquote>'],
+      [
+        'a quote in quotes',
+        '<blockquote><blockquote><blockquote><p id="at">a</p></blockquote></blockquote></blockquote>',
+      ],
+      ['inline code', '<p><code id="at">a</code></p>'],
+      [
+        'inline code in a quote',
+        '<blockquote><p><code id="at">a</code></p></blockquote>',
+      ],
+      [
+        'inline code right in a quote',
+        '<blockquote><code id="at">a</code></blockquote>',
+      ],
+      [
+        'inline code in a quote in a quote',
+        '<blockquote><blockquote><p><code id="at">a</code></p></blockquote></blockquote>',
+      ],
+      ['a header cell', '<table><tr><th id="at">a</th></tr></table>'],
+      [
+        'inline code in a header cell',
+        '<table><tr><th><code id="at">a</code></th></tr></table>',
+      ],
+      [
+        'bold inline code in a header cell',
+        '<table><tr><th><b><code id="at">a</code></b></th></tr></table>',
+      ],
+      [
+        'inline code in a body cell',
+        '<table><tr><td><code id="at">a</code></td></tr></table>',
+      ],
+    ])('lay one tint under %s', (_, markup) => {
+      expect(tints(markup)).toBe(1)
+    })
+
+    it.each([
+      ['a block of code', '<pre><code id="at">a</code></pre>'],
+      ['code in a link', '<p><a href="#"><code id="at">a</code></a></p>'],
+    ])('lay none under %s', (_, markup) => {
+      expect(tints(markup)).toBe(0)
+    })
+  })
+
+  it('color a link in a quote or a header cell with a tint', () => {
+    expect(css).toContain(
+      `:is([data-markdown-style="editorial"], [data-markdown-style="tinted"]) .md-styled blockquote .text-accent,
+[data-markdown-style="editorial"] .md-styled th .text-accent {
+  color: var(--tm-tint-link, var(--tm-accent));
+}`,
     )
   })
 })
