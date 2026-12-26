@@ -150,7 +150,7 @@ function ScreenMessage({ text }: { text: string }) {
     'text' in run ? (
       // biome-ignore lint/suspicious/noArrayIndexKey: runs of one message
       <p key={i} className={QUEUED_TEXT}>
-        {visibleUnsafe(run.text)}
+        {visibleUnsafe(run.text, true)}
       </p>
     ) : (
       // biome-ignore lint/suspicious/noArrayIndexKey: runs of one message
@@ -169,7 +169,7 @@ function SentMessage({ message }: { message: Outgoing }) {
     run.kind === 'text' ? (
       // biome-ignore lint/suspicious/noArrayIndexKey: runs of one message
       <p key={i} className={QUEUED_TEXT}>
-        {visibleUnsafe(run.text)}
+        {visibleUnsafe(run.text, true)}
       </p>
     ) : (
       // biome-ignore lint/suspicious/noArrayIndexKey: runs of one message

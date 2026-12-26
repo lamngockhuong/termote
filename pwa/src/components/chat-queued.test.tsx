@@ -71,6 +71,26 @@ describe('ChatQueuedList', () => {
     expect(items[0].querySelector('p')?.textContent).not.toContain('‮')
   })
 
+  it('keeps the line breaks of a sent message', () => {
+    render(
+      <ChatQueuedList
+        queued={[
+          {
+            key: 1,
+            text: '> quoted\n\ngo\r\non',
+            after: '',
+            state: 'queued',
+            images: [],
+          },
+        ]}
+        agent="Claude Code"
+      />,
+    )
+    const text = screen.getByRole('listitem').querySelector('p')
+    expect(text?.textContent).toBe('> quoted\n\ngo\non')
+    expect(text).toHaveClass('whitespace-pre-wrap')
+  })
+
   it("shows the screen's image tokens as chips, side by side, and a sent message's previews", () => {
     render(
       <ChatQueuedList
