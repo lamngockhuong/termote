@@ -25,39 +25,73 @@ func TestLANNetworkWSLModes(t *testing.T) {
 	}
 }
 
-func TestLANNetworkProcRoutes(t *testing.T) {
-	hex := func(a string) string {
-		b := netip.MustParseAddr(a).As4()
-		return fmtHex(binary.NativeEndian.Uint32(b[:]))
+// rtAttr appends a route attribute as the kernel lays it out.
+func rtAttr(b []byte, kind uint16, v []byte) []byte {
+	b = binary.NativeEndian.AppendUint16(b, uint16(4+len(v)))
+	b = binary.NativeEndian.AppendUint16(b, kind)
+	b = append(b, v...)
+	for len(b)%4 != 0 {
+		b = append(b, 0)
 	}
-	row := func(dev, dst, gw, flags, mask string) string {
-		return dev + "\t" + hex(dst) + "\t" + hex(gw) + "\t" + flags + "\t0\t0\t100\t" + hex(mask) + "\t0\t0\t0\n"
-	}
-	gws, defaults := parseProcRoutes("Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n" +
-		row("eth0", "0.0.0.0", "192.0.2.1", "0003", "0.0.0.0") +
-		row("eth0", "0.0.0.0", "192.0.2.1", "0003", "0.0.0.0") +
-		row("eth0", "192.0.2.0", "0.0.0.0", "0001", "255.255.255.0") +
-		row("eth1", "198.51.100.0", "198.51.100.1", "0003", "255.255.255.0") +
-		row("tun0", "0.0.0.0", "0.0.0.0", "0001", "0.0.0.0") +
-		row("tun1", "0.0.0.0", "198.51.100.9", "0003", "128.0.0.0") +
-		row("eth2", "0.0.0.0", "198.51.100.1", "0002", "0.0.0.0") +
-		row("eth3", "0.0.0.0", "0.0.0.0", "0201", "0.0.0.0") +
-		"broken\n" + row("eth4", "0.0.0.0", "192.0.2.1", "zz", "0.0.0.0"))
-	if len(gws) != 1 || !slices.Equal(gws["eth0"], []netip.Addr{netip.MustParseAddr("192.0.2.1")}) {
-		t.Errorf("gateways: %v", gws)
-	}
-	if len(defaults) != 2 || !defaults["eth0"] || !defaults["tun0"] {
-		t.Errorf("defaults: %v", defaults)
-	}
+	return b
 }
 
-func fmtHex(v uint32) string {
-	const digits = "0123456789ABCDEF"
-	b := make([]byte, 8)
-	for i := range b {
-		b[i] = digits[v>>(28-4*i)&15]
+func nlMsg(kind uint16, body []byte) []byte {
+	msg := binary.NativeEndian.AppendUint32(nil, uint32(16+len(body)))
+	msg = binary.NativeEndian.AppendUint16(msg, kind)
+	return append(append(msg, make([]byte, 10)...), body...)
+}
+
+func TestLANNetworkDefaultRoutes(t *testing.T) {
+	ip := func(a string) []byte { return netip.MustParseAddr(a).AsSlice() }
+	num := func(n int) []byte { return binary.NativeEndian.AppendUint32(nil, uint32(n)) }
+	type attr struct {
+		kind uint16
+		v    []byte
 	}
-	return string(b)
+	route := func(dstLen, table, kind byte, flags int, attrs ...attr) []byte {
+		body := append([]byte{unix.AF_INET, dstLen, 0, 0, table, 0, 0, kind}, num(flags)...)
+		for _, a := range attrs {
+			body = rtAttr(body, a.kind, a.v)
+		}
+		return nlMsg(unix.RTM_NEWROUTE, body)
+	}
+	gw := func(a string) attr { return attr{unix.RTA_GATEWAY, ip(a)} }
+	oif := func(i int) attr { return attr{unix.RTA_OIF, num(i)} }
+	hop := func(i int, flags byte, a string) []byte {
+		b := rtAttr(append([]byte{0, 0, flags, 0}, num(i)...), unix.RTA_GATEWAY, ip(a))
+		binary.NativeEndian.PutUint16(b, uint16(len(b)))
+		return b
+	}
+	const main, uni = unix.RT_TABLE_MAIN, unix.RTN_UNICAST
+	hops := slices.Concat(hop(7, 0, "192.0.2.1"), hop(8, unix.RTNH_F_DEAD, "198.51.100.1"), hop(9, 0, "203.0.113.1"), []byte{99, 0, 0, 0, 0, 0, 0, 0})
+	got, err := parseRoutes(slices.Concat(
+		route(0, main, uni, 0, gw("192.0.2.1"), oif(2)),
+		route(0, main, uni, 0, gw("192.0.2.1"), oif(2)),
+		route(24, main, uni, 0, gw("198.51.100.1"), oif(3)),
+		// A card's own table, and a tunnel's without a next hop.
+		route(0, 100, uni, 0, gw("198.51.100.1"), oif(4)),
+		route(0, 101, uni, 0, oif(5)),
+		route(0, main, unix.RTN_UNREACHABLE, 0, oif(6)),
+		route(0, main, uni, unix.RTNH_F_DEAD, gw("192.0.2.1"), oif(6)),
+		route(0, main, uni, 0, attr{unix.RTA_MULTIPATH, hops}),
+		nlMsg(unix.RTM_NEWNEIGH, make([]byte, unix.SizeofRtMsg)),
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[int]string{2: "192.0.2.1", 4: "198.51.100.1", 7: "192.0.2.1", 9: "203.0.113.1"}
+	for i, a := range want {
+		if !slices.Equal(got.gateways[i], []netip.Addr{netip.MustParseAddr(a)}) {
+			t.Errorf("card %d: %v", i, got.gateways[i])
+		}
+	}
+	if len(got.gateways) != len(want) || len(got.defaults) != len(want)+1 || !got.defaults[5] {
+		t.Errorf("%+v", got)
+	}
+	if _, err := parseRoutes(route(0, main, uni, 0, oif(2))[:20]); err == nil {
+		t.Error("read a cut message")
+	}
 }
 
 func TestLANNetworkRealCard(t *testing.T) {
@@ -73,30 +107,18 @@ func TestLANNetworkRealCard(t *testing.T) {
 
 // neighMsg is an RTM_NEWNEIGH message as the kernel sends it.
 func neighMsg(index int, state uint16, ip string, mac []byte, ageTicks uint32) []byte {
-	attr := func(b []byte, kind uint16, v []byte) []byte {
-		b = binary.NativeEndian.AppendUint16(b, uint16(4+len(v)))
-		b = binary.NativeEndian.AppendUint16(b, kind)
-		b = append(b, v...)
-		for len(b)%4 != 0 {
-			b = append(b, 0)
-		}
-		return b
-	}
 	body := []byte{unix.AF_INET, 0, 0, 0}
 	body = binary.NativeEndian.AppendUint32(body, uint32(index))
 	body = binary.NativeEndian.AppendUint16(body, state)
 	body = append(body, 0, 1)
 	a := netip.MustParseAddr(ip).As4()
-	body = attr(body, unix.NDA_DST, a[:])
+	body = rtAttr(body, unix.NDA_DST, a[:])
 	if mac != nil {
-		body = attr(body, unix.NDA_LLADDR, mac)
+		body = rtAttr(body, unix.NDA_LLADDR, mac)
 	}
 	info := binary.NativeEndian.AppendUint32(nil, ageTicks)
-	body = attr(body, unix.NDA_CACHEINFO, append(info, make([]byte, 12)...))
-	msg := binary.NativeEndian.AppendUint32(nil, uint32(16+len(body)))
-	msg = binary.NativeEndian.AppendUint16(msg, unix.RTM_NEWNEIGH)
-	msg = append(msg, make([]byte, 10)...)
-	return append(msg, body...)
+	body = rtAttr(body, unix.NDA_CACHEINFO, append(info, make([]byte, 12)...))
+	return nlMsg(unix.RTM_NEWNEIGH, body)
 }
 
 func TestLANNetworkNeighbours(t *testing.T) {

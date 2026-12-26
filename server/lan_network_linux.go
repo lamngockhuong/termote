@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -10,8 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
-	"strings"
 	"syscall"
 	"time"
 	"unsafe"
@@ -19,8 +16,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// platformLAN reads Linux's networks: /proc/net/route for the default routes,
-// netlink for the neighbours. /proc/net/arp is not used: it does not tell an
+// platformLAN reads Linux's networks over netlink. /proc/net/route is not used,
+// since it shows the main table only, nor /proc/net/arp, which does not tell an
 // entry kept from another network from one just confirmed.
 func platformLAN() lanSystem {
 	return lanSystem{
@@ -47,11 +44,14 @@ func wslShowsNetworks(mode string, err error) (bool, error) {
 }
 
 func linuxLinks() ([]lanLink, error) {
-	routes, err := os.ReadFile("/proc/net/route")
+	b, err := syscall.NetlinkRIB(unix.RTM_GETROUTE, unix.AF_INET)
 	if err != nil {
 		return nil, err
 	}
-	gateways, defaults := parseProcRoutes(string(routes))
+	routes, err := parseRoutes(b)
+	if err != nil {
+		return nil, err
+	}
 	ifaces, err := net.Interfaces()
 	if err != nil {
 		return nil, err
@@ -66,7 +66,7 @@ func linuxLinks() ([]lanLink, error) {
 			return nil, err
 		}
 		cards = append(cards, lanCard{Index: i.Index, Name: i.Name, Real: linuxRealCard("/sys/class/net", i.Name),
-			Prefixes: ipv4Prefixes(addrs), Gateways: gateways[i.Name], Default: defaults[i.Name]})
+			Prefixes: ipv4Prefixes(addrs), Gateways: routes.gateways[i.Index], Default: routes.defaults[i.Index]})
 	}
 	return linksOf(cards), nil
 }
@@ -81,34 +81,81 @@ func linuxRealCard(sysfs, name string) bool {
 	return !errors.Is(err, os.ErrNotExist)
 }
 
-// parseProcRoutes reads /proc/net/route: the next hops of each card's default
-// routes, and the cards with a default route at all.
-func parseProcRoutes(s string) (gateways map[string][]netip.Addr, defaults map[string]bool) {
-	gateways, defaults = map[string][]netip.Addr{}, map[string]bool{}
-	sc := bufio.NewScanner(strings.NewReader(s))
-	for sc.Scan() {
-		// Iface Destination Gateway Flags RefCnt Use Metric Mask ...
-		f := strings.Fields(sc.Text())
-		if len(f) < 8 || f[1] != "00000000" || f[7] != "00000000" {
+// lanRoutes are the default routes by card index: the next hops, and the cards
+// with one at all.
+type lanRoutes struct {
+	gateways map[int][]netip.Addr
+	defaults map[int]bool
+}
+
+func (r lanRoutes) add(index int, gw netip.Addr) {
+	r.defaults[index] = true
+	if gw.Is4() && !gw.IsUnspecified() && !slices.Contains(r.gateways[index], gw) {
+		r.gateways[index] = append(r.gateways[index], gw)
+	}
+}
+
+// eachAttr calls f with each route attribute in b, as the kernel lays them out.
+func eachAttr(b []byte, f func(kind uint16, v []byte)) {
+	for len(b) >= unix.SizeofRtAttr {
+		size := int(binary.NativeEndian.Uint16(b))
+		if size < unix.SizeofRtAttr || size > len(b) {
+			return
+		}
+		f(binary.NativeEndian.Uint16(b[2:]), b[unix.SizeofRtAttr:size])
+		b = b[min(len(b), (size+3)&^3):]
+	}
+}
+
+// parseRoutes finds the default routes in an answer to RTM_GETROUTE, whatever
+// table they are in: policy routing keeps a card's own outside the main one.
+func parseRoutes(b []byte) (lanRoutes, error) {
+	out := lanRoutes{gateways: map[int][]netip.Addr{}, defaults: map[int]bool{}}
+	msgs, err := syscall.ParseNetlinkMessage(b)
+	if err != nil {
+		return out, err
+	}
+	const dead = unix.RTNH_F_DEAD
+	for _, m := range msgs {
+		// rtmsg: family, dst_len, src_len, tos, table, protocol, scope, type,
+		// flags (4)
+		if m.Header.Type != unix.RTM_NEWROUTE || len(m.Data) < unix.SizeofRtMsg || m.Data[1] != 0 || m.Data[7] != unix.RTN_UNICAST ||
+			binary.NativeEndian.Uint32(m.Data[8:])&dead != 0 {
 			continue
 		}
-		flags, err := strconv.ParseUint(f[3], 16, 32)
-		if err != nil || flags&unix.RTF_UP == 0 || flags&unix.RTF_REJECT != 0 {
-			continue
-		}
-		defaults[f[0]] = true
-		gw, err := strconv.ParseUint(f[2], 16, 32)
-		if err != nil || flags&unix.RTF_GATEWAY == 0 || gw == 0 {
-			continue
-		}
-		// The address's bytes in memory order, printed as one number.
-		var b [4]byte
-		binary.NativeEndian.PutUint32(b[:], uint32(gw))
-		if a := netip.AddrFrom4(b); !slices.Contains(gateways[f[0]], a) {
-			gateways[f[0]] = append(gateways[f[0]], a)
+		var index int
+		var gw netip.Addr
+		eachAttr(m.Data[unix.SizeofRtMsg:], func(kind uint16, v []byte) {
+			switch {
+			case kind == unix.RTA_GATEWAY:
+				gw, _ = netip.AddrFromSlice(v)
+			case kind == unix.RTA_OIF && len(v) >= 4:
+				index = int(int32(binary.NativeEndian.Uint32(v)))
+			case kind == unix.RTA_MULTIPATH:
+				// rtnexthop: length (2), flags, hops, ifindex (4), attributes
+				for len(v) >= unix.SizeofRtNexthop {
+					size := int(binary.NativeEndian.Uint16(v))
+					if size < unix.SizeofRtNexthop || size > len(v) {
+						return
+					}
+					var hop netip.Addr
+					eachAttr(v[unix.SizeofRtNexthop:size], func(kind uint16, v []byte) {
+						if kind == unix.RTA_GATEWAY {
+							hop, _ = netip.AddrFromSlice(v)
+						}
+					})
+					if v[2]&dead == 0 {
+						out.add(int(int32(binary.NativeEndian.Uint32(v[4:]))), hop)
+					}
+					v = v[min(len(v), (size+3)&^3):]
+				}
+			}
+		})
+		if index != 0 {
+			out.add(index, gw)
 		}
 	}
-	return gateways, defaults
+	return out, nil
 }
 
 // lanNeighbour is a gateway's entry in the kernel's neighbour table.
@@ -146,13 +193,8 @@ func parseNeighbours(b []byte, l lanLink, now time.Time) (lanNeighbour, bool) {
 		state := binary.NativeEndian.Uint16(m.Data[8:])
 		var dst netip.Addr
 		n := lanNeighbour{reachable: state&unix.NUD_REACHABLE != 0}
-		for rest := m.Data[unix.SizeofNdMsg:]; len(rest) >= unix.SizeofRtAttr; {
-			size := int(binary.NativeEndian.Uint16(rest))
-			if size < unix.SizeofRtAttr || size > len(rest) {
-				break
-			}
-			v := rest[unix.SizeofRtAttr:size]
-			switch binary.NativeEndian.Uint16(rest[2:]) {
+		eachAttr(m.Data[unix.SizeofNdMsg:], func(kind uint16, v []byte) {
+			switch kind {
 			case unix.NDA_DST:
 				dst, _ = netip.AddrFromSlice(v)
 			case unix.NDA_LLADDR:
@@ -165,8 +207,7 @@ func parseNeighbours(b []byte, l lanLink, now time.Time) (lanNeighbour, bool) {
 					n.confirmed = now.Add(-ticks * 10 * time.Millisecond)
 				}
 			}
-			rest = rest[min(len(rest), (size+3)&^3):]
-		}
+		})
 		if dst == l.Gateway {
 			return n, true
 		}
