@@ -204,6 +204,8 @@ space included, and never sets `slots` or `runAnyway`. Each setting but `slots` 
 - Termote keeps a short [history](/privacy/#command-history) of the commands that went through the gate on this
   machine: how long each waited and ran, never its arguments beyond a known first word such as `test`.
 - WSL, Windows and a container count their commands separately.
+- A container does not see a CPU or memory limit set above it, such as one for a whole pod. Set `slots` yourself there.
+- After you change the machine's CPUs or memory, run `termote restart`, so that the server counts with the new default too.
 - In a sandbox that cannot write to Termote's state folder, such as Codex's default one, the gate warns once: it
   cannot limit how many commands run, but still waits while the machine is overloaded.
 - On Windows, `npm`, `pnpm` and other `.cmd` files work. A line break in their arguments is refused.

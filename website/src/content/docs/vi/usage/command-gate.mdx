@@ -210,6 +210,8 @@ riêng, chẳng hạn `TERMOTE_GATE_MAX_WAIT=20m`, và phần lớn có tùy ch�
 - Termote giữ một [lịch sử ngắn](/vi/privacy/#lịch-sử-lệnh) về các lệnh đã qua gate trên máy này: mỗi lệnh chờ
   bao lâu, chạy bao lâu, không bao giờ ghi tham số của lệnh, trừ từ đầu tiên quen thuộc như `test`.
 - WSL, Windows và container đếm lệnh riêng.
+- Container không thấy được giới hạn CPU hay RAM đặt ở cấp trên nó, chẳng hạn giới hạn cho cả pod. Khi đó, hãy tự đặt `slots`.
+- Sau khi đổi số CPU hay RAM của máy, hãy chạy `termote restart` để server cũng dùng số suất mặc định mới.
 - Trong sandbox không ghi được vào thư mục trạng thái của Termote, như sandbox mặc định của Codex, gate cảnh báo
   một lần: không giới hạn được số lệnh cùng chạy, nhưng vẫn chờ khi máy quá tải.
 - Trên Windows, `npm`, `pnpm` và các file `.cmd` khác đều chạy được. Tham số có ký tự xuống dòng thì bị từ chối.

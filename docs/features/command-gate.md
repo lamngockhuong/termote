@@ -456,6 +456,11 @@ only: with a number of its own, each command would follow another limit.
 
 ## Known limits
 
+- The default number of slots is each process's own reading of the machine, taken once, and a command is let in by the
+  number of the process that asks. Where the user set none, a server that still runs an older version, or that started
+  before the machine's CPUs or memory changed, may count with another number than a new gate, until it restarts.
+- A container sees the limits of its own cgroup only (`server/gate_hardware.go#containerHardware`). A tighter one on a
+  cgroup above it does not show, so the default may be more than the container has room for: set `slots` there.
 - A gate that is killed (`kill -9`) leaves no line in the history. Lines past their time stay in the file until the next
   command goes through the gate.
 - The time a command has run or waited counts from its machine's clock when it was asked, and stands still in the
