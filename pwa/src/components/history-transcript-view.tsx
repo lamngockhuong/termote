@@ -15,19 +15,10 @@ import type { HistoryAgent, TranscriptEntry } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import { entriesAfter } from '../utils/chat-find'
 import { ChatFileLinkContext } from './chat-file-link'
-import { ChatFindBar, ChatFindButton } from './chat-find-bar'
+import { ChatFindBar, ChatFindButton, ChatFound } from './chat-find-bar'
 import { ChatImageViewer } from './chat-image-viewer'
-import {
-  ChatCommandsContext,
-  ChatFoundContext,
-  ChatMarkdownContext,
-} from './chat-message'
-import {
-  keepRun,
-  keepRunAt,
-  type RunMode,
-  type RunState,
-} from './chat-tool-run'
+import { ChatCommandsContext, ChatMarkdownContext } from './chat-message'
+import { keepRun, keepRunAt, type RunMode, useFoundRun } from './chat-tool-run'
 import { ChatTranscriptList, useChatMarkdown } from './chat-transcript-list'
 import { Button } from './ui/button'
 
@@ -227,8 +218,9 @@ export function TranscriptReader({
     onMoved: () => setAtBottom(nearBottom(listRef.current as HTMLElement)),
     start: findStart,
   })
+  const foundRun = useFoundRun(entries, find.foundTool)
 
-  const runs: RunState = {
+  const runs = foundRun({
     modes,
     held: held.current,
     tails: tails.current,
@@ -239,7 +231,7 @@ export function TranscriptReader({
         ...Object.fromEntries(ids.map((id) => [id, mode])),
       })),
     keep: (id) => setModes((m) => keepRun(m, id)),
-  }
+  })
   const showEarlier = () => {
     before.current = {
       height: (listRef.current as HTMLElement).scrollHeight,
@@ -278,7 +270,7 @@ export function TranscriptReader({
         <ChatFileLinkContext.Provider value={openFile}>
           <ChatImageViewer paneId={imagePane} notify={notify}>
             <ChatMarkdownContext.Provider value={markdown}>
-              <ChatFoundContext.Provider value={find.foundId}>
+              <ChatFound find={find}>
                 <div className="space-y-3">
                   {notice}
                   {(hidden > 0 || hasOlder) && (
@@ -308,7 +300,7 @@ export function TranscriptReader({
                     settled={!working}
                   />
                 </div>
-              </ChatFoundContext.Provider>
+              </ChatFound>
             </ChatMarkdownContext.Provider>
           </ChatImageViewer>
         </ChatFileLinkContext.Provider>

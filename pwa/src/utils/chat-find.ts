@@ -2,10 +2,13 @@
 // entries themselves, so a message not drawn is found too. The match is a
 // message, however many times it holds the words; the view paints each.
 import type { TranscriptEntry } from '../hooks/use-mux-api'
+import { toolTexts } from './tool-part'
 
 export interface ChatFindOptions {
   query: string
   matchCase: boolean
+  // The agent's tool calls too: what their cards show
+  tools?: boolean
 }
 
 export interface ChatFindQuery {
@@ -13,6 +16,7 @@ export interface ChatFindQuery {
   test: RegExp
   // Each place it does (findRanges)
   all: RegExp
+  tools: boolean
 }
 
 export interface ChatFindMatch {
@@ -33,6 +37,7 @@ export function compileChatFind(opts: ChatFindOptions): ChatFindQuery | null {
   return {
     test: new RegExp(source, flags),
     all: new RegExp(source, `g${flags}`),
+    tools: !!opts.tools,
   }
 }
 
@@ -49,8 +54,8 @@ function withoutMarks(text: string) {
     .replace(MARKS, (_, _ticks, code?: string) => code ?? '')
 }
 
-// What is searched of an entry: the reader's and the agent's words, as
-// written and as shown; none of a note, a summary or a tool call. Kept by
+// The words of an entry: the reader's and the agent's, as written and as
+// shown; none of a note, a summary or a tool call. Kept by
 // entry: a poll leaves those it does not change as they are.
 const texts = new WeakMap<TranscriptEntry, string[]>()
 
@@ -70,6 +75,16 @@ function textsOf(entry: TranscriptEntry): string[] {
   return out
 }
 
+function holds(entry: TranscriptEntry, { test, tools }: ChatFindQuery) {
+  if (textsOf(entry).some((text) => test.test(text))) return true
+  return (
+    tools &&
+    entry.parts.some(
+      (p) => p.kind === 'tool' && toolTexts(p).some((text) => test.test(text)),
+    )
+  )
+}
+
 // The messages that hold the words, newest first. replaced: what the view
 // draws in place of an entry (null: nothing), by its index.
 export function chatFindMatches(
@@ -80,8 +95,7 @@ export function chatFindMatches(
   const out: ChatFindMatch[] = []
   for (let index = entries.length - 1; index >= 0; index--) {
     const e = replaced?.has(index) ? replaced.get(index) : entries[index]
-    if (e && textsOf(e).some((text) => query.test.test(text)))
-      out.push({ id: e.id, index })
+    if (e && holds(e, query)) out.push({ id: e.id, index })
   }
   return out
 }

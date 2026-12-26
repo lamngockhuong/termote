@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import type { FoundTool } from '../components/chat-found-tool'
 import { scrollToRange } from '../components/preview-find'
 import {
   firstCorrection,
@@ -79,6 +80,12 @@ export interface ChatFind {
   setInput: (input: string) => void
   matchCase: boolean
   setMatchCase: (on: boolean) => void
+  // Whether tool calls are searched too
+  tools: boolean
+  setTools: (on: boolean) => void
+  // The conversation has some to search: never on a view-only device, whose
+  // server leaves them out
+  hasTools: boolean
   count: number
   // The place of the current message, from the newest
   current: number
@@ -99,6 +106,9 @@ export interface ChatFind {
   focus: boolean
   // The message gone to: a long one of the reader's own unfolds
   foundId: string | null
+  // Its tool calls, when they are searched. They stay after find closes, so
+  // what it opened does not fold under the reader.
+  foundTool: FoundTool | null
 }
 
 const shows = (el: HTMLElement) =>
@@ -154,14 +164,15 @@ export function useChatFind({
   const [focus, setFocus] = useState(!start)
   const [input, setInput] = useState(start?.query ?? '')
   const [matchCase, setMatchCase] = useState(false)
+  const [tools, setTools] = useState(false)
   const [awaited, setAwaited] = useState(start)
   const inputRef = useRef<HTMLInputElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const opener = useRef<Element | null>(null)
 
   const typed = useMemo<ChatFindOptions>(
-    () => ({ query: input, matchCase }),
-    [input, matchCase],
+    () => ({ query: input, matchCase, tools }),
+    [input, matchCase, tools],
   )
   const settled = useDebouncedValue(typed, CHAT_FIND_DEBOUNCE)
   const compiled = useMemo(() => compileChatFind(settled), [settled])
@@ -219,6 +230,18 @@ export function useChatFind({
     setAt({ query, id, move: move + 1 })
   }
   const current = Math.max(found, 0)
+  const stop = at && at.query === compiled && at.query.tools ? at : null
+  const foundTool = useMemo<FoundTool | null>(() => {
+    const e = stop && entries.find(({ id }) => id === stop.id)
+    const parts = e?.parts.filter((p) => p.kind === 'tool')
+    return stop && parts?.length
+      ? { stop, id: stop.id, parts, query: stop.query }
+      : null
+  }, [stop, entries])
+  const hasTools = useMemo(
+    () => open && entries.some((e) => e.parts.some((p) => p.kind === 'tool')),
+    [open, entries],
+  )
   const step = useCallback(
     (s: 1 | -1) => {
       const n = matches.length
@@ -324,7 +347,9 @@ export function useChatFind({
     const read = (id: string) => {
       const el = drawn.get(id)
       if (!el) return
-      for (const text of el.querySelectorAll('[data-chat-text]')) {
+      for (const text of el.querySelectorAll(
+        query.tools ? '[data-chat-text], [data-tool-text]' : '[data-chat-text]',
+      )) {
         const room = MAX_PAINTED - all.length
         if (room <= 0) return
         const index = indexText(text, NOT_TEXT)
@@ -401,6 +426,9 @@ export function useChatFind({
     },
     matchCase,
     setMatchCase,
+    tools,
+    setTools,
+    hasTools,
     count: matches.length,
     current,
     step,
@@ -411,5 +439,6 @@ export function useChatFind({
     buttonRef,
     focus,
     foundId: query && found >= 0 ? matches[found].id : null,
+    foundTool,
   }
 }

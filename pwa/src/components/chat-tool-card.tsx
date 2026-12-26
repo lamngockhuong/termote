@@ -5,14 +5,17 @@ import type { ToolQuestion, TranscriptPart } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
-import {
-  type DiffRow,
-  diffLines,
-  diffSummary,
-  parseUnifiedDiff,
-} from '../utils/line-diff'
+import { type DiffRow, diffSummary } from '../utils/line-diff'
 import { safeUrl } from '../utils/markdown-safety'
+import {
+  editHunks,
+  hunkText,
+  isEditCall,
+  isSkillCall,
+  toolOutput,
+} from '../utils/tool-part'
 import { FileRef } from './chat-file-link'
+import { stopIn, useFoundOpen, useFoundTool } from './chat-found-tool'
 
 // A tool call of the Chat view, as a card: its name and what it is about,
 // then the command it ran and, folded until asked for, what it returned; or
@@ -109,16 +112,19 @@ function Capped({
   limit,
   maxClass,
   className,
+  stop,
   children,
 }: {
   lines: number
   limit: number
   maxClass: string
   className: string
+  // Find went to words in it
+  stop?: object
   children: ReactNode
 }) {
   const { t } = useT()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen, forced] = useFoundOpen(stop)
   const [tall, setTall] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   // biome-ignore lint/correctness/useExhaustiveDependencies: measured again when the content changes
@@ -140,6 +146,7 @@ function Capped({
       <div
         ref={ref}
         className={`${className} ${open ? '' : maxClass}`}
+        onClickCapture={forced ? () => setOpen(true) : undefined}
         // Folded, a quote takes only the lines shown (chat-quote.ts)
         data-quote-clip={capped && !open ? limit : undefined}
       >
@@ -162,17 +169,20 @@ function Capped({
   )
 }
 
-function CommandRow({ command }: { command: string }) {
+function CommandRow({ command, stop }: { command: string; stop?: object }) {
   return (
     <Capped
+      stop={stop}
       lines={lineCount(command)}
       limit={COMMAND_LINES}
       // The lines and the block's own padding (py-1.5)
       maxClass="max-h-[calc(4.8em+0.75rem)]"
       className="overflow-hidden px-2 py-1.5 leading-[1.6]"
     >
-      <pre className="whitespace-pre-wrap break-all">
-        <span className="select-none text-success">$ </span>
+      <pre data-tool-text="" className="whitespace-pre-wrap break-all">
+        <span data-find-skip="" className="select-none text-success">
+          ${' '}
+        </span>
         {command}
       </pre>
     </Capped>
@@ -183,17 +193,34 @@ const FOLD_ROW =
   'flex flex-1 items-center gap-1.5 px-2 py-1 font-sans text-[12px] text-fg-muted tabular-nums hover:text-fg pointer-coarse:min-h-touch'
 
 // What a call returned, behind one row until opened; a failure opens at
-// once. Opened, it shows its last lines, and all of them on request.
-function OutputFold({ text, danger }: { text: string; danger?: boolean }) {
+// once. Opened, it shows its last lines, and all of them on request, or
+// when find went to words in it (stop).
+function OutputFold({
+  text,
+  danger,
+  stop,
+}: {
+  text: string
+  danger?: boolean
+  stop?: object
+}) {
   const { t } = useT()
-  const [open, setOpen] = useState(!!danger)
-  const [all, setAll] = useState(false)
+  const [open, setOpen, forced] = useFoundOpen(stop, !!danger)
+  const [all, setAll] = useFoundOpen(stop)
+  const hold = () => {
+    setOpen(true)
+    setAll(true)
+  }
   const lines = text.replace(/\n+$/, '').split('\n')
   const shown = all ? lines : lines.slice(-OUT_TAIL)
   return (
-    <div className="border-t border-border first:border-t-0">
+    <div
+      className="border-t border-border first:border-t-0"
+      onClickCapture={forced ? hold : undefined}
+    >
       {open && (
         <pre
+          data-tool-text=""
           className={`whitespace-pre-wrap break-all px-2 py-1.5 leading-[1.6] ${danger ? 'text-danger' : ''}`}
         >
           {shown.join('\n')}
@@ -241,10 +268,11 @@ function Frame({ children }: { children: ReactNode }) {
 }
 
 // The lines of an edit; several replacements are parted by a dashed line.
-function DiffBlock({ hunks }: { hunks: DiffRow[][] }) {
+function DiffBlock({ hunks, stop }: { hunks: DiffRow[][]; stop?: object }) {
   return (
     <Frame>
       <Capped
+        stop={stop}
         lines={hunks.reduce((n, h) => n + h.length, 0)}
         limit={DIFF_LINES}
         maxClass="max-h-[19.2em]"
@@ -254,6 +282,7 @@ function DiffBlock({ hunks }: { hunks: DiffRow[][] }) {
           <div
             // biome-ignore lint/suspicious/noArrayIndexKey: hunks never reorder
             key={h}
+            data-tool-text=""
             className={h > 0 ? 'border-t border-dashed border-border' : ''}
           >
             {rows.map((r, i) => (
@@ -263,7 +292,10 @@ function DiffBlock({ hunks }: { hunks: DiffRow[][] }) {
                 data-diff={r.kind}
                 className={`flex pr-2 ${ROW[r.kind]}`}
               >
-                <span className="w-5 shrink-0 select-none text-center text-fg-subtle">
+                <span
+                  data-find-skip=""
+                  className="w-5 shrink-0 select-none text-center text-fg-subtle"
+                >
                   {SIGN[r.kind]}
                 </span>
                 <span className="min-w-0 flex-1 whitespace-pre-wrap break-all">
@@ -276,20 +308,6 @@ function DiffBlock({ hunks }: { hunks: DiffRow[][] }) {
       </Capped>
     </Frame>
   )
-}
-
-// The rows of an edit: from the replacements the server sent, else from a
-// unified diff in the result (a Codex file change).
-function editHunks(part: TranscriptPart): DiffRow[][] | null {
-  const edits = part.detail?.edits
-  if (edits?.length) {
-    return edits.map((e) => diffLines(e.old ?? '', e.new ?? ''))
-  }
-  if (part.result && !part.isError && !part.detail?.hidden) {
-    const rows = parseUnifiedDiff(part.result)
-    return rows.length ? [rows] : null
-  }
-  return null
 }
 
 // The options of q the answer names: the whole answer when it is one
@@ -327,7 +345,11 @@ function QuestionsBlock({
   const { t } = useT()
   const answers = new Map(part.answers?.map((a) => [a.question, a.answer]))
   return (
-    <div className="mt-1 space-y-2 text-[12px]" data-questions>
+    <div
+      className="mt-1 space-y-2 text-[12px]"
+      data-questions
+      data-tool-text=""
+    >
       {questions.map((q, i) => {
         const answer = answers.get(q.question)
         const { picked, other } =
@@ -394,36 +416,37 @@ function QuestionsBlock({
 
 export function ToolCard({ part }: { part: TranscriptPart }) {
   const { t } = useT()
+  const found = useFoundTool(part)
   const d = part.detail
   const name = part.orphan ? t('chat.tool.result') : part.tool
-  const edit = !part.orphan && EDIT_TOOLS.has(part.tool ?? '')
-  const hunks = edit ? editHunks(part) : null
+  const edit = isEditCall(part)
+  const hunks = editHunks(part)
   const command = d?.command
   const artifact = !part.orphan && part.tool === 'Artifact'
   const questions = d?.questions?.length ? d.questions : undefined
   // The questions shown whole, the line does not repeat the first
+  // Find went to words in the file or input: shown whole, not cut
+  const whole = !!stopIn(found, part.input)
   const about =
     d?.description ||
     (questions
       ? undefined
-      : artifact && part.input
+      : artifact && part.input && !whole
         ? scratchpadPath(part.input)
         : part.input)
+  const cut =
+    whole || stopIn(found, d?.description) ? 'break-words' : 'truncate'
   const file = toolFile(part)
   const clipped = part.clipped || d?.clipped
-  // An edit's result only repeats the file; shown when the edit failed.
-  // Answers shown by their questions say what the result says.
-  const out =
-    !hunks && (!edit || part.isError) && !(questions && part.answers?.length)
-      ? part.result
-      : undefined
+  const out = toolOutput(part, hunks)
   return (
     <div
       className="min-w-0 text-[13px]"
       data-tool={part.orphan ? 'Result' : part.tool}
     >
-      <div className="flex min-w-0 items-baseline gap-2">
+      <div data-tool-text="" className="flex min-w-0 items-baseline gap-2">
         <span
+          data-find-skip=""
           className={`min-w-0 shrink-[0.5] truncate font-semibold ${part.isError ? 'text-danger' : ''}`}
           title={name}
         >
@@ -434,14 +457,14 @@ export function ToolCard({ part }: { part: TranscriptPart }) {
           <FileRef
             path={file}
             title={part.input}
-            className="min-w-0 flex-1 truncate font-mono text-[12px] text-accent"
+            className={`min-w-0 flex-1 ${cut} font-mono text-[12px] text-accent`}
           >
-            {basename(part.input)}
+            {whole ? part.input : basename(part.input)}
           </FileRef>
         ) : file && !d?.description ? (
           <FileRef
             path={file}
-            className="min-w-0 flex-1 truncate font-mono text-[12px]"
+            className={`min-w-0 flex-1 ${cut} font-mono text-[12px]`}
             plainClassName="text-fg-muted"
           >
             {part.input}
@@ -449,7 +472,7 @@ export function ToolCard({ part }: { part: TranscriptPart }) {
         ) : (
           about && (
             <span
-              className={`min-w-0 flex-1 truncate text-fg-muted ${d?.description ? '' : 'font-mono text-[12px]'}`}
+              className={`min-w-0 flex-1 ${cut} text-fg-muted ${d?.description ? '' : 'font-mono text-[12px]'}`}
               title={d?.description ? about : part.input}
             >
               {about}
@@ -467,7 +490,10 @@ export function ToolCard({ part }: { part: TranscriptPart }) {
           <p className="text-[12px] text-fg-subtle">
             {diffSummary(hunks.flat(), t)}
           </p>
-          <DiffBlock hunks={hunks} />
+          <DiffBlock
+            hunks={hunks}
+            stop={found ? stopIn(found, hunkText(hunks)) : undefined}
+          />
         </>
       )}
       {d?.hidden && (
@@ -477,8 +503,16 @@ export function ToolCard({ part }: { part: TranscriptPart }) {
       )}
       {(command || out) && (
         <Frame>
-          {command && <CommandRow command={command} />}
-          {out && <OutputFold text={out} danger={part.isError} />}
+          {command && (
+            <CommandRow command={command} stop={stopIn(found, command)} />
+          )}
+          {out && (
+            <OutputFold
+              text={out}
+              danger={part.isError}
+              stop={stopIn(found, out)}
+            />
+          )}
         </Frame>
       )}
       {clipped && (
@@ -495,7 +529,11 @@ export function ToolCard({ part }: { part: TranscriptPart }) {
 function Declined() {
   const { t } = useT()
   return (
-    <span data-declined className="shrink-0 text-[12px] text-fg-subtle">
+    <span
+      data-declined
+      data-find-skip=""
+      className="shrink-0 text-[12px] text-fg-subtle"
+    >
       {t('chat.step.declined')}
     </span>
   )
@@ -534,24 +572,23 @@ export function stepLine(p: TranscriptPart, t: Translate<MessageKey>) {
     .join(' ')
 }
 
-// A skill Claude Code ran (its Skill tool): never folded into a run, as
-// it decides how the turn goes on, so the reader sees it and can stop a
-// wrong one. Its name in a chip; what it was asked to do opens under it.
-export function isSkillCall(p: TranscriptPart) {
-  return p.kind === 'tool' && p.tool === 'Skill' && !p.orphan && !!p.input
-}
-
 export function SkillChip({ part }: { part: TranscriptPart }) {
   const { t } = useT()
-  const [open, setOpen] = useState(false)
   const args = part.detail?.description
   // A failed skill says why ("Unknown skill") under its args
   const error = part.isError ? part.result : undefined
+  const found = useFoundTool(part)
+  const [open, setOpen] = useFoundOpen(
+    stopIn(found, args) ?? stopIn(found, error),
+  )
   const label = t('chat.tool.skillInvoked')
   const body = (
     <>
       <BookOpen size={14} aria-hidden="true" className="shrink-0" />
-      <span className="min-w-0 truncate font-mono font-medium text-fg">
+      <span
+        data-tool-text=""
+        className="min-w-0 truncate font-mono font-medium text-fg"
+      >
         {part.input}
       </span>
       <span className="shrink-0 text-fg-subtle">{label}</span>
@@ -577,7 +614,7 @@ export function SkillChip({ part }: { part: TranscriptPart }) {
         data-skill={part.input}
         aria-expanded={open}
         title={args || error}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => setOpen(!open)}
         className={`${chip} hover:border-border-strong hover:text-fg`}
       >
         {body}
@@ -588,7 +625,10 @@ export function SkillChip({ part }: { part: TranscriptPart }) {
         />
       </button>
       {open && (
-        <div className="space-y-1 pt-1.5 pl-1 text-[12px] break-words">
+        <div
+          data-tool-text=""
+          className="space-y-1 pt-1.5 pl-1 text-[12px] break-words"
+        >
           {args && <p className="text-fg-muted">{args}</p>}
           {error && <p className="whitespace-pre-wrap text-danger">{error}</p>}
         </div>
@@ -616,10 +656,10 @@ export function ToolStep({
   steps?: boolean
 }) {
   const { t } = useT()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen, forced] = useFoundOpen(useFoundTool(part)?.stop)
   if (isSkillCall(part)) return <SkillChip part={part} />
   const hold = () => {
-    if (!steps && !open) setOpen(true)
+    if (forced || (!steps && !open)) setOpen(true)
   }
   return (
     <div className="min-w-0" onClickCapture={hold} onFocusCapture={hold}>
@@ -627,7 +667,7 @@ export function ToolStep({
         <button
           type="button"
           aria-expanded={open}
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => setOpen(!open)}
           className={STEP_ROW}
         >
           <ChevronRight

@@ -1,7 +1,9 @@
-import { Search } from 'lucide-react'
-import { useEffect } from 'react'
+import { Search, Wrench } from 'lucide-react'
+import { type ReactNode, useEffect } from 'react'
 import type { ChatFind } from '../hooks/use-chat-find'
 import { useT } from '../i18n/i18n-context'
+import { ChatFoundToolContext } from './chat-found-tool'
+import { ChatFoundContext } from './chat-message'
 import { type FindFlags, TableFindBar } from './table-find-bar'
 import { Button, IconButton } from './ui/button'
 
@@ -19,6 +21,23 @@ export function ChatFindButton({ find }: { find: ChatFind }) {
     >
       <Search size={14} aria-hidden="true" />
     </IconButton>
+  )
+}
+
+// What find went to, for the messages under it: they open what hides it
+export function ChatFound({
+  find,
+  children,
+}: {
+  find: ChatFind
+  children: ReactNode
+}) {
+  return (
+    <ChatFoundContext.Provider value={find.foundId}>
+      <ChatFoundToolContext.Provider value={find.foundTool}>
+        {children}
+      </ChatFoundToolContext.Provider>
+    </ChatFoundContext.Provider>
   )
 }
 
@@ -56,6 +75,20 @@ function Bar({ find }: { find: ChatFind }) {
       hidden={0}
       searching={find.searching}
       upward
+      moreToggles={
+        (find.hasTools || find.tools) && (
+          <IconButton
+            size="sm"
+            aria-label={t('chat.find.tools')}
+            title={t('chat.find.tools')}
+            aria-pressed={find.tools}
+            onClick={() => find.setTools(!find.tools)}
+            className={find.tools ? 'text-accent' : ''}
+          >
+            <Wrench size={14} aria-hidden="true" />
+          </IconButton>
+        )
+      }
       onStep={find.step}
       onClose={find.close}
       inputRef={inputRef}
