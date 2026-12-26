@@ -86,9 +86,9 @@ Task) and starts it. A flag not given keeps its saved value, and a boolean is tu
 `=false` (`termote start --lan=false`). After that, `termote restart` starts it again with the
 same options. `start` asks nothing, so it is safe to run without a terminal. Run that way,
 `--lan` does not trust the network the machine is on, and Termote reports it as not trusted. In a
-terminal (a pty too) `--lan` alone trusts every network the machine is on, and that is saved: run it
-with stdin or stdout not a terminal (`termote start --lan </dev/null`), unless the user agreed to
-trust them. To trust them later, show the user every network `termote network` lists, and once they
+terminal (a pty too) `--lan` alone trusts every network the machine is on, and that is saved: always
+run it with stdin or stdout not a terminal (`termote start --lan </dev/null`, `restart` likewise),
+also when the user agreed to trust them. To trust them, show the user every network `termote network` lists, and once they
 say that each is their own, run the command it prints, `termote network trust <id>`: the id stands
 for those networks only, so it is refused if the machine has moved since; then show and ask again.
 Do not use `--trust-network` or `trust` without the id yourself: they trust whatever network the
