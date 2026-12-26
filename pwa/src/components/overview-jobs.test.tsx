@@ -683,7 +683,7 @@ describe('OverviewJobs', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('shows the details beside the columns on a wide screen, making room with the Activity', () => {
+  it('shows the details over the columns on a wide screen, making room with the Activity', () => {
     const onCloseActivity = vi.fn()
     const props = {
       readOnly: false,
@@ -700,7 +700,7 @@ describe('OverviewJobs', () => {
     pick('job w')
     const aside = screen.getByRole('complementary', { name: 'job w' })
     expect(onCloseActivity).toHaveBeenCalledTimes(1)
-    // A column of its own beside the list, scrolling on its own
+    // Out of the list, scrolling on its own
     expect(aside.parentElement).toBe(document.body)
     // Its scrollbar shows only under the pointer, as the sidebar's
     expect(aside.className).toContain('scrollbar-hover')
@@ -718,6 +718,240 @@ describe('OverviewJobs', () => {
     expect(screen.getByRole('complementary', { name: 'job w' })).toBeVisible()
     rerender(<OverviewJobs {...props} activityOpen />)
     expect(screen.queryByRole('complementary')).toBeNull()
+  })
+
+  describe("the details over a wide screen's list", () => {
+    const wide = { wide: true, detailSlot: document.body }
+    const aside = (name: string) => screen.getByRole('complementary', { name })
+    const closed = () => expect(screen.queryByRole('complementary')).toBeNull()
+    const next = () =>
+      screen.getByRole('button', { name: 'Next job in the column' })
+    const previous = () =>
+      screen.getByRole('button', { name: 'Previous job in the column' })
+    const todos = { jobs: [job('a'), job('b'), job('v', { state: 'review' })] }
+
+    it('go to the job before and after it in its column', () => {
+      show(todos, false, undefined, wide)
+      pick('job a')
+      expect(aside('job a')).toHaveTextContent('To do · 1 of 2')
+      expect(previous()).toHaveAttribute('aria-disabled', 'true')
+      fireEvent.click(previous())
+      expect(aside('job a')).toBeVisible()
+      fireEvent.click(next())
+      expect(aside('job b')).toHaveTextContent('To do · 2 of 2')
+      expect(next()).toHaveAttribute('aria-disabled', 'true')
+      fireEvent.click(next())
+      fireEvent.click(previous())
+      expect(aside('job a')).toBeVisible()
+    })
+
+    it('go through a column in the order its workspaces are listed', () => {
+      localStorage.setItem(
+        'termote-plan-view:',
+        JSON.stringify({ grouped: true }),
+      )
+      show(
+        {
+          jobFields: ['workspace'],
+          jobs: [
+            job('a', { workspace: 'w1' }),
+            job('b', { workspace: 'w2' }),
+            job('c', { workspace: 'w1' }),
+          ],
+        },
+        false,
+        undefined,
+        wide,
+      )
+      pick('job a')
+      fireEvent.click(next())
+      expect(aside('job c')).toBeVisible()
+    })
+
+    it('have no place for a job the search leaves out', () => {
+      show(
+        { jobs: [job('a'), job('z', { title: 'zebra' })] },
+        false,
+        undefined,
+        wide,
+      )
+      pick('job a')
+      fireEvent.change(screen.getByRole('searchbox'), {
+        target: { value: 'zebra' },
+      })
+      expect(aside('job a')).toBeVisible()
+      expect(
+        screen.queryByRole('button', { name: 'Next job in the column' }),
+      ).toBeNull()
+    })
+
+    it('scroll the list up or down to a job out of its sight', () => {
+      const scroller = document.createElement('div')
+      scroller.style.overflowY = 'auto'
+      document.body.append(scroller)
+      const rects = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: HTMLElement) {
+          if (this === scroller) return { top: 0, bottom: 400 } as DOMRect
+          const y =
+            { a: 60, d: 180, b: 900 }[this.dataset.job as 'a' | 'b' | 'd'] -
+            scroller.scrollTop
+          return { top: y, bottom: y + 100, height: 100 } as DOMRect
+        })
+      Object.defineProperty(scroller, 'clientHeight', { value: 400 })
+      store.state = loaded({ jobs: [job('a'), job('d'), job('b')] })
+      render(
+        <OverviewJobs
+          readOnly={false}
+          agents={AGENTS}
+          onOpenPane={vi.fn()}
+          {...wide}
+        />,
+        { container: scroller },
+      )
+      pick('job a')
+      expect(scroller.scrollTop).toBe(0)
+      // In sight already
+      fireEvent.click(next())
+      expect(scroller.scrollTop).toBe(0)
+      fireEvent.click(next())
+      expect(scroller.scrollTop).toBe(612)
+      fireEvent.click(previous())
+      fireEvent.click(previous())
+      expect(scroller.scrollTop).toBe(20)
+      rects.mockRestore()
+      scroller.remove()
+    })
+
+    it('close on Escape, the focus back on the card', () => {
+      const onWindow = vi.fn((e: KeyboardEvent) => e.defaultPrevented)
+      window.addEventListener('keydown', onWindow)
+      show(todos, false, undefined, wide)
+      pick('job a')
+      fireEvent.keyDown(document.body, { key: 'a' })
+      fireEvent.keyDown(document.body, { key: 'Escape', isComposing: true })
+      expect(aside('job a')).toBeVisible()
+      fireEvent.keyDown(document.body, { key: 'Escape' })
+      closed()
+      // The overview, which listens on the window, leaves it alone
+      expect(onWindow).toHaveLastReturnedWith(true)
+      expect(
+        within(screen.getByRole('article', { name: 'job a' })).getByRole(
+          'button',
+        ),
+      ).toHaveFocus()
+      fireEvent.keyDown(document.body, { key: 'Escape' })
+      expect(onWindow).toHaveLastReturnedWith(false)
+      window.removeEventListener('keydown', onWindow)
+    })
+
+    it('leave Escape to a dialog, and to the overview on its other tab', () => {
+      const { rerender } = show(todos, false, undefined, wide)
+      pick('job a')
+      fireEvent.click(screen.getByRole('button', { name: 'Edit job a' }))
+      fireEvent.keyDown(document.body, { key: 'Escape' })
+      expect(aside('job a')).toBeVisible()
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      rerender(
+        <OverviewJobs
+          readOnly={false}
+          agents={AGENTS}
+          onOpenPane={vi.fn()}
+          {...wide}
+          covered
+        />,
+      )
+      fireEvent.keyDown(document.body, { key: 'Escape' })
+      expect(aside('job a')).toBeVisible()
+    })
+
+    it('go through the graph too, past a job it does not draw', () => {
+      localStorage.setItem(
+        'termote-plan-view:',
+        JSON.stringify({ layout: 'graph' }),
+      )
+      const scroller = document.createElement('div')
+      scroller.style.overflowY = 'auto'
+      document.body.append(scroller)
+      store.state = loaded({
+        jobs: [job('a'), job('c'), job('b', { after: ['a'], waitsOn: ['a'] })],
+      })
+      render(
+        <OverviewJobs
+          readOnly={false}
+          agents={AGENTS}
+          onOpenPane={vi.fn()}
+          {...wide}
+        />,
+        { container: scroller },
+      )
+      const node = () => document.querySelector('[data-node="a"]')!
+      fireEvent.click(node())
+      fireEvent.click(next())
+      expect(aside('job c')).toBeVisible()
+      fireEvent.click(previous())
+      fireEvent.keyDown(document.body, { key: 'Escape' })
+      closed()
+      expect(node()).toHaveFocus()
+      fireEvent.click(node())
+      fireEvent.click(next())
+      fireEvent.keyDown(document.body, { key: 'Escape' })
+      closed()
+      scroller.remove()
+    })
+
+    it('close on a click on the empty space, not on a control or a selection', () => {
+      show(todos, false, undefined, wide)
+      pick('job a')
+      fireEvent.click(screen.getByRole('searchbox'))
+      expect(aside('job a')).toBeVisible()
+      const selection = vi
+        .spyOn(window, 'getSelection')
+        .mockReturnValue({ isCollapsed: false } as Selection)
+      fireEvent.click(column('To do · 2'))
+      expect(aside('job a')).toBeVisible()
+      selection.mockRestore()
+      fireEvent.click(column('To do · 2'))
+      closed()
+    })
+
+    it.each([
+      // Under the details: only as far as it takes
+      ['past the right', 700, 152],
+      ['past the left', -50, -62],
+      ['in sight', 100, 0],
+    ])("bring a notification's job %s sideways into view", (_, left, by) => {
+      const scroller = document.createElement('div')
+      scroller.style.overflowY = 'auto'
+      document.body.append(scroller)
+      const rects = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: HTMLElement) {
+          if (this === scroller)
+            return { top: 0, left: 0, right: 1200 } as DOMRect
+          const x = left - scroller.scrollLeft
+          return { top: 40, left: x, right: x + 300 } as DOMRect
+        })
+      const width = vi
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockReturnValue(340)
+      store.state = loaded(todos)
+      render(
+        <OverviewJobs
+          readOnly={false}
+          agents={AGENTS}
+          onOpenPane={vi.fn()}
+          focus={{ job: 'b' }}
+          {...wide}
+        />,
+        { container: scroller },
+      )
+      expect(aside('job b')).toBeVisible()
+      expect(scroller.scrollLeft).toBe(by)
+      rects.mockRestore()
+      width.mockRestore()
+      scroller.remove()
+    })
   })
 
   it('shows the hidden characters of a title in its card, row and details', () => {

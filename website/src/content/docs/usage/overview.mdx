@@ -91,7 +91,8 @@ again to stop picking. A [view-only device](/usage/devices/#view-only) has no ch
 When an [orchestrator](/usage/orchestrator/) hands out work, the **Plan** tab shows its job ledger
 in columns by what needs you: **Waiting for you** (the agent is on a dialog), which always shows, then
 done and not read yet, running, to review and to do. The line above the columns counts the open
-jobs and names the groups with no job. On a phone the columns stack. Each column is sorted by
+jobs and names the groups with no job. On a wide screen the columns keep one width in
+one row, and the row scrolls sideways when there is no room for all of them; on a phone they stack. Each column is sorted by
 priority; in **To do** the jobs that wait on nothing come first. A job's card shows its title and state, what its
 agent does, its pane and branch, and its last diff and grants in force. It also shows a mark for a high or low
 priority, **Waits on** with the number of jobs it still waits on (red when one of them failed or was
@@ -132,9 +133,11 @@ The **?** button at the top of the tab (and the hint of an empty Plan) opens how
 [install the orchestrator skill](/usage/orchestrator/#install-the-skill), with each command ready to
 copy. Without the skill, **New job** still adds jobs by hand.
 
-Tap a job (its card, or its title in the table) to open its details: beside the columns on a wide
-screen, in place of the Activity column (opening Activity closes them), a sheet on a phone. They
-hold a button that opens the job's pane, **Grants** and **Edit**, then the job's state, agent,
+Tap a job (its card, or its title in the table) to open its details. On a wide screen they float over the right of
+the columns, which stay where they are: scroll the row sideways to bring a covered column out, or go to the
+job before or after it in its column with the arrows at the top of the details. **Esc**, the close button
+and a click on an empty part of the Plan close them, and so does opening Activity. On a phone they are a
+sheet. They hold a button that opens the job's pane, **Grants** and **Edit**, then the job's state, agent,
 branch, worktree folder, last diff, priority, workspace, the jobs it waits on and those that wait
 on it (each opens its details), prompt, note, grants in force, the dialogs answered under a
 grant and its history. Each grant in force says when it ends and how often it was used, and

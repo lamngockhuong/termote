@@ -1,5 +1,6 @@
 import {
   ChevronDown,
+  ChevronUp,
   CircleArrowUp,
   CircleCheck,
   CircleHelp,
@@ -77,7 +78,9 @@ interface Props {
   // be a column (1280px)
   activityOpen?: boolean
   wide?: boolean
-  // Where a wide screen's job details go: a column beside the Overview's
+  // Another tab of the overview is shown: Escape is not the details' then
+  covered?: boolean
+  // Where a wide screen's job details go: over the right of the Overview's
   // scrolling body, as the Activity is, so the details scroll on their own
   // and the list's scrollbar is not beside theirs. None yet: no column
   detailSlot?: HTMLElement | null
@@ -112,11 +115,13 @@ const GROUP_WORDS: Record<OpenGroup, MessageKey> = {
   todo: 'jobs.group.todo',
 }
 
-const GROUP_NAMES: Record<OpenGroup, MessageKey> = {
+const GROUP_NAMES: Record<'waiting' | OpenGroup | 'finished', MessageKey> = {
+  waiting: 'jobs.groupName.waiting',
   unread: 'jobs.groupName.unread',
   running: 'jobs.groupName.running',
   review: 'jobs.groupName.review',
   todo: 'jobs.groupName.todo',
+  finished: 'jobs.groupName.finished',
 }
 
 // Each group's colour, beside its heading
@@ -127,6 +132,10 @@ const GROUP_DOT = {
   review: 'bg-accent',
   todo: 'bg-fg-subtle',
 } as const
+
+// A click on one of these is not one on the list's empty space
+const NOT_GROUND =
+  'button,a,input,select,textarea,label,summary,fieldset,table,article,dialog,[data-node],[role="menu"],[role="listbox"]'
 
 const TH = 'px-3 py-2 font-medium'
 
@@ -144,6 +153,9 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
 
 // Under a column's sticky heading (h-7), with some room
 const JOB_TOP = 40
+
+// The scroller's px-3 (overview-screen.tsx)
+const EDGE = 12
 
 // How long the list stays on the job a notification asked for: past the read
 // after it and what loads late above it
@@ -170,10 +182,23 @@ function scrollPlan(
       offset(scroller)
 }
 
+// Sideways, on a wide screen: brings a card of the columns into what the
+// details leave of the scroller, no further than it takes
+function scrollAcross(list: HTMLElement, el: HTMLElement, aside: number) {
+  const scroller = scrollParent(list)
+  if (!scroller || !el.closest('[data-columns]')) return
+  const box = scroller.getBoundingClientRect()
+  const card = el.getBoundingClientRect()
+  const right = card.right - (box.right - aside) + EDGE
+  const left = card.left - box.left - EDGE
+  if (left < 0) scroller.scrollLeft += left
+  else if (right > 0) scroller.scrollLeft += Math.min(right, left)
+}
+
 // The overview's Plan: the jobs an orchestrator agent handed out, kept by
 // the server (use-jobs.ts), in columns by what they need from the user
 // (on a phone one under another), the finished ones in a table. A full
-// client's job opens its details: beside the columns on a wide screen, in a
+// client's job opens its details: over the right of a wide screen's list, in a
 // sheet anywhere else.
 export function OverviewJobs({
   readOnly,
@@ -183,6 +208,7 @@ export function OverviewJobs({
   onFocused,
   activityOpen,
   wide,
+  covered,
   detailSlot,
   onCloseActivity,
   groups = NO_GROUPS,
@@ -235,6 +261,8 @@ export function OverviewJobs({
   const detailTitleId = useId()
   const titleRef = useRef<HTMLHeadingElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  // The details over a wide screen's list
+  const asideRef = useRef<HTMLElement>(null)
   const [showFinished, setShowFinished] = useState(false)
   // undefined: no editor; null: a new job
   const [editing, setEditing] = useState<Job | null | undefined>()
@@ -315,9 +343,10 @@ export function OverviewJobs({
           ? JOB_TOP
           : Math.max(JOB_TOP, (scroller.clientHeight - el.offsetHeight) / 2),
       )
+      if (wide) scrollAcross(list, el, asideRef.current?.offsetWidth ?? 0)
       return el
     },
-    [sheeted],
+    [sheeted, wide],
   )
   useEffect(() => {
     if (!asked || !askedJob) return
@@ -394,6 +423,56 @@ export function OverviewJobs({
   useEffect(() => {
     if (selectedId && !selected && !editorOpen) setSelectedId(null)
   }, [selectedId, selected, editorOpen])
+  // A wide screen's details float over the list, which does not move as they
+  // open, change or close: the focus goes back to the job's card or row
+  const floating = !!wide && !!selected
+  const closeDetails = useCallback(() => {
+    setSelectedId(null)
+    setFollowedId(undefined)
+    const el = listRef.current?.querySelector<HTMLElement>(
+      `[data-job="${selectedId}"], [data-node="${selectedId}"]`,
+    )
+    const button = el?.matches('button')
+      ? el
+      : el?.querySelector<HTMLElement>('button')
+    button?.focus({ preventScroll: true })
+  }, [selectedId])
+  // Escape closes them before it closes the overview (App.tsx listens on the
+  // window, after the document), and so does a click on the list's empty space
+  useEffect(() => {
+    if (!floating || covered) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return
+      const target = e.target as Element | null
+      if (
+        target?.closest?.(
+          'dialog,[role="dialog"],[role="menu"],[role="listbox"]',
+        ) ||
+        document.querySelector('dialog[open]')
+      )
+        return
+      e.preventDefault()
+      closeDetails()
+    }
+    const onClick = (e: MouseEvent) => {
+      if ((e.target as Element).closest(NOT_GROUND)) return
+      // The end of a selection of text
+      if (window.getSelection()?.isCollapsed === false) return
+      closeDetails()
+    }
+    const list = listRef.current
+    const ground = list && (scrollParent(list) ?? list)
+    document.addEventListener('keydown', onKey)
+    ground?.addEventListener('click', onClick)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      ground?.removeEventListener('click', onClick)
+    }
+  }, [floating, covered, closeDetails])
+  // Another job's details start at their top
+  useEffect(() => {
+    if (selectedId && asideRef.current) asideRef.current.scrollTop = 0
+  }, [selectedId])
   // The Activity opened: the details make room for it
   useEffect(() => {
     if (activityOpen) setSelectedId(null)
@@ -533,6 +612,8 @@ export function OverviewJobs({
   const canChain = store.jobFields.includes('afterCheck')
   const detail = selected && (
     <JobDetail
+      // Nothing begun in one job's details stays for the next one's
+      key={selected.id}
       job={selected}
       now={now}
       onOpenPane={
@@ -559,12 +640,55 @@ export function OverviewJobs({
     />
   )
   const selectedTitle = selected ? visibleUnsafe(selected.title) : ''
+  // The jobs of the selected one's column (or of the finished ones) as they
+  // are listed, for the details' buttons to the job before and after it
+  const stepGroup =
+    selected &&
+    (['waiting', ...OPEN_GROUPS, 'finished'] as const).find((g) =>
+      jobGroups[g].some((j) => j.id === selected.id),
+    )
+  const steps = !stepGroup
+    ? []
+    : grouped && stepGroup !== 'finished'
+      ? jobsByWorkspace(jobGroups[stepGroup], groupIds).flatMap((w) => w.jobs)
+      : jobGroups[stepGroup]
+  const stepAt = steps.findIndex((j) => j.id === selected?.id)
+  const step = (by: 1 | -1) => {
+    const next = steps[stepAt + by]
+    if (!next) return
+    setFollowedId(undefined)
+    setSelectedId(next.id)
+    // Up or down only, and only when it is out of sight
+    const list = listRef.current!
+    const el = list.querySelector<HTMLElement>(
+      `[data-job="${next.id}"], [data-node="${next.id}"]`,
+    )
+    const scroller = scrollParent(list)
+    if (!el || !scroller) return
+    const box = scroller.getBoundingClientRect()
+    const at = el.getBoundingClientRect()
+    if (at.top < box.top + JOB_TOP) scrollPlan(list, el, () => JOB_TOP)
+    else if (at.bottom > box.bottom - EDGE)
+      scrollPlan(list, el, (s) =>
+        Math.max(JOB_TOP, s.clientHeight - at.height - EDGE),
+      )
+  }
   // A search shows every finished job it matches, as the open ones
   const finishedOpen = showFinished || searching
 
   return (
-    <section aria-labelledby={titleId} className="flex h-full gap-5">
-      <div ref={listRef} className="flex min-w-0 flex-1 flex-col gap-4 pb-4">
+    <section aria-labelledby={titleId} className="@container flex h-full">
+      {/* On a wide screen the columns keep their width and go past the right
+        edge, where the overview's scroller takes them; what is above and
+        below them stays in place meanwhile, as wide as the screen's part */}
+      <div
+        ref={listRef}
+        className={`flex flex-col gap-4 pb-4 ${
+          wide
+            ? 'w-max min-w-full shrink-0 [&>:not([data-columns])]:sticky [&>:not([data-columns])]:left-0 [&>:not([data-columns])]:w-[100cqw]'
+            : 'min-w-0 flex-1'
+        }`}
+      >
         <div className="flex flex-wrap items-center gap-3">
           {/* The tab says Plan: its name is for a screen reader, and where a
             job's notification puts the focus */}
@@ -768,8 +892,17 @@ export function OverviewJobs({
         {open > 0 && !graphView && (
           <>
             {/* Columns stretch to their row: side by side, each heading stays
-              while the row's longest column scrolls by */}
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-3.5">
+              while the row's longest column scrolls by. On a wide screen of
+              one width, in one row, whatever room there is; with the details
+              open, room after the last one to scroll it out from under them */}
+            <div
+              data-columns
+              className={`grid gap-3.5 ${
+                wide
+                  ? `w-max auto-cols-[20rem] grid-flow-col ${floating ? 'pr-[min(28.25rem,42cqw)]' : ''}`
+                  : 'grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]'
+              }`}
+            >
               {column(
                 'waiting',
                 t('jobs.group.waiting', { count: jobGroups.waiting.length }),
@@ -942,25 +1075,63 @@ export function OverviewJobs({
         detailSlot &&
         createPortal(
           <aside
+            ref={asideRef}
             aria-labelledby={detailTitleId}
-            className="flex w-[min(27.5rem,40%)] shrink-0 flex-col gap-4 overflow-y-auto border-l border-border bg-surface px-5 py-4 scrollbar-hover ui-terminal:bg-bg"
+            className="absolute inset-y-0 right-0 z-20 flex w-[min(27.5rem,40%)] flex-col gap-4 overflow-y-auto border-l border-border bg-surface px-5 py-4 shadow-[-12px_0_28px_rgb(0_0_0/0.14)] transition-[translate,opacity] duration-(--duration-base) ease-standard scrollbar-hover motion-safe:starting:translate-x-8 motion-safe:starting:opacity-0 ui-terminal:bg-bg ui-terminal:shadow-none"
           >
-            <div className="flex items-start gap-2">
-              <h3
-                id={detailTitleId}
-                className="m-0 min-w-0 flex-1 break-words text-[17px] font-semibold"
-              >
-                {selectedTitle}
-              </h3>
+            <div className="-mx-2 -mt-1 flex items-center gap-0.5">
+              {stepGroup && (
+                <>
+                  {/* aria-disabled, not disabled: the last step keeps the
+                    focus on its button */}
+                  <IconButton
+                    size="sm"
+                    onClick={() => step(-1)}
+                    aria-disabled={stepAt === 0}
+                    aria-label={t('jobs.detail.previous')}
+                    title={t('jobs.detail.previous')}
+                    className="aria-disabled:cursor-default aria-disabled:opacity-40"
+                  >
+                    <ChevronUp size={16} aria-hidden="true" />
+                  </IconButton>
+                  <IconButton
+                    size="sm"
+                    onClick={() => step(1)}
+                    aria-disabled={stepAt === steps.length - 1}
+                    aria-label={t('jobs.detail.next')}
+                    title={t('jobs.detail.next')}
+                    className="aria-disabled:cursor-default aria-disabled:opacity-40"
+                  >
+                    <ChevronDown size={16} aria-hidden="true" />
+                  </IconButton>
+                  <p
+                    role="status"
+                    className="m-0 min-w-0 truncate pl-1.5 text-[12px] text-fg-muted"
+                  >
+                    {t('jobs.detail.place', {
+                      group: t(GROUP_NAMES[stepGroup]),
+                      n: stepAt + 1,
+                      total: steps.length,
+                    })}
+                  </p>
+                </>
+              )}
+              <span className="flex-1" />
               <IconButton
                 size="sm"
-                onClick={() => setSelectedId(null)}
+                onClick={closeDetails}
                 aria-label={t('jobs.detail.close')}
                 title={t('jobs.detail.close')}
               >
                 <X size={16} aria-hidden="true" />
               </IconButton>
             </div>
+            <h3
+              id={detailTitleId}
+              className="m-0 break-words text-[17px] font-semibold"
+            >
+              {selectedTitle}
+            </h3>
             {detail}
           </aside>,
           detailSlot,
