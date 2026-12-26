@@ -134,13 +134,21 @@ set_status() {
   mv "$f.tmp" "$f"
 }
 
+# The time now, to the millisecond. Cut from all nine digits: the date of
+# uutils (Ubuntu 26.04) drops the leading zeros of %3N, so .070 became .709.
+utc_ms() {
+  local t
+  t=$(date -u +%Y-%m-%dT%H:%M:%S.%N)
+  printf '%sZ' "${t:0:23}"
+}
+
 # Row ids go on after the rows a resumed transcript has
 seq_n=0
 [ -f "$journal" ] && seq_n=$(wc -l <"$journal")
 entry() { # type, content JSON[, more fields of the row: ,"toolUseResult":{...}]
   seq_n=$((seq_n + 1))
   printf '{"type":"%s","uuid":"%s-%04d","timestamp":"%s","cwd":%s,"message":{"role":"%s","content":%s}%s}\n' \
-    "$1" "${sid:0:31}" "$seq_n" "$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)" "$(json_str "$PWD")" "$1" "$2" "${3:-}" >>"$journal"
+    "$1" "${sid:0:31}" "$seq_n" "$(utc_ms)" "$(json_str "$PWD")" "$1" "$2" "${3:-}" >>"$journal"
 }
 # slow_turn works for $1 seconds, reading the keys meanwhile: false as soon
 # as an Escape comes (the turn interrupted), the others dropped.
@@ -163,7 +171,7 @@ say() { entry assistant "[{\"type\":\"text\",\"text\":$(json_str "$1")}]"; }
 say_usage() {
   local id now usage block
   id="msg_e2e_$(date +%s%N)"
-  now=$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)
+  now=$(utc_ms)
   usage='{"input_tokens":1000,"cache_read_input_tokens":200000,"cache_creation_input_tokens":5000,"cache_creation":{"ephemeral_5m_input_tokens":5000,"ephemeral_1h_input_tokens":0},"output_tokens":2000}'
   for block in 'Counting tokens.' 'Counted.'; do
     seq_n=$((seq_n + 1))
@@ -201,7 +209,7 @@ touch_files() {
 # e2esub2 keeps running with its last tool a Grep.
 subagents() {
   local subs="$project/$sid/subagents" now id
-  now=$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)
+  now=$(utc_ms)
   mkdir -p "$subs"
   for id in e2esub1 e2esub2; do
     printf '{"agentType":"code-reviewer","description":"Review %s","toolUseId":"toolu_%s","spawnDepth":1,"requestShape":"background"}\n' \
