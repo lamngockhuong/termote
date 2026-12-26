@@ -39,7 +39,10 @@ async function openBrowser(browser: Browser, baseURL: string | undefined) {
   return context
 }
 
-const bar = (page: Page) => page.getByRole('status').filter({ hasText: /An agent proposes \d+ settings change/ })
+// The server keeps the last proposal, and a new browser is offered it: a test
+// that waits for its own names how many changes that one has
+const bar = (page: Page, changes = '\\d+') =>
+  page.getByRole('status').filter({ hasText: new RegExp(`An agent proposes ${changes} settings change`) })
 
 const stored = (page: Page) =>
   page.evaluate(() => ({
@@ -84,8 +87,8 @@ test.describe('settings proposed by an agent', () => {
     )
     const r = propose(JSON.stringify({ theme: 'dark', darkTheme: 'custom:dusk', customThemes: { dusk: { name: 'Dusk', dark } } }))
     expect(r.status, r.stderr).toBe(0)
-    await expect(bar(page)).toBeVisible({ timeout: 15000 })
-    await bar(page).getByRole('button', { name: 'Review' }).click()
+    await expect(bar(page, '3')).toBeVisible({ timeout: 15000 })
+    await bar(page, '3').getByRole('button', { name: 'Review' }).click()
     const dialog = page.getByRole('dialog', { name: 'Settings an agent proposes' })
     const row = dialog.getByRole('row', { name: /^Your theme/ })
     await expect(row).toContainText('Dusk')
@@ -113,9 +116,9 @@ test.describe('settings proposed by an agent', () => {
     expect(r.status, r.stderr).toBe(0)
     expect(r.stdout).toContain('Proposed 2 changes')
     // Within a poll of the snapshot (5 s by default)
-    for (const p of [pageA, pageA2, pageB]) await expect(bar(p)).toBeVisible({ timeout: 15000 })
+    for (const p of [pageA, pageA2, pageB]) await expect(bar(p, '2')).toBeVisible({ timeout: 15000 })
 
-    await bar(pageA).getByRole('button', { name: 'Review' }).click()
+    await bar(pageA, '2').getByRole('button', { name: 'Review' }).click()
     const dialog = pageA.getByRole('dialog', { name: 'Settings an agent proposes' })
     await expect(dialog.getByRole('rowheader', { name: 'Color mode' })).toBeVisible()
     await dialog.getByRole('button', { name: 'Apply' }).click()
