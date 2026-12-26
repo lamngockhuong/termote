@@ -92,7 +92,13 @@ func (s lanStatus) untrusted() []lanNetwork {
 // too may be where the connection comes from.
 func (s lanStatus) inTrusted(ip netip.Addr) bool {
 	return s.state == lanTrusted && slices.ContainsFunc(s.reading.Networks, func(n lanNetwork) bool { return n.Subnet.Contains(ip) }) &&
-		!slices.ContainsFunc(s.reading.Unidentified, func(l lanLink) bool { return l.Subnet.Contains(ip) })
+		!s.unidentified(ip)
+}
+
+// unidentified reports whether ip is in the subnet of a card on a network not
+// identified.
+func (s lanStatus) unidentified(ip netip.Addr) bool {
+	return slices.ContainsFunc(s.reading.Unidentified, func(l lanLink) bool { return l.Subnet.Contains(ip) })
 }
 
 func newLANMonitor(path string, sys lanSystem, addrs *machineAddrs, noAuth bool) *lanMonitor {
@@ -266,7 +272,11 @@ func (m *lanMonitor) ref(here func() bool) *LANNetworkRef {
 	if m == nil {
 		return nil
 	}
-	s := m.status()
+	return m.refOf(m.status(), here)
+}
+
+// refOf is ref under s.
+func (m *lanMonitor) refOf(s lanStatus, here func() bool) *LANNetworkRef {
 	if s.at.IsZero() || s.state != lanUnknown && s.state != lanUnidentified {
 		return nil
 	}
@@ -373,7 +383,7 @@ type lanCardView struct {
 
 func (m *lanMonitor) view(here func() bool) lanNetworkView {
 	s := m.status()
-	v := lanNetworkView{State: string(s.state), LANNetworkRef: m.ref(here), Block: s.saved.Block, FileUnusable: s.saved.Corrupt,
+	v := lanNetworkView{State: string(s.state), LANNetworkRef: m.refOf(s, here), Block: s.saved.Block, FileUnusable: s.saved.Corrupt,
 		Networks: []trustedLANView{}, Current: []lanCurrentView{}, Unidentified: []lanCardView{}}
 	if s.at.IsZero() {
 		v.State = "checking"

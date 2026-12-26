@@ -138,6 +138,11 @@ func (c *cli) cmdUpdate(args []string) error {
 		}
 		return err
 	}
+	releaseLAN, err := c.holdLANGuard(target)
+	if err != nil {
+		return err
+	}
+	defer releaseLAN()
 	if err := c.switchCurrent(target); err != nil {
 		return err
 	}
@@ -176,8 +181,13 @@ func (c *cli) cmdUpdate(args []string) error {
 	// the port the saved web off keeps closed, one below
 	// firstLANGuardVersion serve the networks the saved blocking refuses.
 	err = noWebDowngrade(saved, port, back)
+	releaseLAN()
+	releaseBack := func() {}
 	if err == nil {
-		err = c.lanGuardDowngrade(saved, back)
+		releaseBack, err = c.holdLANGuard(back)
+	}
+	if err == nil {
+		defer releaseBack()
 	}
 	if err == nil {
 		// Read again: the new version may have hashed the passwords.

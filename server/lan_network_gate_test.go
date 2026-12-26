@@ -337,6 +337,34 @@ func TestLANNetworkGateClosesOpen(t *testing.T) {
 	wantOpen(t, "forgotten", conns, false, true)
 }
 
+// On two trusted networks: a machine of the one this machine left is cut off
+// at once, one of the network that only could not be identified is not.
+func TestLANNetworkGateLeavesOneNetwork(t *testing.T) {
+	f := homeLAN()
+	home := f.list[0]
+	f.list = append(f.list, testLink(3, "eth1", "198.51.100.10/24", "198.51.100.1"))
+	f.macs["eth1"] = testMACOther
+	m := testMonitor(t, f, false)
+	trustHere(t, m)
+	if err := m.setBlock(true); err != nil {
+		t.Fatal(err)
+	}
+	conns := servedConns(t, m, lanPhone, "198.51.100.20")
+	// Other links: what was confirmed before does not count.
+	f.set(func() {
+		f.noTable, f.macs["eth0"] = true, ""
+		f.list = []lanLink{home, testLink(3, "eth1", "198.51.100.11/24", "198.51.100.1")}
+	})
+	m.mustRefresh(t)
+	if s := m.last(); s.state != lanTrusted || len(s.reading.Unidentified) != 1 {
+		t.Fatalf("one not identified: %+v", s)
+	}
+	wantOpen(t, "one not identified", conns, true, true)
+	f.set(func() { f.list = f.list[1:] })
+	m.mustRefresh(t)
+	wantOpen(t, "one left", conns, false, true)
+}
+
 // A sweep a newer status overtook leaves the connections to the next one,
 // which still closes them at once for the user's change.
 func TestLANNetworkGateUserChangeOvertaken(t *testing.T) {

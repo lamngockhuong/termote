@@ -141,6 +141,20 @@ func TestLANNetworkMonitorRefs(t *testing.T) {
 	}
 }
 
+// What an answer says of the network goes with the status it began with, not
+// with one that came since.
+func TestLANNetworkMonitorRefOfStatus(t *testing.T) {
+	m := testMonitor(t, homeLAN(), false)
+	before, want := m.status(), m.ref(notHere)
+	trustHere(t, m)
+	if got := m.refOf(before, notHere); got == nil || *got != *want {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+	if v := m.view(notHere); v.State != string(lanTrusted) || v.LANNetworkRef != nil {
+		t.Errorf("now: %+v", v)
+	}
+}
+
 // Another process (start --lan in a terminal) writes the file.
 func TestLANNetworkMonitorFileChanged(t *testing.T) {
 	m := testMonitor(t, homeLAN(), false)

@@ -182,21 +182,23 @@ func TestRestartTrustsNetwork(t *testing.T) {
 	restore := []string{"--web=true", "--lan=true", "--no-auth=false", "--mux=herdr", "--allow-herdr-no-auth=false", "--allow-hc-no-auth=false",
 		"--user=admin", "--no-tailscale", "--no-cloudflare", "--no-proxy-client-header"}
 	for name, c := range map[string]struct {
-		tty  bool
-		args []string
-		want bool
+		in, out bool // stdin, stdout is a terminal
+		args    []string
+		want    bool
 	}{
-		"typed":                     {true, []string{"--lan"}, true},
-		"typed, off":                {true, []string{"--lan=false"}, false},
-		"a program":                 {false, []string{"--lan"}, false},
-		"the desktop app restoring": {false, restore, false},
-		"a program that says so":    {false, []string{"--lan", "--trust-network"}, true},
-		"saved LAN, other option":   {true, []string{"--user=admin"}, false},
-		"saved LAN, trusted":        {false, []string{"--trust-network"}, true},
+		"typed":                     {true, true, []string{"--lan"}, true},
+		"typed, off":                {true, true, []string{"--lan=false"}, false},
+		"a program":                 {false, false, []string{"--lan"}, false},
+		"a script in a terminal":    {false, true, []string{"--lan"}, false},
+		"its output read":           {true, false, []string{"--lan"}, false},
+		"the desktop app restoring": {false, false, restore, false},
+		"a program that says so":    {false, false, []string{"--lan", "--trust-network"}, true},
+		"saved LAN, other option":   {true, true, []string{"--user=admin"}, false},
+		"saved LAN, trusted":        {false, false, []string{"--trust-network"}, true},
 	} {
 		tc, _ := socketCLI(t)
 		tc.lanSys = homeLAN().system
-		tc.outTTY = c.tty
+		tc.interactive, tc.outTTY = c.in, c.out
 		port := freePort(t)
 		tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("pw"), Mux: "herdr", LAN: true})
 		svc := &modeService{c: tc.cli}

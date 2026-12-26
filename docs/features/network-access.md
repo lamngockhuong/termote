@@ -69,7 +69,7 @@ subnet (`server/lan_network.go#lanNetwork`). The state is one of (`server/lan_ne
 | `offline`      | On no network                                                           |
 | `unsupported`  | The system does not show the networks (WSL 2's NAT networking, for one) |
 
-- `--lan` typed in a terminal trusts the networks the machine is on then, and says so. Passed by a program
+- `--lan` typed in a terminal (stdin and stdout both are one) trusts the networks the machine is on then, and says so. Passed by a program
   it trusts nothing unless `--trust-network` is given, which needs LAN access on
   (`server/cli_start.go#cli.stopAndSave`, `server/cli_network.go#cli.trustNetworkNow`). A network that
   cannot be identified only gives a warning.
@@ -79,14 +79,17 @@ subnet (`server/lan_network.go#lanNetwork`). The state is one of (`server/lan_ne
   `unidentified` network.
 - Blocking is off by default. When on, another machine is served only from the subnet of a trusted network
   this one is on now (`server/lan_network_gate.go#lanMonitor.lanVerdict`), and not when another card is on
-  a network not identified with an overlapping subnet; a VPN's, another VLAN's, a Docker
-  container's and a direct Tailscale address are refused. The refused machine is told nothing; the server log
-  says `lan-network-refused`. Open connections close at once on an `unknown` network, and after five reads
+  a network not identified with an overlapping subnet. The source address decides, not the card it came in
+  on: a VPN peer, another VLAN, a Docker container or a direct Tailscale address is refused unless its
+  address is in that subnet. The refused machine is told nothing; the server log
+  says `lan-network-refused`. Open connections close at once on an `unknown` network or
+  when their source is in no network the machine is still on, and after five reads
   in a row (about a minute) on an `unidentified` or `offline` one (`server/lan_network_gate.go#lanMonitor.sweep`).
 - With `--no-auth`, only the machine itself may trust a network or change blocking
   (`server/lan_network_routes.go#lanNetworkAPI.here`).
 - `update` refuses a release that does not know blocking while it is on with LAN access
-  (`server/cli_network.go#cli.lanGuardDowngrade`).
+  (`server/cli_network.go#cli.lanGuardDowngrade`), and checks again right before the switch, holding the lock
+  blocking is saved under until that release runs (`#cli.holdLANGuard`).
 
 ### --no-auth together with remote access
 

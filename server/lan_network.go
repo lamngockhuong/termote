@@ -317,6 +317,16 @@ func (r *lanReader) gatewayMAC(caller, ctx context.Context, l lanLink, forConn b
 	r.mu.Lock()
 	since, seen, silent := r.since, r.seen[l], r.silent[l]
 	r.mu.Unlock()
+	// Not what was confirmed before the machine slept, or the links changed,
+	// meanwhile.
+	stillSeen := func() string {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if !r.since.Equal(since) {
+			return ""
+		}
+		return seen.mac
+	}
 	// The system uses another MAC now: what was confirmed is about the
 	// gateway of another network.
 	if seen.mac != "" && r.sys.table != nil {
@@ -326,7 +336,7 @@ func (r *lanReader) gatewayMAC(caller, ctx context.Context, l lanLink, forConn b
 	}
 	age := r.now().Sub(seen.at)
 	if seen.mac != "" && (age < lanConfirmFresh || forConn && age < lanConfirmMaxAge) {
-		return seen.mac
+		return stillSeen()
 	}
 	if silent && forConn {
 		return ""
@@ -345,7 +355,7 @@ func (r *lanReader) gatewayMAC(caller, ctx context.Context, l lanLink, forConn b
 			return mac
 		}
 		if seen.mac != "" && r.now().Sub(seen.at) < lanConfirmMaxAge {
-			return seen.mac
+			return stillSeen()
 		}
 		if silent {
 			return ""

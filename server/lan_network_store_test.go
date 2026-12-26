@@ -149,3 +149,42 @@ func TestLANNetworkStoreReload(t *testing.T) {
 		t.Errorf("removed: %+v", got)
 	}
 }
+
+// While a file that cannot be used is replaced it stays where it is, so
+// nobody reads the blocking as off in between, nor after a write that failed.
+func TestLANNetworkStoreCorruptReplaced(t *testing.T) {
+	path := lanTestFile(t)
+	writeFile(t, path, "broken")
+	write := writeLANFile
+	defer func() { writeLANFile = write }()
+	writeLANFile = func(string, string, string, string, []byte, bool) error {
+		if s, _ := readLANFile(path); !s.Corrupt || !s.Block || len(corruptCopies(t, path)) != 1 {
+			t.Errorf("meanwhile: %+v", s)
+		}
+		return errors.New("disk full")
+	}
+	if _, err := trustLANNetworks(path, []lanNetwork{testHome}); err == nil {
+		t.Error("no error")
+	}
+	if string(mustRead(t, path)) != "broken" || len(corruptCopies(t, path)) != 0 {
+		t.Error("the file did not stay as it was")
+	}
+}
+
+// What cannot have two names (a directory here) is moved, and moved back.
+func TestLANNetworkStoreKeepMoves(t *testing.T) {
+	path := lanTestFile(t)
+	if _, err := keepLANFile(path); err == nil {
+		t.Error("kept no file")
+	}
+	if err := os.MkdirAll(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	undo, err := keepLANFile(path)
+	if err != nil || isDir(path) || len(corruptCopies(t, path)) != 1 {
+		t.Fatalf("moved: %v", err)
+	}
+	if undo(); !isDir(path) || len(corruptCopies(t, path)) != 0 {
+		t.Error("not moved back")
+	}
+}

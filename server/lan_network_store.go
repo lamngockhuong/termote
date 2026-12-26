@@ -111,7 +111,7 @@ func (f lanFile) check() error {
 
 const (
 	// lanFileTries and lanFileRetry are how often, and how far apart, a file
-	// that could not be read is tried again before it is moved aside.
+	// that could not be read is tried again before it is replaced.
 	lanFileTries = 5
 	lanFileRetry = 100 * time.Millisecond
 	// lanFileGrace is how long the server goes on with what it last read of a
@@ -120,7 +120,7 @@ const (
 )
 
 // changeLANFile applies change to the file at path under its lock. A file
-// that cannot be used is moved aside first, never overwritten.
+// that cannot be used is kept beside the new one, never lost.
 func changeLANFile(path string, change func(*lanFile) error) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
@@ -151,12 +151,35 @@ func changeLANFile(path string, change func(*lanFile) error) error {
 	if err != nil {
 		return err
 	}
+	undo := func() {}
 	if s.Corrupt {
-		if err := os.Rename(path, path+".corrupt-"+time.Now().UTC().Format("20060102T150405.000Z")); err != nil {
+		if undo, err = keepLANFile(path); err != nil {
 			return err
 		}
 	}
-	return writePrivateFile(path, append(b, '\n'))
+	if err := writeLANFile("LAN networks", filepath.Dir(path), "lan-networks", path, append(b, '\n'), true); err != nil {
+		undo()
+		return err
+	}
+	return nil
+}
+
+// writeLANFile is writeStateFile; tests make it fail.
+var writeLANFile = writeStateFile
+
+// keepLANFile gives the file at path, which cannot be used, a second name, so
+// that it goes on counting as blocking on until the new one replaces it. It is
+// moved only where it cannot have two (some file systems). undo takes that
+// back, for a new one that could not be written.
+func keepLANFile(path string) (undo func(), err error) {
+	kept := path + ".corrupt-" + time.Now().UTC().Format("20060102T150405.000Z")
+	if os.Link(path, kept) == nil {
+		return func() { os.Remove(kept) }, nil
+	}
+	if err := os.Rename(path, kept); err != nil {
+		return nil, err
+	}
+	return func() { os.Rename(kept, path) }, nil
 }
 
 // trustLANNetworks adds nets to the file at path and returns the ids of those
@@ -235,5 +258,5 @@ func sameFileState(a, b os.FileInfo) bool {
 	if a == nil || b == nil {
 		return a == nil && b == nil
 	}
-	return os.SameFile(a, b) && a.Size() == b.Size() && a.ModTime().Equal(b.ModTime())
+	return os.SameFile(a, b) && a.Size() == b.Size() && a.Mode() == b.Mode() && a.ModTime().Equal(b.ModTime())
 }

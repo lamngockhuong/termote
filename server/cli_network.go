@@ -7,8 +7,11 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"text/tabwriter"
 	"time"
 )
@@ -325,6 +328,30 @@ func (c *cli) trustNetworkNow(cmd string) {
 	for _, id := range added {
 		c.auditToServerLog(auditLine("lan_network_trusted", "network", id, "command", cmd))
 	}
+}
+
+// holdLANGuard is lanGuardDowngrade right before the switch to target, with
+// the lock the running server writes the file under: blocking turned on while
+// the release was downloaded is seen, and none is turned on, and said to be,
+// until release is called, once target runs. The config is read again too.
+func (c *cli) holdLANGuard(target string) (release func(), err error) {
+	if compareVersions(target, firstLANGuardVersion) >= 0 {
+		return func() {}, nil
+	}
+	path := c.lanNetworksFile()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return nil, err
+	}
+	unlock, err := lockStateFile(path+".lock", 5*time.Second)
+	if err != nil {
+		return nil, fmt.Errorf("cannot lock the trusted networks: %w", err)
+	}
+	saved, _ := c.loadConfig()
+	if err := c.lanGuardDowngrade(saved, target); err != nil {
+		unlock()
+		return nil, err
+	}
+	return sync.OnceFunc(unlock), nil
 }
 
 // lanSystem reads this machine's networks; tests replace it.

@@ -104,8 +104,9 @@ what Termote can reach, run it as another user with less access.
   or route, no sleep), up to 60 seconds may pass before Termote notices. On a network
   it cannot identify, blocking refuses new connections at once, but one already open stays for about a minute
   more.
-- **What blocking does not see.** A proxy or port forward on this machine (`tailscale serve`, `cloudflared`,
-  Windows' `netsh interface portproxy` to `127.0.0.1`) connects from this machine, so whoever reaches it
+- **What blocking does not see.** It goes by the source address, not by the card a connection came in on: a
+  VPN peer or a container with an address in the trusted subnet is served. A proxy or port forward on this machine (`tailscale serve`,
+  `cloudflared`, Windows' `netsh interface portproxy` to `127.0.0.1`) connects from this machine, so whoever reaches it
   gets in as before. With blocking off, a VPN or a card whose router does not answer is reported as not
   identified only when no other network is identified. Under WSL 2's NAT networking and in a container
   there is no blocking. An older Termote installed by hand ignores it (`termote update` refuses to go there).
@@ -196,9 +197,10 @@ what Termote can reach, run it as another user with less access.
 - A reverse proxy running as another OS user needs `termote start --allow-local-user <name>`; until then
   its connections are refused and the log says so.
 - Look at Settings > Devices & sign-in (or `termote signins`) from time to time.
-- If you take the machine to networks you do not know, run `termote network block on`. Phones on another VLAN,
-  Docker containers and a direct Tailscale address are refused then, at home too (`tailscale serve` still
-  works), and so is every IPv6 connection from another machine.
+- If you take the machine to networks you do not know, run `termote network block on`. Only
+  addresses in the trusted network's subnet are served then: phones on another VLAN, Docker containers and a
+  direct Tailscale address outside it are refused, at home too, and so is every IPv6 connection from another
+  machine. Blocking does not stop `tailscale serve`; on Windows the local-user check above still can.
 - Use HTTPS: `termote start --tailscale <host>`, or a proxy with a certificate.
 - Give Termote a host name no other service uses.
 - Pair a device view-only unless it must type.

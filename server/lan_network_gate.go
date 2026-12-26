@@ -86,6 +86,9 @@ func (c *lanGatedConn) Close() error {
 	return c.Conn.Close()
 }
 
+// lanOutside refuses a machine that is in no trusted network this one is on.
+const lanOutside = "outside the trusted networks"
+
 // lanVerdict says whether a connection from src to dst may be served under s,
 // else why not. since: this machine's addresses are read after it.
 func (m *lanMonitor) lanVerdict(s lanStatus, src, dst netip.Addr, since time.Time) (ok bool, reason string) {
@@ -101,7 +104,7 @@ func (m *lanMonitor) lanVerdict(s lanStatus, src, dst netip.Addr, since time.Tim
 	}
 	switch s.state {
 	case lanTrusted:
-		return false, "outside the trusted networks"
+		return false, lanOutside
 	case lanUnknown:
 		return false, "network not trusted"
 	case lanOffline:
@@ -171,9 +174,9 @@ func (m *lanMonitor) refused(from netip.Addr, reason string, state lanState) {
 }
 
 // sweep closes the connections s no longer lets in: at once on a network
-// that is not trusted or when the user changed what is let in since it was
-// (whichever sweep gets to it), else after lanGraceReads regular reads in a
-// row.
+// that is not trusted, for a source in no network this machine is still on, or
+// when the user changed what is let in since it was (whichever sweep gets to
+// it), else after lanGraceReads regular reads in a row.
 func (m *lanMonitor) sweep(s lanStatus, regular bool) {
 	m.mu.Lock()
 	var open []*lanGatedConn
@@ -187,7 +190,9 @@ func (m *lanMonitor) sweep(s lanStatus, regular bool) {
 	for _, c := range open {
 		src, _ := connAddrPort(c.RemoteAddr())
 		dst, _ := connAddrPort(c.LocalAddr())
-		ok, _ := m.lanVerdict(s, src.Addr(), dst.Addr(), since)
+		ok, reason := m.lanVerdict(s, src.Addr(), dst.Addr(), since)
+		// Its network may be the one that could not be identified this time.
+		outside := reason == lanOutside && !s.unidentified(src.Addr())
 		m.mu.Lock()
 		// A newer status has a sweep of its own.
 		drop := false
@@ -195,7 +200,7 @@ func (m *lanMonitor) sweep(s lanStatus, regular bool) {
 			switch {
 			case ok:
 				c.misses, c.okGen = 0, s.gen
-			case s.state == lanUnknown, c.okGen < m.userGen:
+			case s.state == lanUnknown, outside, c.okGen < m.userGen:
 				drop = true
 			case regular:
 				c.misses++

@@ -17,17 +17,14 @@ func TestLANNetworkFileUnread(t *testing.T) {
 	m := testMonitor(t, homeLAN(), false)
 	trustHere(t, m)
 	path := m.store.path
-	touch := func(mode os.FileMode) {
+	// Only the permissions change: same file, size and time.
+	hide := func() {
 		t.Helper()
-		if err := os.Chmod(path, mode); err != nil {
-			t.Fatal(err)
-		}
-		now := time.Now().Add(time.Duration(mode) * time.Second)
-		if err := os.Chtimes(path, now, now); err != nil {
+		if err := os.Chmod(path, 0); err != nil {
 			t.Fatal(err)
 		}
 	}
-	touch(0)
+	hide()
 	if s := m.status(); s.state != lanTrusted || s.saved.Block {
 		t.Fatalf("a moment: %s %+v", s.state, s.saved)
 	}
@@ -35,7 +32,6 @@ func TestLANNetworkFileUnread(t *testing.T) {
 	if s := m.status(); s.state != lanUnknown || !s.saved.Block || !s.saved.Corrupt {
 		t.Fatalf("for long: %s %+v", s.state, s.saved)
 	}
-	// Only the permissions change back: same file, size and time.
 	if err := os.Chmod(path, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -43,8 +39,8 @@ func TestLANNetworkFileUnread(t *testing.T) {
 		t.Fatalf("readable again: %s %+v", s.state, s.saved)
 	}
 
-	// A change waits for it instead of moving it aside.
-	touch(0)
+	// A change waits for it instead of replacing it.
+	hide()
 	time.AfterFunc(lanFileRetry*3/2, func() { os.Chmod(path, 0o600) })
 	if err := m.setBlock(true); err != nil {
 		t.Fatal(err)
@@ -52,8 +48,8 @@ func TestLANNetworkFileUnread(t *testing.T) {
 	if s := m.status(); !s.saved.Block || len(s.saved.Networks) != 1 || len(corruptCopies(t, path)) != 0 {
 		t.Errorf("changed meanwhile: %+v", s.saved)
 	}
-	// One that stays unreadable is moved aside, so it can be repaired.
-	touch(0)
+	// One that stays unreadable is replaced, so it can be repaired.
+	hide()
 	if err := changeLANFile(path, func(f *lanFile) error { f.Block = false; return nil }); err != nil {
 		t.Fatal(err)
 	}

@@ -349,12 +349,14 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
     own, and no proxy header on the request), else 403 `network_local_only`: a stranger's device is a full
     one there and would clear the warning about itself. A forwarder that adds no header (`netsh
     interface portproxy`, `socat`) cannot be told from this machine (accepted).
-  - `start`/`restart` trust the network only when the user typed `--lan` in a terminal, or with
+  - `start`/`restart` trust the network only when the user typed `--lan` in a terminal (stdin and stdout
+    both, so a script that keeps one of them does not), or with
     `--trust-network`: never `--dry-run`, `update`, a plain `restart`, nor a program that passes `--lan`
     (the desktop app does, to restore the options it saved). Trusting fails with a warning only.
   - A file whose content cannot be used, or that has not been readable for 30 s, trusts nothing and counts
-    as blocking on (what it held before counts until then, and it is read again at every look); `trust` and `block` move it to
-    `lan-networks.json.corrupt-<time>` and write a new one, `forget` leaves it.
+    as blocking on (what it held before counts until then, and it is read again at every look); `trust` and `block` keep it as
+    `lan-networks.json.corrupt-<time>` and write a new one, `forget` leaves it. It stays in place until the new
+    one replaces it, also when that write fails (`keepLANFile`), so blocking never reads as off in between.
   - Blocking (`block`, off by default) serves another machine only from the subnet of a trusted network this
     one is on now; `unknown`, `unidentified`, `offline`, and a source that may or may not be this machine's
     are refused before a byte is read, and so is one in that subnet while another card is on a network not
@@ -365,13 +367,14 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
     waiting.
   - A connection is listed, then judged, then let in only if the status is still the one it was judged by;
     the sweep of a new status closes the open ones it no longer allows (terminals too): at once when the
-    network is not trusted or the user changed something, after 5 regular reads (15 s apart) when it cannot
+    network is not trusted, the source is in no network the machine is still on, or the user changed something, after 5 regular reads (15 s apart) when it cannot
     be identified or there is none.
   - `unsupported` (WSL 2's NAT, other systems) blocks nothing: the API refuses to turn blocking on, and a
     saved one is reported as without effect. `update` and its rollback refuse a release before the first that
-    blocks (`lanGuardDowngrade`) while LAN and blocking are on.
+    blocks (`lanGuardDowngrade`) while LAN and blocking are on, checked again before the switch under the lock
+    the server saves blocking with, held until that release runs (`holdLANGuard`).
   - Accepted, written in `docs/security-model.md`: a gateway MAC can be copied, so the password stays the
-    boundary (with `--no-auth` there is none); up to 60 s may pass when the network changes with no sign of
+    boundary (with `--no-auth` there is none); the source address decides, not the card it came in on; up to 60 s may pass when the network changes with no sign of
     it; routers that share a virtual MAC (VRRP, HSRP), address and subnet look alike; loopback proxies pass.
   - Not verified: WSL 2 mirrored networking, with wire and Wi-Fi at once, and with two networks whose
     gateways share an address (Windows might forward the UDP packet whatever MAC it names)

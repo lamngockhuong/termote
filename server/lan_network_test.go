@@ -389,6 +389,27 @@ func TestLANNetworkChangedWhileAsking(t *testing.T) {
 	}
 }
 
+// A sleep noticed while a gateway is looked at: the MAC confirmed before it
+// does not count, however lately that was.
+func TestLANNetworkSleptWhileReading(t *testing.T) {
+	for _, age := range []time.Duration{0, 30 * time.Second} {
+		f := homeLAN()
+		r := testReader(f)
+		r.read(context.Background(), false)
+		f.set(func() { f.macs["eth0"] = "" })
+		r.seen[f.list[0]] = lanSeen{testMACHome, time.Now().Add(-age)}
+		r.sys.table = func(lanLink) string {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			r.forgetLocked(time.Now().Add(time.Second))
+			return testMACHome
+		}
+		if got := r.read(context.Background(), false); len(got.Networks) != 0 {
+			t.Errorf("confirmed %s before: %+v", age, got)
+		}
+	}
+}
+
 // A caller that gives up does not make a gateway silent.
 func TestLANNetworkCallerGivesUp(t *testing.T) {
 	f := homeLAN()

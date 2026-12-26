@@ -787,8 +787,9 @@ func (c *cli) stopAndSave(p *startPlan) error {
 	}
 	c.auditToServerLog(c.startOptionsAudit(p.cmd, saved, o, p.given, p.devicesWillSignOut, p.movedFrom))
 	// Only what the user typed: a program passes --lan too (the desktop app,
-	// restoring the options it saved), on whatever network it runs.
-	if o.lan && (o.trustNetwork || p.given["lan"] && c.outTTY) {
+	// restoring the options it saved), on whatever network it runs. Both ends
+	// are a terminal then: a script may keep one of them.
+	if o.lan && (o.trustNetwork || p.given["lan"] && c.interactive && c.outTTY) {
 		c.trustNetworkNow(p.cmd)
 	}
 	if o.fresh {
