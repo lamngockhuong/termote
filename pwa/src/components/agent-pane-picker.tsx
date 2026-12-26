@@ -2,6 +2,7 @@ import { Bot } from 'lucide-react'
 import { agentLabel, chatInputAgent } from '../chat-agents'
 import { useT } from '../i18n/i18n-context'
 import type { Session } from '../types/session'
+import { tabName } from '../utils/tab-auto-name'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { Button } from './ui/button'
 import { Sheet } from './ui/sheet'
@@ -28,7 +29,8 @@ export function agentPanes(
           out.push({
             sessionId: s.id,
             paneId: p.id,
-            label: s.panes.length > 1 ? `${s.name} · ${p.label}` : s.name,
+            label:
+              s.panes.length > 1 ? `${tabName(s)} · ${p.label}` : tabName(s),
             agentName: p.agentName,
           })
     } else if (
@@ -40,7 +42,7 @@ export function agentPanes(
       out.push({
         sessionId: s.id,
         paneId: s.paneId,
-        label: s.name,
+        label: tabName(s),
         agentName: s.agentName,
       })
   }

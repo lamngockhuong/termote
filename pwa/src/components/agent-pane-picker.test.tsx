@@ -43,6 +43,35 @@ describe('agentPanes', () => {
     ])
   })
 
+  it("labels an unnamed tab by its agent's title", () => {
+    const pane = { label: 'p', hasAgent: true, agentName: 'claude' }
+    const auto = { name: '6', autoName: 'Fix it now' }
+    const labels = agentPanes([
+      session({ ...auto, id: 'a', panes: [{ ...pane, id: '%1' }] }),
+      session({
+        ...auto,
+        id: 'b',
+        panes: [
+          { ...pane, id: '%2' },
+          { ...pane, id: '%3' },
+        ],
+      }),
+      session({
+        ...auto,
+        id: 'c',
+        paneId: '%4',
+        hasAgent: true,
+        agentName: 'claude',
+      }),
+    ]).map((c) => c.label)
+    expect(labels).toEqual([
+      'Fix it now',
+      'Fix it now · p',
+      'Fix it now · p',
+      'Fix it now',
+    ])
+  })
+
   it('labels a single pane by the tab name only', () => {
     const s = session({
       id: 'a',

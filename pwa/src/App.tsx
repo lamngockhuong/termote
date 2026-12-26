@@ -244,6 +244,7 @@ import {
 } from './utils/settings-registry'
 import { formatChord } from './utils/shortcuts'
 import { spareAllowed } from './utils/spare-stream-token'
+import { tabName } from './utils/tab-auto-name'
 import { tabGroupNewName } from './utils/tab-group'
 import {
   attachImageToTerminal,
@@ -2351,7 +2352,7 @@ export default function App({
   const tabTitle =
     agentTitle(
       activeSession.panes?.find((p) => p.id === activeSession.paneId),
-    ) ?? activeSession.name
+    ) ?? tabName(activeSession)
   const titleTarget = focus
     ? overviewOpen
       ? t('shell.focus.overview')
@@ -3774,7 +3775,7 @@ export default function App({
         <p className="m-0">
           <Trans
             k="shell.close.sessionBody"
-            tags={{ name: boldName(pendingRemove?.name) }}
+            tags={{ name: boldName(pendingRemove && tabName(pendingRemove)) }}
           />
         </p>
         <RunningLine names={pendingRemove?.commands ?? []} />

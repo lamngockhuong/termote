@@ -1,4 +1,5 @@
 import type { Session } from '../types/session'
+import { tabName } from './tab-auto-name'
 
 // The welcome screen's content version. Raised only when what it states
 // changes (a new feature, a control moved), never for a wording fix: each
@@ -56,8 +57,8 @@ export function waitingAgents(sessions: Session[]): WaitingAgent[] {
             {
               sessionId: s.id,
               paneId: s.paneId,
-              agent: s.agentName ?? s.name,
-              tab: s.name,
+              agent: s.agentName ?? tabName(s),
+              tab: tabName(s),
             },
           ]
         : []
@@ -68,7 +69,7 @@ export function waitingAgents(sessions: Session[]): WaitingAgent[] {
         sessionId: s.id,
         paneId: p.id,
         agent: p.agentName ?? p.label,
-        tab: s.name,
+        tab: tabName(s),
       }))
   })
 }

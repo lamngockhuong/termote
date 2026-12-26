@@ -1820,6 +1820,21 @@ describe('App', () => {
     expect(screen.queryByTestId('confirm-dialog')).not.toBeInTheDocument()
   })
 
+  it('asks to close a session by the name its tab shows', async () => {
+    const base = mockUseLocalSessions()
+    mockUseLocalSessions.mockReturnValue({
+      ...base,
+      sessions: [
+        { ...base.sessions[0], name: '6', autoName: 'Fix the login bug' },
+      ],
+    } as any)
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'SBRemove' }))
+    expect(screen.getByTestId('confirm-dialog')).toHaveTextContent(
+      'Fix the login bug',
+    )
+  })
+
   it('shows the hidden characters of the session it asks to close', async () => {
     const base = mockUseLocalSessions()
     mockUseLocalSessions.mockReturnValue({

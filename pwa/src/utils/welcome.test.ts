@@ -27,6 +27,19 @@ const base: WelcomeInput = {
 }
 
 describe('waitingAgents', () => {
+  it("names an unnamed tab by its agent's title", () => {
+    const auto = { name: '6', autoName: 'Fix it now' }
+    const pane = { id: 'p1', label: 'claude', hasAgent: true }
+    const sessions = [
+      tab('a', { ...auto, panes: [{ ...pane, agentStatus: 'blocked' }] }),
+      tab('b', { ...auto, agentStatus: 'blocked' }),
+    ]
+    expect(waitingAgents(sessions)).toMatchObject([
+      { agent: 'claude', tab: 'Fix it now' },
+      { agent: 'Fix it now', tab: 'Fix it now' },
+    ])
+  })
+
   it('lists each blocked pane with its agent and tab', () => {
     const sessions = [
       tab('api', {

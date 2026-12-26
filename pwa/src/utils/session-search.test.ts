@@ -33,6 +33,16 @@ describe('matchesQuery', () => {
     expect(has('API')).toBe(true)
   })
 
+  it("matches the title an unnamed tab shows, and its backend's name", () => {
+    const auto: Session = { ...session, name: 'tab-6', autoName: 'Fix login' }
+    for (const q of ['login', 'tab-6']) {
+      expect(matchesQuery(auto, searchTerms(q))).toBe(true)
+      expect(matchesPaneQuery(auto, session.panes![0], searchTerms(q))).toBe(
+        true,
+      )
+    }
+  })
+
   it('matches the description without diacritics', () => {
     expect(has('tieng viet')).toBe(true)
   })
