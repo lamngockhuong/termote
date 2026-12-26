@@ -2143,7 +2143,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `finish_agent_left` drop the request confirmed and no other (`TestJobFinishUserStaleKeepsOtherRequest`).
   `audit: job_finish_user` (job, close, worktree, via) before the finish's own lines. What the button offers
   is the view's `cleanup` (`cleanupOf`: for a job in review or finished, the names of its agent's tab and that
-  tab's workspace, and whether the worktree it made is there), a hint for full clients only. For a job of a
+  tab's workspace, that tab's key, and whether the worktree it made is there), a hint for full clients only.
+  The key only lets the dialog call a tab nobody named by the title it shows (`cleanupTabName`,
+  `pwa/src/components/job-cleanup-section.tsx`, through `visibleUnsafe`): the finish takes no tab from the
+  request, and picks the one it closes by the job's agent. For a job of a
   machine, a question about it kept on this server holds it as it holds the CLI's (`machineFinishJobRe`), and
   its confirm too: `X-Termote-Open-Ask` in machines.md.
 - **Job dispatcher** (`server/job_run.go`, `server/job_dispatch.go`, `server/job_dispatch_gate.go`,

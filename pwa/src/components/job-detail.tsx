@@ -11,7 +11,7 @@ import {
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
-import type { SessionGroup } from '../types/session'
+import type { Session, SessionGroup } from '../types/session'
 import { copyText } from '../utils/copy-text'
 import { formatAgo } from '../utils/format-ago'
 import { ciSetNumbers } from '../utils/job-ci'
@@ -110,6 +110,8 @@ interface Props {
   jobs?: readonly Job[]
   // The workspaces, for their names
   groups?: readonly SessionGroup[]
+  // The tabs open here, for the name the cleanup's tab shows
+  sessions?: readonly Session[]
   // Opens another job's details
   onOpenJob?: (id: string) => void
   // The server takes runs that go on from checked jobs (jobFields)
@@ -135,6 +137,7 @@ export function JobDetail({
   ciAvailable,
   jobs = [],
   groups = [],
+  sessions,
   onOpenJob,
   canChain,
   onApproveChain,
@@ -331,7 +334,12 @@ export function JobDetail({
         </div>
       )}
       {canEndGrants && (
-        <JobCleanupSection key={`cleanup-${job.id}`} job={job} now={now} />
+        <JobCleanupSection
+          key={`cleanup-${job.id}`}
+          job={job}
+          now={now}
+          sessions={sessions}
+        />
       )}
       {job.run && (
         <JobRunSection

@@ -303,6 +303,42 @@ describe('notificationContent', () => {
     expect(named('%4', 'x')).toBe('claude · work / build')
   })
 
+  describe('a tab nobody named', () => {
+    const event = {
+      kind: 'done' as const,
+      groupId: '$1',
+      tabId: '$1:2',
+      paneId: '%3',
+      agentName: 'claude',
+    }
+    const body = (autoName: string | undefined, hidden: string[] = []) =>
+      notificationContent(
+        event,
+        [{ ...sessions[0], name: '6', autoName }],
+        groups,
+        tFor('en'),
+        new Set(hidden),
+      ).options.body
+
+    it("goes by its agent's conversation title, cleaned", () => {
+      expect(body('Fix the\u202e login bug')).toBe(
+        'claude · work / Fix the login bug',
+      )
+      expect(body(undefined)).toBe('claude · work / 6')
+    })
+
+    it('keeps its own name when nothing of the title is left once cleaned', () => {
+      expect(body('\u202e \u2066')).toBe('claude · work / 6')
+    })
+
+    it('never shows the title of a hidden workspace', () => {
+      expect(body('Fix the login bug', ['$1'])).toBe('claude · 6')
+      expect(body('Fix the login bug', ['$2'])).toBe(
+        'claude · work / Fix the login bug',
+      )
+    })
+  })
+
   it('falls back to generic text without names or a group', () => {
     const c = notificationContent(
       { kind: 'done', tabId: 'gone', paneId: 'p' },

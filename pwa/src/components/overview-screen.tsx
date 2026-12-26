@@ -606,6 +606,7 @@ export function OverviewScreen({
                   detailSlot={detailSlot}
                   onCloseActivity={() => setLogOpen(false)}
                   groups={allGroups}
+                  sessions={sessions}
                   hiddenGroupIds={hiddenGroupIds}
                   ownerFilter={owner}
                   onClearOwner={() => setOwner(undefined)}

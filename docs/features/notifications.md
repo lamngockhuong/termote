@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-16
-updated: 2026-12-19
+updated: 2026-12-26
 ---
 
 # Notifications and alerts
@@ -111,7 +111,10 @@ on a visible and focused page, the banner (never for the pane on screen, and onl
 the app** on); otherwise a system notification when the setting is on and permission is granted. A
 banner that cannot show falls back to a notification
 (`pwa/src/hooks/use-agent-notifications.ts#useAgentNotifications`). Names in a notification are
-cleaned and capped at 64 characters, and a workspace hidden on this browser is left unnamed
+cleaned and capped at 64 characters. A tab nobody named goes by the title Claude Code or Codex gave
+its conversation, as in the tab bar (`pwa/src/utils/tab-auto-name.ts#autoTabName`; the service worker
+has its own copy, `pwa/public/notify-sw.js`). A workspace hidden on this browser is left unnamed, and
+its tabs keep the backend's name
 (`pwa/src/utils/agent-notify.ts#notificationContent`; names capped by `cleanName`,
 `pwa/src/utils/agent-notify.ts#NAME_MAX`, `#cleanName`;
 `pwa/src/hooks/use-agent-notifications.ts#useAgentNotifications`). A click opens the pane through
@@ -158,7 +161,9 @@ machine's label before it when one is open.
    sends to its own destination is not sent again from here
    (`server/push_watch.go#pushWatcher.observeMachine`, `#pushWatcher.enqueue`).
 5. **Message.** `machine · workspace › tab › pane: what`, the pane slot falling back to the agent's
-   name, plus "(+N more alerts)" (`server/alert_webhook_text.go#messageText`). Names lose control
+   name, plus "(+N more alerts)" (`server/alert_webhook_text.go#messageText`). A tab nobody named goes by
+   the backend's name, such as a number, never by its conversation's title
+   (`server/push_watch.go#transitionsNamed`). Names lose control
    and invisible runes and are capped at 64 bytes, a job title at 120 runes
    (`server/alert_webhook_text.go#webhookMaxTitle`, `#webhookName`, `#webhookTitle`). Slack and
    Discord names are escaped, Discord's mentions are off, and Telegram has no parse mode
@@ -248,6 +253,8 @@ removes it (`server/alert_webhook.go#alertWebhook.removeDevices`,
 - ntfy and JSON use an unchecked dialer "which the user may run on their LAN"; loopback is not
   refused either (`server/alert_webhook_post.go#alertWebhook.defaultDo`,
   `docs/security-invariants/pwa.md#security-invariants-pwa`).
+- A desktop app notification calls a tab nobody named by the backend's name, not its conversation's title
+  (`desktop/internal/core/notify.go#Feed.compose`).
 - Webhook messages name hidden workspaces too: hiding is per browser only.
 
 ## Open questions

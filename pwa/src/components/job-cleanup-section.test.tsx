@@ -15,6 +15,7 @@ vi.mock('../hooks/use-jobs', async (orig) => ({
 }))
 
 import { type Job, RequestError } from '../hooks/use-mux-api'
+import type { Session } from '../types/session'
 import { JobCleanupSection } from './job-cleanup-section'
 
 const NOW = Date.parse('2026-11-23T10:00:00Z')
@@ -84,6 +85,76 @@ describe('JobCleanupSection', () => {
     )
   })
 
+  describe('a tab nobody named', () => {
+    const cleanup = { tab: { key: '@6', name: '6', group: 'web' } }
+    const session = (over: Partial<Session> = {}): Session => ({
+      id: '$1:6',
+      key: '@6',
+      name: '6',
+      icon: '',
+      description: '',
+      autoName: 'Fix the login bug',
+      ...over,
+    })
+    const dialogFor = (over: Partial<Job>, sessions?: Session[]) => {
+      const view = render(
+        <JobCleanupSection
+          job={job({ cleanup, ...over })}
+          now={NOW}
+          sessions={sessions}
+        />,
+      )
+      fireEvent.click(button(NAME))
+      return view
+    }
+
+    it('goes by the name it shows, its hidden characters seen', () => {
+      dialogFor({}, [
+        session({ id: 'x', key: '@5', autoName: 'Another tab' }),
+        session({ autoName: `Fix the${HIDDEN} login bug` }),
+      ])
+      expect(screen.getByRole('dialog')).toHaveTextContent(
+        'Closes the tab Fix the⟨U+200B⟩ login bug in web',
+      )
+    })
+
+    it("keeps the server's name for one named, gone or without a key", () => {
+      const old = { cleanup: { tab: { name: '6', group: 'web' } } }
+      for (const [over, sessions] of [
+        [{}, [session({ autoName: undefined, name: 'old name' })]],
+        [{}, [session({ key: '@7' })]],
+        [{}, undefined],
+        // An older server names no key, and neither does its tab
+        [old, [session({ key: undefined })]],
+      ] as const) {
+        const { unmount } = dialogFor(over, sessions && [...sessions])
+        expect(screen.getByRole('dialog')).toHaveTextContent(
+          'Closes the tab 6 in web',
+        )
+        unmount()
+      }
+    })
+
+    it('keeps the name it asked about, and sends the job as it was', async () => {
+      mockCleanUp.mockResolvedValue(job())
+      const j = job({ cleanup })
+      const { rerender } = render(
+        <JobCleanupSection job={j} now={NOW} sessions={[session()]} />,
+      )
+      fireEvent.click(button(NAME))
+      rerender(
+        <JobCleanupSection
+          job={j}
+          now={NOW}
+          sessions={[session({ autoName: 'Something else' })]}
+        />,
+      )
+      expect(screen.getByRole('dialog')).toHaveTextContent('Fix the login bug')
+      await confirm()
+      expect(mockCleanUp).toHaveBeenCalledWith(j)
+    })
+  })
+
   it('names only what is left', () => {
     const cleanup = { tab: { name: `a${HIDDEN}b`, group: 'web' } }
     render(
@@ -95,6 +166,19 @@ describe('JobCleanupSection', () => {
     expect(dialog).toHaveTextContent('a⟨U+200B⟩b')
     expect(dialog).not.toHaveTextContent('worktree')
     expect(dialog).not.toHaveTextContent('Marks the job done')
+  })
+
+  it('names no tab when only the worktree is left', () => {
+    render(
+      <JobCleanupSection
+        job={job({ cleanup: { worktree: true } })}
+        now={NOW}
+      />,
+    )
+    fireEvent.click(button(NAME))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent('Deletes the worktree /wt/login')
+    expect(dialog).not.toHaveTextContent('Closes the tab')
   })
 
   it('warns of an answer not read, and sends the job as the dialog showed it', async () => {

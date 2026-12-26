@@ -26,7 +26,7 @@ import { useNow } from '../hooks/use-now'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { Trans } from '../i18n/trans'
-import type { SessionGroup } from '../types/session'
+import type { Session, SessionGroup } from '../types/session'
 import { searchJobs } from '../utils/job-search'
 import {
   groupJobs,
@@ -88,6 +88,8 @@ interface Props {
   onCloseActivity?: () => void
   // The workspaces: their names on the cards, and the filter's
   groups?: SessionGroup[]
+  // The tabs open here: the name a job's cleanup calls its tab by
+  sessions?: readonly Session[]
   // Workspaces hidden on this browser: their jobs are left out, and their
   // names are never shown
   hiddenGroupIds?: ReadonlySet<string>
@@ -212,6 +214,7 @@ export function OverviewJobs({
   detailSlot,
   onCloseActivity,
   groups = NO_GROUPS,
+  sessions,
   hiddenGroupIds = NO_IDS,
   ownerFilter,
   onClearOwner,
@@ -628,6 +631,7 @@ export function OverviewJobs({
       ciAvailable={store.ciAvailable}
       jobs={store.jobs}
       groups={named}
+      sessions={sessions}
       onOpenJob={openJob}
       canChain={canChain}
       onApproveChain={setChaining}

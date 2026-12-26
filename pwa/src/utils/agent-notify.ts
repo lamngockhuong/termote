@@ -175,10 +175,13 @@ export function notificationTitle(
   )
 }
 
-// Names only: no screen or transcript text, and never the pane title, which
-// whatever runs in the pane can set. The name the user gave the pane goes
-// before the agent's, so two agents' panes read apart. A workspace hidden on
-// this browser (hiddenGroupIds) leaves its name out, shown for a while or not.
+// Names only: no screen or transcript text. A tab nobody named goes by the
+// title Claude Code or Codex gave its conversation, as the page shows it
+// (autoName), cleaned as any name; no other pane title is used. The name the
+// user gave the pane goes before the agent's, so two agents' panes read apart.
+// A workspace hidden on this browser (hiddenGroupIds) leaves its name out and
+// its tab keeps the backend's own, shown for a while or not: a title may name
+// the project. public/notify-sw.js names a push the same way.
 export function notificationContent(
   event: AgentEvent,
   sessions: readonly Session[],
@@ -187,17 +190,15 @@ export function notificationContent(
   hiddenGroupIds: ReadonlySet<string> = new Set(),
 ): NotificationContent {
   const tab = sessions.find((s) => s.id === event.tabId)
-  const group = hiddenGroupIds.has(event.groupId ?? '')
-    ? undefined
-    : groups.find((g) => g.id === event.groupId)
+  const hidden = hiddenGroupIds.has(event.groupId ?? '')
+  const group = hidden ? undefined : groups.find((g) => g.id === event.groupId)
+  const tabShown = (!hidden && cleanName(tab?.autoName)) || cleanName(tab?.name)
   const paneName = tab?.panes?.find((p) => p.id === event.paneId)?.name
   const agent =
     cleanName(paneName) ||
     cleanName(event.agentName) ||
     t('dialogs.notify.agent')
-  const place = [cleanName(group?.name), cleanName(tab?.name)]
-    .filter(Boolean)
-    .join(' / ')
+  const place = [cleanName(group?.name), tabShown].filter(Boolean).join(' / ')
   const hash = event.groupId
     ? formatDeepLink({
         group: event.groupId,

@@ -214,6 +214,62 @@
       .join('')
   }
 
+  // The agents whose title names the conversation, with the names they go by.
+  // This and the functions below are src/utils/tab-auto-name.ts (autoTabName)
+  // in plain JS: the tests hold both to the same names.
+  const TITLED_AGENTS = { claude: 'claude code', codex: 'codex' }
+  const AUTO_NAME_MAX = 32
+
+  const words = (s) => s.toLowerCase().split(/\s+/).filter(Boolean).join(' ')
+
+  // The title of the conversation in the pane, or '' when it has none that
+  // names one: a path, a lone word, a user@host: title, the agent's own name
+  // or command line, or the pane's folder.
+  function paneAutoName(pane) {
+    const agent = pane.agent?.name
+    if (typeof pane.title !== 'string') return ''
+    if (!Object.hasOwn(TITLED_AGENTS, agent ?? '')) return ''
+    let title = pane.title.replace(/^[\p{So}\p{Sm}·*\s]+/u, '').trim()
+    if (agent === 'codex') title = title.split(' | ')[0].trim()
+    title = title.replace(/\s+/g, ' ')
+    if (/^(\/|~(\/|$)|\.\.?\/|[A-Za-z]:[\\/])/.test(title)) return ''
+    if (/^[\x21-\x7e]*$/.test(title) || /^\S+@\S+:/.test(title)) return ''
+    const w = words(title)
+    if (w === TITLED_AGENTS[agent] || w.startsWith(`${agent} `)) return ''
+    const cwd = pane.process?.cwd ?? ''
+    const folder = words(cwd.replace(/[\\/]+$/, '').replace(/^.*[\\/]/, ''))
+    return folder && w === folder ? '' : title
+  }
+
+  function graphemes(s) {
+    if (typeof Intl.Segmenter !== 'function') return Array.from(s)
+    const seg = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    return Array.from(seg.segment(s), (g) => g.segment)
+  }
+
+  function shortenAutoName(name) {
+    const g = graphemes(name)
+    if (g.length <= AUTO_NAME_MAX) return name
+    let cut = g.slice(0, AUTO_NAME_MAX - 1)
+    const space = cut.lastIndexOf(' ')
+    if (space > cut.length / 2) cut = cut.slice(0, space)
+    return `${cut.join('').trimEnd()}…`
+  }
+
+  // What a tab nobody named shows instead of its backend's name, the active
+  // pane's title first; '' for any other.
+  function autoTabName(tab) {
+    if (!tab?.autoNamed) return ''
+    const panes = [...(tab.panes ?? [])].sort(
+      (a, b) => Number(!!b.active) - Number(!!a.active),
+    )
+    for (const pane of panes) {
+      const name = paneAutoName(pane)
+      if (name) return shortenAutoName(name)
+    }
+    return ''
+  }
+
   // {groupId, tabId, paneId, kind}, or null for anything else.
   function readEvent(data) {
     let ev
@@ -278,8 +334,10 @@
   }
 
   // Group, tab, pane and agent names of the event's pane, or null without a
-  // snapshot. A hidden workspace's name is left out (all of them when the
-  // list cannot be read).
+  // snapshot. A tab nobody named goes by its agent's title for the
+  // conversation. A hidden workspace's name is left out, and so is such a
+  // title in it, which may name the project (all of them when the list cannot
+  // be read).
   function namesOf(snap, ev, hidden, machine) {
     if (!snap) return null
     const group = snap.groups?.find((g) => g.id === ev.groupId)
@@ -294,7 +352,7 @@
       (!!parent && hidden.has(hiddenKeyOf(machine, parent.name)))
     return {
       group: hide ? undefined : group?.name,
-      tab: tab?.name,
+      tab: (!hide && cleanName(autoTabName(tab))) || tab?.name,
       pane: pane?.name,
       agent: pane?.agent?.name,
     }

@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import badgeFixture from '../../../server/testdata/badge-snapshot.json'
 import source from '../../public/notify-sw.js?raw'
+import { buildSessions } from '../hooks/use-local-sessions'
+import type { MuxPane, MuxSnapshot } from '../hooks/use-mux-api'
 import { LOCALES } from '../i18n'
 import { tFor } from '../i18n/i18n-context'
 import { cleanName, notificationContent } from '../utils/agent-notify'
@@ -482,6 +484,205 @@ describe('notify-sw.js', () => {
         )
         expect(registration.showNotification.mock.calls[0][1].body).toBe(body)
       }
+    })
+
+    describe('a tab nobody named', () => {
+      const EV = { groupId: 'g', tabId: 't', paneId: 'p', kind: 'done' }
+      const pane = (
+        title: string | undefined,
+        agent: string | undefined = 'claude',
+        more: Partial<MuxPane> = {},
+      ): MuxPane => ({
+        id: 'p',
+        active: true,
+        title,
+        agent: { name: agent, status: 'done' },
+        ...more,
+      })
+      const snapshotOf = (panes: MuxPane[], autoNamed?: boolean) =>
+        ({
+          groups: [
+            {
+              id: 'g',
+              name: 'work',
+              tabs: [{ id: 't', name: '6', active: true, autoNamed, panes }],
+            },
+          ],
+        }) as unknown as MuxSnapshot
+      const cwd = (dir: string) => ({ process: { name: 'x', cwd: dir } })
+
+      // What the worker shows for a push, and what the page would for the
+      // same snapshot
+      const bodies = async (snap: MuxSnapshot, hidden: string[] = []) => {
+        stubFetch({ '/api/mux/snapshot?peek=1': { body: snap } })
+        vi.stubGlobal('caches', {
+          match: async (url: string) =>
+            url === HIDDEN_URL
+              ? new Response(
+                  JSON.stringify(hidden.map((n) => hiddenKey('', n))),
+                )
+              : undefined,
+        })
+        const { registration, dispatch } = loadWorker()
+        await dispatch('push', pushData(EV))
+        const { sessions, groups } = buildSessions(snap, {}, (k) => k)
+        const page = notificationContent(
+          {
+            ...EV,
+            kind: 'done',
+            agentName: snap.groups[0].tabs[0].panes.find((p) => p.id === 'p')
+              ?.agent?.name,
+          },
+          sessions,
+          groups,
+          tFor('en'),
+          hiddenGroupIds(
+            groups,
+            hidden.map((n) => hiddenKey('', n)),
+            '',
+          ),
+        )
+        return {
+          worker: registration.showNotification.mock.calls[0][1].body,
+          page: page.options.body,
+        }
+      }
+
+      const long = 'Investigate why the upload retries forever on slow links'
+      it.each<[string, MuxPane[], string]>([
+        [
+          'a Claude Code topic',
+          [pane('✳ Fix  the\tlogin bug')],
+          'Fix the login bug',
+        ],
+        [
+          'a Codex thread',
+          [pane('⠋ Add a retry | acme', 'codex')],
+          'Add a retry',
+        ],
+        ['a title in another script', [pane('修复登录错误')], '修复登录错误'],
+        [
+          'hidden characters',
+          [pane('Fix the\u202e login\u200b bug')],
+          'Fix the login bug',
+        ],
+        ['only hidden characters', [pane('\u202e\u2066')], '6'],
+        ['a long title', [pane(long)], 'Investigate why the upload…'],
+        [
+          'a long word',
+          [pane(`ab ${'c'.repeat(40)}`)],
+          `ab ${'c'.repeat(28)}…`,
+        ],
+        ['long CJK', [pane('修'.repeat(40))], `${'修'.repeat(31)}…`],
+        [
+          'a title that just fits',
+          [pane(`a ${'x'.repeat(30)}`)],
+          `a ${'x'.repeat(30)}`,
+        ],
+        ['no title', [pane(undefined)], '6'],
+        ['a spinner only', [pane('✳ ')], '6'],
+        ['the idle title', [pane('✳ Claude Code')], '6'],
+        ["Codex's own name", [pane('Codex', 'codex')], '6'],
+        ['a command line', [pane('claude --resume abc')], '6'],
+        ['a hostname', [pane('devbox.local')], '6'],
+        ['a path', [pane('/srv/my proj')], '6'],
+        ['a home path', [pane('~/my proj')], '6'],
+        ['a relative path', [pane('../my proj')], '6'],
+        ['a Windows path', [pane('C:\\my proj')], '6'],
+        ["a shell's title", [pane('me@box: ~/my proj')], '6'],
+        ['the folder', [pane('Acme  API', 'claude', cwd('/x/acme api/'))], '6'],
+        [
+          'the folder on Windows',
+          [pane('acme api', 'claude', cwd('C:\\x\\acme api'))],
+          '6',
+        ],
+        [
+          'more than the folder',
+          [pane('acme api docs', 'claude', cwd('/x/acme api'))],
+          'acme api docs',
+        ],
+        ['another agent', [pane('Fix the login bug', 'opencode')], '6'],
+        [
+          'the active pane first',
+          [
+            pane('Write the docs', 'claude', { active: false }),
+            pane('Fix the bug', 'claude', { id: 'q' }),
+          ],
+          'Fix the bug',
+        ],
+        [
+          'another pane when the active one has none',
+          [
+            pane('Write the docs', 'claude', { active: false }),
+            { id: 'q', active: true, title: 'a shell of mine' },
+          ],
+          'Write the docs',
+        ],
+      ])('is named as on the page: %s', async (_, panes, name) => {
+        const agent = panes[0].agent?.name
+        const got = await bodies(snapshotOf(panes, true))
+        expect(got.worker).toBe(got.page)
+        expect(got.worker).toBe(`${agent} · work / ${name}`)
+      })
+
+      it('counts code points without Intl.Segmenter, as the page does', async () => {
+        vi.stubGlobal('Intl', { ...Intl, Segmenter: undefined })
+        const got = await bodies(
+          snapshotOf([pane(`x${'😀'.repeat(40)}`)], true),
+        )
+        expect(got.worker).toBe(got.page)
+        expect(got.worker).toBe(`claude · work / x${'😀'.repeat(30)}…`)
+      })
+
+      it('keeps the name the user gave, or an older server says nothing of', async () => {
+        for (const named of [false, undefined]) {
+          const got = await bodies(
+            snapshotOf([pane('Fix the login bug')], named),
+          )
+          expect(got.worker).toBe(got.page)
+          expect(got.worker).toBe('claude · work / 6')
+        }
+      })
+
+      it('never shows the title of a hidden workspace', async () => {
+        const snap = snapshotOf([pane('Fix the login bug')], true)
+        const got = await bodies(snap, ['work'])
+        expect(got.worker).toBe(got.page)
+        expect(got.worker).toBe('claude · 6')
+        // Nor when the list of hidden ones cannot be read
+        stubFetch({ '/api/mux/snapshot?peek=1': { body: snap } })
+        vi.stubGlobal('caches', {
+          match: async (url: string) =>
+            url === HIDDEN_URL ? new Response('{oops') : undefined,
+        })
+        const { registration, dispatch } = loadWorker()
+        await dispatch('push', pushData(EV))
+        expect(registration.showNotification.mock.calls[0][1].body).toBe(
+          'claude · 6',
+        )
+      })
+
+      it('never sends the title of a hidden workspace to the banner', async () => {
+        const snap = snapshotOf([pane('Fix the login bug')], true)
+        stubFetch({ '/api/mux/snapshot?peek=1': { body: snap } })
+        vi.stubGlobal('caches', {
+          match: async (url: string) =>
+            url === HIDDEN_URL
+              ? new Response(JSON.stringify([hiddenKey('', 'work')]))
+              : undefined,
+        })
+        const postMessage = vi.fn((_: unknown, ports: MessagePort[]) =>
+          ports[0].postMessage({ shown: true }),
+        )
+        const { dispatch } = loadWorker([
+          { visibilityState: 'visible', focused: true, postMessage },
+        ])
+        await dispatch('push', pushData(EV))
+        expect(postMessage).toHaveBeenCalledTimes(1)
+        expect(JSON.stringify(postMessage.mock.calls[0][0])).not.toContain(
+          'login',
+        )
+      })
     })
 
     it('cleans names exactly as cleanName does', async () => {

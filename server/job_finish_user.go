@@ -100,7 +100,11 @@ type jobCleanup struct {
 	Worktree bool `json:"worktree,omitempty"`
 }
 
+// jobCleanupTab names the tab as its backend does. Key (Tab.Key) lets the PWA
+// find the name it shows for a tab nobody named, for display only: the finish
+// takes no tab from the client.
 type jobCleanupTab struct {
+	Key   string `json:"key,omitempty"`
 	Name  string `json:"name"`
 	Group string `json:"group"`
 }
@@ -121,7 +125,7 @@ func (a *agentAPI) cleanupOf(snap Snapshot, list []job, j job, live jobLive) *jo
 				mine = p.group.ID == j.Agent.GroupID && p.ref() == j.Agent.Ref
 			}
 			if mine {
-				c.Tab = &jobCleanupTab{Name: plainText(p.tab.Name), Group: plainText(p.group.Name)}
+				c.Tab = &jobCleanupTab{Key: p.tab.Key, Name: plainText(p.tab.Name), Group: plainText(p.group.Name)}
 			}
 		}
 	}
