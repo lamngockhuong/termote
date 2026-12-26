@@ -11,6 +11,7 @@ import {
   type StartOptionsError,
   type StartOptionsState,
 } from '../utils/desktop-start-options'
+import { startOptionsErrorText } from '../utils/start-options-error'
 import { describeFields, RowHint } from './row-hint'
 import { SettingsCard } from './settings-card'
 import { Button, FOCUS_RING } from './ui/button'
@@ -326,8 +327,11 @@ function Row({
 // with the reason under it.
 export function StartOptionsSection({
   onOpenUpdates,
+  onApplied,
 }: {
   onOpenUpdates?: () => void
+  // Termote restarted with the new options
+  onApplied?: () => void
 }) {
   const { t } = useT()
   const id = useId()
@@ -361,24 +365,10 @@ export function StartOptionsSection({
     void load()
   }, [load])
 
-  const say = (e: StartOptionsError): Notice => {
-    switch (e.kind) {
-      case 'busy':
-        return { tone: 'alert', text: t('settings.server.busy') }
-      case 'old':
-        return { tone: 'alert', text: t('settings.options.old') }
-      case 'refused':
-      case 'bad':
-        return { tone: 'alert', text: e.message }
-      case 'failed':
-        return {
-          tone: 'alert',
-          text: e.message
-            ? t('settings.server.failed', { message: e.message })
-            : t('settings.server.failedPlain'),
-        }
-    }
-  }
+  const say = (e: StartOptionsError): Notice => ({
+    tone: 'alert',
+    text: startOptionsErrorText(e, t),
+  })
 
   if (error?.kind === 'old') {
     return (
@@ -428,6 +418,7 @@ export function StartOptionsSection({
       case 'cancelled':
         return
       case 'done':
+        onApplied?.()
         // Set now: forgotten even when the options cannot be read again
         setPw(NO_PASSWORD)
         setNotice({

@@ -593,6 +593,10 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/peer_user_listener.go`                    | Refuses connections from other local OS users (`peer_user_*`)       |
 | `server/lan_network*.go`                          | The networks `--lan` is trusted on: reader per OS, store, gate, API |
 | `server/cli_network.go`                           | `network`: status, trust, forget, block; `--trust-network`          |
+| `pwa/src/components/lan-network-banner.tsx`       | Warns on a network that is not trusted: trust it, LAN off, Later    |
+| `pwa/src/components/lan-network-section.tsx`      | Settings > LAN network: blocking, trusted networks                  |
+| `pwa/src/hooks/use-lan-network.ts`                | Reads and changes them; a change that cuts the page's connection    |
+| `pwa/src/utils/lan-network.ts`                    | Their types, Later, whether a change may cut the page off           |
 | `server/local_socket*.go`                         | CLI ↔ native server over a Unix socket / named pipe                 |
 | `server/peer_cred_decode.go`                      | The OpenBSD and NetBSD peer credential structs (uid, pid)           |
 | `server/bridge_socket.go`                         | Machine bridge socket, `bridgeAuth` (`authMachine`)                 |

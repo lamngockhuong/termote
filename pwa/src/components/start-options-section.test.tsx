@@ -485,7 +485,8 @@ describe('StartOptionsSection', () => {
   it('applies after the check, and says how it ended', async () => {
     mock.read.mockResolvedValue(ok())
     mock.preview.mockResolvedValue({ kind: 'ok', next: options })
-    render(<StartOptionsSection />)
+    const onApplied = vi.fn()
+    render(<StartOptionsSection onApplied={onApplied} />)
     await screen.findByDisplayValue('7680')
     const cases: [StartOptionsApplied, string | null, 'status' | 'alert'][] = [
       [{ kind: 'cancelled' }, null, 'status'],
@@ -543,6 +544,7 @@ describe('StartOptionsSection', () => {
         expect(screen.queryByRole('alert')).toBeNull()
       }
     }
+    expect(onApplied).toHaveBeenCalledTimes(4)
     expect(mock.apply).toHaveBeenCalledWith({ user: 'bob' })
   })
 

@@ -331,6 +331,33 @@ describe('router', () => {
     })
   })
 
+  it('warns of its network once it is no longer trusted', async () => {
+    const lan = async () => (await call('GET', '/lan-network')).body
+    const banner = async () =>
+      (await call('GET', '/snapshot')).body.lanNetwork?.blocking
+    const [own, other] = (await lan()).networks
+    expect(own.inUse).toBe(true)
+    expect(other.inUse).toBe(false)
+    expect(await banner()).toBeUndefined()
+    const forget = (id: string) => call('DELETE', `/lan-network/trusted/${id}`)
+    const { body } = await forget(own.id)
+    expect(body.state).toBe('unknown')
+    expect(body.networks).toHaveLength(1)
+    expect((await forget(own.id)).body.code).toBe('unknown_network')
+    expect(await banner()).toBe(false)
+    expect((await call('POST', '/lan-network/block', {})).status).toBe(400)
+    await call('POST', '/lan-network/block', { enabled: true })
+    expect(await banner()).toBe(true)
+    const trust = (id: string) => call('POST', '/lan-network/trust', { id })
+    expect((await trust('other')).body.code).toBe('network_changed')
+    expect((await trust(body.id)).body).toMatchObject({
+      state: 'trusted',
+      block: true,
+    })
+    expect(await banner()).toBeUndefined()
+    expect((await trust(body.id)).status).toBe(409)
+  })
+
   it('answers the snapshot with the demo workspaces', async () => {
     const { status, body } = await call('GET', '/snapshot')
     expect(status).toBe(200)

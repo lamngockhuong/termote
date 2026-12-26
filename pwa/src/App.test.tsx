@@ -233,8 +233,13 @@ vi.mock('./hooks/use-git-changes', async (orig) => ({
 }))
 // The machines this server reaches: none unless a test sets some
 let mockMachines: import('./hooks/use-mux-api').MachineInfo[] = []
+let mockListedLan: import('./utils/lan-network').LanNetworkRef | undefined
 vi.mock('./hooks/use-machines', () => ({
   useMachines: () => mockMachines,
+  useMachineList: () => ({
+    machines: mockMachines,
+    lanNetwork: mockListedLan,
+  }),
 }))
 vi.mock('./hooks/use-local-sessions', () => ({
   useLocalSessions: (...args: any[]) =>
@@ -921,9 +926,13 @@ vi.mock('./components/settings-modal', () => ({
     userTasks,
     hcLayoutSource,
     onHcLayoutSourceChange,
+    lanVersion,
+    onLanChanged,
   }: {
     hcLayoutSource?: boolean
     onHcLayoutSourceChange?: () => void
+    lanVersion?: string
+    onLanChanged?: () => void
     tasks?: boolean
     userTasks?: boolean
     shortcuts?: unknown[]
@@ -961,7 +970,9 @@ vi.mock('./components/settings-modal', () => ({
         data-tasks={String(tasks)}
         data-user-tasks={String(userTasks)}
         data-hc-layout-source={String(!!hcLayoutSource)}
+        data-lan-version={lanVersion}
       >
+        <button onClick={onLanChanged}>ChangeLan</button>
         <button onClick={onClose}>CloseSettings</button>
         {onHcLayoutSourceChange && (
           <button onClick={onHcLayoutSourceChange}>ChangeLayoutSource</button>
@@ -1578,6 +1589,92 @@ describe('App', () => {
       mockMachines = []
       setCurrentMachineForTest('')
     }
+  })
+
+  describe('on a network that is not trusted', () => {
+    const own = { id: 'own', trust: 'ok', noAuth: false, blocking: false }
+    const banner = () => screen.queryByText(/in a network you have not trusted/)
+
+    it('warns, trusts it and reads the snapshot again', async () => {
+      const base = mockUseLocalSessions()
+      const refreshSessions = vi.fn(async () => {})
+      mockUseLocalSessions.mockReturnValue({
+        ...base,
+        refreshSessions,
+        lanNetwork: own,
+      } as any)
+      const fetched = vi.fn(async () => new Response('{"state":"trusted"}'))
+      vi.stubGlobal('fetch', fetched)
+      try {
+        render(<App />)
+        expect(banner()).toBeInTheDocument()
+        await act(async () => {
+          fireEvent.click(
+            screen.getByRole('button', { name: 'Trust this network' }),
+          )
+        })
+        expect(fetched).toHaveBeenCalledWith(
+          '/api/mux/lan-network/trust',
+          expect.objectContaining({ body: '{"id":"own"}' }),
+        )
+        expect(refreshSessions).toHaveBeenCalled()
+      } finally {
+        vi.unstubAllGlobals()
+        mockUseLocalSessions.mockReturnValue(base)
+      }
+    })
+
+    it('reads the snapshot again after a change in Settings', async () => {
+      const base = mockUseLocalSessions()
+      const refreshSessions = vi.fn(async () => {})
+      mockUseLocalSessions.mockReturnValue({
+        ...base,
+        refreshSessions,
+        lanNetwork: { ...own, blocking: true },
+      } as any)
+      try {
+        render(<App />)
+        fireEvent.click(await screen.findByRole('button', { name: 'Settings' }))
+        expect(screen.getByTestId('settings-modal')).toHaveAttribute(
+          'data-lan-version',
+          'own:blocking',
+        )
+        refreshSessions.mockClear()
+        fireEvent.click(screen.getByText('ChangeLan'))
+        expect(refreshSessions).toHaveBeenCalledOnce()
+      } finally {
+        mockUseLocalSessions.mockReturnValue(base)
+      }
+    })
+
+    it('reads it from the machines list while a machine is open', async () => {
+      const id = '0123456789abcdef'
+      mockMachines = [{ id, label: 'Box', status: 'online' }]
+      mockListedLan = { ...own, id: 'listed', trust: 'ok' }
+      setCurrentMachineForTest(id)
+      const changed = vi.fn()
+      window.addEventListener('termote:machines-changed', changed)
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response('{"state":"trusted"}')),
+      )
+      try {
+        render(<App />)
+        expect(banner()).toHaveTextContent('not Box.')
+        await act(async () => {
+          fireEvent.click(
+            screen.getByRole('button', { name: 'Trust this network' }),
+          )
+        })
+        expect(changed).toHaveBeenCalled()
+      } finally {
+        window.removeEventListener('termote:machines-changed', changed)
+        vi.unstubAllGlobals()
+        mockMachines = []
+        mockListedLan = undefined
+        setCurrentMachineForTest('')
+      }
+    })
   })
 
   it('lists no disabled machine but the open one', async () => {

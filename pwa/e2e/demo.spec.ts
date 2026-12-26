@@ -45,6 +45,25 @@ for (const [device, viewport] of [
       await expect(overview).toContainText('rate limited')
     })
 
+    test('warns of a network no longer trusted, until it is trusted again', async ({ page }) => {
+      await open(page, acmeClaude)
+      await page.getByRole('button', { name: 'More' }).click()
+      await page.getByRole('menuitem', { name: 'Settings' }).click()
+      await page
+        .getByRole('navigation', { name: 'Settings groups' })
+        .getByRole('button', { name: 'LAN network' })
+        .click()
+      await page.getByRole('button', { name: 'Stop trusting 192.0.2.0/24' }).click()
+      await expect(page.getByText('198.51.100.0/24')).toBeVisible()
+      await expect(page.getByText('192.0.2.0/24')).toHaveCount(0)
+      const dialog = page.getByRole('dialog', { name: device === 'phone' ? 'LAN network' : 'Settings' })
+      await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+      const banner = page.getByRole('status').filter({ hasText: 'LAN access is on in a network' })
+      await expect(banner).toBeVisible()
+      await banner.getByRole('button', { name: 'Trust this network' }).click()
+      await expect(banner).toHaveCount(0)
+    })
+
     test('replays Claude Code in the terminal', async ({ page }) => {
       await open(page, acmeClaude)
       await expect(terminal(page)).toContainText('All auth tests pass.')

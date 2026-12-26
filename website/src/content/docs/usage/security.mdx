@@ -35,6 +35,9 @@ what Termote can reach, run it as another user with less access.
 ## What the server enforces
 
 - It listens on `127.0.0.1` unless started with `--lan`.
+- With `--lan` (native), Termote warns you with a banner when the machine is on a network you have not
+  trusted. Settings > LAN network lists the networks you trust and can block other devices everywhere else (off
+  by default); `termote network` does the same in a terminal.
 - On Linux and Windows (native), a connection made from this machine (any loopback address, or the
   machine's own LAN address with `--lan`) is closed before its first byte is read unless the process at
   the other end runs as the server's OS user, root/SYSTEM, or a user named with

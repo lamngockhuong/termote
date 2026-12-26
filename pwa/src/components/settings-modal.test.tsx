@@ -31,8 +31,14 @@ vi.mock('./server-section', () => ({
 }))
 // So is its options form, in start-options-section.test.tsx.
 vi.mock('./start-options-section', () => ({
-  StartOptionsSection: (p: { onOpenUpdates?: () => void }) => (
+  StartOptionsSection: (p: {
+    onOpenUpdates?: () => void
+    onApplied?: () => void
+  }) => (
     <div data-testid="start-options-section">
+      <button type="button" onClick={p.onApplied}>
+        Options applied
+      </button>
       {p.onOpenUpdates && (
         <button type="button" onClick={p.onOpenUpdates}>
           Go to About
@@ -86,6 +92,21 @@ vi.mock('./machine-list-section', () => ({
       data-read-only={p.readOnly}
     />
   ),
+}))
+// The LAN network group's own behaviour is tested in
+// lan-network-section.test.tsx, its reads in use-lan-network.test.ts.
+const lan = vi.hoisted(() => ({
+  view: null as unknown,
+  calls: [] as unknown[][],
+}))
+vi.mock('../hooks/use-lan-network', () => ({
+  useLanNetwork: (...args: unknown[]) => {
+    lan.calls.push(args)
+    return { view: args[0] ? lan.view : null }
+  },
+}))
+vi.mock('./lan-network-section', () => ({
+  LanNetworkSection: () => <div data-testid="lan-network-section" />,
 }))
 vi.mock('./logs-section', () => ({
   LogsSection: () => <div data-testid="logs-section" />,
@@ -2270,6 +2291,37 @@ describe('SettingsModal for a view-only device or with devices', () => {
     expect(screen.getByText('Connections')).toBeInTheDocument()
   })
 
+  it('has the LAN network group once the server tells its networks', () => {
+    const { unmount } = renderWith({ lanVersion: 'n1' })
+    expect(lan.calls.at(-1)?.slice(0, 2)).toEqual([true, 'n1 0'])
+    expect(screen.queryByTestId('lan-network-section')).toBeNull()
+    unmount()
+    lan.view = { state: 'trusted' }
+    try {
+      const full = renderWith({ initialGroup: 'lan' })
+      expect(screen.getByTestId('lan-network-section')).toBeInTheDocument()
+      full.unmount()
+      // A view-only device is told nothing of them
+      renderWith({ readOnly: true })
+      expect(screen.queryByTestId('lan-network-section')).toBeNull()
+      expect(lan.calls.at(-1)?.[0]).toBe(false)
+    } finally {
+      lan.view = null
+    }
+  })
+
+  it('reads the LAN networks again once the start options are applied', () => {
+    desktop.isDesktop.mockReturnValue(true)
+    try {
+      renderWith({ initialGroup: 'server' })
+      expect(lan.calls.at(-1)?.[1]).toBe(' 0')
+      fireEvent.click(screen.getByRole('button', { name: 'Options applied' }))
+      expect(lan.calls.at(-1)?.[1]).toBe(' 1')
+    } finally {
+      desktop.isDesktop.mockReturnValue(false)
+    }
+  })
+
   it('only lists the machines in a browser', () => {
     renderWith({
       initialGroup: 'machines',
@@ -2380,6 +2432,31 @@ describe('SettingsModal for a view-only device or with devices', () => {
     } finally {
       startFlags.shown = true
       desktop.isDesktop.mockReturnValue(false)
+    }
+  })
+
+  it('drops "No settings match" when the LAN networks are read during a search', () => {
+    const props = {
+      isOpen: true,
+      onClose: vi.fn(),
+      settings: DEFAULT_SETTINGS,
+      onUpdateSetting: vi.fn(),
+    }
+    try {
+      const { rerender } = render(<SettingsModal {...props} />, {
+        wrapper: ThemeProvider,
+      })
+      fireEvent.change(
+        screen.getByRole('searchbox', { name: 'Search settings' }),
+        { target: { value: 'wifi' } },
+      )
+      expect(screen.getByRole('status')).toHaveTextContent('No settings match')
+      lan.view = { state: 'trusted' }
+      rerender(<SettingsModal {...props} />)
+      expect(screen.getByTestId('lan-network-section')).toBeInTheDocument()
+      expect(screen.queryByText('No settings match')).toBeNull()
+    } finally {
+      lan.view = null
     }
   })
 

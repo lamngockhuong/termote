@@ -213,6 +213,31 @@ describe('useLocalSessions', () => {
     }
   })
 
+  it("tells this server's untrusted network, never the open machine's", async () => {
+    const lanNetwork = { id: 'n1', trust: 'ok', noAuth: false, blocking: false }
+    mockSnapshot.extra = { lanNetwork }
+    const { result } = renderHook(() => useLocalSessions(1))
+    await act(async () => {})
+    expect(result.current.lanNetwork).toEqual(lanNetwork)
+    const first = result.current.lanNetwork
+    const read = () =>
+      act(async () => {
+        await result.current.refreshSessions()
+      })
+    await read()
+    expect(result.current.lanNetwork).toBe(first)
+    mockSnapshot.extra = { lanNetwork: { ...lanNetwork, blocking: true } }
+    await read()
+    expect(result.current.lanNetwork?.blocking).toBe(true)
+    setCurrentMachineForTest('0123456789abcdef')
+    try {
+      await read()
+      expect(result.current.lanNetwork).toBeUndefined()
+    } finally {
+      setCurrentMachineForTest('')
+    }
+  })
+
   it('sets isReady=true after first fetch', async () => {
     const { result } = renderHook(() => useLocalSessions(1))
     await act(async () => {})

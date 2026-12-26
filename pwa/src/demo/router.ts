@@ -2,6 +2,7 @@ import { fail, type Handler, unsupported } from './http'
 import { AGENT_ROUTES, advanceTurns } from './routes-agent'
 import { FILES_ROUTES } from './routes-files'
 import { JOB_ROUTES } from './routes-jobs'
+import { LAN_ROUTES } from './routes-lan'
 import { MUX_ROUTES } from './routes-mux'
 import { SCHEDULE_ROUTES } from './routes-schedules'
 import { STORE_ROUTES } from './routes-store'
@@ -75,6 +76,7 @@ export const ROUTES: Record<string, Handler> = {
   ...FILES_ROUTES,
   ...STORE_ROUTES,
   ...JOB_ROUTES,
+  ...LAN_ROUTES,
   ...SCHEDULE_ROUTES,
   ...NO_PR_TRIGGERS,
   ...REFUSED,

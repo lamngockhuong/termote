@@ -310,6 +310,21 @@ Manual testing checklist for Termote features before release.
       down; searching for a word only the hint has shows that hint
 - [ ] Desktop window 1280 px wide or more: the dialog is up to 1152×768; on a phone it still fills the screen
 
+### LAN Network
+
+Native with `--lan`.
+
+- [ ] On a network not trusted, a banner under the top bar offers Trust this network, Turn LAN off and Later; with
+      `--no-auth` and blocking off it is red and has no Later
+- [ ] Trust this network hides it on every device; Later hides it in that tab, also after a reload, until the
+      machine is on another network
+- [ ] Settings → LAN network lists the trusted networks with the one in use marked; in a tab
+      where Later was not chosen, Stop trusting brings the banner back
+- [ ] From a phone, turning on Block other devices on unknown networks asks first when it may cut the phone off, and a
+      connection cut by it is told as that, not as an error
+- [ ] Without `--lan`, in the container, on a view-only device: neither the banner nor the group
+- [ ] Desktop app: turning LAN access on says the networks in use become trusted, and no banner follows
+
 ### Theme
 
 - [ ] Light mode theme (GitHub-style light palette)

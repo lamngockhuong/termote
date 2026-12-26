@@ -55,6 +55,12 @@ export interface DemoRun {
   endsAt: number
 }
 
+export interface DemoLan {
+  id: string
+  subnet: string
+  addedAt: string
+}
+
 export interface DemoState {
   now: () => number
   groups: MuxGroup[]
@@ -84,6 +90,8 @@ export interface DemoState {
   // run's job is made, never started
   schedules: DemoSchedule[]
   scheduleProposals: DemoScheduleProposal[]
+  // The networks LAN access is trusted on (routes-lan.ts)
+  lan: { block: boolean; networks: DemoLan[] }
   runs: Map<string, DemoRun>
   recentGroups: RecentGroup[]
   activity: ActivityEvent[]
@@ -93,6 +101,9 @@ export interface DemoState {
 }
 
 export const REPO_ROOT = ACME_ROOT
+
+// The network the demo's machine is on: an address kept for documentation
+export const DEMO_SUBNET = '192.0.2.0/24'
 
 export function createState(now: () => number = Date.now): DemoState {
   const files = new Map(Object.entries(FILES))
@@ -144,6 +155,21 @@ export function createState(now: () => number = Date.now): DemoState {
     },
     schedules: demoSchedules(t),
     scheduleProposals: demoScheduleProposals(t),
+    lan: {
+      block: false,
+      networks: [
+        {
+          id: 'd4e5f60718293a4b',
+          subnet: DEMO_SUBNET,
+          addedAt: new Date(t - 40 * 86_400_000).toISOString(),
+        },
+        {
+          id: 'e5f60718293a4b5c',
+          subnet: '198.51.100.0/24',
+          addedAt: new Date(t - 6 * 86_400_000).toISOString(),
+        },
+      ],
+    },
     runs: new Map(),
     recentGroups: [],
     activity: [],

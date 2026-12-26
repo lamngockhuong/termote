@@ -41,6 +41,9 @@ func StartConfirmText(lang, target string, p StartPreview) StartConfirm {
 	if next.LAN && !cur.LAN {
 		warn("lan", next.Port)
 	}
+	if slices.Contains(p.Flags, trustNetworkFlag) {
+		note("trustNetwork")
+	}
 	if next.Tailscale != "" && next.Tailscale != cur.Tailscale {
 		warn("tailscale", next.Tailscale)
 	}

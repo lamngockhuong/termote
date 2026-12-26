@@ -21,6 +21,18 @@ describe('Banner', () => {
     expect(banner.querySelector('svg')).toHaveClass(icon)
   })
 
+  it('lets several buttons wrap under the text', () => {
+    const { rerender } = render(
+      <Banner wrap action={<button type="button">Later</button>}>
+        On an unknown network
+      </Banner>,
+    )
+    expect(screen.getByRole('status')).toHaveClass('flex-wrap')
+    expect(screen.getByRole('button').parentElement).toHaveClass('ml-auto')
+    rerender(<Banner wrap>On an unknown network</Banner>)
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
   it('shows an action at the end of the line', () => {
     render(
       <Banner variant="danger" action={<button type="button">Retry</button>}>

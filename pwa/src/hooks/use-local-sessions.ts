@@ -23,6 +23,11 @@ import {
 } from '../utils/files-persist'
 import { isFocusWindow } from '../utils/focus-mode'
 import {
+  type LanNetworkRef,
+  parseLanRef,
+  sameLanRef,
+} from '../utils/lan-network'
+import {
   isTimeoutError,
   reportLargePacketLoss,
 } from '../utils/large-packet-loss'
@@ -405,6 +410,7 @@ export function useLocalSessions(pollInterval = 5) {
   const [worktreeSetupProposal, setWorktreeSetupProposal] = useState<
     SettingsProposalRef | undefined
   >()
+  const [lanNetwork, setLanNetwork] = useState<LanNetworkRef | undefined>()
   const metaRef = useRef<Record<string, SessionMeta>>(loadMeta())
   // Read at each snapshot, so the poll's callbacks stay as they are
   const { t } = useT()
@@ -612,6 +618,9 @@ export function useLocalSessions(pollInterval = 5) {
           ? prev
           : setupProposal,
       )
+      // This server's own: with a machine open, useMachineList has it
+      const lan = currentMachine() ? undefined : parseLanRef(snap.lanNetwork)
+      setLanNetwork((prev) => (sameLanRef(prev, lan) ? prev : lan))
       applySnapshot(snap, version)
       setIsReady(true)
       isReadyRef.current = true
@@ -1271,6 +1280,7 @@ export function useLocalSessions(pollInterval = 5) {
     capsLoaded,
     clockOffset,
     settingsProposal,
+    lanNetwork,
     worktreeSetupProposal,
   }
 }

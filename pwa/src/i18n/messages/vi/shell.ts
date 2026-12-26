@@ -81,6 +81,32 @@ export default {
   'shell.localhost.open': 'Mở 127.0.0.1',
   'shell.localhost.body':
     'Trang đang mở qua localhost nên lần kết nối nào cũng thử IPv6 trước, chuyển tab có thể bị chậm. Hãy dùng 127.0.0.1. Trình duyệt coi đây là một địa chỉ khác: bạn sẽ phải đăng nhập lại, cài đặt và bản nháp chưa lưu vẫn nằm ở địa chỉ cũ, còn ứng dụng đã cài thì phải cài lại.',
+  // Banner khi LAN bật ở mạng chưa được tin cậy (components/lan-network-banner.tsx)
+  'shell.lan.unknown':
+    'LAN đang bật ở một mạng lạ. Thiết bị khác trong mạng này có thể mở trang đăng nhập Termote.',
+  'shell.lan.unknownNoAuth':
+    'LAN đang bật ở một mạng lạ và Termote không yêu cầu đăng nhập. Ai trong mạng này cũng điều khiển được máy của bạn.',
+  'shell.lan.unidentified':
+    'LAN đang bật nhưng Termote không nhận ra được mạng này. Thiết bị khác trong mạng có thể vào được.',
+  'shell.lan.unidentifiedNoAuth':
+    'LAN đang bật nhưng Termote không nhận ra được mạng này và cũng không yêu cầu đăng nhập. Ai trong mạng cũng có thể điều khiển máy của bạn.',
+  'shell.lan.blocking':
+    'Mạng này chưa được tin cậy nên Termote đang chặn thiết bị khác.',
+  'shell.lan.localOnly':
+    'Muốn tin cậy mạng này, hãy mở Termote trên chính máy đang chạy Termote.',
+  'shell.lan.notMachine':
+    'Cảnh báo này là về Termote bạn đang mở, không phải {machine}.',
+  'shell.lan.trust': 'Tin cậy mạng này',
+  'shell.lan.turnOff': 'Tắt LAN',
+  'shell.lan.later': 'Để sau',
+  'shell.lan.trustFailed':
+    'Termote không trả lời, nên có thể mạng này chưa được tin cậy.',
+  'shell.lan.offTitle': 'Tắt truy cập LAN',
+  'shell.lan.offBody':
+    'Chạy lệnh này trên máy đang chạy Termote. Termote sẽ khởi động lại, sau đó chỉ máy đó mở được, trừ khi bạn đã thiết lập Tailscale hoặc Cloudflare Tunnel.',
+  'shell.lan.offCut':
+    'Trang này đang mở qua mạng LAN nên sẽ mất kết nối và không mở lại được bằng địa chỉ này.',
+  'shell.lan.copy': 'Sao chép lệnh',
   'shell.demo.label':
     'Bản demo, dữ liệu giả: không có gì ở đây chạy trên máy thật',
   'shell.demo.install': 'Cài Termote',

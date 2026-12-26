@@ -352,7 +352,13 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   - `start`/`restart` trust the network only when the user typed `--lan` in a terminal (stdin and stdout
     both, so a script that keeps one of them does not), or with
     `--trust-network`: never `--dry-run`, `update`, a plain `restart`, nor a program that passes `--lan`
-    (the desktop app does, to restore the options it saved). Trusting fails with a warning only.
+    (the desktop app does, to restore the options it saved). Trusting fails with a warning only. The desktop
+    app adds `--trust-network` only to a change of its options that turns LAN access on, which its native dialog
+    names, and never to the restart that puts the options back (`StartChange.Flags`, `restoreFlags`).
+  - The PWA (`lan-network-banner.tsx`, `lan-network-section.tsx`) sends the id of the network it showed and never
+    trusts another one by itself after `network_changed`; it always asks this server (`LOCAL_API`), never the open
+    machine; a card's name goes through `visibleUnsafe`. **Later** hides the banner in that tab only, never while
+    there is no sign-in and nothing is refused.
   - A file whose content cannot be used, or that has not been readable for 30 s, trusts nothing and counts
     as blocking on (what it held before counts until then, and it is read again at every look); `trust` and `block` keep it as
     `lan-networks.json.corrupt-<time>` and write a new one, `forget` leaves it. It stays in place until the new

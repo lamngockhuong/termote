@@ -5,7 +5,11 @@ import { setCurrentMachineForTest } from '../utils/api-base'
 const { mockFetch } = vi.hoisted(() => ({ mockFetch: vi.fn() }))
 vi.mock('./use-mux-api', async (orig) => ({
   ...(await orig<typeof import('./use-mux-api')>()),
-  fetchMachines: () => mockFetch(),
+  // A list, or a whole answer ({machines, lanNetwork})
+  fetchMachines: async () => {
+    const answer = await mockFetch()
+    return Array.isArray(answer) ? { machines: answer } : answer
+  },
 }))
 
 import { machinesChanged } from '../utils/desktop-tools'
@@ -15,6 +19,7 @@ import {
   MACHINES_POLL,
   resetSavedMachinesForTest,
   savedMachines,
+  useMachineList,
   useMachines,
 } from './use-machines'
 import { RequestError } from './use-mux-api'
@@ -79,6 +84,24 @@ describe('useMachines', () => {
       vi.advanceTimersByTime(MACHINES_POLL)
     })
     expect(mockFetch).toHaveBeenCalledTimes(4)
+  })
+
+  it('tells what the server says beside the list, and keeps none of it', async () => {
+    resetSavedMachinesForTest()
+    const lanNetwork = {
+      id: 'n1',
+      trust: 'ok',
+      noAuth: false,
+      blocking: false,
+    }
+    mockFetch.mockResolvedValue({ machines: [BOX], lanNetwork })
+    const { result, unmount } = renderHook(() => useMachineList())
+    expect(result.current).toEqual({ machines: [] })
+    await act(async () => {})
+    expect(result.current).toEqual({ machines: [BOX], lanNetwork })
+    window.dispatchEvent(new Event('pagehide'))
+    unmount()
+    expect(sessionStorage.getItem(SAVED_KEY)).toBe(JSON.stringify([BOX]))
   })
 
   it('reads seldom while every machine is disabled', async () => {
