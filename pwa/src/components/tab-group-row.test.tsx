@@ -42,6 +42,27 @@ describe('TabGroupRows', () => {
     expect(row(/No group/)).toHaveAttribute('aria-selected', 'false')
   })
 
+  it('shows an arrow at each end that still hides groups', () => {
+    renderRow('review')
+    const bar = screen.getByRole('tablist', { name: 'Tab groups' })
+    const arrow = (side: string) =>
+      screen.queryByRole('button', { name: `Show tabs to the ${side}` })
+    expect(arrow('left')).toBeNull()
+    expect(arrow('right')).toBeNull()
+    Object.defineProperty(bar, 'clientWidth', { value: 100 })
+    Object.defineProperty(bar, 'scrollWidth', { value: 300 })
+    const scrollBy = vi.fn()
+    bar.scrollBy = scrollBy
+    fireEvent.scroll(bar)
+    expect(arrow('left')).toBeNull()
+    fireEvent.click(arrow('right')!)
+    expect(scrollBy).toHaveBeenCalledWith({ left: 75, behavior: 'smooth' })
+    bar.scrollLeft = 200
+    fireEvent.scroll(bar)
+    expect(arrow('left')).not.toBeNull()
+    expect(arrow('right')).toBeNull()
+  })
+
   it('draws the picked group in its colour, the others with a dot of theirs', () => {
     renderRow('review')
     expect(row(/review/).className).toMatch(/bg-avatar-\d/)

@@ -379,6 +379,77 @@ describe('SessionTabs', () => {
     expect(bar.scrollLeft).toBe(40)
   })
 
+  it('shows an arrow at each end that still hides tabs', () => {
+    render(<SessionTabs {...defaultProps} />)
+    const bar = screen.getByRole('tablist', { name: 'Sessions' })
+    const left = () =>
+      screen.queryByRole('button', { name: 'Show tabs to the left' })
+    const right = () =>
+      screen.queryByRole('button', { name: 'Show tabs to the right' })
+    // Every tab fits
+    expect(left()).toBeNull()
+    expect(right()).toBeNull()
+
+    Object.defineProperty(bar, 'clientWidth', { value: 100 })
+    Object.defineProperty(bar, 'scrollWidth', { value: 300 })
+    const scrollBy = vi.fn()
+    bar.scrollBy = scrollBy
+    fireEvent.scroll(bar)
+    expect(left()).toBeNull()
+    fireEvent.click(right()!)
+    expect(scrollBy).toHaveBeenLastCalledWith({ left: 75, behavior: 'smooth' })
+
+    bar.scrollLeft = 75
+    fireEvent.scroll(bar)
+    expect(right()).not.toBeNull()
+    fireEvent.click(left()!)
+    expect(scrollBy).toHaveBeenLastCalledWith({ left: -75, behavior: 'smooth' })
+    // A press does not take the focus from the terminal
+    expect(fireEvent.mouseDown(left()!)).toBe(false)
+
+    bar.scrollLeft = 200
+    fireEvent.scroll(bar)
+    expect(right()).toBeNull()
+    expect(left()).not.toBeNull()
+  })
+
+  it('scrolls at once from an arrow when motion is reduced', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    render(<SessionTabs {...defaultProps} />)
+    const bar = screen.getByRole('tablist', { name: 'Sessions' })
+    Object.defineProperty(bar, 'clientWidth', { value: 100 })
+    Object.defineProperty(bar, 'scrollWidth', { value: 300 })
+    const scrollBy = vi.fn()
+    bar.scrollBy = scrollBy
+    fireEvent.scroll(bar)
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Show tabs to the right' }),
+    )
+    expect(scrollBy).toHaveBeenCalledWith({ left: 75, behavior: 'auto' })
+    vi.unstubAllGlobals()
+  })
+
+  it('scrolls to the active tab when an arrow covers it', () => {
+    const { rerender } = render(
+      <SessionTabs {...defaultProps} activeId="shell" />,
+    )
+    const bar = screen.getByRole('tablist', { name: 'Sessions' })
+    Object.defineProperty(bar, 'clientWidth', { value: 100 })
+    Object.defineProperty(bar, 'scrollWidth', { value: 300 })
+    const rect = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: Element) {
+        return (
+          this === bar ? { left: 0, right: 100 } : { left: 0, right: 90 }
+        ) as DOMRect
+      })
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    rerender(<SessionTabs {...defaultProps} activeId="code" />)
+    expect(scroll).toHaveBeenCalled()
+    rect.mockRestore()
+  })
+
   it('renders session icons', () => {
     render(<SessionTabs {...defaultProps} />)
     expect(screen.getByText('💻')).toBeInTheDocument()
@@ -1915,7 +1986,7 @@ describe('SessionTabs spare room', () => {
     // jsdom lays nothing out: no room, no overflow
     expect(onSpareChange).toHaveBeenLastCalledWith(0)
     const list = screen.getByRole('tablist')
-    const row = list.parentElement!
+    const row = list.parentElement!.parentElement!
     row.getBoundingClientRect = () => ({ right: 500 }) as DOMRect
     screen.getByRole('button', { name: 'Add session' }).getBoundingClientRect =
       () => ({ right: 380 }) as DOMRect
@@ -1936,7 +2007,7 @@ describe('SessionTabs spare room', () => {
     const onSpareChange = vi.fn()
     render(<SessionTabs {...props} onSpareChange={onSpareChange} />)
     const list = screen.getByRole('tablist')
-    list.parentElement!.getBoundingClientRect = () =>
+    list.parentElement!.parentElement!.getBoundingClientRect = () =>
       ({ right: 300 }) as DOMRect
     list.getBoundingClientRect = () => ({ right: 260 }) as DOMRect
     resize()

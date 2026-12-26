@@ -29,6 +29,8 @@ export default {
   'shell.tabs.label': 'Sessions',
   'shell.tabs.close': 'Close {name}',
   'shell.tabs.add': 'Add session',
+  'shell.tabs.scrollLeft': 'Show tabs to the left',
+  'shell.tabs.scrollRight': 'Show tabs to the right',
   // The context menu of a tab (right click, Shift+F10 or the menu key)
   'shell.tabs.menu': 'Actions for {name}',
   'shell.tabs.rename': 'Rename',

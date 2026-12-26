@@ -77,6 +77,16 @@ elsewhere, in another device or in the backend itself, shows at the next read.
 - Switching to another pane of a split tab follows the same rule: per device on Herdr, Zellij and
   herdr-core, tmux's shared focus on tmux (`pwa/src/hooks/use-local-sessions.ts#selectPane`).
 
+### Tabs that do not fit
+
+When the header has no room for every tab, the tab bar scrolls sideways (mouse wheel, swipe). Its
+scrollbar is hidden, so each end that still hides tabs fades and shows an arrow; pressing it scrolls
+the bar that way and leaves the keyboard focus where it was
+(`pwa/src/hooks/use-scroll-arrows.tsx#useScrollArrows`). The row of tab groups above the tab bar and
+the open files' tabs in Files and Changes do the same
+(`pwa/src/components/tab-group-row.tsx#TabGroupRows`,
+`pwa/src/components/file-tab-bar.tsx#FileTabBar`).
+
 ### Renaming a tab
 
 - When the backend can rename tabs, a full client renames from the tab's menu or with F2

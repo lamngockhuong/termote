@@ -13,14 +13,21 @@ const FADE_PX = 24
 // The mask that fades the ends of a horizontal scroller where content is
 // hidden, or undefined when nothing is. A mask only changes what is painted,
 // never the size, so the toolbar (and the terminal above it) keeps its height.
-export function scrollEdgeMask({ start, end }: ScrollEdges) {
+// inset: px left clear at a faded end, for a button drawn over it.
+export function scrollEdgeMask({ start, end }: ScrollEdges, inset = 0) {
   if (!start && !end) return undefined
-  const from = start ? `transparent, #000 ${FADE_PX}px` : '#000, #000'
-  const to = end ? `#000 calc(100% - ${FADE_PX}px), transparent` : '#000, #000'
+  const clear = inset ? ` ${inset}px` : ''
+  const clearEnd = inset ? ` calc(100% - ${inset}px)` : ''
+  const from = start
+    ? `transparent${clear}, #000 ${inset + FADE_PX}px`
+    : '#000, #000'
+  const to = end
+    ? `#000 calc(100% - ${inset + FADE_PX}px), transparent${clearEnd}`
+    : '#000, #000'
   return `linear-gradient(to right, ${from}, ${to})`
 }
 
-function readEdges(el: HTMLElement): ScrollEdges {
+export function readScrollEdges(el: HTMLElement): ScrollEdges {
   // 1px of slack: scroll positions are fractional on high-DPI screens
   return {
     start: el.scrollLeft > 1,
@@ -43,7 +50,7 @@ export function useScrollEdges(
   useEffect(() => {
     if (!el) return
     const update = () => {
-      const next = readEdges(el)
+      const next = readScrollEdges(el)
       setEdges((prev) =>
         prev.start === next.start && prev.end === next.end ? prev : next,
       )

@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { useScrollArrows } from '../hooks/use-scroll-arrows'
 import { useWheelScrollX } from '../hooks/use-wheel-scroll-x'
 import { useT } from '../i18n/i18n-context'
 import { slidePlace, slideShift } from '../utils/reorder'
@@ -56,6 +57,7 @@ export function TabGroupRows({ rows, active, onSelect, onAdd, onMove }: Props) {
   ]
   const movable = !!onMove && rows.length > 1
   const order = rows.map((r) => r.name ?? '').join('\n')
+  const more = useScrollArrows(scrollRef, order)
   const latest = useRef({ order, onMove })
   latest.current = { order, onMove }
   // A dropped group and the ones that made room stay where they were drawn
@@ -222,61 +224,65 @@ export function TabGroupRows({ rows, active, onSelect, onAdd, onMove }: Props) {
 
   return (
     <div className="relative flex w-full min-w-0 shrink-0 items-center gap-1 pt-1">
-      <div
-        ref={scrollRef}
-        role="tablist"
-        aria-label={t('shell.tabGroups.row')}
-        onKeyDown={onKeyDown}
-        className="flex min-w-0 items-center gap-1 overflow-x-auto scrollbar-hide"
-      >
-        {rows.map((row) => {
-          const selected = row.name === active
-          const name =
-            row.name === undefined
-              ? t('shell.tabGroups.none')
-              : visibleUnsafe(row.name)
-          // A group is drawn in its colour once picked, as in the tab bar
-          const fill =
-            row.name === undefined
-              ? 'bg-term text-fg shadow-sm'
-              : `${tabGroupFill(row.name)} text-white`
-          return (
-            <button
-              key={row.name ?? ''}
-              type="button"
-              role="tab"
-              data-tab-group-row={row.name ?? ''}
-              aria-selected={selected}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => onSelect(row)}
-              onPointerDown={onPointerDown}
-              data-movable={movable || undefined}
-              aria-keyshortcuts={
-                movable ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined
-              }
-              title={`${name} · ${t('shell.chip.sessions', { count: row.sessions.length })}`}
-              className={`flex h-6 shrink-0 select-none items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[12px] font-medium transition-[color,background-color,translate] duration-(--duration-fast) ease-standard data-dragging:z-20 data-dragging:transition-none pointer-coarse:h-8 ${FOCUS_RING} ${
-                selected
-                  ? fill
-                  : 'text-fg-muted hover:bg-surface-raised hover:text-fg'
-              }`}
-            >
-              {row.name !== undefined && !selected && (
-                <span
-                  aria-hidden="true"
-                  className={`size-2 shrink-0 rounded-full ${tabGroupFill(row.name)}`}
-                />
-              )}
-              <span className="max-w-[160px] truncate ui-terminal:font-label">
-                {name}
-              </span>
-              <span className="text-[11px] opacity-70">
-                {row.sessions.length}
-              </span>
-              <AgentStatusBadge status={row.agentStatus} size={11} />
-            </button>
-          )
-        })}
+      <div className="relative flex min-w-0">
+        <div
+          ref={scrollRef}
+          role="tablist"
+          aria-label={t('shell.tabGroups.row')}
+          onKeyDown={onKeyDown}
+          className="flex min-w-0 items-center gap-1 overflow-x-auto scroll-px-8 scrollbar-hide"
+          style={more.style}
+        >
+          {rows.map((row) => {
+            const selected = row.name === active
+            const name =
+              row.name === undefined
+                ? t('shell.tabGroups.none')
+                : visibleUnsafe(row.name)
+            // A group is drawn in its colour once picked, as in the tab bar
+            const fill =
+              row.name === undefined
+                ? 'bg-term text-fg shadow-sm'
+                : `${tabGroupFill(row.name)} text-white`
+            return (
+              <button
+                key={row.name ?? ''}
+                type="button"
+                role="tab"
+                data-tab-group-row={row.name ?? ''}
+                aria-selected={selected}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => onSelect(row)}
+                onPointerDown={onPointerDown}
+                data-movable={movable || undefined}
+                aria-keyshortcuts={
+                  movable ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined
+                }
+                title={`${name} · ${t('shell.chip.sessions', { count: row.sessions.length })}`}
+                className={`flex h-6 shrink-0 select-none items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[12px] font-medium transition-[color,background-color,translate] duration-(--duration-fast) ease-standard data-dragging:z-20 data-dragging:transition-none pointer-coarse:h-8 ${FOCUS_RING} ${
+                  selected
+                    ? fill
+                    : 'text-fg-muted hover:bg-surface-raised hover:text-fg'
+                }`}
+              >
+                {row.name !== undefined && !selected && (
+                  <span
+                    aria-hidden="true"
+                    className={`size-2 shrink-0 rounded-full ${tabGroupFill(row.name)}`}
+                  />
+                )}
+                <span className="max-w-[160px] truncate ui-terminal:font-label">
+                  {name}
+                </span>
+                <span className="text-[11px] opacity-70">
+                  {row.sessions.length}
+                </span>
+                <AgentStatusBadge status={row.agentStatus} size={11} />
+              </button>
+            )
+          })}
+        </div>
+        {more.arrows}
       </div>
       {onAdd && (
         <IconButton
