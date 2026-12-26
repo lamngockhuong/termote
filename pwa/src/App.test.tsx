@@ -10144,7 +10144,7 @@ describe('App command palette and shortcuts', () => {
     expect(toggleFullscreen).toHaveBeenCalled()
     await run('Terminal: larger text')
     await run('Terminal: smaller text')
-    await run('Theme: dark')
+    await run('Color mode: dark')
     expect(screen.queryByTestId('command-palette')).toBeNull()
   })
 

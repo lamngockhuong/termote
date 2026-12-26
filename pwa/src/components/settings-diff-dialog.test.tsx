@@ -101,7 +101,7 @@ describe('SettingsDiffDialog', () => {
     const dialog = screen.getByRole('dialog')
     expect(dialog).toHaveTextContent('Only this browser changes.')
     const table = within(dialog).getByRole('table')
-    const theme = within(table).getByRole('row', { name: /Theme/ })
+    const theme = within(table).getByRole('row', { name: /Color mode/ })
     expect(theme).toHaveTextContent('SystemDark')
     for (const text of [
       'Skipped: not a value it can take',

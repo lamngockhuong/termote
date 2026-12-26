@@ -23,6 +23,7 @@ export default {
   'settings.keywords.chatRunningChip':
     'chat, chạy nền, lệnh, shell, monitor, workflow, subagent, đang chạy, chip, ô soạn tin, background, run_in_background',
   'settings.keywords.theme': 'nền tối, nền sáng, ban đêm',
+  'settings.keywords.colorTheme': 'bảng màu, bộ màu, phối màu',
   'settings.keywords.language': 'tiếng Việt, tiếng Anh, bản dịch',
   'settings.keywords.font': 'font chữ, kiểu chữ',
   'settings.keywords.fontSize': 'phông chữ, font chữ, kích thước chữ',
@@ -218,10 +219,17 @@ export default {
   'settings.lightTheme': 'Theme sáng',
   'settings.darkTheme': 'Theme tối',
   'settings.colorTheme.auto': 'Theo kiểu giao diện',
+  'settings.colorTheme.inUse': 'Đang dùng',
+  'settings.colorTheme.whenLight': 'Hiện khi ứng dụng ở chế độ sáng',
+  'settings.colorTheme.whenDark': 'Hiện khi ứng dụng ở chế độ tối',
+  'settings.colorTheme.licenses': 'Nguồn và giấy phép',
   'settings.accent': 'Màu nhấn',
   'settings.accentDesc':
     'Nút, liên kết, mục đang chọn và con trỏ terminal. Khi chọn Theo style, mỗi style giữ màu riêng của nó.',
+  'settings.accentDescTheme':
+    'Nút, liên kết, mục đang chọn và con trỏ terminal. Khi chọn Theo theme, màu lấy từ theme đã chọn; chế độ nào không có theme thì giữ màu riêng của style.',
   'settings.accent.auto': 'Theo style',
+  'settings.accent.autoTheme': 'Theo theme',
   'settings.accent.indigo': 'Chàm',
   'settings.accent.blue': 'Xanh dương',
   'settings.accent.teal': 'Xanh ngọc',

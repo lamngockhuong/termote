@@ -2155,7 +2155,7 @@ test.describe('files and changes views', () => {
           .getByRole('navigation', { name: 'Settings groups' })
           .getByRole('button', { name: 'Appearance' })
           .click()
-        await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name }).click()
+        await page.getByRole('radiogroup', { name: 'Color mode' }).getByRole('radio', { name }).click()
         await page.keyboard.press('Escape')
       }
       await pick('Light')
@@ -2338,7 +2338,7 @@ test.describe('files and changes views', () => {
           .getByRole('navigation', { name: 'Settings groups' })
           .getByRole('button', { name: 'Appearance' })
           .click()
-        await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name }).click()
+        await page.getByRole('radiogroup', { name: 'Color mode' }).getByRole('radio', { name }).click()
         await page.keyboard.press('Escape')
       }
 

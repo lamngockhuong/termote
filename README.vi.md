@@ -74,7 +74,7 @@
 - **Cử chỉ**: vuốt để gửi Ctrl+C, Tab hoặc để cuộn
 - **Lịch sử lệnh**: gọi lại các lệnh đã gửi, có tìm kiếm
 - **Thao tác nhanh**: phím ⋯ ghim ở cuối thanh công cụ trên điện thoại mở hàng Thao tác gồm các lệnh hay dùng (clear, cancel, exit)
-- **Kiểu giao diện**: Trung tính, Terminal hoặc Theo hệ thống, chọn trong Cài đặt, không phụ thuộc theme sáng/tối, kèm một màu nhấn dùng chung cho mọi kiểu
+- **Kiểu giao diện**: Trung tính, Terminal hoặc Theo hệ thống, chọn trong Cài đặt, không phụ thuộc chế độ sáng/tối, kèm một màu nhấn dùng chung cho mọi kiểu và các theme màu có sẵn như Dracula hay Gruvbox
 - **Ngôn ngữ giao diện**: tiếng Anh hoặc tiếng Việt, chọn trong Cài đặt; Tự động thì theo ngôn ngữ của trình duyệt
 - **Mang cài đặt theo**: xuất cài đặt của trình duyệt này ra file rồi nhập vào trình duyệt khác, hoặc xem lại các cài đặt mà một agent lập trình đề xuất bằng `termote settings propose` — xem [Cài đặt](https://termote.ohnice.app/vi/usage/settings/#xuất-và-nhập)
 - **Terminal vẽ bằng GPU**: trên thiết bị có GPU, terminal được vẽ bằng WebGL2, nhờ vậy output lớn vẫn mượt

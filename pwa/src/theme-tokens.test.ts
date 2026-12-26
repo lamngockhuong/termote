@@ -468,11 +468,17 @@ describe('accent colors', () => {
     expect(accentColor('teal')).toBe(colors.find((c) => c.id === 'teal'))
   })
 
-  it('keeps each style own accent in UI_STYLES equal to its token', () => {
+  it('keeps the colors of each style in UI_STYLES equal to its tokens', () => {
     for (const s of UI_STYLES) {
       const t = styles.find((x) => x.id === s.id)!
-      expect(t.light.get('--tm-accent'), s.id).toBe(s.accent.light)
-      expect(t.dark.get('--tm-accent'), s.id).toBe(s.accent.dark)
+      for (const mode of ['light', 'dark'] as const) {
+        const token = (name: string) => t[mode].get(name)
+        expect(token('--tm-accent'), s.id).toBe(s.accent[mode])
+        expect(
+          ['--tm-bg', '--tm-surface', '--tm-fg'].map(token),
+          `${s.id} ${mode}`,
+        ).toEqual(s.ground[mode])
+      }
     }
   })
 

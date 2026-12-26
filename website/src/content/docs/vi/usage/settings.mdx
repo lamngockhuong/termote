@@ -32,7 +32,7 @@ tiêu đề.
 
 | Nhóm                | Gồm những gì                                                                                                                                                                                                                                                                                                                                                  |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Giao diện**       | [Kiểu giao diện](#kiểu-giao-diện), [màu nhấn](#màu-nhấn), chế độ sáng tối và [ngôn ngữ](#ngôn-ngữ)                                                                                                                                                                                                                                                            |
+| **Giao diện**       | [Kiểu giao diện](#kiểu-giao-diện), chế độ màu, [theme màu](#theme-màu), [màu nhấn](#màu-nhấn) và [ngôn ngữ](#ngôn-ngữ)                                                                                                                                                                                                                                                            |
 | **Thanh bên & tab** | [Bố cục sidebar](#bố-cục-sidebar-chỉ-desktop), [thanh tab phiên](#hiện-thanh-tab-phiên-chỉ-desktop), [nhóm tab](#nhóm-tab-chỉ-desktop), [vị trí thanh công cụ](#vị-trí-thanh-công-cụ-chỉ-desktop), [phiên đang chờ lên đầu](#phiên-đang-chờ-lên-đầu), [tab mới mở ở chế độ](#tab-mới-mở-ở-chế-độ), chip số liệu server và [chu kỳ cập nhật danh sách phiên](#chu-kỳ-cập-nhật-danh-sách-phiên) |
 | **Chat**            | [Độ rộng chat](#độ-rộng-chat), [bố cục Chat](#bố-cục-chat), [Markdown](#markdown), [những gì đang chạy, hiện ở ô soạn tin](#những-gì-đang-chạy-hiện-ở-ô-soạn-tin), [hiện câu trả lời đang viết](#hiện-câu-trả-lời-đang-viết) và, trên máy tính, phím gửi tin nhắn                                                                                                                                                                                                 |
 | **Terminal**        | [Font terminal](#font-terminal), [menu chuột phải](#tắt-menu-chuột-phải), [tự sao chép khi bôi đen](#tự-sao-chép-khi-bôi-đen), [vẽ bằng GPU](#vẽ-terminal-bằng-gpu) và các dòng của Herdr, herdr-core                                                                                                                                                         |
@@ -85,11 +85,33 @@ Kiểu giao diện độc lập với **chế độ màu** (Sáng, Tối, Theo h
 nào cũng dùng được với chế độ màu nào. Nếu bạn đã bật giảm chuyển động trong hệ điều hành, Termote bỏ
 qua các hiệu ứng động.
 
+## Theme màu
+
+Cài đặt → Giao diện → **Theme sáng** và **Theme tối** cho bạn chọn trong các theme màu có sẵn của
+Termote: một theme cho chế độ sáng, một theme cho chế độ tối. Giao diện, terminal, code và sơ đồ
+Mermaid đổi màu theo; góc bo và phông chữ vẫn theo kiểu giao diện. **Theo kiểu giao diện** (mặc định)
+giữ màu riêng của kiểu.
+
+| Chế độ | Theme |
+| ------ | ----- |
+| Sáng   | Amber, Charcoal, Codex, Catppuccin Latte, Tokyo Night Day, Gruvbox Light, One Light, Solarized Light, Kanagawa Lotus, Rosé Pine Dawn |
+| Tối    | Amber, Charcoal, Codex, Black, Catppuccin Mocha, Tokyo Night, Gruvbox, One Dark, Solarized, Kanagawa, Rosé Pine, Dracula, Nord, Vesper |
+
+- Theme của chế độ đang hiển thị đứng trước và ghi **Đang dùng**. Theme còn lại chỉ hiện khi ứng dụng
+  chuyển sang chế độ đó, nên lúc chọn màn hình không đổi. Trên điện thoại, mục này thu gọn còn tên
+  theme: chạm vào tên để mở.
+- Chọn theme cho một chế độ không làm đổi chế độ kia, kể cả khi theme đó có đủ hai bản.
+- Với theme sáng, màu terminal nào khó đọc trên nền của theme sẽ được làm đậm hơn.
+- **Nguồn và giấy phép** cho biết mỗi bảng màu lấy từ đâu.
+
+Thay đổi có hiệu lực ngay và được lưu trong trình duyệt này.
+
 ## Màu nhấn
 
-Cài đặt → Giao diện → **Màu nhấn**, ngay dưới kiểu giao diện, chọn màu của nút, liên kết, mục đang chọn
-và con trỏ terminal. **Theo style** (mặc định) giữ màu nhấn riêng của từng kiểu; bảy màu còn lại (Chàm,
-Xanh dương, Xanh ngọc, Xanh lá, Cam, Hồng, Tím) áp cho mọi kiểu, ở cả chế độ sáng lẫn tối. Khi chọn một
+Cài đặt → Giao diện → **Màu nhấn**, ở dưới các theme, chọn màu của nút, liên kết, mục đang chọn
+và con trỏ terminal. **Theo style** (mặc định) giữ màu nhấn riêng của từng kiểu. Khi chế độ
+đang hiển thị có [theme màu](#theme-màu), lựa chọn này mang tên **Theo theme** và lấy màu nhấn của theme. Bảy màu còn lại (Chàm,
+Xanh dương, Xanh ngọc, Xanh lá, Cam, Hồng, Tím) áp cho mọi kiểu và mọi theme, ở cả chế độ sáng lẫn tối. Khi chọn một
 trong bảy màu này, con trỏ terminal và nền của chữ đang chọn cũng đổi theo. Mỗi chấm màu có nửa trái là
 màu ở chế độ sáng, nửa phải là màu ở chế độ tối; tên màu đang chọn hiện ngay dưới hàng chấm. Thay đổi có
 hiệu lực ngay và được lưu trong trình duyệt này.

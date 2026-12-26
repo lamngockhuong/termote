@@ -395,7 +395,7 @@ export default {
   'shell.menu.moreUpdate': 'More, v{version} available',
   'shell.menu.update': 'Update to v{version}',
   'shell.menu.fontSize': 'Font size · {n}',
-  'shell.menu.theme': 'Theme',
+  'shell.menu.theme': 'Color mode',
   'shell.menu.light': 'Light',
   'shell.menu.dark': 'Dark',
   'shell.menu.system': 'System',

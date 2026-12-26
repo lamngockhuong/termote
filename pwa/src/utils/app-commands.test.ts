@@ -315,6 +315,7 @@ describe('buildAppCommands', () => {
     const ctx = context()
     for (const t of ['light', 'dark', 'system'] as const) {
       command(ctx, `theme.${t}`).run()
+      expect(command(ctx, `theme.${t}`).words).toBe('theme')
       expect(ctx.setTheme).toHaveBeenLastCalledWith(t)
     }
   })

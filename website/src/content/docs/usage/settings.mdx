@@ -31,7 +31,7 @@ view-only device has no Claude Code questions or Tasks, and a run with no group 
 
 | Group              | What it holds                                                                                                                                                                                                                                                                                  |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Appearance**     | [Interface style](#interface-style), [accent color](#accent-color), the color mode and the [language](#language)                                                                                                                                                                               |
+| **Appearance**     | [Interface style](#interface-style), the color mode, [color themes](#color-themes), [accent color](#accent-color) and the [language](#language)                                                                                                                                                                         |
 | **Sidebar & tabs** | [Sidebar layout](#sidebar-layout-desktop-only), [session tabs](#show-session-tabs-desktop-only), [tab groups](#tab-groups-desktop-only), [toolbar position](#toolbar-position-desktop-only), [blocked sessions first](#blocked-sessions-first), [new tabs open on](#new-tabs-open-on), the host chip and the [session poll interval](#session-poll-interval) |
 | **Chat**           | [Chat width](#chat-width), [Chat layout](#chat-layout), [Markdown](#markdown), [running work in the composer](#running-work-in-the-composer), [show the reply being written](#show-the-reply-being-written) and, on desktop, the key that sends a message                                                                                                                                  |
 | **Terminal**       | [Terminal font](#terminal-font), [right-click menu](#disable-right-click-menu), [copy on select](#copy-on-select), [the GPU](#draw-the-terminal-with-the-gpu) and the Herdr and herdr-core rows                                                                                                 |
@@ -79,15 +79,37 @@ at once and is saved in this browser.
 | Terminal | Monospace labels, small corner radius, green default accent |    |
 | Native   | Large corner radius, system-app feel, blue default accent |      |
 
-The style is independent of the **theme** (Light, Dark, System), which you pick right below it in
-Settings → Appearance → **Theme**, or with the command palette (Theme: light, dark or follow the system). Any style works with any theme. If you have turned on reduced motion in your operating
+The style is independent of the **color mode** (Light, Dark, System), which you pick right below it in
+Settings → Appearance → **Color mode**, or with the command palette (Color mode: light, dark or follow the system). Any style works with any color mode. If you have turned on reduced motion in your operating
 system, Termote skips its animations.
+
+## Color Themes
+
+Settings → Appearance → **Light theme** and **Dark theme** each pick one of the color themes that come
+with Termote: one for light mode, one for dark mode. The app, the terminal, code and Mermaid diagrams
+take its colors; corners and fonts stay those of the interface style. **Follow style** (the default)
+keeps the style's own colors.
+
+| Mode  | Themes |
+| ----- | ------ |
+| Light | Amber, Charcoal, Codex, Catppuccin Latte, Tokyo Night Day, Gruvbox Light, One Light, Solarized Light, Kanagawa Lotus, Rosé Pine Dawn |
+| Dark  | Amber, Charcoal, Codex, Black, Catppuccin Mocha, Tokyo Night, Gruvbox, One Dark, Solarized, Kanagawa, Rosé Pine, Dracula, Nord, Vesper |
+
+- The theme of the mode on screen comes first, marked **In use now**. The other one shows once the app
+  is in that mode, so picking it changes nothing on screen. On a phone it is folded to its name: tap
+  the name to open it.
+- Picking a theme for one mode never changes the other, even when both have a version of it.
+- In a light theme, terminal colors that would be hard to read on its background are darkened.
+- **Sources and licenses** lists where each palette comes from.
+
+The change applies at once and is saved in this browser.
 
 ## Accent Color
 
-Settings → Appearance → **Accent color**, right below the style, picks the color of buttons, links,
+Settings → Appearance → **Accent color**, below the themes, picks the color of buttons, links,
 the selected item and the terminal cursor. **Follow style** (the default) keeps each style's own
-accent; the other seven (Indigo, Blue, Teal, Green, Orange, Pink, Violet) apply to every style, in
+accent. While the mode on screen has a [color theme](#color-themes), it is called **Follow theme** and
+takes the theme's accent. The other seven (Indigo, Blue, Teal, Green, Orange, Pink, Violet) apply to every style and theme, in
 light and dark alike. With one of them chosen, the terminal's cursor and the background of selected
 text take it too. Each dot shows the color in light (left half) and dark (right half), and the name
 of the chosen one is written below the dots. The change applies at once and is saved in this browser.

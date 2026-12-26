@@ -81,6 +81,7 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
 import { MARKDOWN_STYLES, type MarkdownStyle } from '../markdown-style'
+import { themeAccent, themeName } from '../themes/theme-choice'
 import { UI_ACCENTS, UI_STYLES, type UiAccent, type UiStyle } from '../ui-style'
 import {
   AGENT_MODE_SETTING,
@@ -157,6 +158,7 @@ import { SigninsSection } from './signins-section'
 import { SkillsSection } from './skills-section'
 import { StartModeSelect } from './start-mode-select'
 import { StartOptionsSection } from './start-options-section'
+import { ThemePicker } from './theme-picker'
 import { Button, FOCUS_RING, IconButton } from './ui/button'
 import { SegmentedControl } from './ui/segmented-control'
 import { Sheet } from './ui/sheet'
@@ -1054,13 +1056,24 @@ const ACCENT_LABEL: Record<UiAccent, MessageKey> = {
 }
 
 // A dot half in the light color, half in the dark one. Follow style shows
-// the current style's own accent, which bg-accent no longer is once a color
-// is chosen.
-function AccentDot({ accent, style }: { accent: UiAccent; style: UiStyle }) {
-  const own = UI_STYLES.find((s) => s.id === style)!.accent
+// the accent of each mode's color theme, or the current style's own, which
+// bg-accent no longer is once a color is chosen.
+function AccentDot({
+  accent,
+  settings: { uiStyle, lightTheme, darkTheme },
+}: {
+  accent: UiAccent
+  settings: Settings
+}) {
+  const own = UI_STYLES.find((s) => s.id === uiStyle)!.accent
   const color = UI_ACCENTS.find((a) => a.id === accent)!
   const [light, dark] =
-    'light' in color ? [color.light[0], color.dark[0]] : [own.light, own.dark]
+    'light' in color
+      ? [color.light[0], color.dark[0]]
+      : [
+          themeAccent(lightTheme, 'light') ?? own.light,
+          themeAccent(darkTheme, 'dark') ?? own.dark,
+        ]
   return (
     <span
       aria-hidden="true"
@@ -1170,7 +1183,7 @@ export function SettingsModal({
   shortcuts,
 }: Props) {
   const { t } = useT()
-  const { theme } = useTheme()
+  const { theme, resolvedTheme } = useTheme()
   const isMobile = useIsMobile()
   const coarse = useMediaQuery('(pointer: coarse)')
   const [activeGroup, setActiveGroup] = useState<SettingsGroupId>('appearance')
@@ -1470,6 +1483,17 @@ export function SettingsModal({
   )
   const pasteOption = pasteOptions.find((o) => o.value === settings.pasteSource)
 
+  // The color theme on screen, whose accent "auto" then follows
+  const shownTheme =
+    resolvedTheme === 'dark'
+      ? themeName(settings.darkTheme, 'dark')
+      : themeName(settings.lightTheme, 'light')
+  const accentLabel = (a: UiAccent) =>
+    t(
+      a === 'auto' && shownTheme
+        ? 'settings.accent.autoTheme'
+        : ACCENT_LABEL[a],
+    )
   const themeLabel = THEMES.find((m) => m.value === theme)?.label
   // The compact sidebar has no tabs of its own: the header's bar is where
   // they are, so it shows whatever the switch says (a phone keeps detailed)
@@ -1482,6 +1506,7 @@ export function SettingsModal({
     icon: Palette,
     summary: [
       t(STYLE_LABEL[settings.uiStyle]),
+      shownTheme,
       settings.uiAccent !== 'auto' && t(ACCENT_LABEL[settings.uiAccent]),
       themeLabel && t(themeLabel),
       t(LANGUAGE_LABEL[settings.language]),
@@ -1513,10 +1538,19 @@ export function SettingsModal({
             className="self-start"
           />
         </SettingsRow>
+        <ThemeRow />
+        <ThemePicker
+          settings={settings}
+          onUpdateSetting={onUpdateSetting}
+          compact={isMobile}
+          searched={isMobile ? words : NO_WORDS}
+        />
         <SettingsRow
           title="settings.accent"
           keywords="settings.keywords.accent"
-          desc={t('settings.accentDesc')}
+          desc={t(
+            shownTheme ? 'settings.accentDescTheme' : 'settings.accentDesc',
+          )}
           layout="stack"
         >
           <SegmentedControl
@@ -1524,18 +1558,17 @@ export function SettingsModal({
             variant="swatches"
             options={UI_ACCENTS.map((a) => ({
               value: a.id,
-              label: t(ACCENT_LABEL[a.id]),
-              content: <AccentDot accent={a.id} style={settings.uiStyle} />,
+              label: accentLabel(a.id),
+              content: <AccentDot accent={a.id} settings={settings} />,
             }))}
             value={settings.uiAccent}
             onChange={(v) => onUpdateSetting('uiAccent', v)}
           />
           {/* The name, for whoever cannot tell the dots apart */}
           <p className="m-0 text-[13px] text-fg-muted" data-accent-name>
-            {t(ACCENT_LABEL[settings.uiAccent])}
+            {accentLabel(settings.uiAccent)}
           </p>
         </SettingsRow>
-        <ThemeRow />
         <SettingsRow
           title="settings.language"
           keywords="settings.keywords.language"
@@ -2779,8 +2812,10 @@ export function SettingsModal({
         <div
           ref={groupsRef}
           id={searching ? resultsId : undefined}
+          // relative: the text for screen readers in a long page scrolls with
+          // it, and does not make the dialog itself taller than it shows.
           // Its scrollbar shows only under the pointer, as the rail's
-          className={`min-w-0 flex-1 md:overflow-y-auto md:overscroll-contain ${
+          className={`relative min-w-0 flex-1 md:overflow-y-auto md:overscroll-contain ${
             isMobile ? '' : 'scrollbar-hover'
           }`}
         >

@@ -326,15 +326,18 @@ Chạy native với `--lan`.
 - [ ] Không có `--lan`, trong container, hoặc trên thiết bị chỉ xem: không có cả banner lẫn nhóm này
 - [ ] Ứng dụng desktop: khi bật LAN, hộp thoại nói các mạng đang dùng sẽ được tin cậy, và sau đó không có banner
 
-### Theme
+### Chế độ màu và theme
 
 - [ ] Theme sáng (bảng màu sáng kiểu GitHub)
 - [ ] Theme tối (bảng màu tối kiểu Monokai)
 - [ ] Chế độ Theo hệ thống (theo cài đặt của hệ điều hành)
-- [ ] Theme (Sáng / Tối / Theo hệ thống) nằm trong Cài đặt → Giao diện và trong Bảng lệnh, không nằm trong menu Tùy chọn khác
-- [ ] Theme nào cũng chạy đúng với mọi kiểu giao diện
+- [ ] Chế độ màu (Sáng / Tối / Theo hệ thống) nằm trong Cài đặt → Giao diện và trong Bảng lệnh, không nằm trong menu Tùy chọn khác
+- [ ] Chế độ màu nào cũng chạy đúng với mọi kiểu giao diện
+- [ ] Theme chọn ở Cài đặt → Giao diện → Theme tối đổi màu ứng dụng, terminal và code ngay, và chỉ ở chế độ tối; chọn
+      Theo kiểu giao diện thì trở về màu của kiểu
+- [ ] Trên điện thoại, theme của chế độ không hiển thị thu gọn còn tên, chạm vào thì mở ra
 - [ ] Khi hệ điều hành bật giảm chuyển động, các hiệu ứng động tắt
-- [ ] Theme vẫn giữ sau khi tải lại
+- [ ] Chế độ màu và theme vẫn giữ sau khi tải lại
 
 ### Cài đặt PWA/Offline
 

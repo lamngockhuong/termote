@@ -110,6 +110,8 @@ interface Item {
   // The group and label in English too, which the query also matches when
   // the app speaks another language
   english?: string
+  // Other words for it, matched in every language, never shown
+  words?: string
   // Searched too, never shown (a tab's backend name under its agent's title)
   alias?: string
   // The key that runs it, as shown
@@ -444,6 +446,7 @@ export function CommandPalette({
           label: t(c.title),
           group: t(c.category),
           english: `${en(c.category)} ${en(c.title)}`,
+          words: c.words,
           hint: key && formatChord(key, apple),
           disabledReason: c.disabledReason && t(c.disabledReason),
           run: () => runCommand(c),
@@ -469,11 +472,13 @@ export function CommandPalette({
       })),
     ]
     // In another language, an English name finds the item too
-    return rankByMatch(items, query, (i) =>
-      locale === 'en' || !i.english
-        ? `${i.group} ${i.label}`
-        : [`${i.group} ${i.label}`, i.english],
-    )
+    return rankByMatch(items, query, (i) => {
+      const names = [`${i.group} ${i.label}`]
+      if (locale !== 'en' && i.english) names.push(i.english)
+      return i.words
+        ? [...names, ...names.map((n) => `${i.words} ${n}`)]
+        : names
+    })
   }
 
   // A line of the open file

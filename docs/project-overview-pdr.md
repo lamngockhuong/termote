@@ -31,48 +31,48 @@ straight into an xterm.js terminal in the page, with:
 
 ## Features
 
-| Feature                | Description                                                           |
-| ---------------------- | --------------------------------------------------------------------- |
-| Session Management     | Create, switch, delete tabs via UI (tmux windows, or Herdr tabs)      |
-| Session Tabs           | Horizontal tab bar for quick tab switching                            |
-| Herdr Backend          | Alternative to tmux with per-pane agent-status badges                 |
-| Zellij, herdr-core     | More backends, chosen with `--mux zellij` or `--mux hc`               |
-| Chat View              | Read and answer Claude Code, Codex and OpenCode as a chat             |
-| Session History        | List, read, resume and fork an agent's past sessions in a folder      |
-| Tokens and Cost        | Tokens and estimated cost per agent session, with daily totals        |
-| Files and Changes      | Browse, preview and edit files; review, stage and discard git changes |
-| Tasks                  | Run `package.json` scripts and Makefile targets of a pane             |
-| Worktrees              | Open a git worktree as a group of its own                             |
-| Machines               | Reach other computers' Termote over SSH                               |
-| Device Pairing         | One-time code signs a new device in, view only or full                |
-| Open in Windows        | Under WSL, copy a file's Windows path or open it in Windows           |
-| Settings Export        | Export and import settings; review settings an agent proposes         |
-| Virtual Keyboard       | Touch-friendly buttons for special keys                               |
-| Keyboard Gestures      | Swipe, long-press, pinch for common shortcuts                         |
-| Welcome Screen & Tour  | First-visit summary of the install, 4-step tour (EN/VI)               |
-| Interface Language     | English or Vietnamese across the PWA, chosen in Settings (or Auto)    |
-| Theme Support          | Light/dark/system theme toggle (in-place switching)                   |
-| Font Scaling           | Adjustable terminal font size (6-24px)                                |
-| Nerd Font Icons        | Bundled Symbols Nerd Font; optional custom terminal font              |
-| Fullscreen Mode        | Desktop-only fullscreen terminal view                                 |
-| Context Menu Control   | Disable right-click menu on terminal (default: enabled)               |
-| Settings / Preferences | IME behavior, toolbar default, context menu, poll interval            |
-| Paste Source Config    | Choose paste source: system clipboard or tmux buffer                  |
-| Toast Notifications    | Error feedback for clipboard access issues                            |
-| Persistent Settings    | User preferences saved to localStorage                                |
-| Session Poll Interval  | Configurable sync frequency (3s-5m) to reduce server spam             |
-| Connection Indicator   | Real-time server status with auto-detection of disconnects            |
-| Command History        | Search and recall previously sent commands                            |
-| Quick Actions          | Actions row, expanded toolbar: preset commands (clear, cancel, exit)  |
-| Interface Styles       | Neutral, Terminal or Native, independent of light/dark theme          |
-| Deep Links             | Shareable `#/s/<group>/<tab>` addresses that select a session         |
-| Agent Overview         | Every agent (`#/overview`): dialog queue, history, subagents, log     |
-| Update Checker         | Auto-detect new releases via GitHub, show notifications               |
-| Session Cookie Auth    | Prevents double basic auth prompt on mobile                           |
-| iOS Safe Area          | Respects status bar safe area inset                                   |
-| Basic Authentication   | HTTP basic auth + Host allowlist + Origin/CSRF guards                 |
-| Brute-force Protection | Rate limiter (5 failed attempts/min per IP, 20/min per IPv6 /64)      |
-| Self-Update            | Fetch & install latest release, preserve config                       |
+| Feature                | Description                                                            |
+| ---------------------- | ---------------------------------------------------------------------- |
+| Session Management     | Create, switch, delete tabs via UI (tmux windows, or Herdr tabs)       |
+| Session Tabs           | Horizontal tab bar for quick tab switching                             |
+| Herdr Backend          | Alternative to tmux with per-pane agent-status badges                  |
+| Zellij, herdr-core     | More backends, chosen with `--mux zellij` or `--mux hc`                |
+| Chat View              | Read and answer Claude Code, Codex and OpenCode as a chat              |
+| Session History        | List, read, resume and fork an agent's past sessions in a folder       |
+| Tokens and Cost        | Tokens and estimated cost per agent session, with daily totals         |
+| Files and Changes      | Browse, preview and edit files; review, stage and discard git changes  |
+| Tasks                  | Run `package.json` scripts and Makefile targets of a pane              |
+| Worktrees              | Open a git worktree as a group of its own                              |
+| Machines               | Reach other computers' Termote over SSH                                |
+| Device Pairing         | One-time code signs a new device in, view only or full                 |
+| Open in Windows        | Under WSL, copy a file's Windows path or open it in Windows            |
+| Settings Export        | Export and import settings; review settings an agent proposes          |
+| Virtual Keyboard       | Touch-friendly buttons for special keys                                |
+| Keyboard Gestures      | Swipe, long-press, pinch for common shortcuts                          |
+| Welcome Screen & Tour  | First-visit summary of the install, 4-step tour (EN/VI)                |
+| Interface Language     | English or Vietnamese across the PWA, chosen in Settings (or Auto)     |
+| Theme Support          | Light/dark/system color mode, and a color theme for light and for dark |
+| Font Scaling           | Adjustable terminal font size (6-24px)                                 |
+| Nerd Font Icons        | Bundled Symbols Nerd Font; optional custom terminal font               |
+| Fullscreen Mode        | Desktop-only fullscreen terminal view                                  |
+| Context Menu Control   | Disable right-click menu on terminal (default: enabled)                |
+| Settings / Preferences | IME behavior, toolbar default, context menu, poll interval             |
+| Paste Source Config    | Choose paste source: system clipboard or tmux buffer                   |
+| Toast Notifications    | Error feedback for clipboard access issues                             |
+| Persistent Settings    | User preferences saved to localStorage                                 |
+| Session Poll Interval  | Configurable sync frequency (3s-5m) to reduce server spam              |
+| Connection Indicator   | Real-time server status with auto-detection of disconnects             |
+| Command History        | Search and recall previously sent commands                             |
+| Quick Actions          | Actions row, expanded toolbar: preset commands (clear, cancel, exit)   |
+| Interface Styles       | Neutral, Terminal or Native, independent of the color mode             |
+| Deep Links             | Shareable `#/s/<group>/<tab>` addresses that select a session          |
+| Agent Overview         | Every agent (`#/overview`): dialog queue, history, subagents, log      |
+| Update Checker         | Auto-detect new releases via GitHub, show notifications                |
+| Session Cookie Auth    | Prevents double basic auth prompt on mobile                            |
+| iOS Safe Area          | Respects status bar safe area inset                                    |
+| Basic Authentication   | HTTP basic auth + Host allowlist + Origin/CSRF guards                  |
+| Brute-force Protection | Rate limiter (5 failed attempts/min per IP, 20/min per IPv6 /64)       |
+| Self-Update            | Fetch & install latest release, preserve config                        |
 
 ## Target Users
 

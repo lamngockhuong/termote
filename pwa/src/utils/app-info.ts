@@ -21,6 +21,10 @@ export const APP_INFO = {
     usageDocs: 'https://termote.ohnice.app/usage/overview/',
     changelog: 'https://github.com/lamngockhuong/termote/releases',
     issues: 'https://github.com/lamngockhuong/termote/issues',
+    // public/theme-licenses.txt, for the desktop app: it opens only pages of
+    // other hosts
+    themeLicenses:
+      'https://github.com/lamngockhuong/termote/blob/main/pwa/public/theme-licenses.txt',
   },
   sponsor: {
     momo: 'https://me.momo.vn/khuong',
