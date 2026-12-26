@@ -121,6 +121,12 @@ describe('schema', () => {
           )
           expect(resolve(5)).toBe('')
           break
+        case 'themeChoice':
+          for (const v of k.values ?? []) {
+            expect(resolve(v), k.key).toBe(v)
+            expect(checkValue(k.key, v), String(v)).toBeUndefined()
+          }
+          break
         case 'names': {
           const many = Array.from(
             { length: k.maxItems ?? 0 },
@@ -263,6 +269,25 @@ describe('diffSettings', () => {
   it('marks shortcuts that are not an object of commands', () => {
     expect(diffSettings({ shortcuts: [] })).toEqual([
       { key: 'shortcuts', before: {}, after: [], skip: 'invalid' },
+    ])
+  })
+
+  it('marks a color theme this browser does not have, keeping the rest', () => {
+    writeSettingsPatch({ darkTheme: 'custom:gone' })
+    expect(
+      diffSettings({ lightTheme: 'custom:mine', darkTheme: 'nord' }),
+    ).toEqual([
+      {
+        key: 'lightTheme',
+        before: 'auto',
+        after: 'custom:mine',
+        skip: 'invalid',
+      },
+      { key: 'darkTheme', before: 'custom:gone', after: 'nord' },
+    ])
+    expect(diffSettings({ lightTheme: 'dracula' })[0].skip).toBe('invalid')
+    expect(diffSettings({ darkTheme: 'auto' })).toEqual([
+      { key: 'darkTheme', before: 'custom:gone', after: 'auto' },
     ])
   })
 

@@ -16,6 +16,7 @@ import { terminalShortcut } from '../hooks/use-shortcuts'
 import { type StreamControl, useTermSocket } from '../hooks/use-term-socket'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
+import type { TerminalPalette } from '../themes/derive-theme'
 import { THEMES } from '../themes/terminal-palettes'
 import {
   accentColor,
@@ -107,6 +108,9 @@ interface Props {
   uiStyle?: UiStyle
   // Accent color: other than 'auto', the cursor and the selection take it.
   uiAccent?: UiAccent
+  // The colors of the color theme on screen, the accent already in them;
+  // none: the UI style's own background and the default palette
+  palette?: TerminalPalette
   disableContextMenu?: boolean
   // View-only role: the terminal shows the pane but sends nothing typed.
   readOnly?: boolean
@@ -175,11 +179,14 @@ const ACCENT_SELECTION_ALPHA = { light: 0.28, dark: 0.32 }
 // --tm-term-bg token of the current style and theme, the palette from THEMES.
 // Without the stylesheet (tests) THEMES keeps its own background. An accent
 // color other than 'auto' paints the cursor and the selection; it comes from
-// UI_ACCENTS, not the token, so it needs no stylesheet either.
+// UI_ACCENTS, not the token, so it needs no stylesheet either. A color theme
+// brings every color, its cursor and selection fitted to its background.
 export function terminalTheme(
   theme: 'light' | 'dark',
   accent: UiAccent = 'auto',
+  palette?: TerminalPalette,
 ) {
+  if (palette) return palette
   const background = readToken('--tm-term-bg')
   const base = background
     ? { ...THEMES[theme], background, cursorAccent: background }
@@ -309,6 +316,7 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(
       theme = 'dark',
       uiStyle,
       uiAccent = 'auto',
+      palette,
       disableContextMenu = true,
       readOnly = false,
       spareToken = false,
@@ -353,6 +361,8 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(
     gpuRendererRef.current = gpuRenderer
     const uiAccentRef = useRef(uiAccent)
     uiAccentRef.current = uiAccent
+    const paletteRef = useRef(palette)
+    paletteRef.current = palette
     // The WebGL renderer while it is wanted (it may still be loading)
     const webglRef = useRef<WebglHandle | null>(null)
     // herdr (and herdr-core) fixes the pane size and answers terminal
@@ -775,7 +785,7 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(
       const term = new Terminal({
         fontSize: fontSizeRef.current,
         fontFamily: terminalFontFamily(fontFamilyRef.current),
-        theme: terminalTheme(theme, uiAccentRef.current),
+        theme: terminalTheme(theme, uiAccentRef.current, paletteRef.current),
         cursorBlink: true,
         scrollback: SCROLLBACK,
         // xterm.js sizes its scrollbar (and FitAddon the room it keeps for
@@ -888,8 +898,11 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(
 
     // biome-ignore lint/correctness/useExhaustiveDependencies: a new style changes the background token
     useEffect(() => {
-      setTerminalTheme(handleRef.current, terminalTheme(theme, uiAccent))
-    }, [theme, uiStyle, uiAccent])
+      setTerminalTheme(
+        handleRef.current,
+        terminalTheme(theme, uiAccent, palette),
+      )
+    }, [theme, uiStyle, uiAccent, palette])
 
     useEffect(() => {
       setTerminalFontSize(handleRef.current, fontSize)

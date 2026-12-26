@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '../contexts/theme-context'
 import { FIND_CURRENT, FIND_HIGHLIGHT } from '../hooks/use-find-highlights'
 import type { FileBlame } from '../hooks/use-mux-api'
+import { writeSettingsPatch } from '../hooks/use-settings'
 import { parseCode } from '../utils/definition-find'
 import { nameAround } from '../utils/definition-langs'
 import type { LineMark } from '../utils/file-position'
@@ -70,6 +71,19 @@ describe('splitLines', () => {
 })
 
 describe('CodeBlock', () => {
+  it('asks for the variables of a color theme, once for every theme', () => {
+    mockHighlight.mockResolvedValue(null)
+    localStorage.setItem('termote-theme', 'dark')
+    writeSettingsPatch({ darkTheme: 'dracula' })
+    show('a')
+    expect(mockHighlight).toHaveBeenLastCalledWith('a', 'a.ts', 'termote')
+    act(() => writeSettingsPatch({ darkTheme: 'nord' }))
+    expect(mockHighlight).toHaveBeenCalledTimes(1)
+    act(() => writeSettingsPatch({ darkTheme: 'auto' }))
+    expect(mockHighlight).toHaveBeenLastCalledWith('a', 'a.ts', 'dark')
+    localStorage.removeItem('termote-theme')
+  })
+
   it('shows the text plain with line numbers until the tokens come', async () => {
     let done!: (t: unknown) => void
     mockHighlight.mockReturnValue(new Promise((r) => (done = r)))

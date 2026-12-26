@@ -162,6 +162,19 @@ describe('useSettings', () => {
     )
   })
 
+  it('keeps a saved color theme it does not know through another change', () => {
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ lightTheme: 'Not One', darkTheme: 'custom:later' }),
+    )
+    const { result } = renderHook(() => useSettings())
+    expect(result.current.settings.lightTheme).toBe('auto')
+    act(() => result.current.updateSetting('uiAccent', 'teal'))
+    expect(
+      JSON.parse(localStorage.getItem('termote-settings')!).darkTheme,
+    ).toBe('custom:later')
+  })
+
   it('reads Markdown plain unless a known style was saved', () => {
     localStorage.setItem(
       'termote-settings',

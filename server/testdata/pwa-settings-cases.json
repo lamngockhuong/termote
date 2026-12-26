@@ -649,6 +649,94 @@
    "bad": [
     "planLimitsMode"
    ]
+  },
+  {
+   "name": "built-in themes",
+   "values": {
+    "lightTheme": "solarized-light",
+    "darkTheme": "dracula"
+   },
+   "bad": []
+  },
+  {
+   "name": "no themes, by name",
+   "values": {
+    "lightTheme": "auto",
+    "darkTheme": "auto"
+   },
+   "bad": []
+  },
+  {
+   "name": "a theme of the user's own",
+   "values": {
+    "lightTheme": "custom:3f2a9c01",
+    "darkTheme": "custom:my-theme"
+   },
+   "bad": []
+  },
+  {
+   "name": "themes of the other mode",
+   "values": {
+    "lightTheme": "dracula",
+    "darkTheme": "solarized-light"
+   },
+   "bad": [
+    "darkTheme",
+    "lightTheme"
+   ]
+  },
+  {
+   "name": "unknown themes",
+   "values": {
+    "lightTheme": "nope",
+    "darkTheme": "constructor"
+   },
+   "bad": [
+    "darkTheme",
+    "lightTheme"
+   ]
+  },
+  {
+   "name": "theme ids out of form",
+   "values": {
+    "lightTheme": "custom:",
+    "darkTheme": "custom:A b"
+   },
+   "bad": [
+    "darkTheme",
+    "lightTheme"
+   ]
+  },
+  {
+   "name": "a theme id too long",
+   "values": {
+    "darkTheme": "custom:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "bad": [
+    "darkTheme"
+   ]
+  },
+  {
+   "name": "a theme id with a line break",
+   "values": {
+    "darkTheme": "custom:a\n"
+   },
+   "bad": [
+    "darkTheme"
+   ]
+  },
+  {
+   "name": "themes that are no text",
+   "values": {
+    "lightTheme": null,
+    "darkTheme": [
+     "dracula"
+    ]
+   },
+   "bad": [
+    "darkTheme",
+    "lightTheme"
+   ]
   }
  ]
 }

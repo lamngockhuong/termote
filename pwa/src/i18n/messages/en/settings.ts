@@ -221,6 +221,9 @@ export default {
   'settings.style.neutral': 'Neutral',
   'settings.style.terminal': 'Terminal',
   'settings.style.native': 'Native',
+  'settings.lightTheme': 'Light theme',
+  'settings.darkTheme': 'Dark theme',
+  'settings.colorTheme.auto': 'Follow style',
   'settings.accent': 'Accent color',
   'settings.accentDesc':
     "Buttons, links, the selected item and the terminal cursor. Follow style keeps each style's own color.",

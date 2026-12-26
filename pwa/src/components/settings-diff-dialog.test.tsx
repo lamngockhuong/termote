@@ -34,6 +34,16 @@ describe('formatSettingValue', () => {
     expect(formatSettingValue(row, null, t, false)).toBe('null')
   })
 
+  it('names a color theme, and shows one not here as it came', () => {
+    const dark: SettingChange = { key: 'darkTheme', before: 'auto', after: 'x' }
+    expect(formatSettingValue(dark, 'auto', t, false)).toBe('Follow style')
+    expect(formatSettingValue(dark, 'rose-pine', t, false)).toBe('Rosé Pine')
+    expect(formatSettingValue(dark, 'custom:mine', t, false)).toBe(
+      'custom:mine',
+    )
+    expect(formatSettingValue(dark, 5, t, false)).toBe('5')
+  })
+
   it('writes a chord as the platform does', () => {
     expect(formatSettingValue(cmd, { key: 'Mod+Shift+K' }, t, false)).toBe(
       'Ctrl+Shift+K',

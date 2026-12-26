@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -40,6 +41,16 @@ func TestSettingsSchemaCommand(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("schema table lacks %q:\n%s", want, out)
 		}
+	}
+	// Each mode's row lists that mode's themes
+	for key, want := range map[string]string{"lightTheme": `"auto", "amber-light"`, "darkTheme": `"auto", "amber"`} {
+		if !regexp.MustCompile(`(?m)^` + key + `\s.*` + regexp.QuoteMeta(want)).MatchString(out) {
+			t.Errorf("row %s lacks %s:\n%s", key, want, out)
+		}
+	}
+	// Reserved, with nothing in the PWA to apply it
+	if strings.Contains(out, "custom:") {
+		t.Errorf("schema table offers a custom theme:\n%s", out)
 	}
 }
 

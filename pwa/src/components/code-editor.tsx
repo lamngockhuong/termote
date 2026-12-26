@@ -28,12 +28,13 @@ import {
 } from '@codemirror/view'
 import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react'
 import { useTheme } from '../contexts/theme-context'
+import { useActiveTheme } from '../hooks/use-active-theme'
 import type { SyncSide } from '../hooks/use-scroll-sync'
 import { useSettings } from '../hooks/use-settings'
 import { useT } from '../i18n/i18n-context'
 import { goToDefinition } from '../utils/cm-go-to-definition'
 import { loadLanguage } from '../utils/cm-languages'
-import { baseTheme, darkCode, lightCode } from '../utils/cm-theme'
+import { baseTheme, darkCode, lightCode, themeCode } from '../utils/cm-theme'
 import {
   definitionClick,
   definitionModifier,
@@ -260,6 +261,12 @@ export default function CodeEditor({
   const { settings } = useSettings()
   const { editorFontSize, editorTabSize, editorVim } = settings
   const { resolvedTheme } = useTheme()
+  const themed = !!useActiveTheme()
+  const codeColors = themed
+    ? themeCode
+    : resolvedTheme === 'dark'
+      ? darkCode
+      : lightCode
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView>(null)
   // The latest props, read by the key bindings, the listener and the effects
@@ -347,7 +354,7 @@ export default function CodeEditor({
       baseTheme,
       c.fontSize.of(fontSizeOf(editorFontSize)),
       c.tabs.of(tabsOf(text, editorTabSize)),
-      c.colors.of(resolvedTheme === 'dark' ? darkCode : lightCode),
+      c.colors.of(codeColors),
       c.language.of([]),
       c.label.of(labelOf(label)),
       c.readOnly.of(EditorState.readOnly.of(saving)),
@@ -593,12 +600,8 @@ export default function CodeEditor({
     )
   }, [wrap])
   useEffect(() => {
-    reconfigure(
-      view.current,
-      parts.current.colors,
-      resolvedTheme === 'dark' ? darkCode : lightCode,
-    )
-  }, [resolvedTheme])
+    reconfigure(view.current, parts.current.colors, codeColors)
+  }, [codeColors])
   useEffect(() => {
     reconfigure(
       view.current,

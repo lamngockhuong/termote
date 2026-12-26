@@ -6,6 +6,7 @@ import {
   fromLab,
   luminance,
   mix,
+  mixLab,
   parseHex,
   toLab,
   translucent,
@@ -90,5 +91,14 @@ describe('fitLightness', () => {
   it('ends at white or black when nothing reads', () => {
     expect(fitLightness('#336699', '#ffffff', () => false)).toBe('#ffffff')
     expect(fitLightness('#336699', '#000000', () => false)).toBe('#000000')
+  })
+})
+
+describe('mixLab', () => {
+  it('mixes as color-mix in oklab does', () => {
+    // What Chromium computes for color-mix(in oklab, #ff0000 50%, #0000ff)
+    expect(mixLab('#ff0000', '#0000ff', 0.5)).toBe('#8c53a2')
+    expect(mixLab('#112233', '#ffffff', 1)).toBe('#112233')
+    expect(mixLab('#112233', '#ffffff', 0)).toBe('#ffffff')
   })
 })

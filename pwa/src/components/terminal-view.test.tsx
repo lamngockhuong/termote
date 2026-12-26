@@ -6,6 +6,7 @@ import { CONNECTION_GRACE_MS } from '../hooks/use-connection-grace'
 import type { StreamControl, TermSize } from '../hooks/use-term-socket'
 import css from '../index.css?raw'
 import { THEMES } from '../themes/terminal-palettes'
+import { chosenTheme } from '../themes/theme-choice'
 import { type AccentColor, UI_ACCENTS } from '../ui-style'
 import { paneSelection, resetPaneSelections } from '../utils/pane-selection'
 import { terminalFontFamily } from '../utils/terminal-font'
@@ -1941,6 +1942,33 @@ describe('TerminalView', () => {
     } finally {
       root.style.removeProperty('--tm-term-bg')
     }
+  })
+
+  it('creates the terminal with the palette of a color theme and repaints it on another', () => {
+    const palette = (id: string) => chosenTheme(id, 'dark', 'teal')!.terminal
+    const props = { theme: 'dark', uiAccent: 'teal' } as const
+    const { ref, rerender, term } = renderView({
+      ...props,
+      palette: palette('dracula'),
+    })
+    expect(term.options.theme).toEqual(palette('dracula'))
+    rerender(
+      <TerminalView
+        ref={ref}
+        paneId="0"
+        {...props}
+        palette={palette('nord')}
+      />,
+    )
+    expect(bridge.setTerminalTheme).toHaveBeenLastCalledWith(
+      ref.current,
+      palette('nord'),
+    )
+    rerender(<TerminalView ref={ref} paneId="0" {...props} />)
+    expect(bridge.setTerminalTheme).toHaveBeenLastCalledWith(
+      ref.current,
+      terminalTheme('dark', 'teal'),
+    )
   })
 
   it('creates the terminal with the accent cursor and repaints it on a new accent', () => {

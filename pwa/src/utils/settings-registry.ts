@@ -25,6 +25,8 @@ import {
   writeSettingsPatch,
 } from '../hooks/use-settings'
 import { applyShortcutsPatch, readSavedShortcuts } from '../hooks/use-shortcuts'
+import type { ThemeMode } from '../themes/derive-theme'
+import { AUTO_THEME, themeName, validThemeChoice } from '../themes/theme-choice'
 import { isApplePlatform } from './platform'
 import { hiddenChars } from './prompt-templates'
 import {
@@ -130,6 +132,19 @@ function validShortcutEntry(entry: unknown): boolean {
   })
 }
 
+// The mode whose color theme a setting chooses
+export const THEME_MODE: Readonly<Record<string, ThemeMode | undefined>> = {
+  lightTheme: 'light',
+  darkTheme: 'dark',
+}
+
+// Whether a choice, valid as such, names a color theme this browser does not
+// have: applied, it would show nothing
+function missingTheme(key: string, value: unknown): boolean {
+  const mode = THEME_MODE[key]
+  return !!mode && value !== AUTO_THEME && !themeName(value as string, mode)
+}
+
 // Why value cannot be key's anywhere, or undefined when it can: the check
 // the server makes too
 export function checkValue(
@@ -148,6 +163,9 @@ export function checkValue(
       : 'invalid'
   }
   if (!sameValue(entry.resolve(value), value)) return 'invalid'
+  // Any saved choice is kept; a proposed one must be of its mode
+  const mode = THEME_MODE[key]
+  if (mode && !validThemeChoice(value as string, mode)) return 'invalid'
   // The PWA keeps any directory name; a proposed one must hide nothing
   if (
     key === 'findExcludes' &&
@@ -207,7 +225,9 @@ export function diffSettings(
       }
       continue
     }
-    const skip = checkValue(key, value)
+    const skip =
+      checkValue(key, value) ??
+      (missingTheme(key, value) ? 'invalid' : undefined)
     const before =
       !skip || skip === 'invalid' ? REGISTRY[key]?.read() : undefined
     if (skip) rows.push({ key, before, after: value, skip })

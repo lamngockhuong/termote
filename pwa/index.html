@@ -33,6 +33,41 @@
         } catch (e) {}
         document.documentElement.setAttribute('data-ui-style', style);
         if (accent) document.documentElement.setAttribute('data-accent', accent);
+        // The chosen color themes, from the colors the app kept (src/themes/apply-theme.ts,
+        // same names, pattern and rules): only while they are those of the saved settings,
+        // and never as CSS text, which anything could have written there. In a try of its
+        // own: whatever is wrong here, the page still opens in the style's colors.
+        try {
+          var chosen = JSON.parse(localStorage.getItem('termote-settings') || '{}');
+          var paint = JSON.parse(localStorage.getItem('termote-theme-paint') || 'null');
+          if (paint && paint.v === 1 && paint.uiAccent === (accent || 'auto') &&
+              paint.lightTheme === (chosen.lightTheme || 'auto') &&
+              paint.darkTheme === (chosen.darkTheme || 'auto')) {
+            var names = ('bg surface surface-raised overlay term-bg fg fg-muted fg-subtle border border-strong ' +
+            'accent accent-fg accent-text accent-soft chat-bubble chat-bubble-muted tint-link success ' +
+            'warning danger info diff-add diff-del md-heading md-subheading md-strong md-emphasis ' +
+            'md-code avatar-1 avatar-2 avatar-3 avatar-4 avatar-5 avatar-6 avatar-7 avatar-8 ' +
+            'code-keyword code-string code-comment code-constant code-fn code-type code-tag ' +
+            'code-deleted code-inserted code-invalid').split(' ');
+            var color = /^(#[0-9a-f]{6}|rgb\(\d{1,3} \d{1,3} \d{1,3} \/ (0|1|0\.\d{1,20})\))$/;
+            var css = ['light', 'dark'].map(function(mode) {
+              var colors = paint[mode];
+              var valid = colors && names.every(function(name) {
+                var value = colors['--tm-' + name];
+                return typeof value === 'string' && color.test(value);
+              });
+              return valid ? ':root:root:root.' + mode + '{' + names.map(function(name) {
+                return '--tm-' + name + ':' + colors['--tm-' + name];
+              }).join(';') + '}' : '';
+            }).join('');
+            if (css) {
+              var sheet = document.createElement('style');
+              sheet.id = 'tm-theme';
+              sheet.textContent = css;
+              document.head.appendChild(sheet);
+            }
+          }
+        } catch (e) {}
       })();
     </script>
   </head>

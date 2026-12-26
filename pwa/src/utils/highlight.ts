@@ -6,10 +6,11 @@ import type {
   HighlightReply,
   HighlightRequest,
   HighlightStarted,
+  HighlightTheme,
   Token,
 } from './highlight-worker'
 
-export type { Token }
+export type { HighlightTheme, Token }
 
 // Beyond these a file is shown plain: tokenizing it would take too long, and
 // one huge line is where a grammar's backtracking shows.
@@ -106,7 +107,7 @@ function runNext() {
 export function highlight(
   text: string,
   path: string,
-  theme: 'light' | 'dark',
+  theme: HighlightTheme,
 ): Promise<Token[][] | null> {
   return highlightLang(text, languageFor(path), theme)
 }
@@ -116,7 +117,7 @@ export function highlight(
 export function highlightLang(
   text: string,
   lang: LanguageId | undefined,
-  theme: 'light' | 'dark',
+  theme: HighlightTheme,
   signal?: AbortSignal,
 ): Promise<Token[][] | null> {
   const w = lang && canHighlight(text) ? getWorker() : undefined

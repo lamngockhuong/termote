@@ -12,9 +12,11 @@ import {
   fitLightness,
   luminance,
   mix,
+  mixLab,
   translucent,
 } from './color-math'
 import {
+  BUBBLE_TINT,
   MARKDOWN_CODE_GROUND,
   MARKDOWN_QUOTE_GROUND,
   MARKDOWN_TINT,
@@ -221,6 +223,15 @@ export function deriveTheme(
   const fgMuted = fitOn(mix(fg, bg, MUTED.fg), [...textGrounds, ...quotes])
   const fgSubtle = fitOn(mix(fg, bg, MUTED.subtle), surfaces)
 
+  // The reader's own bubble takes less of the accent until the text reads on
+  // it: at none it is the panel, where it does.
+  let bubblePercent = BUBBLE_TINT * 100
+  let bubble = mixLab(accent, surface, BUBBLE_TINT)
+  while (!reads(fg, bubble)) {
+    bubblePercent -= 1
+    bubble = mixLab(accent, surface, bubblePercent / 100)
+  }
+
   // On a middle grey not even white or black reads on its own tint, and the
   // colour ends there: the most it can have.
   const status = (color: string) =>
@@ -251,6 +262,9 @@ export function deriveTheme(
     '--tm-accent-fg': textOn(accent, mode === 'dark' ? [bg] : ['#ffffff', bg]),
     '--tm-accent-text': accentText,
     '--tm-accent-soft': translucent(accent, soft),
+    '--tm-chat-bubble': bubble,
+    '--tm-chat-bubble-muted': fitOn(fgMuted, [bubble]),
+    '--tm-tint-link': fitOn(accent, [...softs, ...quotes, bubble]),
     '--tm-success': status(ansi('green')),
     '--tm-warning': status(ansi('yellow')),
     '--tm-danger': danger,

@@ -8,9 +8,11 @@
 // the page: the SVG string becomes a data: URL shown in an <img>, where no
 // script runs, no link navigates and nothing loads. Every message from the
 // sandbox is checked as coming from that code.
+import type { MermaidPalette } from '../themes/derive-theme'
 import type { DrawFailure, DrawReply, DrawRequest } from './mermaid-worker'
 
-export type MermaidTheme = 'light' | 'dark'
+// A mode's own palette, or the one of the color theme on screen
+export type MermaidTheme = 'light' | 'dark' | MermaidPalette
 
 export type MermaidFailure = DrawFailure | 'timeout'
 
@@ -70,12 +72,34 @@ const DARK_PALETTE = [
   '--pele-accent:#818cf8',
 ].join(';')
 
-// Successful renders by theme and source, least recently used first: a
+// A color theme's palette as Pele's variables, all #rrggbb
+function themePalette(p: MermaidPalette): string {
+  return [
+    `--pele-bg:${p.bg}`,
+    `--pele-fg:${p.fg}`,
+    `--pele-muted:${p.muted}`,
+    `--pele-line:${p.line}`,
+    `--pele-surface:${p.surface}`,
+    `--pele-surface-alt:${p.surfaceAlt}`,
+    `--pele-border:${p.border}`,
+    `--pele-accent:${p.accent}`,
+  ].join(';')
+}
+
+// The variables written into a diagram, and the color behind it
+function colorsOf(theme: MermaidTheme): { palette: string; bg: string } {
+  if (theme === 'light') return { palette: '', bg: LIGHT_BG }
+  if (theme === 'dark') return { palette: DARK_PALETTE, bg: DARK_BG }
+  return { palette: themePalette(theme), bg: theme.bg }
+}
+
+// Successful renders by colors and source, least recently used first: a
 // preview mounted again (a tab switched back to) shows them at once.
 const cache = new Map<string, MermaidImage>()
 
 function cacheKey(source: string, theme: MermaidTheme): string {
-  return `${theme}\0${source}`
+  // By the colors, not a theme's name: a theme can change its own
+  return `${colorsOf(theme).palette}\0${source}`
 }
 
 export function peekMermaid(
@@ -330,7 +354,7 @@ export function svgToDataUrl(
   if (!(width > 0 && height > 0)) return null
   let tag = open[0].replace(SIZE_ATTR, '').replace(/\s*>$/, '')
   // The palette before Pele's own variables, which read it
-  const palette = theme === 'dark' ? DARK_PALETTE : ''
+  const { palette, bg } = colorsOf(theme)
   const style = STYLE_ATTR.exec(tag)
   const rest = (style?.[1] ?? style?.[2] ?? '')
     .replace(FLUID, '')
@@ -354,7 +378,7 @@ export function svgToDataUrl(
     url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}`,
     width,
     height,
-    background: theme === 'dark' ? DARK_BG : LIGHT_BG,
+    background: bg,
   }
 }
 

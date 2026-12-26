@@ -10,6 +10,8 @@ export const SETTING_LABEL: Record<string, MessageKey> = {
   theme: 'shell.menu.theme',
   uiStyle: 'settings.style',
   uiAccent: 'settings.accent',
+  lightTheme: 'settings.lightTheme',
+  darkTheme: 'settings.darkTheme',
   markdownStyle: 'settings.markdownStyle',
   chatWidth: 'settings.chatWidth',
   newTabView: 'settings.newTabView',
@@ -140,6 +142,9 @@ export const VALUE_LABEL: Record<string, Record<string, MessageKey>> = {
     pink: 'settings.accent.pink',
     violet: 'settings.accent.violet',
   },
+  // The themes themselves go by their own names (settings-diff-dialog.tsx)
+  lightTheme: { auto: 'settings.colorTheme.auto' },
+  darkTheme: { auto: 'settings.colorTheme.auto' },
   markdownStyle: {
     plain: 'settings.markdownStyle.plain',
     editorial: 'settings.markdownStyle.editorial',

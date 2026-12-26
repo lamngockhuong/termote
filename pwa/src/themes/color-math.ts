@@ -48,6 +48,13 @@ export function mix(a: string, b: string, part: number): string {
   return toHex([channel(0), channel(1), channel(2)])
 }
 
+// The same in OKLab: color-mix in oklab
+export function mixLab(a: string, b: string, part: number): string {
+  const [p, q] = [toLab(a), toLab(b)]
+  const channel = (i: 0 | 1 | 2) => p[i] * part + q[i] * (1 - part)
+  return fromLab([channel(0), channel(1), channel(2)])
+}
+
 // A colour at an opacity, as the tokens write it
 export function translucent(hex: string, alpha: number): string {
   return `rgb(${parseHex(hex).join(' ')} / ${alpha})`

@@ -105,6 +105,7 @@ import {
   OpenMachineContext,
 } from './contexts/open-machine-context'
 import { useTheme } from './contexts/theme-context'
+import { useActiveTheme, useApplyThemes } from './hooks/use-active-theme'
 import {
   openBannerNotice,
   useAgentNotifications,
@@ -1497,8 +1498,13 @@ export default function App({
     [settings.markdownStyle],
   )
   useLayoutEffect(() => applyUiAccent(settings.uiAccent), [settings.uiAccent])
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the tokens it reads change with both
-  useEffect(() => syncThemeColor(), [settings.uiStyle, resolvedTheme])
+  useApplyThemes()
+  const activeTheme = useActiveTheme()
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the tokens it reads change with these
+  useEffect(
+    () => syncThemeColor(),
+    [settings.uiStyle, resolvedTheme, activeTheme],
+  )
   const {
     isFullscreen,
     isSupported: canFullscreen,
@@ -3539,6 +3545,7 @@ export default function App({
                           theme: resolvedTheme,
                           uiStyle: settings.uiStyle,
                           uiAccent: settings.uiAccent,
+                          palette: activeTheme?.terminal,
                           disableContextMenu: settings.disableContextMenu,
                           copyOnSelect: settings.copyOnSelect,
                           onCopy: onTerminalCopy,

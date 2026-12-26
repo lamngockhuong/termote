@@ -61,7 +61,9 @@ func (c *cli) settingsSchema(args []string) error {
 // settingValuesLabel says in a few words what values a key takes.
 func settingValuesLabel(k pwaSettingSpec) string {
 	switch k.Type {
-	case "enum":
+	case "enum", "themeChoice":
+		// custom:<id> of a theme choice is reserved: the PWA has no themes of
+		// the user's own yet, so it is not offered
 		return formatValues(k.Values)
 	case "integer":
 		return fmt.Sprintf("%d-%d", *k.Min, *k.Max)

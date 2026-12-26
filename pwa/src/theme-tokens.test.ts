@@ -1,12 +1,18 @@
 // Static checks on the token sources: index.css (tokens), index.html (pre-paint
 // script, theme-color) and vite.config.ts (manifest). jsdom does not load the
 // stylesheet, so the files are imported as text.
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import html from '../index.html?raw'
 import viteConfig from '../vite.config.ts?raw'
+import chatCss from './chat-cards.css?raw'
 import css from './index.css?raw'
-import { contrast, parseHex, translucent } from './themes/color-math'
-import { type ContrastPair, SHARED_PAIRS } from './themes/contrast-pairs'
+import { contrast, mixLab, parseHex, translucent } from './themes/color-math'
+import {
+  BUBBLE_TINT,
+  type ContrastPair,
+  SHARED_PAIRS,
+  THEME_ONLY,
+} from './themes/contrast-pairs'
 import {
   type AccentColor,
   accentColor,
@@ -118,6 +124,202 @@ function expectPairs(t: Map<string, string>, groups: ContrastPair['group'][]) {
     ).toBeGreaterThanOrEqual(4.5)
   }
 }
+
+const EDITORIAL_RULES =
+  /^(?::is\()?\[data-markdown-style="editorial"\][^{]*\{[^}]*\}/gm
+
+// What only a colour theme sets: without one, each rule draws what it did
+describe('tokens of a colour theme', () => {
+  const all = css + chatCss
+
+  it('are read with a fallback to the colours of the UI style', () => {
+    for (const name of THEME_ONLY) {
+      expect(all, name).toContain(`var(${name}, `)
+      expect(all, name).not.toContain(`var(${name})`)
+      expect(all, name).not.toContain(`${name}:`)
+    }
+    expect(all).not.toContain('--tm-code-')
+  })
+
+  it('mix the bubble as the theme does', () => {
+    expect(chatCss).toContain(
+      `background: var(--tm-chat-bubble, color-mix(in oklab, var(--color-accent) ${BUBBLE_TINT * 100}%, var(--color-surface)));`,
+    )
+  })
+
+  it('leave the text in a bubble readable without a theme', () => {
+    for (const s of styles) {
+      for (const t of [s.light, s.dark]) {
+        const bubble = mixLab(
+          t.get('--tm-accent')!,
+          t.get('--tm-surface')!,
+          BUBBLE_TINT,
+        )
+        expect(
+          contrast(t.get('--tm-fg')!, bubble),
+          s.id,
+        ).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+
+  // The editorial rules themselves, on real elements: jsdom resolves the
+  // cascade, so a rule that no longer wins is caught too
+  describe('in the editorial Markdown style', () => {
+    const rules = [...css.matchAll(EDITORIAL_RULES)]
+      .map((m) => m[0].replaceAll('var(--color-accent-soft)', 'rgb(1, 2, 3)'))
+      .join('\n')
+    let sheet: HTMLStyleElement
+    let body: HTMLElement
+
+    beforeEach(() => {
+      sheet = document.createElement('style')
+      sheet.textContent = rules
+      document.head.append(sheet)
+      document.documentElement.dataset.markdownStyle = 'editorial'
+      body = document.createElement('div')
+      body.className = 'md-styled'
+      document.body.append(body)
+    })
+    afterEach(() => {
+      sheet.remove()
+      body.remove()
+      delete document.documentElement.dataset.markdownStyle
+    })
+
+    // How many tints lie under the element marked with an id
+    function tints(markup: string) {
+      body.innerHTML = markup
+      let count = 0
+      for (
+        let el = body.querySelector('#at');
+        el && el !== body;
+        el = el.parentElement
+      ) {
+        if (getComputedStyle(el).backgroundColor === 'rgb(1, 2, 3)') count++
+      }
+      return count
+    }
+
+    it.each([
+      ['a quote', '<blockquote><p id="at">a</p></blockquote>'],
+      [
+        'a quote in quotes',
+        '<blockquote><blockquote><blockquote><p id="at">a</p></blockquote></blockquote></blockquote>',
+      ],
+      ['inline code', '<p><code id="at">a</code></p>'],
+      [
+        'inline code in a quote',
+        '<blockquote><p><code id="at">a</code></p></blockquote>',
+      ],
+      [
+        'inline code right in a quote',
+        '<blockquote><code id="at">a</code></blockquote>',
+      ],
+      [
+        'inline code in a quote in a quote',
+        '<blockquote><blockquote><p><code id="at">a</code></p></blockquote></blockquote>',
+      ],
+      ['a header cell', '<table><tr><th id="at">a</th></tr></table>'],
+      [
+        'a header cell in a quote',
+        '<blockquote><table><tr><th id="at">a</th></tr></table></blockquote>',
+      ],
+      [
+        'inline code in a header cell in a quote',
+        '<blockquote><table><tr><th><code id="at">a</code></th></tr></table></blockquote>',
+      ],
+      [
+        'inline code in a header cell',
+        '<table><tr><th><code id="at">a</code></th></tr></table>',
+      ],
+      [
+        'bold inline code in a header cell',
+        '<table><tr><th><b><code id="at">a</code></b></th></tr></table>',
+      ],
+      [
+        'inline code in a body cell',
+        '<table><tr><td><code id="at">a</code></td></tr></table>',
+      ],
+    ])('lay one tint under %s', (_, markup) => {
+      expect(tints(markup)).toBe(1)
+    })
+
+    it.each([
+      ['a block of code', '<pre><code id="at">a</code></pre>'],
+      ['code in a link', '<p><a href="#"><code id="at">a</code></a></p>'],
+    ])('lay none under %s', (_, markup) => {
+      expect(tints(markup)).toBe(0)
+    })
+  })
+
+  // In Cards and Bubbles a table has an opaque ground, which covers the tint of
+  // the quote around it
+  it.each([
+    ['a header cell', '<th id="at">a</th>', 'cards', 1],
+    [
+      'inline code in a header cell',
+      '<th><code id="at">a</code></th>',
+      'cards',
+      1,
+    ],
+    ['a body cell', '<td id="at">a</td>', 'cards', 0],
+    [
+      'inline code in a body cell',
+      '<td><code id="at">a</code></td>',
+      'cards',
+      1,
+    ],
+    ['a header cell', '<th id="at">a</th>', 'bubbles', 1],
+    ['a header cell', '<th id="at">a</th>', 'classic', 1],
+    [
+      'inline code in a body cell',
+      '<td><code id="at">a</code></td>',
+      'classic',
+      1,
+    ],
+  ])(
+    'lay the tint once at most: %s (%s) of a quoted table in Chat, %s',
+    (_, cell, layout, tints) => {
+      const sheet = document.createElement('style')
+      sheet.textContent = [
+        ...(css.match(EDITORIAL_RULES) ?? []),
+        chatCss.replace(/\/\*[\s\S]*?\*\//g, ''),
+      ]
+        .join('\n')
+        .replaceAll('var(--color-accent-soft)', 'rgb(1, 2, 3)')
+        .replaceAll('var(--color-bg)', 'rgb(9, 9, 9)')
+      document.head.append(sheet)
+      document.documentElement.dataset.markdownStyle = 'editorial'
+      const view = document.createElement('div')
+      view.innerHTML = `<div data-chat-layout="${layout}"><div><div data-role="assistant"><div class="md-styled"><blockquote><table><tr>${cell}</tr></table></blockquote></div></div></div></div>`
+      document.body.append(view)
+      let seen = 0
+      for (
+        let el = view.querySelector('#at');
+        el && el !== view;
+        el = el.parentElement
+      ) {
+        const { backgroundColor } = getComputedStyle(el)
+        if (backgroundColor === 'rgb(9, 9, 9)') break
+        if (backgroundColor === 'rgb(1, 2, 3)') seen++
+      }
+      sheet.remove()
+      view.remove()
+      delete document.documentElement.dataset.markdownStyle
+      expect(seen).toBe(tints)
+    },
+  )
+
+  it('color a link in a quote or a header cell with a tint', () => {
+    expect(css).toContain(
+      `:is([data-markdown-style="editorial"], [data-markdown-style="tinted"]) .md-styled blockquote .text-accent,
+[data-markdown-style="editorial"] .md-styled th .text-accent {
+  color: var(--tm-tint-link, var(--tm-accent));
+}`,
+    )
+  })
+})
 
 describe('text, Markdown, diff and avatar colours', () => {
   const modes = styles.flatMap((s) => [

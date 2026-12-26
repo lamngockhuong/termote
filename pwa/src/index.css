@@ -895,6 +895,13 @@ body {
 [data-markdown-style="editorial"] .md-styled th {
   background: var(--color-accent-soft);
 }
+/* In a quote or a header cell the tint is there already: a second one would
+   leave the text too little contrast. A quote in a quote keeps its bar, and
+   inline code its outline. */
+[data-markdown-style="editorial"] .md-styled blockquote :is(blockquote, th),
+[data-markdown-style="editorial"] .md-styled :is(blockquote, th) code:not(:is(pre, a, button) > code) {
+  background: none;
+}
 
 /* Tinted: each color 45% toward the text, so it reads as a shade of it */
 [data-markdown-style="tinted"] .md-styled {
@@ -924,6 +931,14 @@ body {
 }
 [data-markdown-style="tinted"] .md-styled th {
   color: var(--md-subheading);
+}
+
+/* A link in a quote or a header cell with a ground of its own: a color theme
+   gives one that reads there (themes/derive-theme.ts), else it keeps its
+   class's color */
+:is([data-markdown-style="editorial"], [data-markdown-style="tinted"]) .md-styled blockquote .text-accent,
+[data-markdown-style="editorial"] .md-styled th .text-accent {
+  color: var(--tm-tint-link, var(--tm-accent));
 }
 
 /* Colorful: the style's Markdown colors themselves */

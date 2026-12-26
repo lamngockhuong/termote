@@ -12,6 +12,7 @@ import {
   STATUS_TINT,
   STATUSES,
   SURFACES,
+  THEME_ONLY,
   themePairs,
 } from './contrast-pairs'
 import {
@@ -104,13 +105,13 @@ describe('deriveTheme on the built-in themes', () => {
 describe('deriveTheme', () => {
   const side: ThemeSide = { background: '#101418', foreground: '#d0d4d8' }
 
-  it('gives exactly the colour tokens the Tailwind names use', () => {
+  it('gives the colour tokens the Tailwind names use and its own, no more', () => {
     const inline = css.match(/@theme inline \{([^}]*)\}/)![1]
     const used = [
       ...inline.matchAll(/--color-[\w-]+:\s*var\((--tm-[\w-]+)\)/g),
     ].map((m) => m[1])
     const { tokens } = deriveTheme(side, 'dark')
-    expect(Object.keys(tokens).sort()).toEqual(used.sort())
+    expect(Object.keys(tokens).sort()).toEqual([...used, ...THEME_ONLY].sort())
   })
 
   it('writes every colour as #rrggbb or rgb(r g b / a)', () => {
