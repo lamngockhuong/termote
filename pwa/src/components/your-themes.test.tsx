@@ -388,4 +388,40 @@ describe('YourThemes', () => {
     expect(screen.queryByRole('dialog', { name: 'Delete Night?' })).toBeNull()
     expect(readCustomThemes()).toEqual({ night: NIGHT })
   })
+
+  it('says when a part of a change went through and could not be undone', async () => {
+    // Each key takes as many writes, then the storage is full
+    const allow = (limits: Record<string, number>) => {
+      const setItem = Storage.prototype.setItem
+      return vi
+        .spyOn(Storage.prototype, 'setItem')
+        .mockImplementation(function (this: Storage, key, value) {
+          if (!limits[key]) throw new DOMException('', 'QuotaExceededError')
+          limits[key]--
+          setItem.call(this, key, value)
+        })
+    }
+    const partly = 'refused part of the change'
+    writeCustomThemes({ night: NIGHT, day: DAY })
+    writeSettingsPatch({ darkTheme: 'custom:night' })
+    render(<Row />)
+    press('Delete Night')
+    const spy = allow({ 'termote-settings': 1 })
+    press('Delete', screen.getByRole('dialog', { name: 'Delete Night?' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(partly)
+    expect(list()).toHaveTextContent('Night')
+    spy.mockRestore()
+    await pick(themeFile({ ...NIGHT, dark: { ...dark, red: '#ff0000' } }))
+    allow({ [CUSTOM_THEMES_KEY]: 1 })
+    press('Replace and use', preview())
+    expect(preview()).toHaveTextContent(partly)
+  })
+
+  it('does not call the cursor adjusted when the user picked the accent', async () => {
+    const theme = { ...NIGHT, dark: { ...dark, cursorColor: '#ffd000' } }
+    writeSettingsPatch({ uiAccent: 'teal' })
+    render(<Row />)
+    await pick(themeFile(theme))
+    expect(preview()).not.toHaveTextContent('cursorColor')
+  })
 })

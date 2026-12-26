@@ -130,6 +130,12 @@ function ThemeDetails({ theme, isNew }: { theme: CustomTheme; isNew?: true }) {
   )
 }
 
+const NOTICE_LABEL = {
+  changed: 'settings.diff.changed',
+  failed: 'settings.diff.failed',
+  partial: 'settings.themes.partial',
+} as const satisfies Record<string, MessageKey>
+
 interface Props {
   isOpen: boolean
   title: string
@@ -137,8 +143,8 @@ interface Props {
   // Applying is off: a newer proposal arrived since this one was opened,
   // or it is gone (expired, the server restarted, a machine opened)
   stale?: 'newer' | 'gone'
-  // Why the last Apply changed nothing (useSettingsReview)
-  notice?: 'changed' | 'failed'
+  // Why the last Apply did not go through (useSettingsReview)
+  notice?: 'changed' | 'failed' | 'partial'
   onApply: () => void
   onCancel: () => void
 }
@@ -169,11 +175,7 @@ export function SettingsDiffDialog({
         )}
         {notice && (
           <p role="alert" className="m-0 text-sm text-warning">
-            {t(
-              notice === 'changed'
-                ? 'settings.diff.changed'
-                : 'settings.diff.failed',
-            )}
+            {t(NOTICE_LABEL[notice])}
           </p>
         )}
         {applicable === 0 && (

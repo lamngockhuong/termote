@@ -10,9 +10,10 @@ export interface SettingsReview {
   id: string
   values: Record<string, unknown>
   rows: SettingChange[]
-  // Why the last Apply changed nothing: the color themes here changed since
-  // the rows were made (they are new now), or the storage refused
-  notice?: 'changed' | 'failed'
+  // Why the last Apply did not go through: the color themes here changed since
+  // the rows were made, or the storage refused, all of it or a part. The rows
+  // are new after a change and a part.
+  notice?: 'changed' | 'failed' | 'partial'
 }
 
 // The settings under review in the before/after table, an import's or a
@@ -35,11 +36,11 @@ export function useSettingsReview() {
         setReview(null)
         return result.applied
       }
-      setReview(
-        'changed' in result
-          ? { ...review, rows: result.changed, notice: 'changed' }
-          : { ...review, notice: 'failed' },
-      )
+      if ('changed' in result)
+        setReview({ ...review, rows: result.changed, notice: 'changed' })
+      else if ('partial' in result)
+        setReview({ ...review, rows: result.partial, notice: 'partial' })
+      else setReview({ ...review, notice: 'failed' })
     },
   }
 }

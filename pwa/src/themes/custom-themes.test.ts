@@ -248,4 +248,46 @@ describe('saving and deleting', () => {
     full()
     expect(deleteTheme('c')).toBe('failed')
   })
+
+  describe('a storage that refuses to undo', () => {
+    // The key's writes fail once it has had this many
+    const failAfter = (limits: Record<string, number>) => {
+      const setItem = Storage.prototype.setItem
+      return vi
+        .spyOn(Storage.prototype, 'setItem')
+        .mockImplementation(function (this: Storage, key, value) {
+          if (limits[key] === 0)
+            throw new DOMException('', 'QuotaExceededError')
+          limits[key]--
+          setItem.call(this, key, value)
+        })
+    }
+
+    it('says a replaced theme went through in part', () => {
+      writeCustomThemes({ a: theme('A') })
+      failAfter({ [CUSTOM_THEMES_KEY]: 1, 'termote-settings': 0 })
+      expect(saveAndUse(theme('A', { light }))).toBe('partial')
+      expect(readCustomThemes()).toEqual({ a: theme('A', { light }) })
+    })
+
+    it('puts the choice back when the theme cannot be deleted, or says so', () => {
+      writeCustomThemes({ a: theme('A'), b: theme('B') })
+      writeSettingsPatch({ darkTheme: 'custom:a' })
+      const spy = failAfter({ [CUSTOM_THEMES_KEY]: 0, 'termote-settings': 2 })
+      expect(deleteTheme('a')).toBe('failed')
+      expect(readSettings().darkTheme).toBe('custom:a')
+      spy.mockRestore()
+      failAfter({ [CUSTOM_THEMES_KEY]: 0, 'termote-settings': 1 })
+      expect(deleteTheme('a')).toBe('partial')
+      expect(readSettings().darkTheme).toBe('auto')
+      expect(Object.keys(readCustomThemes())).toEqual(['a', 'b'])
+    })
+  })
+
+  it('gives a changed theme no key for the side it lacks', () => {
+    writeCustomThemes({ a: theme('A') })
+    readCustomThemes()
+    writeCustomThemes({ a: theme('A', { dark: { ...dark, red: '#ff0000' } }) })
+    expect(Object.keys(readCustomThemes().a)).toEqual(['name', 'dark'])
+  })
 })

@@ -28,7 +28,8 @@ import { Sheet } from './ui/sheet'
 // give them, and what to know about those colors
 function SidePreview({ side, mode }: { side: ThemeSide; mode: ThemeMode }) {
   const { t } = useT()
-  // An accent the user picked stays over the theme's once it is saved
+  // An accent the user picked stays over the theme's, and draws the cursor,
+  // once it is saved
   const { uiAccent } = useSettings().settings
   const theme = useMemo(
     () => deriveTheme(side, mode, uiAccent),
@@ -36,7 +37,8 @@ function SidePreview({ side, mode }: { side: ThemeSide; mode: ThemeMode }) {
   )
   const { tokens, terminal } = theme
   const fitted = fittedColors(side, mode, theme).filter(
-    (field) => field !== 'accent' || uiAccent === 'auto',
+    (field) =>
+      uiAccent === 'auto' || (field !== 'accent' && field !== 'cursorColor'),
   )
   const faint = mode === 'dark' ? faintColors(side) : []
   return (
@@ -150,7 +152,7 @@ function ImportPreview({
   const { t } = useT()
   const themes = useCustomThemes()
   const { settings } = useSettings()
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<'failed' | 'partial' | null>(null)
   const [, setLooked] = useState(0)
   const shown = losses(theme, themes, settings)
   const { replaced, old, lost } = shown
@@ -165,8 +167,9 @@ function ImportPreview({
       setLooked((n) => n + 1)
       return
     }
-    if (saveAndUse(theme) === 'ok') onSaved(theme)
-    else setFailed(true)
+    const written = saveAndUse(theme)
+    if (written === 'ok') onSaved(theme)
+    else setFailed(written === 'partial' ? 'partial' : 'failed')
   }
 
   return (
@@ -202,7 +205,11 @@ function ImportPreview({
         <p role="alert" className="m-0 text-sm text-danger">
           {full
             ? t('settings.themes.full', { max: CUSTOM_THEMES_MAX })
-            : t('settings.themes.storageFailed')}
+            : t(
+                failed === 'partial'
+                  ? 'settings.themes.partial'
+                  : 'settings.themes.storageFailed',
+              )}
         </p>
       )}
       <div className="flex justify-end gap-2">

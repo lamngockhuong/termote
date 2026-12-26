@@ -250,6 +250,8 @@ export default {
   'settings.themes.exportFailed': 'Không lưu được file',
   'settings.themes.storageFailed':
     'Bộ nhớ của trình duyệt đã đầy hoặc bị chặn: chưa có gì thay đổi',
+  'settings.themes.partial':
+    'Bộ nhớ của trình duyệt đã từ chối một phần thay đổi. Hãy kiểm tra theme của bạn và theme của từng chế độ.',
   'settings.themes.full': 'Bạn đã có {max} theme. Hãy xóa bớt một theme trước.',
   'settings.themes.previewTitle': 'Xem trước theme',
   'settings.themes.previewText': 'Chữ thường',

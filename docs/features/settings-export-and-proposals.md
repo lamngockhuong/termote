@@ -94,7 +94,8 @@ Related: [settings.md](settings.md), [appearance.md](appearance.md),
   (`pwa/src/components/settings-diff-dialog.tsx#formatSettingValue`).
 - **Apply** is off when nothing can apply. It writes each kind of storage once, so every view shows
   the change at once, and never writes a device-only setting. Where storage refuses the
-  user's themes or `termote-settings`, nothing is changed and the table says so
+  user's themes or `termote-settings`, nothing is changed and the table says so; if the themes
+  already written cannot be put back either, it says that a part went through
   (`pwa/src/components/settings-diff-dialog.tsx#Sheet`,
   `pwa/src/utils/settings-registry.ts#applySettings`).
 - The user's themes are read again on Apply: if another tab changed one the table shows, nothing is

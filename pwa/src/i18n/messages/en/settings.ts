@@ -258,6 +258,8 @@ export default {
   'settings.themes.exportFailed': 'The file could not be saved',
   'settings.themes.storageFailed':
     "This browser's storage is full or blocked: nothing was changed",
+  'settings.themes.partial':
+    "This browser's storage refused part of the change. Check your themes and the theme of each mode.",
   'settings.themes.full': 'You already have {max} themes. Delete one first.',
   'settings.themes.previewTitle': 'Theme preview',
   'settings.themes.previewText': 'Text',

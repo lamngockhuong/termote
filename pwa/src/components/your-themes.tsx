@@ -115,12 +115,20 @@ export function YourThemes({
     setDeleting(null)
     // Changed in another tab, which this one has not drawn yet
     if (customTheme(id) !== theme) return
-    if (deleteTheme(id) === 'ok')
+    const written = deleteTheme(id)
+    if (written === 'ok')
       tell(
         null,
         t('settings.themes.deleted', { name: visibleUnsafe(theme.name) }),
       )
-    else tell(t('settings.themes.storageFailed'))
+    else
+      tell(
+        t(
+          written === 'partial'
+            ? 'settings.themes.partial'
+            : 'settings.themes.storageFailed',
+        ),
+      )
   }
 
   return (

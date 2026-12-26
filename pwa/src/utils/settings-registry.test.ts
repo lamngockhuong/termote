@@ -752,4 +752,34 @@ describe('color themes of the user', () => {
     spy.mockRestore()
     expect(stored()).toBe(kept)
   })
+
+  it('says a part went through when the themes cannot be put back', () => {
+    const values = {
+      customThemes: { a: theme('A') },
+      darkTheme: 'custom:a',
+    }
+    const rows = diffSettings(values)
+    const setItem = Storage.prototype.setItem
+    let writes = 0
+    const spy = vi
+      .spyOn(Storage.prototype, 'removeItem')
+      .mockImplementation(() => {
+        throw new DOMException('', 'QuotaExceededError')
+      })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key,
+      value,
+    ) {
+      if (writes++) throw new DOMException('', 'QuotaExceededError')
+      setItem.call(this, key, value)
+    })
+    const result = applyReviewed(values, rows)
+    spy.mockRestore()
+    vi.restoreAllMocks()
+    // The theme is here now; choosing it is what is left
+    if (!('partial' in result)) throw new Error('not partial')
+    expect(result.partial.map((r) => r.key)).toEqual(['darkTheme'])
+    expect(applyReviewed(values, result.partial)).toEqual({ applied: 1 })
+  })
 })

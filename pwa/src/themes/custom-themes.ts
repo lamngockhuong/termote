@@ -40,8 +40,10 @@ function keepSides(next: CustomTheme, before?: CustomTheme): CustomTheme {
   if (!before) return next
   if (sameTheme(next, before)) return before
   const kept = { ...next }
+  // Never a key for a side the theme lacks: themeProblem refuses it
   for (const mode of ['dark', 'light'] as const)
-    if (sameTheme(kept[mode], before[mode])) kept[mode] = before[mode]
+    if (kept[mode] && sameTheme(kept[mode], before[mode]))
+      kept[mode] = before[mode]
   return kept
 }
 
@@ -102,7 +104,9 @@ export function useCustomThemes(): CustomThemes {
   return useSyncExternalStore(subscribe, readCustomThemes, () => cached)
 }
 
-export type ThemeWrite = 'ok' | 'full' | 'failed'
+// failed: nothing changed. partial: what was written before the refusal could
+// not be put back
+export type ThemeWrite = 'ok' | 'full' | 'failed' | 'partial'
 
 // Adds or replaces the themes named, or removes those given as null, and
 // leaves every other one. What another tab wrote is read right before.

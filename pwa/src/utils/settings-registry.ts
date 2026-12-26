@@ -357,11 +357,14 @@ export function diffSettings(
 }
 
 // Apply the rows that are not skipped, each store written once; every view
-// shows them at once. Returns how many were applied, or null when the browser's
-// storage refused the color themes or termote-settings, with nothing changed.
+// shows them at once. Returns how many were applied. When the browser's storage
+// refused the color themes or termote-settings: null with nothing changed,
+// 'partial' when the themes written could not be put back.
 // The color mode, the font size and the shortcuts come last and do not say
 // when they are refused. Never writes a device-only setting.
-export function applySettings(rows: SettingChange[]): number | null {
+export function applySettings(
+  rows: SettingChange[],
+): number | 'partial' | null {
   const patch: Record<string, unknown> = {}
   const shortcuts: Partial<Record<CommandId, SavedShortcut | null>> = {}
   const themes: Record<string, CustomTheme> = {}
@@ -389,8 +392,7 @@ export function applySettings(rows: SettingChange[]): number | null {
     if (Object.keys(patch).length)
       writeSettingsPatch(patch as Partial<Settings>)
   } catch {
-    if (ids.length) writeCustomThemes(undo)
-    return null
+    return ids.length && writeCustomThemes(undo) !== 'ok' ? 'partial' : null
   }
   if (theme) setStoredTheme(theme)
   if (fontSize !== undefined) setStoredFontSize(fontSize)
@@ -405,14 +407,20 @@ const themeRows = (rows: SettingChange[]) =>
 
 // Apply the rows the user reviewed, made from values. When the color themes
 // here are no longer those the rows were made against, nothing is applied and
-// the rows as they would be now come back, to review again.
+// the rows as they would be now come back, to review again; so do those left
+// after a write that went through in part.
 export function applyReviewed(
   values: Record<string, unknown>,
   rows: SettingChange[],
-): { applied: number } | { changed: SettingChange[] } | { failed: true } {
+):
+  | { applied: number }
+  | { changed: SettingChange[] }
+  | { failed: true }
+  | { partial: SettingChange[] } {
   const now = diffSettings(values)
   if (!sameValue(themeRows(now), themeRows(rows))) return { changed: now }
   const applied = applySettings(rows)
+  if (applied === 'partial') return { partial: diffSettings(values) }
   return applied === null ? { failed: true } : { applied }
 }
 

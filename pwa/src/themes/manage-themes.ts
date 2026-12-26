@@ -30,8 +30,7 @@ export function saveAndUse(theme: CustomTheme): ThemeWrite {
       ...(theme.dark && { darkTheme: choice }),
     })
   } catch {
-    writeCustomThemes(before)
-    return 'failed'
+    return writeCustomThemes(before) === 'ok' ? 'failed' : 'partial'
   }
   return 'ok'
 }
@@ -41,7 +40,8 @@ export function saveAndUse(theme: CustomTheme): ThemeWrite {
 export function deleteTheme(id: string): ThemeWrite {
   const { lightTheme, darkTheme } = readSettings()
   const choice = customChoice(id)
-  if (lightTheme === choice || darkTheme === choice)
+  const used = lightTheme === choice || darkTheme === choice
+  if (used)
     try {
       writeSettingsPatch({
         ...(lightTheme === choice && { lightTheme: AUTO_THEME }),
@@ -50,5 +50,12 @@ export function deleteTheme(id: string): ThemeWrite {
     } catch {
       return 'failed'
     }
-  return writeCustomThemes({ [id]: null })
+  const written = writeCustomThemes({ [id]: null })
+  if (written !== 'ok' && used)
+    try {
+      writeSettingsPatch({ lightTheme, darkTheme })
+    } catch {
+      return 'partial'
+    }
+  return written
 }
