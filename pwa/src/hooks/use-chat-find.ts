@@ -8,7 +8,10 @@ import {
   useState,
 } from 'react'
 import { scrollToRange } from '../components/preview-find'
-import { withoutRepeatedCorrections } from '../utils/chat-corrections'
+import {
+  firstCorrection,
+  withoutRepeatedCorrections,
+} from '../utils/chat-corrections'
 import {
   type ChatFindMatch,
   type ChatFindOptions,
@@ -40,6 +43,12 @@ const REPAINT_DEBOUNCE = 150
 const NOT_TEXT = 'button[aria-expanded]'
 const NO_MATCHES: ChatFindMatch[] = []
 
+// Find open from the start: its words, and the message to stand on
+export interface ChatFindStart {
+  query: string
+  id: string
+}
+
 interface Options {
   // The box the messages scroll in
   listRef: RefObject<HTMLElement | null>
@@ -56,6 +65,9 @@ interface Options {
   loadOlder: () => void
   // The list was scrolled to a match
   onMoved?: () => void
+  // Read once, as the conversation is first shown. The message may come with
+  // older ones: it is gone to then, unless the reader moved or typed first.
+  start?: ChatFindStart
 }
 
 export interface ChatFind {
@@ -80,6 +92,11 @@ export interface ChatFind {
   // they are read anyway
   searchOlder?: () => void
   inputRef: RefObject<HTMLInputElement | null>
+  // The button that opens find: takes focus on closing when nothing opened it
+  buttonRef: RefObject<HTMLButtonElement | null>
+  // Opened by the reader: its box takes focus. Not when it was open from the
+  // start, where a phone would raise its keyboard over the message.
+  focus: boolean
   // The message gone to: a long one of the reader's own unfolds
   foundId: string | null
 }
@@ -131,11 +148,15 @@ export function useChatFind({
   loadingOlder,
   loadOlder,
   onMoved,
+  start,
 }: Options): ChatFind {
-  const [open, setOpen] = useState(false)
-  const [input, setInput] = useState('')
+  const [open, setOpen] = useState(!!start)
+  const [focus, setFocus] = useState(!start)
+  const [input, setInput] = useState(start?.query ?? '')
   const [matchCase, setMatchCase] = useState(false)
+  const [awaited, setAwaited] = useState(start)
   const inputRef = useRef<HTMLInputElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
   const opener = useRef<Element | null>(null)
 
   const typed = useMemo<ChatFindOptions>(
@@ -147,17 +168,24 @@ export function useChatFind({
   const query = open ? compiled : null
   // The bubbles layout leaves out a correction said again
   const bubbles = useSettings().settings.chatLayout === 'bubbles'
-  const matches = useMemo(
-    () =>
-      query
-        ? chatFindMatches(
-            entries,
-            query,
-            bubbles ? withoutRepeatedCorrections(entries) : undefined,
-          )
-        : NO_MATCHES,
+  const replaced = useMemo(
+    () => (query && bubbles ? withoutRepeatedCorrections(entries) : undefined),
     [query, entries, bubbles],
   )
+  // The message asked for at the start, where its words are not found here
+  const [pinned, setPinned] = useState<{ query: ChatFindQuery; id: string }>()
+  const matches = useMemo(() => {
+    if (!query) return NO_MATCHES
+    const out = chatFindMatches(entries, query, replaced)
+    if (pinned?.query === query && !out.some((m) => m.id === pinned.id)) {
+      const index = entries.findIndex((e) => e.id === pinned.id)
+      if (index >= 0) {
+        out.push({ id: pinned.id, index })
+        out.sort((a, b) => b.index - a.index)
+      }
+    }
+    return out
+  }, [query, entries, replaced, pinned])
 
   // The message gone to, kept by its id as others come in around it; move
   // changes each time the list should scroll to it
@@ -169,13 +197,33 @@ export function useChatFind({
   const move = at?.move ?? 0
   const found =
     at?.query === query ? matches.findIndex((m) => m.id === at?.id) : -1
-  if (query && matches.length && found < 0)
-    setAt({ query, id: matches[0].id, move: move + 1 })
+  const wanted =
+    query && awaited ? entries.findIndex((e) => e.id === awaited.id) : -1
+  // The match of the entry at index. A correction said again is not drawn:
+  // that of the copy shown.
+  const matchOf = (index: number) =>
+    matches.find((m) => m.index === index) ??
+    (replaced?.has(index)
+      ? matches.find((m) => m.index === firstCorrection(entries, index))
+      : undefined)
+  if (query && wanted >= 0) {
+    const id = matchOf(wanted)?.id
+    if (!id) setPinned({ query, id: entries[wanted].id })
+    setAwaited(undefined)
+    setAt({ query, id: id ?? entries[wanted].id, move: move + 1 })
+  } else if (query && matches.length && found < 0) {
+    // Older entries read may show the message gone to to be said again
+    const left =
+      at?.query === query ? entries.findIndex((e) => e.id === at.id) : -1
+    const { id } = matchOf(left) ?? matches[0]
+    setAt({ query, id, move: move + 1 })
+  }
   const current = Math.max(found, 0)
   const step = useCallback(
     (s: 1 | -1) => {
       const n = matches.length
       if (!n || !query) return
+      setAwaited(undefined)
       const { id } = matches[(current + s + n) % n]
       setAt({ query, id, move: move + 1 })
     },
@@ -313,7 +361,9 @@ export function useChatFind({
   }, [])
   const close = useCallback(() => {
     setOpen(false)
-    const el = opener.current
+    setFocus(true)
+    setAwaited(undefined)
+    const el = opener.current ?? buttonRef.current
     opener.current = null
     if (el instanceof HTMLElement && el.isConnected && el !== document.body)
       el.focus({ preventScroll: true })
@@ -345,7 +395,10 @@ export function useChatFind({
     show,
     close,
     input,
-    setInput,
+    setInput: (words) => {
+      setAwaited(undefined)
+      setInput(words)
+    },
     matchCase,
     setMatchCase,
     count: matches.length,
@@ -355,6 +408,8 @@ export function useChatFind({
     searching,
     searchOlder,
     inputRef,
+    buttonRef,
+    focus,
     foundId: query && found >= 0 ? matches[found].id : null,
   }
 }

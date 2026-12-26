@@ -550,6 +550,22 @@ export default {
   'chat.history.loadMore': 'Tải thêm',
   'chat.history.truncated':
     'Chỉ hiện các phiên trong 2000 lần chạy Codex gần nhất.',
+  'chat.history.find.start': 'Tìm “{words}” trong nội dung',
+  'chat.history.find.searching_other': 'Đã tìm {count} phiên…',
+  'chat.history.find.found_other':
+    'Thấy {count} phiên khớp trong {searched} phiên đã tìm',
+  'chat.history.find.messages_other': '{count} tin nhắn khớp',
+  'chat.history.find.you': 'Bạn',
+  'chat.history.find.stop': 'Dừng',
+  'chat.history.find.more': 'Tìm tiếp trong phiên cũ hơn',
+  'chat.history.find.titlesOnly': 'Phiên OpenCode chỉ tìm theo tiêu đề.',
+  'chat.history.find.busy':
+    'Đang có một lượt tìm khác chạy. Hãy thử lại sau giây lát.',
+  'chat.history.find.failed': 'Không tìm được.',
+  'chat.history.find.outdated':
+    'Termote trên máy này quá cũ để tìm trong nội dung. Hãy cập nhật để tìm ở đây.',
+  'chat.history.partial': 'Đang xem một phần hội thoại',
+  'chat.history.toEnd': 'Tới cuối hội thoại',
   'chat.history.running': 'Đang chạy',
   'chat.history.untitled': 'Phiên chưa có tên',
   'chat.history.back': 'Quay lại danh sách',

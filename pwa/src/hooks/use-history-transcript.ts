@@ -9,7 +9,8 @@ import {
 
 // The transcript of a session of the history, read from its end once, with
 // older entries loaded on request; never polled (a running session is read
-// in its own Chat view).
+// in its own Chat view). open starts it at an older place instead: the
+// entries before that one, and no newer.
 
 // gone: the session is no longer there; failed: anything else
 export type HistoryTranscriptError = 'gone' | 'failed'
@@ -19,6 +20,8 @@ export interface HistoryTranscript {
   loaded: boolean
   loadingOlder: boolean
   error?: HistoryTranscriptError
+  // Read from open: the conversation goes on after these entries
+  partial: boolean
   hasOlder: boolean
   loadOlder: () => void
 }
@@ -27,12 +30,14 @@ export function useHistoryTranscript(
   paneId: string,
   agent: HistoryAgent,
   sessionId: string,
+  open?: string,
 ): HistoryTranscript {
   const [entries, setEntries] = useState<TranscriptEntry[]>([])
   const [loaded, setLoaded] = useState(false)
   const [loadingOlder, setLoadingOlder] = useState(false)
   const [error, setError] = useState<HistoryTranscriptError>()
   const [before, setBefore] = useState<string>()
+  const [partial, setPartial] = useState(false)
   const generation = useRef(0)
 
   useEffect(() => {
@@ -42,9 +47,32 @@ export function useHistoryTranscript(
     setLoadingOlder(false)
     setError(undefined)
     setBefore(undefined)
-    fetchHistoryTranscript(paneId, agent, sessionId).then(
-      (page) => {
+    setPartial(false)
+    const read = async () => {
+      if (open) {
+        try {
+          const page = await fetchHistoryTranscript(
+            paneId,
+            agent,
+            sessionId,
+            open,
+          )
+          // The file changed since: the server sent its end
+          return { page, partial: !page.reset }
+        } catch (err) {
+          // A place the server does not take: the end is still there to read
+          if (!(err instanceof RequestError && err.status === 400)) throw err
+        }
+      }
+      return {
+        page: await fetchHistoryTranscript(paneId, agent, sessionId),
+        partial: false,
+      }
+    }
+    read().then(
+      ({ page, partial }) => {
         if (gen !== generation.current) return
+        setPartial(partial)
         setEntries(foldToolResults(page.entries))
         setBefore(page.before)
         setLoaded(true)
@@ -57,7 +85,7 @@ export function useHistoryTranscript(
         setLoaded(true)
       },
     )
-  }, [paneId, agent, sessionId])
+  }, [paneId, agent, sessionId, open])
 
   const loadOlder = useCallback(() => {
     if (!before || loadingOlder) return
@@ -74,6 +102,7 @@ export function useHistoryTranscript(
             ),
           )
           setBefore(page.before)
+          if (page.reset) setPartial(false)
         },
         () => {},
       )
@@ -87,6 +116,7 @@ export function useHistoryTranscript(
     loaded,
     loadingOlder,
     error,
+    partial,
     hasOlder: !!before,
     loadOlder,
   }

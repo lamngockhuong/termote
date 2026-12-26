@@ -1,6 +1,7 @@
 import {
   type ReactNode,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -8,7 +9,7 @@ import {
 import { createPortal } from 'react-dom'
 import { historyImageAgent } from '../chat-agents'
 import { useChatCommands } from '../hooks/use-chat-commands'
-import { useChatFind } from '../hooks/use-chat-find'
+import { type ChatFindStart, useChatFind } from '../hooks/use-chat-find'
 import { useHistoryTranscript } from '../hooks/use-history-transcript'
 import type { HistoryAgent, TranscriptEntry } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
@@ -39,6 +40,13 @@ interface Props {
   openFile?: (path: string, line?: number) => Promise<void>
   // Where the button that opens find goes: the header over the conversation
   findSlot?: Element | null
+  // A message found in it: shown first, with find open on it
+  at?: HistoryPlace
+}
+
+export interface HistoryPlace extends ChatFindStart {
+  // Where to read the transcript (HistoryHit.open)
+  open?: string
 }
 
 // An old session's conversation, read once (TranscriptReader).
@@ -49,10 +57,19 @@ export function HistoryTranscriptView({
   notify,
   openFile,
   findSlot,
+  at,
 }: Props) {
   const { t } = useT()
-  const h = useHistoryTranscript(paneId, agent, sessionId)
+  // Asked for the end instead of the place found
+  const [toEnd, setToEnd] = useState(false)
+  const start = toEnd ? undefined : at
+  const h = useHistoryTranscript(paneId, agent, sessionId, start?.open)
   const commands = useChatCommands(undefined, agent)
+  // The button pressed went away: the header's find button is next to it
+  useEffect(() => {
+    if (toEnd && h.loaded && document.activeElement === document.body)
+      findSlot?.querySelector('button')?.focus()
+  }, [toEnd, h.loaded, findSlot])
   if (!h.loaded) {
     return (
       <p className="p-6 text-center text-fg-muted">{t('chat.view.loading')}</p>
@@ -71,6 +88,14 @@ export function HistoryTranscriptView({
   // images; elsewhere it stays plain text.
   return (
     <ChatCommandsContext.Provider value={commands}>
+      {h.partial && (
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-surface py-1 pr-2 pl-3 text-[12px] text-fg-muted ui-terminal:bg-bg">
+          <p className="m-0">{t('chat.history.partial')}</p>
+          <Button size="sm" variant="ghost" onClick={() => setToEnd(true)}>
+            {t('chat.history.toEnd')}
+          </Button>
+        </div>
+      )}
       <TranscriptReader
         entries={h.entries}
         hasOlder={h.hasOlder}
@@ -81,6 +106,7 @@ export function HistoryTranscriptView({
         notify={notify}
         openFile={openFile}
         findSlot={findSlot}
+        findStart={start}
         imagePane={historyImageAgent(agent) ? paneId : ''}
         testId="history-transcript"
       />
@@ -117,6 +143,8 @@ interface ReaderProps {
   empty?: string
   // Where the button that opens find goes
   findSlot?: Element | null
+  // Find open from the start
+  findStart?: ChatFindStart
 }
 
 // A conversation read only, drawn as the Chat view draws a running one. It
@@ -136,6 +164,7 @@ export function TranscriptReader({
   notice,
   empty,
   findSlot,
+  findStart,
 }: ReaderProps) {
   const { t } = useT()
   const listRef = useRef<HTMLDivElement>(null)
@@ -196,6 +225,7 @@ export function TranscriptReader({
     loadingOlder,
     loadOlder: loadForFind,
     onMoved: () => setAtBottom(nearBottom(listRef.current as HTMLElement)),
+    start: findStart,
   })
 
   const runs: RunState = {

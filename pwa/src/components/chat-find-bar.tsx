@@ -10,6 +10,7 @@ export function ChatFindButton({ find }: { find: ChatFind }) {
   const { t } = useT()
   return (
     <IconButton
+      ref={find.buttonRef}
       size="sm"
       aria-label={t('chat.find.label')}
       title={t('chat.find.label')}
@@ -29,8 +30,10 @@ export function ChatFindBar({ find }: { find: ChatFind }) {
 
 function Bar({ find }: { find: ChatFind }) {
   const { t } = useT()
-  const { inputRef } = find
+  const { inputRef, focus } = find
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only on opening
   useEffect(() => {
+    if (!focus) return
     inputRef.current?.focus()
     inputRef.current?.select()
   }, [inputRef])

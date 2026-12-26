@@ -221,6 +221,8 @@ export const AGENT_ROUTES: Record<string, Handler> = {
   // or resume
   'GET /panes/{id}/agent/history': () =>
     json({ sessions: [], truncated: false }),
+  'GET /panes/{id}/agent/history/search': () =>
+    json({ sessions: [], searched: 0, truncated: false }),
   'GET /panes/{id}/agent/history/{session}/transcript': () =>
     fail(404, 'session_not_found', 'no such session'),
   'POST /panes/{id}/agent/resume': unsupported,

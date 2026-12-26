@@ -15,7 +15,7 @@ import { expect, test } from './fixtures'
 
 // The session history of a pane against the server's own Claude Code dir:
 // TERMOTE_E2E_CLAUDE_DIR is the CLAUDE_CONFIG_DIR the server under test was
-// started with (CI's E2E job), where the spec lays two old sessions. Resuming
+// started with (CI's E2E job), where the spec lays three old sessions. Resuming
 // types `claude --resume <id>` into a new tab, so while the spec runs the new
 // windows of the server's tmux (TMUX_SOCKET) start a bash without profile or
 // rc files, a `claude` that runs the stand-in (tests/fixtures/fake-claude.sh)
@@ -31,6 +31,7 @@ const fakeClaude = path.resolve(
 
 const LOGIN = 'aaaaaaaa-0000-4000-8000-00000000e2e1'
 const DOCS = 'aaaaaaaa-0000-4000-8000-00000000e2e2'
+const LONG = 'aaaaaaaa-0000-4000-8000-00000000e2e3'
 
 const tmux = (...args: string[]) =>
   execFileSync('tmux', ['-S', socket as string, ...args], {
@@ -91,6 +92,24 @@ test.describe('session history', () => {
       ]),
     )
     utimesSync(docs, at(60), at(60))
+    // Longer than one read holds, the words found near its start
+    const long = path.join(project, `${LONG}.jsonl`)
+    const turn = (i: number) => at(300 * 60 - i)
+    writeFileSync(
+      long,
+      transcript(
+        cwd,
+        Array.from({ length: 600 }, (_, i) => ({
+          type: i % 2 ? 'assistant' : 'user',
+          uuid: `n${i}`,
+          timestamp: turn(i).toISOString(),
+          message: i % 2
+            ? { role: 'assistant', content: [{ type: 'text', text: i === 101 ? 'The **marmalade** jar.' : `Reply ${i}` }] }
+            : { role: 'user', content: i === 100 ? 'Where is the marmalade?' : `Question ${i}` },
+        })),
+      ),
+    )
+    utimesSync(long, turn(600), turn(600))
 
     // `claude` in the server's new tabs is the stand-in
     shims = mkdtempSync(path.join(tmpdir(), 'termote-e2e-shims-'))
@@ -165,7 +184,7 @@ test.describe('session history', () => {
     const sheet = await openHistory(page)
     // Newest first: the agent's title, then a first prompt standing in
     const rows = sheet.locator('[data-history-id]')
-    await expect(rows).toHaveCount(2)
+    await expect(rows).toHaveCount(3)
     await expect(rows.nth(0)).toContainText('Seeded login work')
     await expect(rows.nth(1)).toContainText('Write the docs')
 
@@ -188,6 +207,48 @@ test.describe('session history', () => {
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect(conversation).toContainText('You said: hello again')
     expect(readFileSync(path.join(project, `${LOGIN}.jsonl`), 'utf-8')).toContain('hello again')
+  })
+
+  test('finds what was said in old sessions and opens it there', async ({ page }) => {
+    test.setTimeout(90_000)
+    const searches: string[] = []
+    page.on('request', (r) => {
+      if (r.url().includes('/history/search')) searches.push(r.url())
+    })
+    await page.goto('/')
+    await page.getByRole('tab', { name: new RegExp(windowName) }).click()
+    const sheet = await openHistory(page)
+    await expect(sheet.locator('[data-history-id]')).toHaveCount(3)
+    await sheet.getByRole('searchbox').fill('marmalade')
+    await expect(sheet.getByText('No session matches.')).toBeVisible()
+    expect(searches).toEqual([])
+    await sheet.getByRole('button', { name: 'Find “marmalade” in what was said' }).click()
+    await expect(sheet.getByRole('status')).toHaveText('1 session found of 3 searched')
+    await expect(sheet.getByText('2 matching messages')).toBeVisible()
+    // The older of the two: opened on it, in the middle of the session
+    const hit = sheet.getByRole('button', { name: /Where is the marmalade/ })
+    await expect(hit.locator('mark')).toHaveText('marmalade')
+    await hit.click()
+    await expect(sheet.getByText('Message 2 of 2')).toBeVisible()
+    const list = sheet.getByRole('region', { name: 'Conversation' })
+    await expect(list.getByText('Where is the marmalade?')).toBeInViewport()
+    await expect(list.getByText('Reply 599')).toHaveCount(0)
+    await expect(sheet.getByText('Showing part of the conversation')).toBeVisible()
+    // Back: the results as they were, without another search
+    await sheet.getByRole('button', { name: 'Back to the list' }).click()
+    await expect(hit).toBeFocused()
+    // A phone: nothing wider than the screen
+    const size = page.viewportSize() as { width: number; height: number }
+    await page.setViewportSize({ width: 360, height: 700 })
+    await expect(sheet).toHaveAttribute('data-layout', 'sheet')
+    expect(await sheet.evaluate((el) => [el, ...el.querySelectorAll('div')].every((x) => x.scrollWidth <= x.clientWidth))).toBe(true)
+    await expect(hit).toBeInViewport()
+    await page.setViewportSize(size)
+    expect(searches).toHaveLength(1)
+    await hit.click()
+    await sheet.getByRole('button', { name: 'Go to the end' }).click()
+    await expect(list.getByText('Reply 599')).toBeInViewport()
+    await expect(sheet.getByText('Showing part of the conversation')).toHaveCount(0)
   })
 
   test('a running session opens its tab instead of a second copy', async ({ page }) => {

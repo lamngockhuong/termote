@@ -407,7 +407,7 @@ GET    /api/mux/panes/{id}/agent/commands                        → {commands: 
 POST   /api/mux/panes/{id}/agent/start    body: {kind, prompt?} → {ok, state: "starting", prompt} | {error, code}   (caps.agentStart; codex: caps.agentStartCodex)
 GET    /api/mux/panes/{id}/agent/start                           → {kind, state} | 404 no_start
 GET    /api/mux/panes/{id}/agent/history?agent=&cursor=          → {sessions: [{agent, id, title, titleSource, cwd, branch?, updatedAt, live?}], next?, truncated}
-GET    /api/mux/panes/{id}/agent/history/search?q=&case=1&agent=&cursor= (full role) → {sessions: [{…a history row, matches, hits: [{role, ts?, text, ranges, open?}]}], searched, next?, truncated, titlesOnly?} | 429 busy
+GET    /api/mux/panes/{id}/agent/history/search?q=&case=1&agent=&cursor= (full role) → {sessions: [{…a history row, matches, hits: [{id, role, ts?, text, ranges, open?}]}], searched, next?, truncated, titlesOnly?} | 429 busy
 GET    /api/mux/panes/{id}/agent/history/{session}/transcript?agent=&before= → as agent/transcript | 404 session_not_found
 POST   /api/mux/panes/{id}/agent/resume   body: {agent, session, where: tab|here, fork?} → {ok, tabId, paneId} | 409 session_live {tabId, paneId} (caps.tasks)
 GET    /api/mux/panes/{id}/files/tree?path=&root=               → {root, isRepo, dir?, path, entries, truncated}

@@ -6,9 +6,18 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import { viewerClosing } from '../hooks/use-history-close'
 import type { HistorySession } from '../hooks/use-mux-api'
+import { setCurrentMachineForTest } from '../utils/api-base'
 import { AgentHistorySheet, type HistoryTarget } from './agent-history-sheet'
 
 // The transcript itself is HistoryTranscriptView's own test: here a stand-in
@@ -16,10 +25,12 @@ import { AgentHistorySheet, type HistoryTarget } from './agent-history-sheet'
 vi.mock('./history-transcript-view', () => ({
   HistoryTranscriptView: (p: {
     sessionId: string
+    at?: object
     openFile?: (path: string, line?: number) => Promise<void>
   }) => (
     <div>
       <p>transcript of {p.sessionId}</p>
+      {p.at && <p data-testid="at">{JSON.stringify(p.at)}</p>}
       {p.openFile && (
         <button type="button" onClick={() => p.openFile?.('a.ts', 3)}>
           open file
@@ -49,7 +60,8 @@ const json = (status: number, body: unknown) =>
   })
 
 let lists: Array<() => Response | Promise<Response>>
-let resumes: Array<() => Response>
+let resumes: Array<() => Response | Promise<Response>>
+let searches: Array<() => Response | Promise<Response>>
 let posts: unknown[]
 // The usage reads, by URL: a folder's summary, a session's totals
 let usages: Record<string, () => Response>
@@ -61,8 +73,10 @@ beforeEach(() => {
     this.setAttribute('open', '')
   })
   HTMLDialogElement.prototype.close = vi.fn()
+  Element.prototype.scrollIntoView = vi.fn()
   lists = []
   resumes = []
+  searches = []
   posts = []
   usages = {}
   vi.stubGlobal(
@@ -92,6 +106,8 @@ beforeEach(() => {
           resumes.shift() ?? (() => json(200, { tabId: 't', paneId: 'p' }))
         )()
       }
+      if (url.includes('/history/search'))
+        return (searches.shift() ?? (() => json(500, {})))()
       return (lists.shift() ?? (() => json(500, {})))()
     }),
   )
@@ -608,5 +624,228 @@ describe('AgentHistorySheet', () => {
       { kind: 'file', path: 'src/a.ts' },
       '/r',
     )
+  })
+
+  describe('searching what was said', () => {
+    const hit = (text: string, extra: object = {}) => ({
+      id: 'm1',
+      role: 'user',
+      text,
+      ranges: [[0, 4]],
+      ...extra,
+    })
+    const foundPage = (sessions: object[], extra: object = {}) =>
+      json(200, { sessions, searched: 7, truncated: false, ...extra })
+    const urls = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.map(([u]) => String(u))
+        .filter((u) => u.includes('/history/search'))
+    const box = () => screen.getByRole('searchbox')
+    const type = (value: string) =>
+      fireEvent.change(box(), { target: { value } })
+
+    it('finds messages, opens one at its place and comes back to it', async () => {
+      lists.push(
+        listOf([session('a')], { agents: ['claude', 'codex'] }),
+        listOf([session('a')], { agents: ['claude', 'codex'] }),
+      )
+      setup()
+      await screen.findByText('Title a')
+      type('w')
+      expect(screen.queryByText(/in what was said/)).toBeNull()
+      type('word')
+      expect(urls()).toEqual([])
+      const old = {
+        ...session('old'),
+        matches: 5,
+        hits: [
+          hit('word one', { open: 'o1' }),
+          hit('word two', { role: 'assistant', id: 'm2' }),
+        ],
+      }
+      searches.push(() =>
+        foundPage([old, { ...session('b'), matches: 0, hits: [] }]),
+      )
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Find “word” in what was said' }),
+      )
+      await screen.findByText('2 sessions found of 7 searched')
+      expect(screen.queryByText('Title a')).toBeNull()
+      expect(screen.getByText('5 matching messages')).toBeTruthy()
+      const second = screen.getByRole('button', {
+        name: /word two/,
+      })
+      expect(second.querySelector('mark')?.textContent).toBe('word')
+      // Arrow keys go through the sessions and their messages
+      fireEvent.keyDown(box(), { key: 'ArrowDown' })
+      fireEvent.keyDown(document.activeElement as Element, { key: 'ArrowDown' })
+      expect(document.activeElement?.textContent).toBe('You: word one')
+      const at = () => JSON.parse(screen.getByTestId('at').textContent ?? '')
+      const scroller = second.closest('.overflow-y-auto') as HTMLElement
+      scroller.scrollTop = 70
+      fireEvent.click(second)
+      expect(at()).toEqual({ query: 'word', id: 'm2' })
+      scroller.scrollTop = 0
+      fireEvent.click(screen.getByRole('button', { name: 'Back to the list' }))
+      await waitFor(() =>
+        expect(document.activeElement?.textContent).toBe(
+          'Claude Code: word two',
+        ),
+      )
+      expect(scroller.scrollTop).toBe(70)
+      expect(urls()).toHaveLength(1)
+      // Enter: the first session, at its newest message
+      fireEvent.keyDown(box(), { key: 'Enter' })
+      expect(at()).toMatchObject({ id: 'm1', open: 'o1' })
+      fireEvent.click(screen.getByRole('button', { name: 'Back to the list' }))
+      // One found by its title opens as from the list
+      fireEvent.click(await screen.findByText('Title b'))
+      expect(screen.queryByTestId('at')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Back to the list' }))
+      await screen.findByText('2 sessions found of 7 searched')
+      // Another agent searches again; blanks at the end do not
+      searches.push(() => foundPage([], { titlesOnly: ['opencode'] }))
+      type('word ')
+      pick('All', 'Codex')
+      await screen.findByText('0 sessions found of 7 searched')
+      expect(urls().at(-1)).toContain('q=word&agent=codex')
+      expect(
+        screen.getByText('OpenCode sessions are searched by title only.'),
+      ).toBeTruthy()
+      // Other words: the list again
+      type('Title')
+      expect(screen.getByText('Title a')).toBeTruthy()
+    })
+
+    it('searches with Ctrl+Enter, or Enter when no title matches', async () => {
+      lists.push(listOf([session('a')]))
+      setup()
+      await screen.findByText('Title a')
+      type('title')
+      searches.push(() => new Promise(() => {}))
+      fireEvent.keyDown(box(), { key: 'Enter', ctrlKey: true })
+      expect(screen.getByRole('status').textContent).toBe(
+        'Searched 0 sessions…',
+      )
+      // Again, or held down: the same search, nothing opened
+      fireEvent.keyDown(box(), { key: 'Enter', ctrlKey: true })
+      fireEvent.keyDown(box(), { key: 'Enter', repeat: true })
+      expect(urls()).toHaveLength(1)
+      // The button pressed goes away, and focus stays by the results
+      const stop = screen.getByRole('button', { name: 'Stop' })
+      stop.focus()
+      fireEvent.click(stop)
+      expect(document.activeElement?.textContent).toContain('0 sessions found')
+      searches.push(() => foundPage([], { truncated: true }))
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Search older sessions' }),
+      )
+      expect(
+        await screen.findByText(
+          'Only sessions among the latest 2000 Codex runs are shown.',
+        ),
+      ).toBeTruthy()
+      // Nothing found, nothing to open
+      fireEvent.keyDown(box(), { key: 'Enter' })
+      expect(screen.queryByText(/transcript of/)).toBeNull()
+      type('nowhere')
+      searches.push(() => foundPage([]))
+      fireEvent.keyDown(box(), { key: 'Enter' })
+      expect(urls().at(-1)).toContain('q=nowhere')
+      await screen.findByText('0 sessions found of 7 searched')
+    })
+
+    it('says why it failed', async () => {
+      lists.push(listOf([session('a')]))
+      setup()
+      await screen.findByText('Title a')
+      type('word')
+      fireEvent.keyDown(box(), { key: 'Enter' })
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'The search failed.',
+      )
+      const again = async (reply: () => Response, text: string) => {
+        searches.push(reply)
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+        expect(await screen.findByText(text)).toBeTruthy()
+      }
+      await again(
+        () => json(403, { code: 'view_only' }),
+        'This device is view-only',
+      )
+      setCurrentMachineForTest('0123456789abcdef')
+      onTestFinished(() => setCurrentMachineForTest(''))
+      await again(
+        () => json(404, { error: 'not found' }),
+        'Termote on this machine is too old to search what was said. Update it to search here.',
+      )
+      const busy = () => json(429, { code: 'busy' })
+      searches.push(busy, busy)
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(
+        await screen.findByText(
+          'Another search is running. Try again in a moment.',
+          {},
+          { timeout: 3000 },
+        ),
+      ).toBeTruthy()
+    })
+
+    it('is not offered to a view-only device', async () => {
+      lists.push(listOf([session('a')]))
+      setup({}, { readOnly: true })
+      await screen.findByText('Title a')
+      type('word')
+      expect(screen.queryByText(/in what was said/)).toBeNull()
+      fireEvent.keyDown(box(), { key: 'Enter', ctrlKey: true })
+      expect(urls()).toEqual([])
+    })
+
+    it('marks a session found running when its resume is refused', async () => {
+      lists.push(listOf([session('a')]))
+      setup()
+      await screen.findByText('Title a')
+      type('word')
+      searches.push(() =>
+        foundPage([{ ...session('old'), matches: 1, hits: [hit('word')] }]),
+      )
+      fireEvent.keyDown(box(), { key: 'Enter' })
+      fireEvent.click(await screen.findByText('Title old'))
+      const live = (id: string) =>
+        json(409, { code: 'session_live', tabId: id, paneId: id })
+      resumes.push(() => live('p9'))
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Resume in a new tab' }),
+      )
+      await screen.findByRole('button', { name: 'Open the running tab' })
+      // Refused again, once back on the list
+      let answer: (r: Response) => void = () => {}
+      resumes.push(() => new Promise((r) => (answer = r)))
+      fireEvent.click(screen.getByRole('button', { name: 'Fork' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Back to the list' }))
+      await screen.findByText('1 session found of 7 searched')
+      await act(async () => answer(live('p8')))
+      expect(screen.queryByText(/transcript of/)).toBeNull()
+      expect(await screen.findByText('Running')).toBeTruthy()
+    })
+
+    it('goes by the search for what runs now, not by the older list', async () => {
+      lists.push(listOf([session('a')]))
+      setup()
+      await screen.findByText('Title a')
+      type('word')
+      const live = { tabId: 't', paneId: 'p' }
+      searches.push(() =>
+        foundPage([
+          { ...session('a', { live }), matches: 1, hits: [hit('word')] },
+        ]),
+      )
+      fireEvent.keyDown(box(), { key: 'Enter' })
+      fireEvent.click(await screen.findByText('Title a'))
+      expect(
+        screen.getByRole('button', { name: 'Open the running tab' }),
+      ).toBeTruthy()
+    })
   })
 })

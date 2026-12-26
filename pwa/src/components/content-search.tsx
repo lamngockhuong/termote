@@ -28,6 +28,7 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { splitPath } from '../utils/files-format'
 import { FIND_ERRORS } from './file-search'
+import { MarkedText } from './marked-text'
 import { FOCUS_RING } from './ui/button'
 
 // Typing waits this long before a search is sent
@@ -609,27 +610,13 @@ export function matchStart(match: SearchMatch): number {
   return match.col + (match.ranges[0]?.[0] ?? 0)
 }
 
-// A line with its matches marked. The ranges index text as a JS string
-// (UTF-16 units); a window that starts inside the line shows an ellipsis.
+// A line with its matches marked; a window that starts inside the line shows
+// an ellipsis.
 export function Marked({ match }: { match: SearchMatch }) {
-  const { text, ranges, col } = match
-  const parts: ReactNode[] = []
-  let at = 0
-  for (const [s, e] of ranges) {
-    if (s < at) continue
-    if (s > at) parts.push(text.slice(at, s))
-    parts.push(
-      <mark key={s} className="rounded-[2px] bg-accent/25 text-fg">
-        {text.slice(s, e)}
-      </mark>,
-    )
-    at = e
-  }
-  if (at < text.length) parts.push(text.slice(at))
   return (
     <>
-      {col > 0 && '…'}
-      {parts}
+      {match.col > 0 && '…'}
+      <MarkedText text={match.text} ranges={match.ranges} />
     </>
   )
 }

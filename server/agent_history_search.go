@@ -51,6 +51,8 @@ var (
 
 // historyHit is an excerpt of a message that matches.
 type historyHit struct {
+	// ID is the message's entry in the transcript.
+	ID   string `json:"id"`
 	Role string `json:"role"`
 	TS   string `json:"ts,omitempty"`
 	Text string `json:"text"`
@@ -104,6 +106,8 @@ func parseHistoryQuery(v url.Values) (historyQuery, error) {
 	if agent != "" && !historyAgent(agent) {
 		return historyQuery{}, inputError("agent must be claude, codex or opencode")
 	}
+	// As the words are kept (historyWords)
+	q = strings.Join(strings.Fields(q), " ")
 	re, err := searchRegexp(q, false, matchCase, false)
 	if err != nil {
 		return historyQuery{}, err
@@ -259,7 +263,7 @@ func (a *agentAPI) searchHistory(ctx context.Context, scan historyScan, in histo
 func (t *historyText) search(in historyQuery, session string) (matches int, hits []historyHit) {
 	hits = []historyHit{}
 	for _, m := range slices.Backward(t.messages) {
-		text, at := in.find(m.text)
+		text, at := in.find(m.role, m.text)
 		if at == nil {
 			continue
 		}
@@ -268,7 +272,7 @@ func (t *historyText) search(in historyQuery, session string) (matches int, hits
 			continue
 		}
 		line := lineMatch(0, []byte(text), at, in.re)
-		hit := historyHit{Role: m.role, TS: m.ts, Text: line.Text, Ranges: line.Ranges}
+		hit := historyHit{ID: m.id, Role: m.role, TS: m.ts, Text: line.Text, Ranges: line.Ranges}
 		if off, ok := t.openAt(m.off); ok {
 			hit.Open = encodeCursor(agentCursor{Session: session, Offset: off, File: t.id})
 		}
@@ -304,11 +308,13 @@ const markdownChars = "*_`~["
 
 var markdownLink = regexp.MustCompile(`\[([^\[\]]*)\]\([^()\s]*\)`)
 
-// find is the first match in text and the text matched: for a phrase as it
-// reads once drawn (withoutMarks), else as written.
-func (in historyQuery) find(text string) (string, []int) {
-	if in.phrase && strings.ContainsAny(text, markdownChars) {
-		drawn := withoutMarks(text)
+// find is the first match in the text of role and the text matched: for a
+// phrase as it reads once drawn (withoutMarks), else as written. The user's
+// own words are drawn as written.
+func (in historyQuery) find(role, text string) (string, []int) {
+	if in.phrase && role == "assistant" && strings.ContainsAny(text, markdownChars) {
+		// What a mark stood between may leave two blanks together
+		drawn := historyWords(withoutMarks(text))
 		if at := in.first(drawn); at != nil {
 			return drawn, at
 		}

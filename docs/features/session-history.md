@@ -93,8 +93,8 @@ The server can look for a phrase in the sessions themselves
   notes and compaction summaries are not (`server/agent_history_text.go#historyText.add`). An OpenCode
   session is found by its title only, and the reply then says so in `titlesOnly`
   (`server/agent_history_search.go#agentAPI.searchHistory`).
-- **How.** The phrase as typed, 2 characters to 256 bytes, without case unless `case=1`; accents count.
-  Several words are found across Markdown marks and link addresses, as they read once drawn
+- **How.** The phrase as typed, 2 characters to 256 bytes, without case unless `case=1`; accents count, and a run of blanks is one.
+  In an answer, several words are found across Markdown marks and link addresses, as they read once drawn
   (`server/agent_history_search.go#parseHistoryQuery`, `#historyQuery.find`).
 - **What comes back.** For each session, newest first, its row of the list, how many messages match and
   excerpts of the newest 3, of at most 240 characters each. An excerpt's `open` is a place to read the
@@ -106,6 +106,19 @@ The server can look for a phrase in the sessions themselves
 - **Kept in memory.** The words are read once and then only what was appended. At most 64 MB of them is
   kept, and all of it goes 10 minutes after the last search; nothing is written to disk
   (`server/agent_history_text.go#historyTexts`, `#historyTextMax`, `#historyTextIdle`).
+- **On screen.** Typing only filters the list by title and branch. The words are searched when asked for:
+  **Find “…” in what was said** under the box, Ctrl/Cmd+Enter, or Enter when no title matches. A view-only
+  device is not offered it (`pwa/src/components/agent-history-sheet.tsx#HistoryContent`). The results take
+  the list's place until the words change; another agent in the filter searches again.
+- One press goes on by itself until 20 sessions are found or none are left, with **Stop** meanwhile and
+  **Search older sessions** after. `busy` is asked again once
+  (`pwa/src/hooks/use-history-search.ts#useHistorySearch`). A machine whose Termote has no such route says
+  that it has to be updated (`pwa/src/components/history-search-results.tsx#HistorySearchResults`).
+- A message found opens its session there: read from `open`, with find open on that message (the excerpt's `id`) and its box
+  without focus, so a phone raises no keyboard. A line says that only part of the conversation shows, with
+  **Go to the end** (`pwa/src/components/history-transcript-view.tsx#HistoryTranscriptView`). Where `open` is
+  no longer good, the end is read and find goes on to older messages
+  (`pwa/src/hooks/use-history-transcript.ts#useHistoryTranscript`). Back shows the results where they were.
 - One search runs at a time on the whole server. Another waits a second, then gets `busy`
   (`server/agent_history_search.go#historySearchWait`).
 

@@ -13,6 +13,8 @@ interface FieldProps {
   onClose: () => void
   // Enter: open the first match
   onSubmit: () => void
+  // Ctrl/Cmd+Enter, when it does something else than Enter
+  onModSubmit?: () => void
   // ArrowDown: move to the first match
   onArrowDown: () => void
   // Take focus on mounting: false when the box comes back with the
@@ -32,6 +34,7 @@ export function SessionSearchField({
   onChange,
   onClose,
   onSubmit,
+  onModSubmit,
   onArrowDown,
   autoFocus = true,
 }: FieldProps) {
@@ -47,8 +50,12 @@ export function SessionSearchField({
     if (e.key === 'Escape') {
       if (value) onChange('')
       else onClose()
-    } else if (e.key === 'Enter') onSubmit()
-    else if (e.key === 'ArrowDown') onArrowDown()
+    } else if (e.key === 'Enter') {
+      // Held down, it would go on to what the first press brought
+      if (e.repeat) {
+      } else if (onModSubmit && (e.ctrlKey || e.metaKey)) onModSubmit()
+      else onSubmit()
+    } else if (e.key === 'ArrowDown') onArrowDown()
     else return
     e.preventDefault()
   }

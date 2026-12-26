@@ -86,6 +86,52 @@ const withImage = (): TranscriptEntry => ({
 })
 
 describe('HistoryTranscriptView', () => {
+  it('opens at a message found, with find on it, and goes to the end', async () => {
+    replies.push(() =>
+      json(200, {
+        entries: [
+          entry('a', 'word old'),
+          entry('b', 'word mine'),
+          entry('c', 'word new', 'assistant'),
+        ],
+        reset: false,
+      }),
+    )
+    const slot = document.body.appendChild(document.createElement('div'))
+    onTestFinished(() => slot.remove())
+    render(
+      <HistoryTranscriptView
+        paneId="p1"
+        agent="claude"
+        sessionId={ID}
+        notify={vi.fn()}
+        findSlot={slot}
+        at={{
+          query: 'word',
+          id: 'b',
+          open: 'o1',
+        }}
+      />,
+    )
+    // The one opened, not the newest; no keyboard raised on a phone
+    expect(await screen.findByText('Message 2 of 3')).toBeTruthy()
+    const input = screen.getByRole('textbox')
+    expect((input as HTMLInputElement).value).toBe('word')
+    expect(document.activeElement).not.toBe(input)
+    expect(screen.getByText('Showing part of the conversation')).toBeTruthy()
+    replies.push(() => json(200, { entries: [entry('z', 'bye')], reset: true }))
+    const end = screen.getByRole('button', { name: 'Go to the end' })
+    end.focus()
+    fireEvent.click(end)
+    await screen.findByText('bye')
+    expect(screen.queryByText('Showing part of the conversation')).toBeNull()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    // The button pressed is gone: focus is on the one that opens find
+    await waitFor(() =>
+      expect(document.activeElement).toBe(slot.querySelector('button')),
+    )
+  })
+
   it("opens an OpenCode session's images, not another agent's", async () => {
     // An open dialog is what makes its content reachable by role
     HTMLDialogElement.prototype.showModal = vi.fn(function (
