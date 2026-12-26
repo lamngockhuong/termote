@@ -1757,6 +1757,9 @@ Run on Windows (native and with a WSL target), Linux (with a tray and without) a
       tray, and on macOS, the menu bar has the list
 - [ ] No agent waiting: "No agent is waiting"; an agent of a hidden workspace is only counted (`1 in hidden
       workspaces`); a tab named `a & b_c` reads the same in the menu
+- [ ] A tab nobody named, running Claude Code or Codex: its row in the menu and its notification name it by the
+      conversation's title, as the tab bar does; hide its workspace, and the notification shows the tab's own name
+      (such as its number) and the menu only counts it, also for a worktree of a hidden checkout
 - [ ] Web access on: **Open in Browser** opens the local address, and **Copy …** names and copies the Tailscale,
       Cloudflare or LAN address, else the local one; both are greyed out with web access off or the server stopped
 - [ ] Web access on: the window's More menu has **Copy link**, which copies that address with the pane on screen

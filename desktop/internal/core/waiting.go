@@ -21,7 +21,7 @@ import (
 // until the page told which workspaces are hidden (Prefs.HiddenKnown) the
 // menu names nobody, it only counts. No question an agent asks and no text of
 // its screen is shown (the snapshot holds none, and nothing else is read);
-// no name is logged.
+// no name or title is logged.
 
 const (
 	// waitingInterval is the wait between two reads of the snapshot.
@@ -38,7 +38,8 @@ type WaitingAgent struct {
 	// Name is the pane's name, else its agent's, cleaned; "" when neither
 	// has one (the label says "Agent").
 	Name string
-	// Group and Tab are the workspace's and the tab's names, cleaned.
+	// Group and Tab are the workspace's and the tab's names, cleaned; a tab
+	// nobody named goes by its conversation's title (shownTabName).
 	Group, Tab string
 	// Blocked: the agent needs the user; else it finished its turn.
 	Blocked bool
@@ -96,7 +97,7 @@ func buildWaiting(snap snapshot, prefs *Prefs) WaitingList {
 				if name == "" {
 					name = cleanName(p.Agent.Name)
 				}
-				a := WaitingAgent{Name: name, Group: cleanName(g.Name), Tab: cleanName(t.Name), Blocked: p.Agent.Status == "blocked",
+				a := WaitingAgent{Name: name, Group: cleanName(g.Name), Tab: shownTabName(t, named && !hidden), Blocked: p.Agent.Status == "blocked",
 					Link: paneLink("", feedEvent{GroupID: g.ID, TabID: t.ID, PaneID: p.ID})}
 				if a.Blocked {
 					blocked = append(blocked, a)

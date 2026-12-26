@@ -17,9 +17,10 @@ import (
 // never can: the proxy refuses it), and shows a native notification for each
 // event, as the web build's service worker does for a Web Push
 // (pwa/public/notify-sw.js): the same words, the names read from the
-// snapshot after each event, a hidden workspace's name and its jobs' titles
-// left out, finished turns as the page chose. An event for a pane shows nothing while the window
-// is on screen and focused: the page shows its own banner then.
+// snapshot after each event, a hidden workspace's name, its conversations'
+// titles and its jobs' left out, finished turns as the page chose. An event
+// for a pane shows nothing while the window is on screen and focused: the page
+// shows its own banner then.
 
 // Notification is one native notification. Link is the app's address to
 // open when it is clicked (ValidLink).
@@ -371,7 +372,7 @@ func (f *Feed) compose(ctx context.Context, b *Backend, ev feedEvent) (Notificat
 			agent = text["agent"]
 		}
 		var place []string
-		for _, s := range []string{cleanName(names.group), cleanName(names.tab)} {
+		for _, s := range []string{cleanName(names.group), names.tab} {
 			if s != "" {
 				place = append(place, s)
 			}
@@ -441,7 +442,9 @@ var (
 func ValidLink(link string) bool { return linkRe.MatchString(link) }
 
 type paneNames struct {
-	group, tab, pane, agent string
+	group, pane, agent string
+	// tab is shown as it is (shownTabName).
+	tab string
 	// hidden: the pane's workspace is hidden here (or its checkout's).
 	hidden bool
 }
@@ -454,21 +457,33 @@ type snapshot struct {
 		Worktree *struct {
 			Parent string `json:"parent"`
 		} `json:"worktree"`
-		Tabs []struct {
-			ID    string `json:"id"`
-			Name  string `json:"name"`
-			Panes []struct {
-				ID    string `json:"id"`
-				Name  string `json:"name"`
-				Agent *struct {
-					Name string `json:"name"`
-					// Status: working, blocked, done or idle (keeping the
-					// computer awake counts the working ones).
-					Status string `json:"status"`
-				} `json:"agent"`
-			} `json:"panes"`
-		} `json:"tabs"`
+		Tabs []snapshotTab `json:"tabs"`
 	} `json:"groups"`
+}
+
+type snapshotTab struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// AutoNamed: nobody named the tab (autoTabName).
+	AutoNamed bool           `json:"autoNamed"`
+	Panes     []snapshotPane `json:"panes"`
+}
+
+type snapshotPane struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Active bool   `json:"active"`
+	// Title and Process.Cwd are only read by autoTabName.
+	Title   string `json:"title"`
+	Process struct {
+		Cwd string `json:"cwd"`
+	} `json:"process"`
+	Agent *struct {
+		Name string `json:"name"`
+		// Status: working, blocked, done or idle (keeping the
+		// computer awake counts the working ones).
+		Status string `json:"status"`
+	} `json:"agent"`
 }
 
 // snapshotTimeout bounds the read of the names (SNAPSHOT_TIMEOUT_MS).
@@ -568,13 +583,17 @@ func groupHidden(prefs *Prefs, snap snapshot, machine, id string) bool {
 
 // paneNames reads the names of ev's pane from the snapshot; a hidden
 // workspace's name is left out, with a linked worktree's when its checkout
-// is hidden.
+// is hidden. A tab nobody named goes by its conversation's title, which may
+// name the project: never in a hidden workspace, nor while the page has not
+// told which ones are hidden.
 func (f *Feed) paneNames(ctx context.Context, b *Backend, machine string, ev feedEvent) (paneNames, bool) {
 	snap, ok := readSnapshot(ctx, b, machine)
 	if !ok {
 		return paneNames{}, false
 	}
 	var out paneNames
+	// Asked before groupHidden, so the list it reads is never older.
+	known := f.proxy.Prefs.HiddenKnown()
 	for _, g := range snap.Groups {
 		if g.ID != ev.GroupID {
 			continue
@@ -587,7 +606,7 @@ func (f *Feed) paneNames(ctx context.Context, b *Backend, machine string, ev fee
 			if t.ID != ev.TabID {
 				continue
 			}
-			out.tab = t.Name
+			out.tab = shownTabName(t, known && !out.hidden)
 			for _, p := range t.Panes {
 				if p.ID == ev.PaneID {
 					out.pane = p.Name

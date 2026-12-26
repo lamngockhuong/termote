@@ -1,9 +1,14 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
+	"log"
 	"net/http"
+	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -110,6 +115,68 @@ func TestCompose(t *testing.T) {
 		if _, ok := compose(ev); ok {
 			t.Errorf("%+v notified", ev)
 		}
+	}
+}
+
+// handlerTransport answers a client's requests from a handler.
+type handlerTransport struct{ http.Handler }
+
+func (h handlerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w.Result(), nil
+}
+
+// A tab nobody named is called by its conversation's title, on a machine too;
+// by the backend's name in a workspace hidden here or a worktree of one, and
+// while the page has not told which ones are hidden. The pane a click opens
+// stays the event's. No title is logged.
+func TestComposeTitles(t *testing.T) {
+	const machine = "0123456789abcdef"
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	mux := http.NewServeMux()
+	answer := func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, titledSnapshot) }
+	mux.HandleFunc("/api/mux/snapshot", answer)
+	mux.HandleFunc("/api/machines/"+machine+"/mux/snapshot", answer)
+	f, b := newTestFeed(t, "serve")
+	b.client = &http.Client{Transport: handlerTransport{mux}}
+	prefs := f.proxy.Prefs
+	body := func(group, tab, pane, on string) string {
+		t.Helper()
+		ev := feedEvent{Kind: "blocked", GroupID: group, TabID: tab, PaneID: pane, MachineID: on}
+		n, ok := f.compose(context.Background(), b, ev)
+		if !ok || n.Link != paneLink(on, ev) || n.pane != pane {
+			t.Fatalf("%+v", n)
+		}
+		return n.Body
+	}
+	check := func(what, got, want string) {
+		t.Helper()
+		if got != want {
+			t.Errorf("%s: %q, want %q", what, got, want)
+		}
+	}
+	check("hidden not known", body("$1", "@1", "%2", ""), "claude · proj / 6")
+	postPrefs(t, prefs, `{"hidden":["\u0000secret"]}`)
+	check("titled", body("$1", "@1", "%2", ""), "claude · proj / Fix the login bug")
+	check("another pane of the tab", body("$1", "@1", "%1", ""), "claude · proj / Fix the login bug")
+	check("a name the user gave", body("$1", "@5", "%5", ""), "codex · proj / api")
+	check("nothing left once cleaned", body("$1", "@6", "%6", ""), "codex · proj / 7")
+	check("hidden", body("$2", "@2", "%3", ""), "claude · 8")
+	check("hidden checkout", body("$3", "@3", "%4", ""), "claude · 9")
+	check("a machine's, hidden here only", body("$2", "@2", "%3", machine), "claude · secret / Ship the secret")
+	postPrefs(t, prefs, `{"hidden":["`+machine+`\u0000secret"]}`)
+	check("hidden on the machine", body("$2", "@2", "%3", machine), "claude · 8")
+	check("its worktree", body("$3", "@3", "%4", machine), "claude · 9")
+	prefs.ForgetHidden()
+	check("forgotten", body("$1", "@1", "%2", ""), "claude · proj / 6")
+	// No snapshot: no name at all.
+	postPrefs(t, prefs, `{"hidden":[]}`)
+	check("no snapshot", body("$1", "@1", "%2", "fedcba9876543210"), "")
+	if logged.Len() != 0 {
+		t.Errorf("logged: %s", logged.String())
 	}
 }
 

@@ -140,7 +140,8 @@ func (p *Prefs) AnyHidden() bool {
 }
 
 // HiddenKnown reports that the page posted the hidden workspaces since it
-// last loaded: the waiting agents menu names agents only then.
+// last loaded: the waiting agents menu names agents, and a notification
+// calls a tab by its conversation's title, only then.
 func (p *Prefs) HiddenKnown() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -149,8 +150,9 @@ func (p *Prefs) HiddenKnown() bool {
 
 // ForgetHidden tells that the page's word on the hidden workspaces no
 // longer holds: the target changed, the page went offline, reloaded or its
-// process ended. The list stays for the notifications; the waiting agents
-// menu names nobody until the page posts it again.
+// process ended. The list stays for the notifications, which show no
+// conversation's title, and the waiting agents menu names nobody, until the
+// page posts it again.
 func (p *Prefs) ForgetHidden() {
 	p.mu.Lock()
 	was := p.hiddenKnown

@@ -390,7 +390,14 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   (`hiddenKey` with that machine's id), or its checkout's for a linked worktree (`groupHidden`, shared with
   a pane's names and the waiting agents menu). With a hidden key and no readable snapshot the body is generic too (`workspaceHidden`);
   with nothing hidden no snapshot is read for a job, and a job with no workspace, or one no longer in the
-  snapshot, keeps its title, as the service worker does. The notifications read the snapshot themselves
+  snapshot, keeps its title, as the service worker does. A tab nobody named (`autoNamed`) goes by the title
+  Claude Code or Codex gave its conversation (`shownTabName`, `desktop/internal/core/tab_name.go`; at most 32
+  graphemes, never a path, a lone word or a command line, then cleaned as any name), by the page's own rule:
+  `autoTabName` in Go, the page's and the service worker's are held to the same cases
+  (`pwa/src/utils/tab-auto-name-cases.json`). The title may name the project, so the tab keeps the backend's name
+  in a workspace hidden on this device or a linked worktree whose checkout is, and while the page has not told
+  which ones are hidden (`Prefs.HiddenKnown`, read before the list); without a snapshot no name shows at all. No
+  title is logged, and it chooses nothing: the link, the buttons and the reply follow the event's ids. The notifications read the snapshot themselves
   (`readSnapshot`, every event a new request, a machine's too); they never take the shared reader of keeping
   the computer awake and the waiting agents menu (`readTargetSnapshot`). The reads and the notification of
   each event run on a worker of what the event is about (`notify_worker.go`: one job at a time, the newest
@@ -1168,7 +1175,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   ends after a change of target is dropped (`Reset` counts generations); the list is emptied when the target
   changes or cannot be reached. A row is named as a notification is (`cleanName`: control, format and invisible
   characters removed, 64 characters; the pane's name, else its agent's, else "Agent"; then workspace / tab and
-  the status in the app's own words). A pane in a workspace hidden on this device, or in a linked worktree whose
+  the status in the app's own words); a tab nobody named goes by its conversation's title, through the same
+  `shownTabName` (Desktop notifications), only in a row: never for a hidden workspace or an unknown list. A pane in a workspace hidden on this device, or in a linked worktree whose
   checkout is hidden (`groupHidden`, the notifications' rule), has no row and no name anywhere, only a count. Until
   the page posted the hidden workspaces since it last loaded (`Prefs.HiddenKnown`: set by a `POST /desktop/prefs`
   carrying `hidden`, cleared on a change of target, when the target cannot be reached, when the main window
@@ -1179,7 +1187,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   the count lines only show the main window. Names go into labels with each OS's access key mark doubled
   (`MenuLabel`: `&` on Windows, `_` on Linux, whose GTK and D-Bus tray menus read them; Wails passes labels
   through as they are). At most 10 rows; the menu is built again only when the list changed, at most once in
-  500 ms. No name is logged: a failed read logs that it failed, and the count of failed reads once it reads
+  500 ms. No name or title is logged: a failed read logs that it failed, and the count of failed reads once it reads
   again.
 - **Desktop global shortcuts** (`desktop/internal/core/global_shortcuts.go`,
   `desktop/internal/core/portal_shortcuts_linux.go`, `desktop/internal/core/app_settings.go`,

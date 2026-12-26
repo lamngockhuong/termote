@@ -113,8 +113,10 @@ banner that cannot show falls back to a notification
 (`pwa/src/hooks/use-agent-notifications.ts#useAgentNotifications`). Names in a notification are
 cleaned and capped at 64 characters. A tab nobody named goes by the title Claude Code or Codex gave
 its conversation, as in the tab bar (`pwa/src/utils/tab-auto-name.ts#autoTabName`; the service worker
-has its own copy, `pwa/public/notify-sw.js`). A workspace hidden on this browser is left unnamed, and
-its tabs keep the backend's name
+has its own copy, `pwa/public/notify-sw.js`, and so has the desktop app, for its notifications and its
+waiting agents menu, `desktop/internal/core/tab_name.go#shownTabName`). A workspace hidden on this browser is left unnamed, and
+its tabs keep the backend's name; in the desktop app's notifications every tab does until the page has said
+which workspaces are hidden
 (`pwa/src/utils/agent-notify.ts#notificationContent`; names capped by `cleanName`,
 `pwa/src/utils/agent-notify.ts#NAME_MAX`, `#cleanName`;
 `pwa/src/hooks/use-agent-notifications.ts#useAgentNotifications`). A click opens the pane through
@@ -253,8 +255,6 @@ removes it (`server/alert_webhook.go#alertWebhook.removeDevices`,
 - ntfy and JSON use an unchecked dialer "which the user may run on their LAN"; loopback is not
   refused either (`server/alert_webhook_post.go#alertWebhook.defaultDo`,
   `docs/security-invariants/pwa.md#security-invariants-pwa`).
-- A desktop app notification calls a tab nobody named by the backend's name, not its conversation's title
-  (`desktop/internal/core/notify.go#Feed.compose`).
 - Webhook messages name hidden workspaces too: hiding is per browser only.
 
 ## Open questions
