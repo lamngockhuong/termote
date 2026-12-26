@@ -31,6 +31,12 @@ describe('scrollEdgeMask', () => {
     expect(mask).toContain('24px')
   })
 
+  it('leaves the inset clear before each fade', () => {
+    expect(scrollEdgeMask({ start: true, end: true }, 24)).toBe(
+      'linear-gradient(to right, transparent 24px, #000 48px, #000 calc(100% - 48px), transparent calc(100% - 24px))',
+    )
+  })
+
   it('mask is valid CSS linear-gradient', () => {
     const mask = scrollEdgeMask({ start: true, end: true })
     expect(mask).toMatch(/^linear-gradient\(to right,/)

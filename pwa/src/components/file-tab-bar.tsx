@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { flushSync } from 'react-dom'
 import { useLongPress } from '../hooks/use-long-press'
+import { useScrollArrows } from '../hooks/use-scroll-arrows'
 import { useWheelScrollX } from '../hooks/use-wheel-scroll-x'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
@@ -106,6 +107,7 @@ export function FileTabBar({
   const items = useRef(new Map<string | null, HTMLElement>())
   const barRef = useRef<HTMLDivElement>(null)
   useWheelScrollX(barRef)
+  const more = useScrollArrows(barRef, tabs.map((tab) => tab.id).join('\n'))
   const ids: (string | null)[] = [null, ...tabs.map((tab) => tab.id)]
   // Ends a drag in progress (its window listeners), also on unmount
   const endDrag = useRef<(() => void) | null>(null)
@@ -137,9 +139,10 @@ export function FileTabBar({
 
   // The tab shown stays in view as the bar scrolls sideways
   useEffect(() => {
-    items.current
-      .get(activeId)
-      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    const el = items.current.get(activeId)
+    // The whole tab, its close button too (the list's entry has none)
+    const whole = el?.closest('[data-tab]') ?? el
+    whole?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
   }, [activeId])
 
   const onKeyDown = (e: KeyboardEvent, id: string | null) => {
@@ -311,109 +314,116 @@ export function FileTabBar({
   const menuTab = menu && tabs.find((tab) => tab.id === menu.id)
   return (
     <>
-      <div
-        ref={barRef}
-        role="tablist"
-        aria-label={t('files.tabs.open')}
-        className="flex shrink-0 overflow-x-auto scrollbar-hide border-b border-border bg-surface ui-terminal:bg-bg"
-      >
-        <button
-          ref={ref(null)}
-          type="button"
-          role="tab"
-          {...tabIds(null)}
-          aria-selected={activeId === null}
-          tabIndex={tabbable === null ? 0 : -1}
-          onClick={() => onActivate(null)}
-          onKeyDown={(e) => onKeyDown(e, null)}
-          className={`${TAB} border-r border-border ${activeId === null ? 'bg-bg text-fg' : 'text-fg-muted hover:text-fg'}`}
+      <div className="relative shrink-0 border-b border-border bg-surface ui-terminal:bg-bg">
+        <div
+          ref={barRef}
+          role="tablist"
+          aria-label={t('files.tabs.open')}
+          className="flex overflow-x-auto scroll-px-[32px] scrollbar-hide"
+          style={more.style}
         >
-          <FolderTree size={14} aria-hidden="true" />
-          {homeLabel}
-        </button>
-        {tabs.map((tab) => {
-          const shown = tab.id === activeId
-          return (
-            <div
-              key={tab.id}
-              role="presentation"
-              data-tab={tab.id}
-              // The tab the open menu acts on stays marked
-              data-menu-open={(menu?.open && menu.id === tab.id) || undefined}
-              {...(menuFor && press)}
-              onPointerDown={(e) => {
-                pressed.current = tab.id
-                if (menuFor) press.onPointerDown(e)
-                onPointerDown(e, tab.id)
-              }}
-              className={`group relative flex shrink-0 items-center border-r border-border data-dragging:z-10 data-dragging:bg-surface-raised data-dragging:text-fg data-dragging:shadow-sm data-menu-open:bg-accent/15 ${movable ? 'transition-[translate] duration-(--duration-fast) ease-standard data-dragging:transition-none' : ''} ${shown ? 'bg-bg text-fg' : 'text-fg-muted hover:text-fg'}`}
-            >
-              <button
-                ref={ref(tab.id)}
-                type="button"
-                role="tab"
-                {...tabIds(tab.id)}
-                aria-selected={shown}
-                aria-keyshortcuts={[
-                  'Delete',
-                  movable && 'Alt+ArrowLeft Alt+ArrowRight',
-                  menuFor && 'Shift+F10',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                tabIndex={tabbable === tab.id ? 0 : -1}
-                title={tabTitle(tab, t)}
-                onClick={() => onActivate(tab.id)}
-                onDoubleClick={() => onPin(tab.id)}
-                // No autoscroll: a middle click closes the tab
-                onMouseDown={(e) => {
-                  if (e.button === 1) e.preventDefault()
+          <button
+            ref={ref(null)}
+            type="button"
+            role="tab"
+            {...tabIds(null)}
+            aria-selected={activeId === null}
+            tabIndex={tabbable === null ? 0 : -1}
+            onClick={() => onActivate(null)}
+            onKeyDown={(e) => onKeyDown(e, null)}
+            className={`${TAB} border-r border-border ${activeId === null ? 'bg-bg text-fg' : 'text-fg-muted hover:text-fg'}`}
+          >
+            <FolderTree size={14} aria-hidden="true" />
+            {homeLabel}
+          </button>
+          {tabs.map((tab) => {
+            const shown = tab.id === activeId
+            return (
+              <div
+                key={tab.id}
+                role="presentation"
+                data-tab={tab.id}
+                // The tab the open menu acts on stays marked
+                data-menu-open={(menu?.open && menu.id === tab.id) || undefined}
+                {...(menuFor && press)}
+                onPointerDown={(e) => {
+                  pressed.current = tab.id
+                  if (menuFor) press.onPointerDown(e)
+                  onPointerDown(e, tab.id)
                 }}
-                onAuxClick={(e) => {
-                  if (e.button !== 1) return
-                  e.preventDefault()
-                  onClose(tab.id)
-                }}
-                onKeyDown={(e) => onKeyDown(e, tab.id)}
-                className={`${TAB} max-w-48 pr-1`}
+                className={`group relative flex shrink-0 items-center border-r border-border data-dragging:z-10 data-dragging:bg-surface-raised data-dragging:text-fg data-dragging:shadow-sm data-menu-open:bg-accent/15 ${movable ? 'transition-[translate] duration-(--duration-fast) ease-standard data-dragging:transition-none' : ''} ${shown ? 'bg-bg text-fg' : 'text-fg-muted hover:text-fg'}`}
               >
-                <span
-                  className={`truncate ${tab.pinned ? '' : 'italic'} ${tab.missing ? 'text-fg-subtle line-through' : ''}`}
+                <button
+                  ref={ref(tab.id)}
+                  type="button"
+                  role="tab"
+                  {...tabIds(tab.id)}
+                  aria-selected={shown}
+                  aria-keyshortcuts={[
+                    'Delete',
+                    movable && 'Alt+ArrowLeft Alt+ArrowRight',
+                    menuFor && 'Shift+F10',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  tabIndex={tabbable === tab.id ? 0 : -1}
+                  title={tabTitle(tab, t)}
+                  onClick={() => onActivate(tab.id)}
+                  onDoubleClick={() => onPin(tab.id)}
+                  // No autoscroll: a middle click closes the tab
+                  onMouseDown={(e) => {
+                    if (e.button === 1) e.preventDefault()
+                  }}
+                  onAuxClick={(e) => {
+                    if (e.button !== 1) return
+                    e.preventDefault()
+                    onClose(tab.id)
+                  }}
+                  onKeyDown={(e) => onKeyDown(e, tab.id)}
+                  className={`${TAB} max-w-48 pr-1`}
                 >
-                  {tab.name}
-                </span>
-                {!tab.pinned && (
-                  <span className="sr-only"> {t('files.tabs.preview')}</span>
-                )}
-                {tab.missing && (
-                  <span className="sr-only"> {t('files.tabs.notFound')}</span>
-                )}
-                {tab.dirty && (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      className="size-1.5 shrink-0 rounded-full bg-accent"
-                    />
-                    <span className="sr-only"> {t('files.tabs.unsaved')}</span>
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                // For the mouse: a tablist holds only tabs, and the tab's
-                // Delete key closes it from the keyboard
-                tabIndex={-1}
-                aria-hidden="true"
-                aria-label={t('files.tabs.closeName', { name: tab.name })}
-                title={t('common.close')}
-                onClick={() => onClose(tab.id)}
-                className={`mr-1 flex size-5 shrink-0 items-center justify-center rounded-control hover:bg-surface ${FOCUS_RING} ${shown ? '' : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100'}`}
-              >
-                <X size={12} aria-hidden="true" />
-              </button>
-            </div>
-          )
-        })}
+                  <span
+                    className={`truncate ${tab.pinned ? '' : 'italic'} ${tab.missing ? 'text-fg-subtle line-through' : ''}`}
+                  >
+                    {tab.name}
+                  </span>
+                  {!tab.pinned && (
+                    <span className="sr-only"> {t('files.tabs.preview')}</span>
+                  )}
+                  {tab.missing && (
+                    <span className="sr-only"> {t('files.tabs.notFound')}</span>
+                  )}
+                  {tab.dirty && (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="size-1.5 shrink-0 rounded-full bg-accent"
+                      />
+                      <span className="sr-only">
+                        {' '}
+                        {t('files.tabs.unsaved')}
+                      </span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  // For the mouse: a tablist holds only tabs, and the tab's
+                  // Delete key closes it from the keyboard
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  aria-label={t('files.tabs.closeName', { name: tab.name })}
+                  title={t('common.close')}
+                  onClick={() => onClose(tab.id)}
+                  className={`mr-1 flex size-5 shrink-0 items-center justify-center rounded-control hover:bg-surface ${FOCUS_RING} ${shown ? '' : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100'}`}
+                >
+                  <X size={12} aria-hidden="true" />
+                </button>
+              </div>
+            )
+          })}
+        </div>
+        {more.arrows}
       </div>
       {menuFor && (
         <Menu

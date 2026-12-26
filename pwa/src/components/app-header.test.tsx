@@ -858,15 +858,22 @@ describe('AppHeader — focus window', () => {
 })
 
 describe('AppHeader — labels give way to the tabs', () => {
-  let resize: () => void = () => {}
+  // Every observer still connected: the tab bar has more than one
+  const observers = new Set<() => void>()
+  const resize = () => {
+    for (const cb of [...observers]) act(cb)
+  }
   class FakeResizeObserver {
-    constructor(cb: () => void) {
-      resize = () => act(cb)
+    constructor(private cb: () => void) {
+      observers.add(cb)
     }
     observe() {}
-    disconnect() {}
+    disconnect() {
+      observers.delete(this.cb)
+    }
   }
   beforeEach(() => {
+    observers.clear()
     Element.prototype.scrollIntoView = vi.fn()
     vi.stubGlobal('ResizeObserver', FakeResizeObserver)
   })

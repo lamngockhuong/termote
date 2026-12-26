@@ -24,6 +24,8 @@ export default {
   'shell.tabs.label': 'Phiên',
   'shell.tabs.close': 'Đóng {name}',
   'shell.tabs.add': 'Thêm phiên',
+  'shell.tabs.scrollLeft': 'Xem các tab bên trái',
+  'shell.tabs.scrollRight': 'Xem các tab bên phải',
   'shell.tabs.menu': 'Thao tác với {name}',
   'shell.tabs.rename': 'Đổi tên',
   'shell.tabs.editIcon': 'Đổi biểu tượng',

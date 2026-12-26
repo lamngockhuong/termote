@@ -12,6 +12,8 @@ import {
 import { useOrchestrators } from '../hooks/use-jobs'
 import { ENTER_FROM, useNewKeys } from '../hooks/use-new-keys'
 import { LEAVE_TO, usePresenceList } from '../hooks/use-presence-list'
+import { ARROW_PX, useScrollArrows } from '../hooks/use-scroll-arrows'
+import { readScrollEdges } from '../hooks/use-scroll-edges'
 import { useTabMoveSteps } from '../hooks/use-tab-move-steps'
 import { useWheelScrollX } from '../hooks/use-wheel-scroll-x'
 import { useT } from '../i18n/i18n-context'
@@ -379,6 +381,13 @@ export function SessionTabs({
     stripKey,
     (key) => !sessions.some((s) => lastingKey(s) === key),
   )
+  // Which ends of the bar still hide tabs: its scrollbar is hidden, so each
+  // of them fades and shows an arrow
+  const more = useScrollArrows(
+    scrollRef,
+    entries.map((e) => e.key).join('\n'),
+    'bottom-0.5 pointer-coarse:h-10',
+  )
   // Folding a group, like a browser's: where each tab and group's name was
   // just before, by key, which they slide from to their new place (FLIP);
   // the tabs it shows again fade in
@@ -634,15 +643,19 @@ export function SessionTabs({
   // Scroll active tab into view only if not visible
   // biome-ignore lint/correctness/useExhaustiveDependencies: activeId triggers scroll when tab changes
   useEffect(() => {
-    const el = activeRef.current
+    // The whole tab, its close button too
+    const el = activeRef.current?.closest('[data-key]')
     const container = scrollRef.current
     /* v8 ignore next */
     if (!el || !container) return
 
     const rect = el.getBoundingClientRect()
     const containerRect = container.getBoundingClientRect()
+    // An arrow covers an end that hides tabs: a tab under it is not visible
+    const hidden = readScrollEdges(container)
     const isVisible =
-      rect.left >= containerRect.left && rect.right <= containerRect.right
+      rect.left >= containerRect.left + (hidden.start ? ARROW_PX : 0) &&
+      rect.right <= containerRect.right - (hidden.end ? ARROW_PX : 0)
 
     if (!isVisible) {
       el.scrollIntoView({
@@ -1078,181 +1091,187 @@ export function SessionTabs({
       ref={rowRef}
       className="relative flex min-w-0 flex-1 items-end gap-1 self-stretch"
     >
-      <div
-        ref={scrollRef}
-        data-tour="session-tabs"
-        role="tablist"
-        aria-label={t('shell.tabs.label')}
-        onKeyDown={onKeyDown}
-        className="flex min-w-0 items-end gap-1 overflow-x-auto px-2 scrollbar-hide"
-      >
-        {entries.map(({ item, key, leaving }) => {
-          if (item.kind === 'group')
+      <div className="relative flex min-w-0 items-end">
+        <div
+          ref={scrollRef}
+          data-tour="session-tabs"
+          role="tablist"
+          aria-label={t('shell.tabs.label')}
+          onKeyDown={onKeyDown}
+          className="flex min-w-0 items-end gap-1 overflow-x-auto scroll-px-[32px] px-2 scrollbar-hide"
+          style={more.style}
+        >
+          {entries.map(({ item, key, leaving }) => {
+            if (item.kind === 'group')
+              return (
+                <GroupName
+                  key={key}
+                  ref={ref(key)}
+                  drag={leaving ? {} : groupDragProps(item.group.name)}
+                  group={item.group}
+                  leaving={leaving}
+                  entering={isNew(key)}
+                  buttonRef={(el) => {
+                    if (leaving) return
+                    if (el) groupButtons.current.set(item.group.name, el)
+                    else groupButtons.current.delete(item.group.name)
+                  }}
+                  onToggle={() =>
+                    toggleFold(item.group.name, !item.group.collapsed)
+                  }
+                  onMenu={() => openGroupMenu(item.group.name, false)}
+                  keys={[
+                    'Shift+F10',
+                    onMove && 'Alt+ArrowLeft Alt+ArrowRight',
+                    canRename && 'F2',
+                    onAdd && 'N',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  renaming={
+                    renamingGroup === item.group.name
+                      ? {
+                          draft: groupDraft,
+                          onDraft: setGroupDraft,
+                          onEnd: endGroupRename,
+                          onCancel: () => setRenamingGroup(null),
+                        }
+                      : undefined
+                  }
+                />
+              )
+            const { session, group } = item
+            // A closing active tab keeps its look while it fades (no jump),
+            // but is no longer the selected one
+            const looksActive = session.id === activeId
+            const active = !leaving && looksActive
+            const orchestration = orchestrationOf(session)
+            const keys = [
+              hasMenu && 'Shift+F10',
+              renamable(session) && 'F2',
+              onMove && 'Alt+ArrowLeft Alt+ArrowRight',
+              onAdd && 'N',
+              canRemove && 'Delete',
+            ].filter(Boolean)
             return (
-              <GroupName
+              <div
                 key={key}
                 ref={ref(key)}
-                drag={leaving ? {} : groupDragProps(item.group.name)}
-                group={item.group}
-                leaving={leaving}
-                entering={isNew(key)}
-                buttonRef={(el) => {
-                  if (leaving) return
-                  if (el) groupButtons.current.set(item.group.name, el)
-                  else groupButtons.current.delete(item.group.name)
+                data-key={key}
+                inert={leaving}
+                aria-hidden={leaving || undefined}
+                data-leaving={leaving || undefined}
+                {...(leaving || renaming === session.id
+                  ? {}
+                  : dragProps(session.id))}
+                onContextMenu={(e) => {
+                  if (leaving || !hasMenu || renaming === session.id) return
+                  e.preventDefault()
+                  openMenu(session.id, false)
                 }}
-                onToggle={() =>
-                  toggleFold(item.group.name, !item.group.collapsed)
-                }
-                onMenu={() => openGroupMenu(item.group.name, false)}
-                keys={[
-                  'Shift+F10',
-                  onMove && 'Alt+ArrowLeft Alt+ArrowRight',
-                  canRename && 'F2',
-                  onAdd && 'N',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                renaming={
-                  renamingGroup === item.group.name
-                    ? {
-                        draft: groupDraft,
-                        onDraft: setGroupDraft,
-                        onEnd: endGroupRename,
-                        onCancel: () => setRenamingGroup(null),
-                      }
-                    : undefined
-                }
-              />
-            )
-          const { session, group } = item
-          // A closing active tab keeps its look while it fades (no jump),
-          // but is no longer the selected one
-          const looksActive = session.id === activeId
-          const active = !leaving && looksActive
-          const orchestration = orchestrationOf(session)
-          const keys = [
-            hasMenu && 'Shift+F10',
-            renamable(session) && 'F2',
-            onMove && 'Alt+ArrowLeft Alt+ArrowRight',
-            onAdd && 'N',
-            canRemove && 'Delete',
-          ].filter(Boolean)
-          return (
-            <div
-              key={key}
-              ref={ref(key)}
-              data-key={key}
-              inert={leaving}
-              aria-hidden={leaving || undefined}
-              data-leaving={leaving || undefined}
-              {...(leaving || renaming === session.id
-                ? {}
-                : dragProps(session.id))}
-              onContextMenu={(e) => {
-                if (leaving || !hasMenu || renaming === session.id) return
-                e.preventDefault()
-                openMenu(session.id, false)
-              }}
-              data-active={looksActive || undefined}
-              className={`group relative flex h-9 min-w-[120px] max-w-[240px] shrink-0 items-center pr-1.5 text-[13px] ${TAB_DIVIDER} ${group === undefined ? '' : `after:pointer-events-none after:absolute after:h-0.5 ${looksActive ? GROUP_LINE_ACTIVE : GROUP_LINE_INACTIVE} ${tabGroupLine(group)}`} transition-[color,background-color,opacity,translate,scale] duration-(--duration-fast) ease-standard motion-safe:active:scale-[0.98] has-[[role=tab]:focus-visible]:outline-2 has-[[role=tab]:focus-visible]:-outline-offset-2 has-[[role=tab]:focus-visible]:outline-accent data-dragging:z-20 data-dragging:transition-none ${isNew(key) || (group !== undefined && folded.current) ? ENTER_FROM : ''} ${leaving ? LEAVE_TO : ''} ${
-                looksActive
-                  ? 'z-[1] pointer-coarse:h-11 rounded-t-[10px] border border-b-0 border-border bg-term text-fg ui-terminal:shadow-[inset_0_2px_0_var(--color-accent)]'
-                  : 'mb-0.5 h-8 pointer-coarse:h-10 rounded-lg text-fg-muted hover:bg-surface-raised hover:text-fg data-dragging:bg-surface-raised data-dragging:text-fg'
-              }`}
-            >
-              {looksActive && (
-                <>
-                  {/* The curves joining the tab to the terminal below, like
+                data-active={looksActive || undefined}
+                className={`group relative flex h-9 min-w-[120px] max-w-[240px] shrink-0 items-center pr-1.5 text-[13px] ${TAB_DIVIDER} ${group === undefined ? '' : `after:pointer-events-none after:absolute after:h-0.5 ${looksActive ? GROUP_LINE_ACTIVE : GROUP_LINE_INACTIVE} ${tabGroupLine(group)}`} transition-[color,background-color,opacity,translate,scale] duration-(--duration-fast) ease-standard motion-safe:active:scale-[0.98] has-[[role=tab]:focus-visible]:outline-2 has-[[role=tab]:focus-visible]:-outline-offset-2 has-[[role=tab]:focus-visible]:outline-accent data-dragging:z-20 data-dragging:transition-none ${isNew(key) || (group !== undefined && folded.current) ? ENTER_FROM : ''} ${leaving ? LEAVE_TO : ''} ${
+                  looksActive
+                    ? 'z-[1] pointer-coarse:h-11 rounded-t-[10px] border border-b-0 border-border bg-term text-fg ui-terminal:shadow-[inset_0_2px_0_var(--color-accent)]'
+                    : 'mb-0.5 h-8 pointer-coarse:h-10 rounded-lg text-fg-muted hover:bg-surface-raised hover:text-fg data-dragging:bg-surface-raised data-dragging:text-fg'
+                }`}
+              >
+                {looksActive && (
+                  <>
+                    {/* The curves joining the tab to the terminal below, like
                       a browser's, with the tab's border drawn along them */}
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute bottom-0 -left-2 size-2 bg-[radial-gradient(circle_at_0_0,transparent_7px,var(--color-border)_7.5px,var(--color-border)_8px,var(--color-term)_8.5px)]"
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute bottom-0 -right-2 size-2 bg-[radial-gradient(circle_at_100%_0,transparent_7px,var(--color-border)_7.5px,var(--color-border)_8px,var(--color-term)_8.5px)]"
-                  />
-                </>
-              )}
-              {renaming === session.id ? (
-                <span className="flex h-full min-w-0 flex-1 items-center gap-2 pl-3 pr-1">
-                  <span className="text-base leading-none">
-                    <TabIcon session={session} />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute bottom-0 -left-2 size-2 bg-[radial-gradient(circle_at_0_0,transparent_7px,var(--color-border)_7.5px,var(--color-border)_8px,var(--color-term)_8.5px)]"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute bottom-0 -right-2 size-2 bg-[radial-gradient(circle_at_100%_0,transparent_7px,var(--color-border)_7.5px,var(--color-border)_8px,var(--color-term)_8.5px)]"
+                    />
+                  </>
+                )}
+                {renaming === session.id ? (
+                  <span className="flex h-full min-w-0 flex-1 items-center gap-2 pl-3 pr-1">
+                    <span className="text-base leading-none">
+                      <TabIcon session={session} />
+                    </span>
+                    <input
+                      type="text"
+                      aria-label={t(
+                        namingGroup
+                          ? 'shell.tabGroups.nameField'
+                          : 'shell.tabs.renameField',
+                        { name: session.name },
+                      )}
+                      placeholder={
+                        namingGroup ? t('shell.tabGroups.new') : undefined
+                      }
+                      value={draft}
+                      onChange={(e) => setDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        // Enter or Escape that ends an IME composition
+                        if (imeComposing(e)) return
+                        if (e.key !== 'Enter' && e.key !== 'Escape') return
+                        e.preventDefault()
+                        endRename(e.key === 'Enter')
+                      }}
+                      onBlur={() => setRenaming(null)}
+                      autoFocus
+                      className="h-6 w-[140px] min-w-0 rounded-[calc(var(--radius-control)-2px)] border border-accent bg-bg px-1.5 text-[13px] text-fg outline-none"
+                    />
                   </span>
-                  <input
-                    type="text"
-                    aria-label={t(
-                      namingGroup
-                        ? 'shell.tabGroups.nameField'
-                        : 'shell.tabs.renameField',
-                      { name: session.name },
-                    )}
-                    placeholder={
-                      namingGroup ? t('shell.tabGroups.new') : undefined
-                    }
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      // Enter or Escape that ends an IME composition
-                      if (imeComposing(e)) return
-                      if (e.key !== 'Enter' && e.key !== 'Escape') return
-                      e.preventDefault()
-                      endRename(e.key === 'Enter')
+                ) : (
+                  // Its focus ring is drawn around the whole tab, close
+                  // button and rounded top included, not around this button
+                  <button
+                    ref={(el) => {
+                      if (active) activeRef.current = el
+                      // A closed tab fading out is not the one to focus
+                      if (leaving) return
+                      if (el) tabButtons.current.set(lastingKey(session), el)
+                      else tabButtons.current.delete(lastingKey(session))
                     }}
-                    onBlur={() => setRenaming(null)}
-                    autoFocus
-                    className="h-6 w-[140px] min-w-0 rounded-[calc(var(--radius-control)-2px)] border border-accent bg-bg px-1.5 text-[13px] text-fg outline-none"
-                  />
-                </span>
-              ) : (
-                // Its focus ring is drawn around the whole tab, close
-                // button and rounded top included, not around this button
-                <button
-                  ref={(el) => {
-                    if (active) activeRef.current = el
-                    // A closed tab fading out is not the one to focus
-                    if (leaving) return
-                    if (el) tabButtons.current.set(lastingKey(session), el)
-                    else tabButtons.current.delete(lastingKey(session))
-                  }}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  tabIndex={active ? 0 : -1}
-                  onClick={() => onSelect(session.id)}
-                  aria-keyshortcuts={keys.join(' ') || undefined}
-                  title={tabTitle(session)}
-                  className="flex h-full min-w-0 flex-1 select-none items-center gap-2 whitespace-nowrap rounded-control pl-3 pr-1 outline-none"
-                >
-                  <span className="text-base leading-none">
-                    <TabIcon session={session} />
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-left ui-terminal:font-label">
-                    {visibleUnsafe(session.autoName ?? editedName(session))}
-                  </span>
-                  <AgentStatusBadge status={session.agentStatus} size={12} />
-                  {orchestration && (
-                    <OrchestratorTabMark orchestration={orchestration} />
-                  )}
-                </button>
-              )}
-              {canRemove && (
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  onClick={() => onRemove(session.id)}
-                  className={`flex size-5 shrink-0 items-center justify-center rounded-full text-fg-subtle hover:bg-fg/10 hover:text-fg ${
-                    active ? '' : 'invisible group-hover:visible'
-                  }`}
-                  aria-label={t('shell.tabs.close', { name: tabName(session) })}
-                >
-                  <X size={12} aria-hidden="true" />
-                </button>
-              )}
-            </div>
-          )
-        })}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    tabIndex={active ? 0 : -1}
+                    onClick={() => onSelect(session.id)}
+                    aria-keyshortcuts={keys.join(' ') || undefined}
+                    title={tabTitle(session)}
+                    className="flex h-full min-w-0 flex-1 select-none items-center gap-2 whitespace-nowrap rounded-control pl-3 pr-1 outline-none"
+                  >
+                    <span className="text-base leading-none">
+                      <TabIcon session={session} />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-left ui-terminal:font-label">
+                      {visibleUnsafe(session.autoName ?? editedName(session))}
+                    </span>
+                    <AgentStatusBadge status={session.agentStatus} size={12} />
+                    {orchestration && (
+                      <OrchestratorTabMark orchestration={orchestration} />
+                    )}
+                  </button>
+                )}
+                {canRemove && (
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onClick={() => onRemove(session.id)}
+                    className={`flex size-5 shrink-0 items-center justify-center rounded-full text-fg-subtle hover:bg-fg/10 hover:text-fg ${
+                      active ? '' : 'invisible group-hover:visible'
+                    }`}
+                    aria-label={t('shell.tabs.close', {
+                      name: tabName(session),
+                    })}
+                  >
+                    <X size={12} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            )
+          })}
+        </div>
+        {more.arrows}
       </div>
 
       {onAdd && (

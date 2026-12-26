@@ -151,9 +151,11 @@ describe('FileTabBar', () => {
       block: 'nearest',
       inline: 'nearest',
     })
-    expect(scroll.mock.contexts[scroll.mock.contexts.length - 1]).toBe(
-      tab(/^c\.md/),
-    )
+    // The whole tab, its close button too
+    expect(scroll.mock.contexts.at(-1)).toBe(tab(/^c\.md/).parentElement)
+    // The list's entry is the button itself
+    p.rerender(<FileTabBar {...p} activeId={null} />)
+    expect(scroll.mock.contexts.at(-1)).toBe(tab('Files'))
   })
 
   it('hides its scrollbar and turns the mouse wheel sideways', () => {
@@ -164,6 +166,27 @@ describe('FileTabBar', () => {
     Object.defineProperty(bar, 'scrollWidth', { value: 300 })
     fireEvent.wheel(bar, { deltaY: 40 })
     expect(bar.scrollLeft).toBe(40)
+  })
+
+  it('shows an arrow at each end that still hides files', () => {
+    show()
+    const bar = screen.getByRole('tablist', { name: 'Open files' })
+    const arrow = (side: string) =>
+      screen.queryByRole('button', { name: `Show tabs to the ${side}` })
+    expect(arrow('left')).toBeNull()
+    expect(arrow('right')).toBeNull()
+    Object.defineProperty(bar, 'clientWidth', { value: 100 })
+    Object.defineProperty(bar, 'scrollWidth', { value: 300 })
+    const scrollBy = vi.fn()
+    bar.scrollBy = scrollBy
+    fireEvent.scroll(bar)
+    expect(arrow('left')).toBeNull()
+    fireEvent.click(arrow('right')!)
+    expect(scrollBy).toHaveBeenCalledWith({ left: 75, behavior: 'smooth' })
+    bar.scrollLeft = 200
+    fireEvent.scroll(bar)
+    expect(arrow('left')).not.toBeNull()
+    expect(arrow('right')).toBeNull()
   })
 
   it('strikes through a tab whose file was not found, and says why', () => {
