@@ -429,26 +429,35 @@ describe('SessionTabs', () => {
     vi.unstubAllGlobals()
   })
 
-  it('scrolls to the active tab when an arrow covers it', () => {
-    const { rerender } = render(
-      <SessionTabs {...defaultProps} activeId="shell" />,
-    )
-    const bar = screen.getByRole('tablist', { name: 'Sessions' })
-    Object.defineProperty(bar, 'clientWidth', { value: 100 })
-    Object.defineProperty(bar, 'scrollWidth', { value: 300 })
-    const rect = vi
-      .spyOn(Element.prototype, 'getBoundingClientRect')
-      .mockImplementation(function (this: Element) {
-        return (
-          this === bar ? { left: 0, right: 100 } : { left: 0, right: 90 }
-        ) as DOMRect
-      })
-    const scroll = vi.fn()
-    Element.prototype.scrollIntoView = scroll
-    rerender(<SessionTabs {...defaultProps} activeId="code" />)
-    expect(scroll).toHaveBeenCalled()
-    rect.mockRestore()
-  })
+  it.each([
+    // Scrolled to the start: the right arrow covers the tab's end
+    { scrollLeft: 0, tab: { left: 10, right: 90 }, scrolls: true },
+    // Scrolled to the end: the left arrow covers the tab's start
+    { scrollLeft: 200, tab: { left: 10, right: 90 }, scrolls: true },
+    // Clear of both arrows
+    { scrollLeft: 100, tab: { left: 30, right: 70 }, scrolls: false },
+  ])(
+    'scrolls to the active tab only when an arrow covers it: %o',
+    ({ scrollLeft, tab, scrolls }) => {
+      const { rerender } = render(
+        <SessionTabs {...defaultProps} activeId="shell" />,
+      )
+      const bar = screen.getByRole('tablist', { name: 'Sessions' })
+      Object.defineProperty(bar, 'clientWidth', { value: 100 })
+      Object.defineProperty(bar, 'scrollWidth', { value: 300 })
+      bar.scrollLeft = scrollLeft
+      const rect = vi
+        .spyOn(Element.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: Element) {
+          return (this === bar ? { left: 0, right: 100 } : tab) as DOMRect
+        })
+      const scroll = vi.fn()
+      Element.prototype.scrollIntoView = scroll
+      rerender(<SessionTabs {...defaultProps} activeId="code" />)
+      expect(scroll).toHaveBeenCalledTimes(scrolls ? 1 : 0)
+      rect.mockRestore()
+    },
+  )
 
   it('renders session icons', () => {
     render(<SessionTabs {...defaultProps} />)
