@@ -1,6 +1,7 @@
 import { Copy } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useTheme } from '../contexts/theme-context'
+import { useActiveTheme } from '../hooks/use-active-theme'
 import { useT } from '../i18n/i18n-context'
 import { writeClipboard } from '../utils/copy-text'
 import { highlightLang, type Token } from '../utils/highlight'
@@ -56,6 +57,9 @@ export function FencedCode({
   FrameParts) {
   const { t } = useT()
   const { resolvedTheme } = useTheme()
+  // A color theme's tokens are variables: another theme paints them again
+  // without tokenizing
+  const colors = useActiveTheme() ? 'termote' : resolvedTheme
   const lines = useMemo(() => splitLines(text), [text])
   const [tokens, setTokens] = useState<Token[][] | null>(null)
 
@@ -64,11 +68,11 @@ export function FencedCode({
     // waiting for the worker is dropped
     const ac = new AbortController()
     setTokens(null)
-    highlightLang(text, lang, resolvedTheme, ac.signal).then((found) => {
+    highlightLang(text, lang, colors, ac.signal).then((found) => {
       if (!ac.signal.aborted) setTokens(found)
     })
     return () => ac.abort()
-  }, [text, lang, resolvedTheme])
+  }, [text, lang, colors])
 
   const copy = async () => {
     try {

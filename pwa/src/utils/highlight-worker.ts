@@ -5,15 +5,19 @@
 import type { HighlighterCore, LanguageRegistration } from 'shiki/core'
 import { createHighlighterCore } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
+import { CODE_THEME, codeTheme } from './code-theme'
 import type { LanguageId } from './highlight-langs'
 
 export type Token = [content: string, color?: string, fontStyle?: number]
+
+// GitHub's colours of a mode, or the variables a colour theme sets
+export type HighlightTheme = 'light' | 'dark' | typeof CODE_THEME
 
 export interface HighlightRequest {
   id: number
   text: string
   lang: LanguageId
-  theme: 'light' | 'dark'
+  theme: HighlightTheme
 }
 
 export interface HighlightReply {
@@ -83,6 +87,7 @@ function getHighlighter(): Promise<HighlighterCore> {
     themes: [
       import('shiki/themes/github-light.mjs'),
       import('shiki/themes/github-dark.mjs'),
+      codeTheme,
     ],
     langs: [],
     engine: createJavaScriptRegexEngine(),
@@ -93,7 +98,7 @@ function getHighlighter(): Promise<HighlighterCore> {
 export async function tokenize(
   text: string,
   lang: LanguageId,
-  theme: 'light' | 'dark',
+  theme: HighlightTheme,
   onStart: () => void = () => {},
 ): Promise<Token[][]> {
   const h = await getHighlighter()
@@ -103,7 +108,7 @@ export async function tokenize(
   onStart()
   const { tokens } = h.codeToTokens(text, {
     lang,
-    theme: theme === 'dark' ? 'github-dark' : 'github-light',
+    theme: theme === CODE_THEME ? CODE_THEME : `github-${theme}`,
   })
   return tokens.map((line) =>
     line.map((t): Token => [t.content, t.color, t.fontStyle]),

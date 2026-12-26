@@ -12,6 +12,11 @@ import {
   resolveMarkdownStyle,
 } from '../markdown-style'
 import {
+  AUTO_THEME,
+  resolveThemeChoice,
+  type ThemeChoice,
+} from '../themes/theme-choice'
+import {
   DEFAULT_UI_ACCENT,
   DEFAULT_UI_STYLE,
   resolveUiAccent,
@@ -283,6 +288,10 @@ export interface Settings {
   terminalFont: string // font installed on this device, tried before the defaults
   uiStyle: UiStyle // visual style of the app chrome (tokens in index.css)
   uiAccent: UiAccent // accent color on every style; 'auto' keeps the style's own
+  // The color theme of each mode (themes/theme-choice.ts); 'auto' keeps the
+  // UI style's colors. One not known here is kept, and shows as 'auto'.
+  lightTheme: ThemeChoice
+  darkTheme: ThemeChoice
   // Chat replies and Files previews: how rendered Markdown reads (markdown-style.ts)
   markdownStyle: MarkdownStyle
   // Chat: the column's max-width on a wide screen (chat-width.ts)
@@ -363,6 +372,8 @@ export const DEFAULTS: Settings = {
   terminalFont: '',
   uiStyle: DEFAULT_UI_STYLE,
   uiAccent: DEFAULT_UI_ACCENT,
+  lightTheme: AUTO_THEME,
+  darkTheme: AUTO_THEME,
   markdownStyle: DEFAULT_MARKDOWN_STYLE,
   chatWidth: DEFAULT_CHAT_WIDTH,
   newTabView: DEFAULT_NEW_TAB_VIEW,
@@ -478,6 +489,8 @@ export const SETTING_RESOLVERS: {
   terminalFont: resolveTerminalFont,
   uiStyle: resolveUiStyle,
   uiAccent: resolveUiAccent,
+  lightTheme: resolveThemeChoice,
+  darkTheme: resolveThemeChoice,
   markdownStyle: resolveMarkdownStyle,
   chatWidth: resolveChatWidth,
   newTabView: resolveNewTabView,

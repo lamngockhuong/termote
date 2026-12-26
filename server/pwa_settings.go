@@ -74,9 +74,9 @@ func parseSettingsSchema(data []byte) (pwaSettingsSchema, error) {
 		switch {
 		case k.Key == "" || seen[k.Key]:
 			return s, fmt.Errorf("pwa settings schema: key %q empty or twice", k.Key)
-		case !slices.Contains([]string{"boolean", "enum", "integer", "string", "names", "shortcuts"}, k.Type):
+		case !slices.Contains([]string{"boolean", "enum", "integer", "string", "names", "shortcuts", "themeChoice"}, k.Type):
 			return s, fmt.Errorf("pwa settings schema: %s has type %q", k.Key, k.Type)
-		case k.Type == "enum" && len(k.Values) == 0,
+		case (k.Type == "enum" || k.Type == "themeChoice") && len(k.Values) == 0,
 			k.Type == "integer" && (k.Min == nil || k.Max == nil),
 			k.Type == "string" && k.MaxBytes == 0,
 			k.Type == "names" && (k.MaxBytes == 0 || k.MaxItems == 0),
@@ -160,6 +160,14 @@ func checkSettingValue(spec pwaSettingSpec, value json.RawMessage) string {
 		if !slices.ContainsFunc(spec.Values, func(a any) bool { return a == v }) {
 			return "must be one of " + formatValues(spec.Values)
 		}
+	case "themeChoice":
+		var s string
+		if json.Unmarshal(value, &s) != nil {
+			return "must be a string"
+		}
+		if !slices.Contains(spec.Values, any(s)) && !customThemeChoice.MatchString(s) {
+			return "must be one of " + formatValues(spec.Values) + ", or custom:<id>"
+		}
 	case "integer":
 		var f float64
 		if json.Unmarshal(value, &f) != nil || f != math.Trunc(f) {
@@ -181,6 +189,11 @@ func checkSettingValue(spec pwaSettingSpec, value json.RawMessage) string {
 	}
 	return ""
 }
+
+// customThemeChoice is a theme of the user's own, in the form the PWA keeps
+// (resolveThemeChoice, pwa/src/themes/theme-choice.ts). The server does not
+// know the browser's themes: one it does not have, the browser skips.
+var customThemeChoice = regexp.MustCompile(`^custom:[a-z0-9-]{1,40}$`)
 
 func formatValues(values []any) string {
 	parts := make([]string, len(values))

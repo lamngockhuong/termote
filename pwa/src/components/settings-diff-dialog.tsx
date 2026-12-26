@@ -1,13 +1,18 @@
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
+import { themeName } from '../themes/theme-choice'
 import { isApplePlatform } from '../utils/platform'
 import {
   COMMAND_LABEL,
   SETTING_LABEL,
   VALUE_LABEL,
 } from '../utils/setting-labels'
-import type { SettingChange, SkipReason } from '../utils/settings-registry'
+import {
+  type SettingChange,
+  type SkipReason,
+  THEME_MODE,
+} from '../utils/settings-registry'
 import { formatChord, isCommandId } from '../utils/shortcuts'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { Button } from './ui/button'
@@ -41,6 +46,9 @@ export function formatSettingValue(
       ? VALUE_LABEL[row.key][String(v)]
       : undefined
   if (word) return t(word)
+  const mode = THEME_MODE[row.key]
+  const theme = mode && typeof v === 'string' && themeName(v, mode)
+  if (theme) return theme
   if (row.key === 'pollInterval' && typeof v === 'number')
     return v >= 60
       ? t('settings.pollMinutes', { n: v / 60 })

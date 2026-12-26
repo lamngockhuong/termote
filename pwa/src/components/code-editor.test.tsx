@@ -399,6 +399,22 @@ describe('CodeEditor', () => {
     expect(keyword()).toBe(light)
   })
 
+  it('takes the code colors of a color theme, from its variables', () => {
+    const { view } = setup()
+    const keyword = () => highlightingFor(view.state, [tags.keyword])
+    act(() => handles.setTheme?.('light'))
+    const light = keyword()
+    setting('lightTheme', 'one-light')
+    const themed = keyword()
+    expect(themed).not.toBe(light)
+    act(() => handles.setTheme?.('dark'))
+    expect(keyword()).not.toBe(themed)
+    setting('darkTheme', 'dracula')
+    expect(keyword()).toBe(themed)
+    setting('lightTheme', 'auto')
+    setting('darkTheme', 'auto')
+  })
+
   it('opens in the dark theme when that is the one in use', () => {
     localStorage.setItem('termote-theme', 'dark')
     const { view } = setup()

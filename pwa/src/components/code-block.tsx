@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react'
 import { useTheme } from '../contexts/theme-context'
+import { useActiveTheme } from '../hooks/use-active-theme'
 import {
   highlightsSupported,
   paintedWindow,
@@ -229,6 +230,9 @@ export function CodeBlock({
   onDefinition,
 }: Props) {
   const { resolvedTheme } = useTheme()
+  // A color theme's tokens are variables: another theme paints them again
+  // without tokenizing
+  const colors = useActiveTheme() ? 'termote' : resolvedTheme
   const { t, locale } = useT()
   const all = useMemo(() => splitLines(text), [text])
   const lines = useMemo(
@@ -377,13 +381,13 @@ export function CodeBlock({
   useEffect(() => {
     let live = true
     setTokens(null)
-    highlight(text, path, resolvedTheme).then((t) => {
+    highlight(text, path, colors).then((t) => {
       if (live) setTokens(t)
     })
     return () => {
       live = false
     }
-  }, [text, path, resolvedTheme])
+  }, [text, path, colors])
 
   // Go to definition: the name under the pointer underlined while the
   // modifier is held, a click there asks for its definition

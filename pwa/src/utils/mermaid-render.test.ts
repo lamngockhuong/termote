@@ -372,6 +372,31 @@ describe('svgToDataUrl', () => {
     expect(svgToDataUrl(SVG)).toMatchObject({ background: '#fff' })
   })
 
+  it('draws in the colors of a color theme, kept by color', async () => {
+    const own = {
+      bg: '#101010',
+      fg: '#202020',
+      muted: '#303030',
+      line: '#404040',
+      surface: '#505050',
+      surfaceAlt: '#606060',
+      border: '#707070',
+      accent: '#808080',
+    }
+    const r = svgToDataUrl(SVG, own)
+    expect(r?.background).toBe('#101010')
+    expect(decode(r?.url ?? '')).toContain(
+      'style="--pele-bg:#101010;--pele-fg:#202020;--pele-muted:#303030;--pele-line:#404040;--pele-surface:#505050;--pele-surface-alt:#606060;--pele-border:#707070;--pele-accent:#808080;--_bg:',
+    )
+    const p = renderMermaid('themed', own, signal())
+    ready()
+    draw(1)
+    await p
+    expect(peekMermaid('themed', { ...own })).toMatchObject({ ok: true })
+    expect(peekMermaid('themed', { ...own, accent: '#808081' })).toBeUndefined()
+    expect(peekMermaid('themed', 'dark')).toBeUndefined()
+  })
+
   it('puts the dark palette before the variables that read it', () => {
     const xml = decode(svgToDataUrl(SVG, 'dark')?.url ?? '')
     const style = /style="([^"]*)"/.exec(xml)?.[1] ?? ''

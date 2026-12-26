@@ -892,6 +892,11 @@ body {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 28%, transparent);
   color: var(--color-fg);
 }
+/* In a quote the tint is there already: a second one would leave the text too
+   little contrast */
+[data-markdown-style="editorial"] .md-styled blockquote :not(pre, a, button) > code {
+  background: none;
+}
 [data-markdown-style="editorial"] .md-styled th {
   background: var(--color-accent-soft);
 }
@@ -924,6 +929,12 @@ body {
 }
 [data-markdown-style="tinted"] .md-styled th {
   color: var(--md-subheading);
+}
+
+/* A link in a quote with a ground of its own: a color theme gives one that
+   reads there (themes/derive-theme.ts), else it keeps its class's color */
+:is([data-markdown-style="editorial"], [data-markdown-style="tinted"]) .md-styled blockquote .text-accent {
+  color: var(--tm-tint-link, var(--tm-accent));
 }
 
 /* Colorful: the style's Markdown colors themselves */

@@ -63,6 +63,8 @@ func settingValuesLabel(k pwaSettingSpec) string {
 	switch k.Type {
 	case "enum":
 		return formatValues(k.Values)
+	case "themeChoice":
+		return formatValues(k.Values) + ", custom:<id>"
 	case "integer":
 		return fmt.Sprintf("%d-%d", *k.Min, *k.Max)
 	case "string":

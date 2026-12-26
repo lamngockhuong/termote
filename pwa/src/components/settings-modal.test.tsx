@@ -182,6 +182,8 @@ const DEFAULT_SETTINGS: Settings = {
   hasSeenLocalhostNotice: false,
   terminalFont: '',
   uiAccent: 'auto',
+  lightTheme: 'auto',
+  darkTheme: 'auto',
   uiStyle: 'neutral',
   markdownStyle: 'plain',
   chatWidth: 'wide',

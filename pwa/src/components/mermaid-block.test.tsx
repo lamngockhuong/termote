@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ThemeProvider, useTheme } from '../contexts/theme-context'
+import { writeSettingsPatch } from '../hooks/use-settings'
 import { tFor } from '../i18n/i18n-context'
 import type { MermaidResult } from '../utils/mermaid-render'
 import MarkdownPreview from './markdown-preview'
@@ -299,6 +300,21 @@ describe('MermaidBlock', () => {
       'src',
       urlOf(7),
     )
+  })
+
+  it('draws with the colors of a color theme, and again when they change', async () => {
+    localStorage.setItem('termote-theme', 'dark')
+    const choose = (darkTheme: string) =>
+      act(() => writeSettingsPatch({ darkTheme }))
+    choose('dracula')
+    show(md(GRAPH))
+    await screen.findByAltText('Mermaid diagram 1')
+    expect(mockRender.mock.lastCall?.[1]).toMatchObject({ bg: '#282a36' })
+    choose('nord')
+    expect(mockRender.mock.lastCall?.[1]).toMatchObject({ bg: '#2e3440' })
+    choose('auto')
+    expect(mockRender.mock.lastCall?.[1]).toBe('dark')
+    await screen.findByAltText('Mermaid diagram 1')
   })
 
   it('renders an edited block again and drops the late result of the old one', async () => {

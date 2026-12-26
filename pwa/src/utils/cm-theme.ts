@@ -2,6 +2,8 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import type { Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
+import { codeVariable } from '../themes/apply-theme'
+import type { CodePalette } from '../themes/derive-theme'
 
 // The colors come from the app's tokens, so the editor follows the light and
 // dark modes and the UI style without a theme of its own. Inline styles
@@ -118,18 +120,7 @@ export const baseTheme = EditorView.theme({
 
 // The colors of the code, as GitHub's light and dark themes give them, so a
 // file reads the same in the editor as in the viewer (Shiki)
-function codeColors(c: {
-  keyword: string
-  string: string
-  comment: string
-  constant: string
-  fn: string
-  type: string
-  tag: string
-  deleted: string
-  inserted: string
-  invalid: string
-}): Extension {
+function codeColors(c: CodePalette): Extension {
   return syntaxHighlighting(
     HighlightStyle.define([
       {
@@ -203,4 +194,20 @@ export const darkCode = codeColors({
   deleted: '#ffa198',
   inserted: '#aff5b4',
   invalid: '#ffa198',
+})
+
+const variable = (role: keyof CodePalette) => `var(${codeVariable(role)})`
+
+// The colors a color theme gives code, in either mode
+export const themeCode = codeColors({
+  keyword: variable('keyword'),
+  string: variable('string'),
+  comment: variable('comment'),
+  constant: variable('constant'),
+  fn: variable('fn'),
+  type: variable('type'),
+  tag: variable('tag'),
+  deleted: variable('deleted'),
+  inserted: variable('inserted'),
+  invalid: variable('invalid'),
 })

@@ -213,6 +213,9 @@ export default {
   'settings.style.neutral': 'Trung tính',
   'settings.style.terminal': 'Terminal',
   'settings.style.native': 'Theo hệ thống',
+  'settings.lightTheme': 'Theme sáng',
+  'settings.darkTheme': 'Theme tối',
+  'settings.colorTheme.auto': 'Theo kiểu giao diện',
   'settings.accent': 'Màu nhấn',
   'settings.accentDesc':
     'Nút, liên kết, mục đang chọn và con trỏ terminal. Khi chọn Theo style, mỗi style giữ màu riêng của nó.',

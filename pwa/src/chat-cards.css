@@ -97,8 +97,17 @@
   padding: 0.625rem 0.875rem;
   border-color: color-mix(in oklab, var(--color-accent) 45%, var(--color-border));
   border-radius: 14px 14px 4px 14px;
-  background: color-mix(in oklab, var(--color-accent) 24%, var(--color-surface));
+  /* A color theme gives a tint its text reads on (themes/derive-theme.ts) */
+  background: var(--tm-chat-bubble, color-mix(in oklab, var(--color-accent) 24%, var(--color-surface)));
   line-height: 1.6;
+}
+/* Its links, and the button that unfolds a long one, on that tint: without a
+   color theme, the colors their classes give */
+[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="user"][data-chat-own] > [data-chat-bubble] .text-accent {
+  color: var(--tm-tint-link, var(--tm-accent));
+}
+[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="user"][data-chat-own] > [data-chat-bubble] > button:not(:hover) {
+  color: var(--tm-chat-bubble-muted, var(--tm-fg-muted));
 }
 
 /* Inline code and file names: chips that read apart from the text, with the

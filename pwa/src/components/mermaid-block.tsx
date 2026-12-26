@@ -1,6 +1,7 @@
 import { Code } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { useTheme } from '../contexts/theme-context'
+import { useActiveTheme } from '../hooks/use-active-theme'
 import { useDebouncedValue } from '../hooks/use-debounced-value'
 import { useImageViewer } from '../hooks/use-image-viewer'
 import { useNearViewport } from '../hooks/use-near-viewport'
@@ -74,27 +75,28 @@ export function MermaidBlock({
 }: Props) {
   const { t } = useT()
   const { resolvedTheme } = useTheme()
+  const colors = useActiveTheme()?.mermaid ?? resolvedTheme
   const ref = useRef<HTMLDivElement>(null)
   const near = useNearViewport(ref, scrollRoot)
   // The result of this text; a theme change keeps the image until the new one
   const [state, setState] = useState<{
     text: string
     result: MermaidResult | null
-  }>(() => ({ text, result: peekMermaid(text, resolvedTheme) ?? null }))
+  }>(() => ({ text, result: peekMermaid(text, colors) ?? null }))
   const [source, setSource] = useState(false)
   const settled = useDebouncedValue(text, LIVE_RENDER_DELAY)
   // Still changing: not drawn yet
   const waiting = live && settled !== text
 
   useEffect(() => {
-    const hit = peekMermaid(text, resolvedTheme)
+    const hit = peekMermaid(text, colors)
     if (hit) {
       setState({ text, result: hit })
       return
     }
     if (!near || waiting) return
     const ac = new AbortController()
-    renderMermaid(text, resolvedTheme, ac.signal).then(
+    renderMermaid(text, colors, ac.signal).then(
       (result) => {
         if (!ac.signal.aborted) setState({ text, result })
       },
@@ -102,7 +104,7 @@ export function MermaidBlock({
       () => {},
     )
     return () => ac.abort()
-  }, [text, resolvedTheme, near, waiting])
+  }, [text, colors, near, waiting])
 
   const result = state.text === text ? state.result : null
   // The last diagram drawn, shown while the source is edited

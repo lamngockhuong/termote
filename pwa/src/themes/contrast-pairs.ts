@@ -40,6 +40,19 @@ export const MARKDOWN_QUOTE_GROUND = 0.06
 // The strongest tint a component lays under a status's own text
 // (bg-danger/15 text-danger)
 export const STATUS_TINT = 0.15
+// The part of the accent in the reader's own bubble in Chat, the rest being
+// --tm-surface, mixed in OKLab (chat-cards.css)
+export const BUBBLE_TINT = 0.24
+
+// Tokens only a theme sets, which index.css and chat-cards.css read with a
+// fallback: without a theme their rules draw what they always did. The
+// ground of the reader's own bubble in Chat, its muted text, and a link on
+// that bubble or in a quote with a ground of its own.
+export const THEME_ONLY = [
+  '--tm-chat-bubble',
+  '--tm-chat-bubble-muted',
+  '--tm-tint-link',
+] as const
 
 // Reads a token's value by name
 export type ReadToken = (name: string) => string
@@ -57,6 +70,8 @@ export interface ContrastPair {
     | 'status'
     | 'statusTint'
     | 'dangerFill'
+    | 'bubble'
+    | 'quoteLink'
   name: string
   // Both as #rrggbb, for a set of tokens
   text: (read: ReadToken) => string
@@ -173,5 +188,25 @@ export function themePairs(mode: 'light' | 'dark'): readonly ContrastPair[] {
       text: (read) => (mode === 'dark' ? read('--tm-bg') : '#ffffff'),
       ground: (read) => read('--tm-danger'),
     },
+    ...plain(
+      'bubble',
+      ['--tm-fg', '--tm-chat-bubble-muted', '--tm-tint-link'],
+      ['--tm-chat-bubble'],
+    ),
+    ...SURFACES.flatMap((under): ContrastPair[] => [
+      {
+        group: 'quoteLink',
+        name: `--tm-tint-link in an editorial quote over ${under}`,
+        text: (read) => read('--tm-tint-link'),
+        ground: (read) => flatten(read('--tm-accent-soft'), read(under)),
+      },
+      {
+        group: 'markdownGround',
+        name: `--tm-tint-link in a tinted quote over ${under}`,
+        text: (read) => read('--tm-tint-link'),
+        ground: (read) =>
+          mix(read('--tm-md-subheading'), read(under), MARKDOWN_QUOTE_GROUND),
+      },
+    ]),
   ]
 }

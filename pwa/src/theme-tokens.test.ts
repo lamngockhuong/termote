@@ -4,9 +4,15 @@
 import { describe, expect, it } from 'vitest'
 import html from '../index.html?raw'
 import viteConfig from '../vite.config.ts?raw'
+import chatCss from './chat-cards.css?raw'
 import css from './index.css?raw'
-import { contrast, parseHex, translucent } from './themes/color-math'
-import { type ContrastPair, SHARED_PAIRS } from './themes/contrast-pairs'
+import { contrast, mixLab, parseHex, translucent } from './themes/color-math'
+import {
+  BUBBLE_TINT,
+  type ContrastPair,
+  SHARED_PAIRS,
+  THEME_ONLY,
+} from './themes/contrast-pairs'
 import {
   type AccentColor,
   accentColor,
@@ -118,6 +124,48 @@ function expectPairs(t: Map<string, string>, groups: ContrastPair['group'][]) {
     ).toBeGreaterThanOrEqual(4.5)
   }
 }
+
+// What only a colour theme sets: without one, each rule draws what it did
+describe('tokens of a colour theme', () => {
+  const all = css + chatCss
+
+  it('are read with a fallback to the colours of the UI style', () => {
+    for (const name of THEME_ONLY) {
+      expect(all, name).toContain(`var(${name}, `)
+      expect(all, name).not.toContain(`var(${name})`)
+      expect(all, name).not.toContain(`${name}:`)
+    }
+    expect(all).not.toContain('--tm-code-')
+  })
+
+  it('mix the bubble as the theme does', () => {
+    expect(chatCss).toContain(
+      `background: var(--tm-chat-bubble, color-mix(in oklab, var(--color-accent) ${BUBBLE_TINT * 100}%, var(--color-surface)));`,
+    )
+  })
+
+  it('leave the text in a bubble readable without a theme', () => {
+    for (const s of styles) {
+      for (const t of [s.light, s.dark]) {
+        const bubble = mixLab(
+          t.get('--tm-accent')!,
+          t.get('--tm-surface')!,
+          BUBBLE_TINT,
+        )
+        expect(
+          contrast(t.get('--tm-fg')!, bubble),
+          s.id,
+        ).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+
+  it('lay one tint under inline code in an editorial quote', () => {
+    expect(css).toMatch(
+      /\[data-markdown-style="editorial"\] \.md-styled blockquote :not\(pre, a, button\) > code \{\s*background: none;\s*\}/,
+    )
+  })
+})
 
 describe('text, Markdown, diff and avatar colours', () => {
   const modes = styles.flatMap((s) => [
