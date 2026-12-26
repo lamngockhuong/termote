@@ -716,7 +716,6 @@ type herdrSnapshot struct {
 	Tabs []struct {
 		ID          string `json:"tab_id"`
 		WorkspaceID string `json:"workspace_id"`
-		Number      int    `json:"number"`
 		Label       string `json:"label"`
 	} `json:"tabs"`
 	Panes []struct {
@@ -880,11 +879,11 @@ func mapHerdrSnapshot(s herdrSnapshot) herdrView {
 		if panes == nil {
 			panes = []Pane{}
 		}
-		// An unnamed tab's label is its number (Herdr 0.9.5); a rename to
-		// nothing leaves it empty.
+		// An unnamed tab's label is its position in the workspace, from 1
+		// (Herdr 0.9.5), not its number; a rename to nothing leaves it empty.
 		label := strings.TrimSpace(t.Label)
 		tab := Tab{ID: t.ID, Key: t.ID, Name: cleanLabel(t.Label), Panes: panes,
-			AutoNamed: label == "" || label == strconv.Itoa(t.Number)}
+			AutoNamed: label == "" || label == strconv.Itoa(len(tabsByWS[t.WorkspaceID])+1)}
 		if l, ok := layouts[t.ID]; ok {
 			tab.Layout = herdrTabLayout(l, panes)
 		}
