@@ -67,10 +67,10 @@ func containerHardware(root string, h hardware) hardware {
 	if !told {
 		least = 0
 	}
-	if _, ok := read("memory.max", "memory/memory.limit_in_bytes"); !ok {
+	if s, ok := read("memory.max", "memory/memory.limit_in_bytes"); !ok {
 		h.memory = 0
-	} else if m := containerMemory(root, h.memory); m != nil {
-		h.memory = m.Total
+	} else if n, err := strconv.ParseUint(s, 10, 64); err == nil && n > 0 {
+		h.memory = min(h.memory, n) // without a limit "max", or more than any machine has
 	}
 	h.cpus = least
 	return h

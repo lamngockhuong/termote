@@ -175,7 +175,7 @@ func (t *gateTally) sample() {
 			w.Go++
 		}
 	case tallyRun:
-		if s.Running == nil || t.row.Slots == nil {
+		if s.Commands == nil || s.Commands.At.Before(t.since) || t.row.Slots == nil {
 			return // not known whether the slots were in use
 		}
 		if t.row.Running == nil {
@@ -183,10 +183,10 @@ func (t *gateTally) sample() {
 		}
 		r := t.row.Running
 		r.N, r.MemoryMax = r.N+1, max(r.MemoryMax, memory)
-		if *s.Running <= 1 {
+		if s.Commands.Running <= 1 {
 			r.Alone++
 		}
-		if *s.Running >= *t.row.Slots {
+		if s.Commands.Slots >= *t.row.Slots {
 			r.Full++
 			if slices.ContainsFunc(reasons, func(r gateReason) bool {
 				return r.Level == gateHold && (r.Kind == loadMemory || r.Kind == loadPSIMemory)

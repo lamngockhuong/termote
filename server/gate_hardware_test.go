@@ -35,6 +35,7 @@ func TestGateHardwareContainer(t *testing.T) {
 		"cpuset":            {with(v2, "cpuset.cpus.effective", "0,1"), hardware{2, 64 * gb}},
 		"the least counts":  {with(v2, "cpu.max", "800000 100000", "cpuset.cpus.effective", "0-3,8"), hardware{5, 64 * gb}},
 		"memory":            {with(v2, "memory.max", "8589934592"), hardware{32, 8 * gb}},
+		"memory use unread": {map[string]string{"cpu.max": "max 100000", "memory.max": "8589934592"}, hardware{32, 8 * gb}},
 		"damaged":           {with(v2, "cpu.max", "x", "cpuset.cpus.effective", "3-1"), host},
 		"v1 no limit":       {v1, host},
 		"v1":                {with(v1, "cpu/cpu.cfs_quota_us", "200000", "memory/memory.limit_in_bytes", "4294967296"), hardware{2, 4 * gb}},

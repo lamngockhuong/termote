@@ -99,9 +99,16 @@ type gateSnapshot struct {
 	V       int         `json:"v"`
 	Version string      `json:"version"`
 	Reading gateReading `json:"reading"`
-	// Running is how many commands ran through the gate, null when the queue
-	// could not be read.
-	Running *int `json:"running,omitempty"`
+	// Commands is null when the queue could not be read.
+	Commands *gateCommandCount `json:"commands,omitempty"`
+}
+
+// gateCommandCount is how many commands ran through the gate at At, a little
+// before the reading was made, and how many of them held a slot.
+type gateCommandCount struct {
+	At      time.Time `json:"at"`
+	Running int       `json:"running"`
+	Slots   int       `json:"slots"`
 }
 
 // shared returns the watcher's last reading when it is recent and of this
@@ -435,17 +442,19 @@ func (w *gateWatch) idle(ctx context.Context, now time.Time) bool {
 }
 
 // publish shares a reading, and what follows from it. all: gates is every
-// command of the queue.
+// command of the queue, as it was at now.
 func (w *gateWatch) publish(ctx context.Context, r gateReading, gates []gateEntry, all bool, now time.Time) {
 	s := gateSnapshot{V: gateSnapshotVersion, Version: w.version, Reading: r}
 	if all {
-		n := 0
+		s.Commands = &gateCommandCount{At: now}
 		for _, e := range gates {
 			if e.hasCommand() {
-				n++
+				s.Commands.Running++
+				if !e.NoSlot {
+					s.Commands.Slots++
+				}
 			}
 		}
-		s.Running = &n
 	}
 	w.note("snapshot", w.dir.writeJSON(w.dir.snapshot(), s))
 	cfg, _ := w.settings() // the defaults count where they cannot be read

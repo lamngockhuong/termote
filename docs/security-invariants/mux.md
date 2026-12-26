@@ -1226,7 +1226,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     project's or older version's limits reach another command. A damaged, old or foreign one is not used, and a reading with a number missing never lets a command start (`gateReading.whole`)
   - `history.jsonl` holds numbers, times and words of Termote's own lists only: the name goes through `gateKnownName` when
     written and when read, so no argument, label, path, script's name, worktree, agent or PID gets in. It is written under
-    `history.lock`, never through a link, by the gate only once its slot is free, and at most 2 MB. A line that cannot be
+    `history.lock`, never through a link, by the gate only once its slot is free, and at most 2 MB. Only its owner may read it, on Windows too, whatever the
+    folder allows (`makeOwnerOnly`). A line that cannot be
     written, or a disk that hangs, changes neither the command's status nor its output (`rememberGate`). The reader takes
     each line as damaged input (`gateHistoryRow.clean`)
   - What cannot be read is told as null with a reason (`gateReport`), never as 0, an empty list or "no watcher", and

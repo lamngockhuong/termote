@@ -244,9 +244,10 @@ func (d gateDir) appendHistory(row gateHistoryRow) error {
 		return err
 	}
 	defer closeGateLock(lock)
-	file, size := d.historyFile(), int64(0)
+	file, size, made := d.historyFile(), int64(0), false
 	switch fi, err := os.Lstat(file); {
 	case errors.Is(err, os.ErrNotExist):
+		made = true
 	case err != nil:
 		return err
 	case !fi.Mode().IsRegular():
@@ -259,7 +260,12 @@ func (d gateDir) appendHistory(row gateHistoryRow) error {
 			return err
 		}
 	}
-	f, err := os.OpenFile(file, os.O_RDWR|os.O_CREATE|os.O_APPEND, 0o600)
+	if made {
+		if err := makeOwnerOnly(file); err != nil {
+			return err
+		}
+	}
+	f, err := os.OpenFile(file, os.O_RDWR|os.O_APPEND, 0o600)
 	if err != nil {
 		return err
 	}
@@ -272,6 +278,20 @@ func (d gateDir) appendHistory(row gateHistoryRow) error {
 	}
 	_, err = f.Write(line)
 	return errors.Join(err, f.Close())
+}
+
+// makeOwnerOnly makes an empty file only its owner may read. On Windows the mode
+// does not say so, and it would take over who may read the folder.
+func makeOwnerOnly(path string) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	if err := errors.Join(restrictToOwner(path), f.Close()); err != nil {
+		os.Remove(path)
+		return err
+	}
+	return nil
 }
 
 // gateHistoryStale reports whether the first line, the oldest, is past its
@@ -335,6 +355,9 @@ func (d gateDir) cutHistory(now time.Time) error {
 	}
 	part := filepath.Join(string(d), ".history.part")
 	os.Remove(part)
+	if err := makeOwnerOnly(part); err != nil {
+		return err
+	}
 	if err := os.WriteFile(part, out, 0o600); err != nil {
 		os.Remove(part)
 		return err

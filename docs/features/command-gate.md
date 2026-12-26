@@ -165,7 +165,7 @@ processes of the terminal's group only; the two count as one (`server/gate_guard
 ### Watching the machine
 
 A watcher measures the machine every 5 s and leaves the numbers in the gate directory, so that waiting gates
-need not all measure (`server/gate_watch.go#gateWatch.publish`). It adds how many commands run, for the [history](#history). It leaves no verdict: every gate judges the
+need not all measure (`server/gate_watch.go#gateWatch.publish`). It adds how many commands run and how many of them hold a slot, for the [history](#history). It leaves no verdict: every gate judges the
 numbers with its own settings and its own volumes. A reading is used while it is under 15 s old, by the same
 version of Termote and for the same machine (`server/gate_watch.go#gateDir.shared`). A gate trusts it only when no
 number was missing (`server/gate_pressure.go#gateReading.whole`) and it gives no reason to wait; otherwise it

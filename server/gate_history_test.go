@@ -195,7 +195,7 @@ func TestGateHistorySamplesTheWatcher(t *testing.T) {
 		defer r.tally.mu.Unlock()
 		return r.tally.phase == tallyRun
 	})
-	s := gateSnapshot{V: gateSnapshotVersion, Version: r.c.version, Running: new(1),
+	s := gateSnapshot{V: gateSnapshotVersion, Version: r.c.version, Commands: &gateCommandCount{time.Now(), 1, 1},
 		Reading: gateReading{At: time.Now(), Scope: newGateSampler().scope, Memory: ptr(42.0)}}
 	if err := d.writeJSON(d.snapshot(), s); err != nil {
 		t.Fatal(err)
@@ -257,7 +257,17 @@ func newTallyTest(cfg gateConfig) *tallyTest {
 	return x
 }
 
+// see shows a reading made while running commands held a slot each, nil when the
+// queue could not be read.
 func (x *tallyTest) see(r gateReading, running *int) {
+	if running == nil {
+		x.seeCount(r, nil)
+		return
+	}
+	x.seeCount(r, &gateCommandCount{time.Now(), *running, *running})
+}
+
+func (x *tallyTest) seeCount(r gateReading, n *gateCommandCount) {
 	// A clock may stand still between two readings made at once, as on Windows.
 	for r.At = time.Now(); !r.At.After(x.lastAt); r.At = time.Now() {
 		time.Sleep(time.Millisecond)
@@ -265,7 +275,7 @@ func (x *tallyTest) see(r gateReading, running *int) {
 	if r.Memory == nil {
 		r.Memory = ptr(40.0)
 	}
-	x.s = gateSnapshot{Reading: r, Running: running}
+	x.s = gateSnapshot{Reading: r, Commands: n}
 	x.sample()
 	x.sample() // once only
 }
@@ -299,13 +309,15 @@ func TestGateHistorySamples(t *testing.T) {
 	x.see(gateReading{Memory: ptr(95.0)}, new(2))
 	x.see(gateReading{PSI: &gatePSI{Memory: ptr(50.0)}}, new(3))
 	x.see(gateReading{CPU: ptr(100.0)}, new(2))
-	x.see(gateReading{}, nil) // the queue could not be read
+	x.see(gateReading{}, nil)                                                          // the queue could not be read
+	x.seeCount(gateReading{}, &gateCommandCount{x.since.Add(-time.Millisecond), 0, 0}) // counted before it ran
+	x.seeCount(gateReading{Memory: ptr(95.0)}, &gateCommandCount{time.Now(), 2, 1})    // one runs without a slot
 	row := x.end()
 	x.see(gateReading{}, new(2)) // over
 	if want := (gateWaitSamples{N: 4, Go: 2, MemoryMax: 61}); row.Waiting == nil || *row.Waiting != want {
 		t.Errorf("waiting = %+v, want %+v", row.Waiting, want)
 	}
-	if want := (gateRunSamples{N: 5, Alone: 2, Full: 3, FullMemoryHold: 2, MemoryMax: 95}); row.Running == nil || *row.Running != want {
+	if want := (gateRunSamples{N: 6, Alone: 2, Full: 3, FullMemoryHold: 2, MemoryMax: 95}); row.Running == nil || *row.Running != want {
 		t.Errorf("running = %+v, want %+v", row.Running, want)
 	}
 	if *row.MemoryStart != 33.3 {
@@ -624,6 +636,18 @@ func TestCheckSlotHistory(t *testing.T) {
 	}
 	s.begun()
 	s.close()
+	s.ended() // stopped right before the first command
+	if rows := historyOf(t, h.gates()); len(rows) != 0 {
+		t.Fatalf("lines of a check that was stopped before it ran: %+v", rows)
+	}
+	if s, err = (&checkGate{c}).wait(t.Context(), wt, nil, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	s.begun()
+	if code, err := s.run(t.Context(), wt, h.vars, "exit 3", io.Discard); err != nil || code != 3 {
+		t.Fatalf("ran: %d, %v", code, err)
+	}
+	s.close()
 	s.ended()
 	row := oneRow(t, h.gates())
 	if row.Name != checkSlotLabel || row.Outcome != gateRan || row.RunMs == nil || row.Admitted == nil || *row.Slots != 2 || row.Waiting != nil || row.Running != nil {
@@ -671,6 +695,9 @@ func TestCheckSlotHistoryWithoutSlots(t *testing.T) {
 	if rows := historyOf(t, d); len(rows) != 0 {
 		t.Errorf("before it ran: %+v", rows)
 	}
+	if _, err := s.run(t.Context(), t.TempDir(), h.vars, "exit 0", io.Discard); err != nil {
+		t.Fatal(err)
+	}
 	s.close()
 	s.ended()
 	if row := oneRow(t, d); row.Outcome != gateRan || row.Slots != nil || row.Admitted != nil {
@@ -686,11 +713,11 @@ func TestGateWatchCountsRunning(t *testing.T) {
 	}
 	w := c.watcher(watchServer, testSampler(""))
 	now := time.Now()
-	gates := []gateEntry{{State: gateRunning}, {State: gateWaitSlot}, {State: gatePaused}}
+	gates := []gateEntry{{State: gateRunning}, {State: gateWaitSlot}, {State: gatePaused}, {State: gateOver, NoSlot: true}, {State: gatePaused, NoSlot: true}}
 	for _, all := range []bool{true, false} {
 		w.publish(t.Context(), gateReading{At: now}, gates, all, now)
 		s, ok := c.gateDir().snap(w.version, "", now)
-		if !ok || all != (s.Running != nil) || all && *s.Running != 2 {
+		if !ok || all != (s.Commands != nil) || all && (!s.Commands.At.Equal(now) || s.Commands.Running != 4 || s.Commands.Slots != 2) {
 			t.Errorf("all %t: %+v, %t", all, s, ok)
 		}
 	}

@@ -68,15 +68,18 @@ The server and the command connect out only for the following:
 
 ## Command History
 
-Each command run through [`termote gate`](/usage/command-gate/), and each check of a job, leaves one line in a file
-on the machine it ran on, in `gate/history.jsonl` of Termote's state folder. It says when the command ended, how long
+Commands run through [`termote gate`](/usage/command-gate/), and the checks of jobs, leave one line each in a file
+on the machine they ran on, in `gate/history.jsonl` of Termote's state folder. A line that cannot be written is left
+out, and a gate inside another one writes none. A line says when the command ended, how long
 it waited, for what, and ran, how it ended for the gate, the limit it ran under, the machine's CPUs and memory, and how
 loaded the machine was. The command is named only when it is a known tool, such as `go test`; any other is "a command".
 Its other arguments, output, label, folder and agent are not in it.
 
 Nothing sends this file anywhere. It is always kept and there is no setting to turn it off. It takes at most 2 MB. Lines
-over 30 days old are no longer used, and are removed when a later command goes through the gate, so not on the very
-day. You can delete the file at any time; `termote uninstall` removes it.
+over 30 days old are no longer used. They are removed when a command goes through the gate once the oldest line is over
+31 days old or the file is over 1 MB, so they can stay longer when you do not use the gate. You can delete the file at
+any time. `termote uninstall` removes it, unless a command still runs or waits in the gate, or a watcher still uses the
+folder: it then says which folder it kept, and you can delete that yourself.
 
 ## Plan Limits
 

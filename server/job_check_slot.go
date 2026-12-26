@@ -46,6 +46,7 @@ type checkSlot struct {
 	marker string      // TERMOTE_GATE_ENTRY of the commands
 	stop   chan struct{}
 	hist   *checkHistory
+	began  bool // a command was run
 	kept   bool // a guard still holds the slot, for a process that does not end
 }
 
@@ -182,6 +183,7 @@ func (s *checkSlot) run(ctx context.Context, dir string, env []string, line stri
 	if s.kept {
 		return 0, errors.New("a process of an earlier command cannot be ended")
 	}
+	s.began = true
 	var locks []*os.File
 	if s.ticket != nil {
 		locks = []*os.File{s.ticket.lock, s.ticket.slot}
@@ -193,7 +195,11 @@ func (s *checkSlot) run(ctx context.Context, dir string, env []string, line stri
 
 // ended writes the check's line of the history. A check whose commands never
 // began has none.
-func (s *checkSlot) ended() { s.hist.ran() }
+func (s *checkSlot) ended() {
+	if s.began {
+		s.hist.ran()
+	}
+}
 
 // checkHistory is the line of a check (gate_history.go): it waits for a slot
 // only, and the machine's load is not looked at. It does not need the ticket,

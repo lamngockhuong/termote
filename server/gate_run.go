@@ -282,6 +282,7 @@ func (g *gateRun) record(state, reason string) {
 	}
 	g.ticket.update(func(e *gateEntry) {
 		e.State, e.Reason = state, reason
+		e.NoSlot = e.NoSlot || state == gateOver
 		if e.hasCommand() && e.Started.IsZero() {
 			e.Started = time.Now()
 		}
