@@ -246,6 +246,31 @@ func (n *DBusNotifier) Close() {
 	}
 }
 
+// DaemonBody is body for a notification Wails sends, which hands it to the
+// daemon as it is: escaped when the daemon reads markup in it. The daemon is
+// asked each time there is something to escape: another may own the name by
+// now, and one without buttons has no DBusNotifier. Never for Send, which
+// escapes on its own. One that does not answer gets body as it is.
+func DaemonBody(body string) string {
+	escaped := markupEscape(body)
+	if escaped == body {
+		return body
+	}
+	conn, err := dbus.ConnectSessionBus()
+	if err != nil {
+		return body
+	}
+	defer conn.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), busCallTimeout)
+	defer cancel()
+	var caps []string
+	if err := conn.Object(notifyDest, notifyPath).CallWithContext(ctx, notifyIface+".GetCapabilities", 0).Store(&caps); err != nil ||
+		!slices.Contains(caps, "body-markup") {
+		return body
+	}
+	return escaped
+}
+
 // markupEscape escapes what a daemon with body-markup would read as markup.
 func markupEscape(s string) string {
 	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(s)

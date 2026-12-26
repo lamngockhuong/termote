@@ -1867,6 +1867,13 @@ var onMainThreadErr = application.InvokeSyncWithError
 // replaces it.
 var newDBusNotifier = core.NewDBusNotifier
 
+// daemonBody is a notification's body as Wails must be given it, and
+// sendNotification hands one to Wails; a test replaces them.
+var (
+	daemonBody       = core.DaemonBody
+	sendNotification = (*notifications.NotificationService).SendNotification
+)
+
 // toggleWeb turns the target's web port on or off, after the user agreed to
 // what changes. The page shows that it is checking until the question
 // appears, and that the server restarts until the change ended: each CLI
@@ -2462,7 +2469,8 @@ func (d *desktop) removeNotification(id string) {
 
 // notify shows n natively: on Windows on the toast thread (see osThread),
 // elsewhere on the main thread; on Linux a notification with buttons, and
-// every later one of its pane, through the app's own D-Bus client.
+// every later one of its pane, through the app's own D-Bus client, which
+// escapes the body itself.
 func (d *desktop) notify(n core.Notification) error {
 	<-d.notifyStarted
 	if dn := d.dbusNotes.Load(); dn != nil && (n.Category != "" || dn.Handles(n.ID)) {
@@ -2472,8 +2480,8 @@ func (d *desktop) notify(n core.Notification) error {
 		}
 		return err
 	}
-	opts := notifications.NotificationOptions{ID: n.ID, Title: n.Title, Body: n.Body, Data: map[string]any{"link": n.Link}}
-	send := func() error { return d.notifier.SendNotification(opts) }
+	opts := notifications.NotificationOptions{ID: n.ID, Title: n.Title, Body: daemonBody(n.Body), Data: map[string]any{"link": n.Link}}
+	send := func() error { return sendNotification(d.notifier, opts) }
 	if n.Category != "" {
 		// Data holds the link and the token alone: never the question's
 		// promptId or an option's number.

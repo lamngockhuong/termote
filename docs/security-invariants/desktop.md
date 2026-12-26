@@ -397,7 +397,11 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   (`pwa/src/utils/tab-auto-name-cases.json`). The title may name the project, so the tab keeps the backend's name
   in a workspace hidden on this device or a linked worktree whose checkout is, and while the page has not told
   which ones are hidden (`Prefs.HiddenKnown`, read before the list); without a snapshot no name shows at all. No
-  title is logged, and it chooses nothing: the link, the buttons and the reply follow the event's ids. The notifications read the snapshot themselves
+  title is logged, and it chooses nothing: the link, the buttons and the reply follow the event's ids. On Linux
+  the body shows as written: a daemon with `body-markup` gets `&`, `<` and `>` escaped, once, by the app's own
+  D-Bus client for what it sends (`Send`) and by `DaemonBody` for what Wails sends, which passes the body
+  through as it is; `DaemonBody` asks the daemon that owns the name at that moment, one without buttons too, and
+  gives the body unescaped to one that does not read markup or does not answer. The notifications read the snapshot themselves
   (`readSnapshot`, every event a new request, a machine's too); they never take the shared reader of keeping
   the computer awake and the waiting agents menu (`readTargetSnapshot`). The reads and the notification of
   each event run on a worker of what the event is about (`notify_worker.go`: one job at a time, the newest

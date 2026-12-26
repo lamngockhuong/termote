@@ -16,6 +16,9 @@ func NewDBusNotifier(string) (*DBusNotifier, error) {
 	return nil, errors.New("no D-Bus notifications here")
 }
 
+// DaemonBody is body: only Linux's daemons may read markup in it.
+func DaemonBody(body string) string { return body }
+
 // Handles is false: no notification goes through it.
 func (n *DBusNotifier) Handles(string) bool { return false }
 

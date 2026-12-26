@@ -62,6 +62,28 @@ func TestStartNotificationsReturnsAndNotifySends(t *testing.T) {
 	}
 }
 
+// A notification Wails shows is given the body its daemon must be given; the
+// title, which no daemon reads as markup, stays.
+func TestNotifyGivesWailsTheDaemonsBody(t *testing.T) {
+	origMain, origBody, origSend := onMainThreadErr, daemonBody, sendNotification
+	t.Cleanup(func() { onMainThreadErr, daemonBody, sendNotification = origMain, origBody, origSend })
+	onMainThreadErr = func(fn func() error) error { return fn() }
+	daemonBody = func(s string) string { return "for the daemon: " + s }
+	var got notifications.NotificationOptions
+	sendNotification = func(_ *notifications.NotificationService, o notifications.NotificationOptions) error {
+		got = o
+		return nil
+	}
+	d := &desktop{notifyStarted: make(chan struct{})}
+	close(d.notifyStarted)
+	if err := d.notify(core.Notification{ID: "n1", Title: "a & b", Body: "x <b>", Link: "/"}); err != nil {
+		t.Fatal(err)
+	}
+	if got.Body != "for the daemon: x <b>" || got.Title != "a & b" || got.ID != "n1" {
+		t.Fatalf("%+v", got)
+	}
+}
+
 // The category registration a page language change starts on a goroutine
 // of its own waits until the startup ended, and does nothing when it failed.
 func TestRegisterCategoriesWaitsForStartup(t *testing.T) {
