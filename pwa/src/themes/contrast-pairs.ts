@@ -130,6 +130,7 @@ export const SHARED_PAIRS: readonly ContrastPair[] = [
     'inline code in an editorial quote',
     'an editorial header cell',
     'inline code in an editorial header cell',
+    'a header cell in an editorial quote',
   ].flatMap((place) =>
     SURFACES.map(
       (under): ContrastPair => ({

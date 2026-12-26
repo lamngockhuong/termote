@@ -223,6 +223,14 @@ describe('tokens of a colour theme', () => {
       ],
       ['a header cell', '<table><tr><th id="at">a</th></tr></table>'],
       [
+        'a header cell in a quote',
+        '<blockquote><table><tr><th id="at">a</th></tr></table></blockquote>',
+      ],
+      [
+        'inline code in a header cell in a quote',
+        '<blockquote><table><tr><th><code id="at">a</code></th></tr></table></blockquote>',
+      ],
+      [
         'inline code in a header cell',
         '<table><tr><th><code id="at">a</code></th></tr></table>',
       ],

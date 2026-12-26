@@ -898,7 +898,7 @@ body {
 /* In a quote or a header cell the tint is there already: a second one would
    leave the text too little contrast. A quote in a quote keeps its bar, and
    inline code its outline. */
-[data-markdown-style="editorial"] .md-styled blockquote blockquote,
+[data-markdown-style="editorial"] .md-styled blockquote :is(blockquote, th),
 [data-markdown-style="editorial"] .md-styled :is(blockquote, th) code:not(:is(pre, a, button) > code) {
   background: none;
 }
