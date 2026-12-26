@@ -57,7 +57,7 @@ type gateAdviceBasis struct {
 	WaitedPercent *float64 `json:"waitedPercent"`
 	WaitMedianMs  *int64   `json:"waitMedianMs"`
 	WaitP90Ms     *int64   `json:"waitP90Ms"`
-	// WaitMeasured is how many have enough readings of their wait, IdlePercent
+	// WaitMeasured is how many of those have enough readings of it, IdlePercent
 	// how many of those waited while the machine had room.
 	WaitMeasured int      `json:"waitMeasured"`
 	IdlePercent  *float64 `json:"idlePercent"`
@@ -155,7 +155,8 @@ func gateSigns(rows []gateHistoryRow) gateCounts {
 	for _, r := range rows {
 		s.commands++
 		s.days.add(r.when())
-		if r.SlotWaitMs > gateLongWait.Milliseconds() || r.Outcome == gateNotStarted && r.Blocked == gateBlockedSlot {
+		waited := r.SlotWaitMs > gateLongWait.Milliseconds() || r.Outcome == gateNotStarted && r.Blocked == gateBlockedSlot
+		if waited {
 			s.waited++
 			s.waits = append(s.waits, r.SlotWaitMs)
 		}
@@ -168,7 +169,9 @@ func gateSigns(rows []gateHistoryRow) gateCounts {
 		memory := -1.0
 		if w := r.Waiting; w != nil {
 			s.measured, memory = true, w.MemoryMax
-			if w.N >= gateWaitReadings {
+			// A short wait is no reason for more slots, so its readings are none
+			// either.
+			if waited && w.N >= gateWaitReadings {
 				s.waitMeasured++
 				s.waitDays.add(r.when())
 				if 5*w.Go >= 4*w.N {
@@ -207,7 +210,8 @@ func (s gateCounts) idle() bool {
 	return s.waitMeasured >= gateLeastIdle && len(s.waitDays) >= gateAdviceDays && 5*s.waitIdle >= 4*s.waitMeasured
 }
 
-// spare: one more command finds memory before the machine counts as busy.
+// spare: one more command finds memory before the machine counts as busy. Only
+// the commands with a reading of it tell.
 func (s gateCounts) spare(h hardware, cfg gateConfig) bool {
 	used := gateRank(s.memory, 0.9)
 	return used != nil && h.memory > 0 && (cfg.MemoryThrottle-*used)/100*float64(h.memory) >= gateAdviceSpare

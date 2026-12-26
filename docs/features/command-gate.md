@@ -29,7 +29,7 @@ Related: [host-stats.md](host-stats.md), [tasks.md](tasks.md), [worktrees.md](wo
 | `termote gate status [--fresh] [--caches] [--json]`                         | The same                                                                | `server/gate_status.go#cli.cmdGateStatus`                           |
 | `termote gate caches [--json]`                                              | The same                                                                | `server/cli_gate_caches.go#cli.cmdGateCaches`                       |
 | `termote gate caches clean [<name>...]`                                     | The machine's user, in a terminal                                       | `server/cli_gate_caches.go#cli.cleanCaches`                         |
-| `termote gate advise [--json]`                                              | The same                                                                | `server/cli_gate_advise.go#cli.cmdGateAdvise`                       |
+| `termote gate advise [--json]`                                              | The machine's user, an agent or a script                                | `server/cli_gate_advise.go#cli.cmdGateAdvise`                       |
 | `termote gate watch [--detach] [--notify] [--caches] [--stop]`              | The same                                                                | `server/cli_gate_watch.go#cli.cmdGateWatch`                         |
 | The running server, while a gate runs or waits                              | Nobody asks for it                                                      | `server/gate_watch.go#cli.serverGateWatch`                          |
 | `termote gate guard` and `gate held`, started by the gate and never by hand | The gate, a job's check                                                 | `server/gate_guard_unix.go#runGateGuard`                            |
@@ -245,28 +245,29 @@ than this shell, since the two then share no slots (`server/gate_status.go#cli.o
 14 days, with the numbers behind it and the command that sets the new number. It changes nothing, and neither does
 anything else by itself. The rules are fixed (`server/gate_advice.go#adviseGate`), looked at in this order:
 
-| `action`       | When                                                                                                                                                                                                                                                                                                                                                             |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `not_enough`   | Under 30 commands, or on fewer than 3 days                                                                                                                                                                                                                                                                                                                       |
-| `lower`, by 1  | More than one slot, and memory was short for at least 5 commands on at least 3 days, a quarter or more of those measured with every slot in use                                                                                                                                                                                                                  |
-| `not_measured` | No command has a reading, or a fifth or more had to wait for a slot but fewer than 10 have enough readings of a wait                                                                                                                                                                                                                                             |
-| `raise`, by 1  | A fifth or more had to wait for a slot; at least 10 on at least 3 days have enough readings of it, and four in five of those waited while the machine had room; nine in ten commands left at least 3 GB under `memoryThrottle`; the new number is at most 16 and at most the CPUs; and the lines of these 14 days with the new number do not ask for a lower one |
-| `keep`         | Else                                                                                                                                                                                                                                                                                                                                                             |
+| `action`       | When                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `not_enough`   | Under 30 commands, or on fewer than 3 days                                                                                                                                                                                                                                                                                                                                                                  |
+| `lower`, by 1  | More than one slot, and memory was short for at least 5 commands on at least 3 days, a quarter or more of those measured with every slot in use                                                                                                                                                                                                                                                             |
+| `not_measured` | No command has a reading, or a fifth or more had to wait for a slot but fewer than 10 of those have enough readings of it                                                                                                                                                                                                                                                                                   |
+| `raise`, by 1  | A fifth or more had to wait for a slot; at least 10 of those, on at least 3 days, have enough readings of it, and four in five of these waited while the machine had room; nine in ten of the commands with a reading of memory left at least 3 GB under `memoryThrottle`; the new number is at most 16 and at most the CPUs; and the lines of these 14 days with the new number do not ask for a lower one |
+| `keep`         | Else                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 - A command had to wait for a slot when it waited over 30 s, or did not start for want of one. It waited while the
-  machine had room when at least 6 readings came in that wait and 80% of them were `go`. Memory was short when at least
+  machine had room when at least 6 readings came in that wait and 80% of them were `go`; the readings of a shorter wait
+  count for memory only. Memory was short when at least
   12 readings came with every slot in use and in 25% of them the used memory, or on Linux the
   stall for memory, was past its `hold` threshold. So each command counts
   once, however long it ran.
 - Only the newest unbroken run of lines with the number of slots in use now counts, on a machine with the same CPUs and
-  memory within 5%. After a change it begins anew, also when the number goes back to an earlier one
+  memory within 5%. The first command that asks for a slot under another number begins it anew, also when the number goes back to an earlier one
   (`server/gate_advice.go#adviseGate`, `#gateHistoryRow.on`). Lines are ordered and dated, in UTC, by when the command got
   its slot. A line whose limit changed during the wait, and one that never asked for a slot, are left out and break
   nothing. What ran past the limit counts for its wait only.
 - `lower` comes first: when the signs disagree the careful one wins. A busy CPU is no reason to lower. It keeps `raise`
   away though, since a machine whose CPUs are full is not `go` and one more command would only slow the others.
 - It judges with the user's own settings, in whatever repository it runs (`server/gate_tally.go#cli.ownGate`). With a
-  damaged settings file, or a history that cannot be read, it says so and ends with 1.
+  damaged settings file, settings that give no answer in time, or a history that cannot be read, it says so and ends with 1.
 - It tells what share of the waiting was for the disk, memory or the CPU, and suggests no other threshold: the history
   does not say what a higher one would have done.
 - `--json` has `action`, `slots`, `suggested` (null without a change) and `basis`, the numbers; it names no command.
@@ -465,7 +466,8 @@ happened on this machine ([Advice on the slots](#advice-on-the-slots)). They nev
 - A gate inside another one, and a check whose commands never began for a reason other than the slot, leave no line.
 - A line waits 200 ms at most for its turn and the end of a command 1 s for its line; then it is left out. That changes neither
   the exit status nor what is printed.
-- A line with a wait longer than 30 days is damaged and left out (`server/gate_history.go#gateHistoryWait`).
+- A wait longer than 30 days is damage (`server/gate_history.go#gateHistoryWait`): a line with such a wait for a slot is
+  left out; of a wait for a load only that wait is, and the line still counts.
 - Lines are read for 30 days. The next command to write one removes the old ones once the first is over 31 days old or the
   file over 1 MB, and leaves 512 KB at most (`server/gate_history.go#gateDir.cutHistory`). Where the file cannot be
   replaced, as on Windows while it is read, it grows to 2 MB and then takes no more lines.

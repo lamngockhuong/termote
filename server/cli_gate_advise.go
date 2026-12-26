@@ -35,7 +35,10 @@ func (c *cli) cmdGateAdvise(args []string) error {
 	if len(pos) > 0 {
 		return usageError("%s", gateUsage)
 	}
-	set := c.ownGate()
+	set, err := gateTry(context.Background(), machineLooks, "the gate's own settings", func() (gateResolved, error) { return c.ownGate(), nil })
+	if err != nil { // not from the defaults: they are not what the commands ran with
+		return errors.New("your settings of the gate gave no answer in time: try again")
+	}
 	if set.userErr != nil {
 		return fmt.Errorf("%s: %w", c.gateConfigFile(), set.userErr)
 	}
@@ -88,7 +91,7 @@ func (c *cli) printGateAdvice(a gateAdvice) {
 		row("Memory", "short during %d of %s measured with every slot in use", b.MemoryShort, plural(b.FullMeasured, "command"))
 	}
 	if b.MemoryP90 != nil {
-		row("Peak", "up to %.0f%% of memory in use, for nine commands in ten", *b.MemoryP90)
+		row("Peak", "up to %.0f%% of memory in use, for nine in ten of the commands with a reading", *b.MemoryP90)
 	}
 	if why := gateWaitShares(b.WaitMs); why != "" {
 		row("Waiting", "%s", why)

@@ -107,6 +107,13 @@ func TestGateAdviceRules(t *testing.T) {
 		"waits of a fifth":       {advised(50, 3, firsts(10, waitedIdle)), 2, adviceHardware, gateRaise},
 		"waits of under a fifth": {advised(51, 3, firsts(10, waitedIdle)), 2, adviceHardware, gateKeep},
 		"waits of 30 s":          {advised(30, 3, firsts(10, waitedIdle), firsts(10, func(r *gateHistoryRow) { r.SlotWaitMs = 30000 })), 2, adviceHardware, gateKeep},
+		"only short waits measured": {advised(30, 3, firsts(16, waitedIdle), func(i int, r *gateHistoryRow) {
+			if i < 6 {
+				r.Waiting.N, r.Waiting.Go = 5, 5
+			} else if i < 16 {
+				r.SlotWaitMs = 28000
+			}
+		}), 2, adviceHardware, gateNotMeasured},
 		"waits on 2 days": {advised(60, 3, func(i int, r *gateHistoryRow) {
 			if i%3 < 2 {
 				waitedIdle(r)

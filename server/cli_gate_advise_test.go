@@ -10,7 +10,7 @@ import (
 )
 
 // adviceHome is a home on adviceHardware whose history holds rows, dated back
-// from now.
+// from the last noon, so that what is seconds apart is of one day.
 func adviceHome(t *testing.T, rows []gateHistoryRow) *gateHome {
 	t.Helper()
 	old := gateHardware
@@ -22,7 +22,8 @@ func adviceHome(t *testing.T, rows []gateHistoryRow) *gateHome {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ahead := time.Since(adviceNow)
+	const day = 24 * time.Hour
+	ahead := time.Now().Add(-day / 2).Truncate(day).Add(day / 2).Sub(adviceNow)
 	var text []byte
 	for _, r := range rows {
 		r.At = r.At.Add(ahead)
@@ -128,6 +129,16 @@ func TestGateAdviseFails(t *testing.T) {
 	h.config("{")
 	fails("not a JSON object", 1)
 	h.config("{}")
+
+	// Settings that hang are no reason to judge by the defaults.
+	hang := func(n int) {
+		machineLooks.mu.Lock()
+		defer machineLooks.mu.Unlock()
+		machineLooks.stuck["the gate's own settings"] += n
+	}
+	hang(1)
+	fails("your settings of the gate gave no answer in time", 1)
+	hang(-1)
 
 	d := h.gates()
 	lock, err := tryStateLock(filepath.Join(string(d), "history.lock"))
