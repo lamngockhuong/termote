@@ -115,6 +115,8 @@ type cli struct {
 	terminate func(pid int, wait time.Duration) error
 	// localIPv4s lists this machine's LAN addresses.
 	localIPv4s func() []string
+	// lanSys reads this machine's networks; nil is platformLAN.
+	lanSys func() lanSystem
 	// herdrRunning reports whether herdr's server answers on its socket.
 	herdrRunning func() bool
 	// detachedExited closes when a server this CLI started detached exits.
@@ -261,6 +263,8 @@ func (c *cli) dispatch(cmd string, args []string) error {
 		return c.cmdDevices(args)
 	case "signins":
 		return c.cmdSignins(args)
+	case "network":
+		return c.cmdNetwork(args)
 	case "container":
 		return c.cmdContainer(args)
 	case "uninstall":
@@ -526,6 +530,9 @@ Commands:
   devices              List the paired devices; devices revoke <id> signs one out
   signins              List the browsers signed in with the password;
                        signins revoke <id> | --all signs them out
+  network [status]     The network this machine is on and those trusted for --lan [--json];
+                       trust [<id>] (this one), forget <id>, block on|off (serve other
+                       machines only on a trusted network; native only)
   container <cmd>      Run the server in a container: up, down, logs [-f], status
   update               Update to the latest release
   uninstall [--purge]  Remove the service, the command, the install, caches and the skill,
@@ -617,7 +624,10 @@ Options of start (saved; a flag not given keeps its saved value):
                              use moves to a free one (default +10000 ... +40000, else
                              one the OS gives) and stays there; auto lets it move again
                              (never with --cloudflare or --proxy-client-header)
-  --lan[=false]              Listen on every interface, not only this machine
+  --lan[=false]              Listen on every interface, not only this machine; typed in a
+                             terminal, it trusts the network this machine is on
+                             (see: termote network)
+  --trust-network            Trust that network without a terminal too (goes with --lan)
   --web[=false]              Serve on the port (default); =false opens no TCP port, only the
                              local sockets the CLI and the desktop app use (refused while
                              --lan, --tailscale, --cloudflare or --proxy-client-header is set)

@@ -75,6 +75,12 @@ type serveConfig struct {
 	// AllowLocalAddr also accepts the address a request arrived on as its
 	// Host (LAN access; see hostAllowlist).
 	AllowLocalAddr bool
+	// LANNetworksFile keeps the networks --lan is trusted on
+	// (lan-networks.json); empty: they are not followed (the container,
+	// tests). LANMonitor follows them, for the listener and the routes
+	// alike; startServeMode makes it when LAN is on.
+	LANNetworksFile string
+	LANMonitor      *lanMonitor
 	// Tailscale is "host[:port]" to publish over Tailscale HTTPS once
 	// listening; empty publishes nothing.
 	Tailscale string
@@ -841,6 +847,8 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 	fwd := newStreamHub(maxForwardedStreams)
 	fwd.alive, fwd.sessionAlive = hub.alive, hub.sessionAlive
 	hub.linked = append(hub.linked, fwd)
+	agent.lan = &lanNetworkAPI{m: cfg.LANMonitor, allowed: allowed, proxyHeader: cfg.ProxyClientHeader}
+	registerLANNetworkRoutes(mux, agent.lan)
 	registerMachineRoutes(mux, agent, agent.machinePoll, fwd, allowed, cfg.ProxyClientHeader)
 	// The extra flags agents start with, changed from the desktop app only.
 	if cfg.AgentStartFlagsDir != "" {
@@ -967,13 +975,7 @@ func startServeMode(cfg serveConfig) {
 		if ln, err = net.Listen("tcp", net.JoinHostPort(cfg.Bind, cfg.Port)); err != nil {
 			fatal(err)
 		}
-		if cfg.CheckLocalUsers {
-			if check := newLocalPeerCheck(cfg.AllowLocalUsers); check != nil {
-				ln = check.listener(ln)
-			} else {
-				log.Printf("connections from other local users are not checked on this OS")
-			}
-		}
+		ln = guardListener(ln, &cfg)
 		if cfg.OnListen != nil {
 			cfg.OnListen()
 		}
@@ -1007,6 +1009,26 @@ func serveAndPublish(ctx context.Context, cfg serveConfig, m Mux, ln net.Listene
 	return err
 }
 
+// guardListener wraps the TCP listener in the checks of who connects that cfg
+// asks for: other local users, and with LAN access the networks trusted (it
+// sets cfg.LANMonitor, which the routes use too).
+func guardListener(ln net.Listener, cfg *serveConfig) net.Listener {
+	addrs := newMachineAddrs()
+	if cfg.CheckLocalUsers {
+		if check := newLocalPeerCheck(cfg.AllowLocalUsers); check != nil {
+			check.machineAddrs = addrs
+			ln = check.listener(ln)
+		} else {
+			log.Printf("connections from other local users are not checked on this OS")
+		}
+	}
+	if cfg.LANNetworksFile != "" && cfg.AllowLocalAddr {
+		cfg.LANMonitor = newLANMonitor(cfg.LANNetworksFile, platformLAN(), addrs, cfg.NoAuth)
+		ln = cfg.LANMonitor.listener(ln)
+	}
+	return ln
+}
+
 // runServer serves on ln until ctx is cancelled, then stops accepting
 // requests, closes every terminal stream and waits for their processes.
 // With ln nil (web off) it serves the local sockets only, and ends when
@@ -1028,6 +1050,9 @@ func runServer(ctx context.Context, cfg serveConfig, m Mux, ln net.Listener) err
 	}
 	if agent.machinePoll != nil {
 		go agent.machinePoll.run(ctx)
+	}
+	if cfg.LANMonitor != nil {
+		go cfg.LANMonitor.run(ctx)
 	}
 	go agent.webhook.run(ctx)
 	if w := startPushWatcher(ctx, m, push, agent.desktopFeed, agent.activity, agent.machinePoll, agent.webhook); w != nil {

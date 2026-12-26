@@ -98,7 +98,7 @@ written after it started the service, never an earlier run's
 it would run with. It saves nothing, touches no service, asks nothing, and checks Tailscale without
 publishing (`server/cli_start.go#cli.dryRunStart`). With `--json` it prints one object with the
 port, whether it would move, web, LAN, auth, backend, Tailscale, Cloudflare, the lists,
-`hasSavedConfig`, `hasService`, `devicesWillSignOut`, `availableMuxes` and warnings, never a
+`hasSavedConfig`, `hasService`, `devicesWillSignOut`, `availableMuxes`, `supportsTrustNetwork` and warnings, never a
 password (`server/cli_start.go#dryRunResult`). `--json` without `--dry-run` is refused
 (`server/cli_start.go#cli.parseOptionArgs`). `restart --dry-run` does the same for restart
 (`server/cli_start.go#cli.cmdRestart`).

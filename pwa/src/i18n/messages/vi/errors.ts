@@ -526,4 +526,14 @@ export default {
   'errors.rate_limited': 'Quá nhiều yêu cầu. Hãy thử lại sau ít phút',
   'errors.bad_ui_debug': 'Server từ chối một số đo debug giao diện',
   'errors.ui_debug_write_failed': 'Server không ghi được log debug giao diện',
+  'errors.lan_networks_full':
+    'Đã có quá nhiều mạng tin cậy. Hãy bỏ bớt một mạng trước',
+  'errors.unknown_network': 'Mạng này không còn được tin cậy',
+  'errors.network_changed':
+    'Máy đã sang mạng khác, hoặc mạng này đã được tin cậy',
+  'errors.network_unidentified':
+    'Không nhận ra được mạng này (router không trả lời) nên không thể tin cậy',
+  'errors.network_local_only':
+    'Khi tắt đăng nhập, chỉ chính máy chạy Termote mới đổi được mục này',
+  'errors.network_save_failed': 'Server không lưu được danh sách mạng tin cậy',
 } satisfies Translation<typeof en>

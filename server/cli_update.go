@@ -104,6 +104,9 @@ func (c *cli) cmdUpdate(args []string) error {
 	if err := noWebDowngrade(saved, port, target); err != nil {
 		return err
 	}
+	if err := c.lanGuardDowngrade(saved, target); err != nil {
+		return err
+	}
 	if err := hashDowngrade(saved, target); err != nil {
 		if !force {
 			return err
@@ -135,6 +138,11 @@ func (c *cli) cmdUpdate(args []string) error {
 		}
 		return err
 	}
+	releaseLAN, err := c.holdLANGuard(target)
+	if err != nil {
+		return err
+	}
+	defer releaseLAN()
 	if err := c.switchCurrent(target); err != nil {
 		return err
 	}
@@ -170,8 +178,17 @@ func (c *cli) cmdUpdate(args []string) error {
 		return fmt.Errorf("no previous version to roll back to; last log lines:\n%s", tailFile(c.serverLog(), 15))
 	}
 	// A rollback is a downgrade too: one below firstNoWebVersion would open
-	// the port the saved web off keeps closed.
+	// the port the saved web off keeps closed, one below
+	// firstLANGuardVersion serve the networks the saved blocking refuses.
 	err = noWebDowngrade(saved, port, back)
+	releaseLAN()
+	releaseBack := func() {}
+	if err == nil {
+		releaseBack, err = c.holdLANGuard(back)
+	}
+	if err == nil {
+		defer releaseBack()
+	}
 	if err == nil {
 		// Read again: the new version may have hashed the passwords.
 		now, _ := c.loadConfig()

@@ -21,3 +21,5 @@ require golang.org/x/text v0.45.0
 require github.com/hashicorp/yamux v0.1.2
 
 require golang.org/x/crypto v0.62.0
+
+require golang.org/x/net v0.65.0

@@ -239,12 +239,17 @@ func registerMachineRoutes(mux *http.ServeMux, agent *agentAPI, poller *machineP
 			jsonError(w, msg, http.StatusForbidden)
 			return
 		}
-		if poller == nil {
-			jsonOK(w, map[string]any{"machines": []MachineInfo{}})
-			return
+		out := map[string]any{"machines": []MachineInfo{}}
+		if poller != nil {
+			poller.touch()
+			out["machines"] = poller.infos(true)
 		}
-		poller.touch()
-		jsonOK(w, map[string]any{"machines": poller.infos(true)})
+		// Here too: a page that shows a machine reads that machine's
+		// snapshot, and this list from its own server.
+		if ref := agent.lan.ref(r); ref != nil {
+			out["lanNetwork"] = ref
+		}
+		jsonOK(w, out)
 	})
 	mux.HandleFunc("/api/mux/machines/reload", func(w http.ResponseWriter, r *http.Request) {
 		if !requireMethod(w, r, http.MethodPost) {

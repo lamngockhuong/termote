@@ -304,6 +304,9 @@ type Snapshot struct {
 	InstanceID string `json:"instanceId,omitempty"`
 	// Machines are the machines this server reaches, with their status.
 	Machines []MachineInfo `json:"machines,omitempty"`
+	// LanNetwork: --lan is on in a network the user has not trusted. For a
+	// full client of this server only, never over the machine bridge.
+	LanNetwork *LANNetworkRef `json:"lanNetwork,omitempty"`
 	// AlertWebhookOn: this server sends its agents' alerts to an outside
 	// destination itself, so another Termote polling it as a machine sends
 	// none of them to its own (observeMachine). A boolean only, for a full
@@ -619,6 +622,7 @@ func registerMuxRoutes(mux *http.ServeMux, m Mux, tokens *tokenStore, uploads *u
 		snap.Caps.UserTasks = agent.userTasks
 		snap.Caps.MuxUpdate = agent.muxUpdate && !isViewOnly(r)
 		snap.InstanceID = agent.instanceID
+		snap.LanNetwork = agent.lan.ref(r)
 		if agent.machinePoll != nil {
 			snap.Machines = agent.machinePoll.infos(false)
 			snap.Caps.Machines = len(snap.Machines) > 0

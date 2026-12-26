@@ -42,6 +42,7 @@ brew install lamngockhuong/tap/termote     # or Homebrew (macOS, Linux); update 
                                            # brew upgrade termote && termote restart
 termote start                              # native: host tools (Claude Code, git, ...)
 termote start --lan                        # native, LAN accessible
+termote network block on                   # native + LAN: serve other machines only on a trusted network
 termote start --web=false                  # native, no TCP port: only the local sockets (CLI, desktop app)
 termote start --no-auth                    # native, without auth (local dev only)
 termote start --tailscale host             # native, Tailscale HTTPS
@@ -176,6 +177,8 @@ stop                 Stop the server (it starts again at the next login)
 restart [options]    Stop and start with the saved options; start's options (--fresh too) change them
                      first, without registering the service again (the service keeps its PATH)
 status [--json]      Show what the running server reports (alias: health; --no-probe skips the Cloudflare Access check)
+network <cmd>        The networks --lan is trusted on (native, local socket): status [--json], trust [<id>], forget <id>,
+                     block on|off (other machines only from a trusted network, server/cli_network.go, server/lan_network*.go)
 url [options]        Print the link to open, or a deep link to one session (termote:// with web off)
 panel                Status, links and a QR code, with keys to open, copy, start, stop
 container <cmd>      Run the server in a container: up, down, logs [-f], status
@@ -281,7 +284,8 @@ on), the container through `socket-request`.
 `start` options (saved in the config; a flag not given keeps its saved value; a boolean is
 turned off with `=false`): `--port <port|auto>` (default 7680, Windows 7690; a port not chosen with `--port`
 that is in use moves to a free one, default +10000…+40000 then the OS's, and is kept, `server/cli_port.go`;
-never with `--cloudflare`/`--proxy-client-header`; saved as `PortPinned`; `auto` unpins), `--lan[=false]`,
+never with `--cloudflare`/`--proxy-client-header`; saved as `PortPinned`; `auto` unpins), `--lan[=false]` (typed in a terminal it trusts the network the machine is on),
+`--trust-network` (trusts it without a terminal too; needs LAN on),
 `--web[=false]` (`=false`: no TCP listener, only the CLI, bridge and desktop sockets, saved as `NoWeb`;
 refused while `--lan`, `--tailscale`, `--cloudflare` or `--proxy-client-header` remains and by
 `container up`; sign-in links refuse, `url` prints a `termote://` link for a session only, and `update` will not go below 2.38.0 while it is off),
@@ -296,7 +300,7 @@ runs; refused with `--no-auth`, and in `container up` with `--lan`),
 `--allow-herdr-no-auth`, `--allow-hc-no-auth`, `--user <name>` (default `admin`, shared with the container; the
 password is not: each has its own), `--fresh` (a new password for that side only), `--password-stdin` (`start`/`restart`:
 the new password is stdin's first line, at least 8 characters, never argv; implies `--fresh`; what the desktop app runs), `--dry-run [--json]` (every check up to where
-the running server would stop, Tailscale's without publishing; prints the options, `hasService`, `devicesWillSignOut` and `availableMuxes`, never a
+the running server would stop, Tailscale's without publishing; prints the options, `hasService`, `devicesWillSignOut`, `availableMuxes` and `supportsTrustNetwork`, never a
 password, saves nothing; `restart --dry-run` too). `restart` takes the same options and saves them the same way, but never registers
 the service again (`planStart`/`stopAndSave` in `server/cli_start.go`); the desktop app changes options only through it.
 `update` takes `--version <X.Y.Z>` and `--force`.

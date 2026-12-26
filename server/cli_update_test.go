@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -580,6 +581,36 @@ func TestRollbackRefusesBelowNoWebVersion(t *testing.T) {
 	}
 }
 
+// Likewise with other machines blocked on networks that are not trusted: an
+// older release would serve them, so neither an update nor a rollback goes
+// below the first one that blocks.
+func TestUpdateRefusesBelowLANGuardVersion(t *testing.T) {
+	tc, gh, svc := setupUpdate(t)
+	priv := useTestReleaseKey(t)
+	gh.publishSigned(t, firstLANGuardVersion, priv, "good")
+	writeFile(t, tc.versionBinary(firstLANGuardVersion), "damaged")
+	writeFile(t, tc.versionBinary("2.51.0"), "ELF 2.51.0")
+	tc.setPointer("current", firstLANGuardVersion)
+	tc.setPointer("previous", "2.51.0")
+	tc.version, tc.exe = firstLANGuardVersion, tc.versionBinary(firstLANGuardVersion)
+	cfg, _ := tc.loadConfig()
+	cfg.LAN = true
+	tc.saveConfig(*cfg)
+	if err := changeLANFile(tc.lanNetworksFile(), func(f *lanFile) error { f.Block = true; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if code := tc.main([]string{"update", "--version", "2.51.0"}); code != 1 || !strings.Contains(tc.stderr.String(), "termote network block off") {
+		t.Fatalf("update: code %d\nstderr %s", code, tc.stderr.String())
+	}
+	svc.broken[firstLANGuardVersion] = "dead"
+	if code := tc.main([]string{"update", "--version", firstLANGuardVersion, "--force"}); code != 1 || !strings.Contains(tc.stderr.String(), "not rolled back") {
+		t.Fatalf("rollback: code %d\nstderr %s", code, tc.stderr.String())
+	}
+	if tc.currentVersion() != firstLANGuardVersion || tc.previousVersion() != "2.51.0" || slices.Contains(svc.calls, "start 2.51.0") {
+		t.Fatalf("current %q previous %q, calls %v", tc.currentVersion(), tc.previousVersion(), svc.calls)
+	}
+}
+
 func TestUninstallKeepsStateAndOthersInstalls(t *testing.T) {
 	win := newTestCLI(t, "windows")
 	win.exe = win.versionBinary("1.0.0")
@@ -690,4 +721,78 @@ func TestUpdateRefusesHomebrew(t *testing.T) {
 		!strings.Contains(tc.stderr.String(), "brew upgrade termote && termote restart") {
 		t.Fatalf("update on brew: %s", tc.stderr.String())
 	}
+}
+
+// startHook runs before each start of the service.
+type startHook struct {
+	*fakeService
+	before func()
+}
+
+func (s startHook) Start() error { s.before(); return s.fakeService.Start() }
+
+// downloadHook runs before each download of an archive.
+type downloadHook struct {
+	http.RoundTripper
+	before func()
+}
+
+func (d downloadHook) RoundTrip(r *http.Request) (*http.Response, error) {
+	if strings.HasSuffix(r.URL.Path, ".tar.gz") || strings.HasSuffix(r.URL.Path, ".zip") {
+		d.before()
+	}
+	return d.RoundTripper.RoundTrip(r)
+}
+
+// Blocking turned on while an older release is downloaded is seen before the
+// switch, and cannot be turned on from then until that release runs.
+func TestUpdateHoldsLANGuard(t *testing.T) {
+	tc, gh, svc := setupUpdate(t)
+	gh.publishSigned(t, "2.51.0", useTestReleaseKey(t), "good")
+	writeFile(t, tc.versionBinary(firstLANGuardVersion), "ELF "+firstLANGuardVersion)
+	tc.setPointer("current", firstLANGuardVersion)
+	tc.version, tc.exe = firstLANGuardVersion, tc.versionBinary(firstLANGuardVersion)
+	cfg, _ := tc.loadConfig()
+	cfg.LAN = true
+	tc.saveConfig(*cfg)
+	path := tc.lanNetworksFile()
+	block := func(on bool) {
+		if err := changeLANFile(path, func(f *lanFile) error { f.Block = on; return nil }); err != nil {
+			t.Error(err)
+		}
+	}
+	plain := tc.http.Transport
+	tc.http.Transport = downloadHook{plain, func() { block(true) }}
+	update := func() int { return tc.main([]string{"update", "--version", "2.51.0"}) }
+	if code := update(); code != 1 || !strings.Contains(tc.stderr.String(), "termote network block off") {
+		t.Fatalf("turned on meanwhile: code %d\nstderr %s", code, tc.stderr.String())
+	}
+	if tc.currentVersion() != firstLANGuardVersion || len(svc.calls) != 0 {
+		t.Fatalf("current %q, calls %v", tc.currentVersion(), svc.calls)
+	}
+
+	tc.http.Transport = plain
+	block(false)
+	// The lock cannot be taken: nothing changes.
+	os.Remove(path + ".lock")
+	if err := os.Mkdir(path+".lock", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if code := update(); code != 1 || tc.currentVersion() != firstLANGuardVersion || len(svc.calls) != 0 {
+		t.Fatalf("no lock: code %d, current %q, calls %v", code, tc.currentVersion(), svc.calls)
+	}
+	os.Remove(path + ".lock")
+
+	starts := 0
+	tc.testSupervisors = []supervisor{startHook{svc, func() {
+		starts++
+		if unlock, err := lockStateFile(path+".lock", 0); !errors.Is(err, errStateLockTimeout) {
+			t.Errorf("the lock was free: %v", err)
+			unlock()
+		}
+	}}}
+	if code := update(); code != 0 || starts != 1 || tc.currentVersion() != "2.51.0" {
+		t.Fatalf("code %d, %d starts, current %q\nstderr %s", code, starts, tc.currentVersion(), tc.stderr.String())
+	}
+	block(true)
 }

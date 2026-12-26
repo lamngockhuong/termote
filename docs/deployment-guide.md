@@ -249,6 +249,7 @@ setup wizard, tips or release notes) and starts the session `main`.
 | Flag                              | Description                                                                                 | `start` | `container up` |
 | --------------------------------- | ------------------------------------------------------------------------------------------- | ------- | -------------- |
 | `--lan[=false]`                   | Listen on `0.0.0.0` instead of `127.0.0.1`                                                  | ✓       | ✓              |
+| `--trust-network`                 | Trust the network this machine is on, with LAN access on (see Trusted networks below)       | ✓       | -              |
 | `--web[=false]`                   | `=false`: no TCP port, only the local sockets (see Web off below)                           | ✓       | -              |
 | `--tailscale <host[:port]>`       | Publish over Tailscale HTTPS (default port 443)                                             | ✓       | ✓              |
 | `--no-tailscale`                  | Stop publishing over Tailscale                                                              | ✓       | ✓              |
@@ -275,6 +276,24 @@ setup wizard, tips or release notes) and starts the session `main`.
 
 `update` takes `--version <X.Y.Z>` and `--force` instead. There is no `--ttyd` flag and no
 PowerShell `-Flag` parameter names in 1.0.
+
+## Trusted networks
+
+With `--lan`, the native server remembers the networks you trust and `termote status` says when the machine is
+on another one. `termote start --lan` typed in a terminal trusts the network the machine is on; a script says so
+with `--trust-network`.
+
+```bash
+termote network                # the network now, the trusted ones, blocking
+termote network trust          # trust the network this machine is on
+termote network block on       # serve other machines only on a trusted network (off by default)
+termote network forget <id>
+```
+
+With blocking on, only addresses in the trusted network's subnet are served: phones on another VLAN, Docker
+containers and a direct Tailscale address are refused even at home when theirs is outside it, and so is IPv6.
+After replacing the router, run `termote network trust` on the machine or over SSH. Under WSL 2's NAT networking none of this applies; mirrored networking has not been verified. What it protects from:
+[security-model.md](security-model.md#what-it-cannot-prevent).
 
 ## Config Persistence
 

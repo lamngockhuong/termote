@@ -126,7 +126,7 @@ func (c *cli) menuStart() error {
 	if backend != "auto" {
 		args = append(args, "--mux", backend)
 	}
-	args = append(args, "--lan="+strconv.FormatBool(c.confirm("Expose to LAN?")))
+	args = append(args, "--lan="+strconv.FormatBool(c.confirm("Expose to LAN (and trust the network this machine is on now)?")))
 	noAuth := c.confirm("Disable authentication?")
 	if noAuth && herdr {
 		if !c.confirm("Herdr without auth exposes every workspace. Continue?") {

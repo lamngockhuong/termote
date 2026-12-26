@@ -30,7 +30,10 @@ type startOptions struct {
 	// container: the options of container up, whose password is its own.
 	container bool
 	lan       bool
-	noAuth    bool
+	// trustNetwork: --trust-network, trust the network this machine is on,
+	// as --lan typed in a terminal does. Never saved.
+	trustNetwork bool
+	noAuth       bool
 	// noWeb: --web=false, no TCP port; the server serves its local
 	// sockets only.
 	noWeb bool
@@ -91,6 +94,7 @@ func (c *cli) parseOptionArgs(cmd string, args []string) (startOptions, map[stri
 	web := true
 	fs := c.newFlagSet(cmd)
 	fs.BoolVar(&o.lan, "lan", false, "")
+	fs.BoolVar(&o.trustNetwork, "trust-network", false, "")
 	fs.BoolVar(&web, "web", true, "")
 	fs.BoolVar(&o.noAuth, "no-auth", false, "")
 	fs.BoolVar(&o.fresh, "fresh", false, "")
@@ -209,6 +213,9 @@ func (c *cli) validateStart(o *startOptions) error {
 	}
 	if o.port < 1 || o.port > 65535 {
 		return usageError("invalid port: %d", o.port)
+	}
+	if o.trustNetwork && !o.lan {
+		return usageError("--trust-network goes with --lan")
 	}
 	if err := validateMux(o.mux, o.noAuth, o.herdrNoAuth, o.hcNoAuth); err != nil {
 		return err
@@ -779,6 +786,12 @@ func (c *cli) stopAndSave(p *startPlan) error {
 		return fmt.Errorf("save config: %w", err)
 	}
 	c.auditToServerLog(c.startOptionsAudit(p.cmd, saved, o, p.given, p.devicesWillSignOut, p.movedFrom))
+	// Only what the user typed: a program passes --lan too (the desktop app,
+	// restoring the options it saved), on whatever network it runs. Both ends
+	// are a terminal then: a script may keep one of them.
+	if o.lan && (o.trustNetwork || p.given["lan"] && c.interactive && c.outTTY) {
+		c.trustNetworkNow(p.cmd)
+	}
 	if o.fresh {
 		// A new password takes back the consent to read the agents'
 		// logins: whoever had the old one gave it.
@@ -908,6 +921,8 @@ type dryRunResult struct {
 	// AvailableMuxes are the backends --mux would accept on this machine
 	// (availableMuxes), for the desktop app's first start and its Settings.
 	AvailableMuxes []string `json:"availableMuxes"`
+	// SupportsTrustNetwork: this Termote takes --trust-network.
+	SupportsTrustNetwork bool `json:"supportsTrustNetwork"`
 	// Warnings are what the checks warned about, without the mark.
 	Warnings []string `json:"warnings"`
 }
@@ -927,28 +942,29 @@ func (c *cli) dryRunStart(o startOptions, set map[string]bool, restart bool) err
 		return err
 	}
 	r := dryRunResult{
-		Command:            "start",
-		User:               p.o.user,
-		Port:               p.o.port,
-		PortMoved:          p.portMoved,
-		PreviousPort:       p.movedFrom,
-		Web:                !p.o.noWeb,
-		LAN:                p.o.lan,
-		NoAuth:             p.o.noAuth,
-		Mux:                p.o.mux,
-		Tailscale:          p.o.tailscale,
-		Cloudflare:         p.o.proxy.cloudflare,
-		ProxyClientHeader:  p.o.proxy.proxyHeader,
-		AllowHosts:         nonNil(p.o.allowHosts),
-		AllowPaths:         nonNil(p.o.allowPaths),
-		AllowLocalUsers:    nonNil(p.o.allowLocalUsers),
-		AllowHerdrNoAuth:   p.o.herdrNoAuth,
-		AllowHcNoAuth:      p.o.hcNoAuth,
-		HasSavedConfig:     p.saved != nil,
-		HasService:         len(p.running) > 0,
-		DevicesWillSignOut: p.devicesWillSignOut,
-		AvailableMuxes:     c.availableMuxes(),
-		Warnings:           warnLines(notes.String()),
+		Command:              "start",
+		User:                 p.o.user,
+		Port:                 p.o.port,
+		PortMoved:            p.portMoved,
+		PreviousPort:         p.movedFrom,
+		Web:                  !p.o.noWeb,
+		LAN:                  p.o.lan,
+		NoAuth:               p.o.noAuth,
+		Mux:                  p.o.mux,
+		Tailscale:            p.o.tailscale,
+		Cloudflare:           p.o.proxy.cloudflare,
+		ProxyClientHeader:    p.o.proxy.proxyHeader,
+		AllowHosts:           nonNil(p.o.allowHosts),
+		AllowPaths:           nonNil(p.o.allowPaths),
+		AllowLocalUsers:      nonNil(p.o.allowLocalUsers),
+		AllowHerdrNoAuth:     p.o.herdrNoAuth,
+		AllowHcNoAuth:        p.o.hcNoAuth,
+		HasSavedConfig:       p.saved != nil,
+		HasService:           len(p.running) > 0,
+		DevicesWillSignOut:   p.devicesWillSignOut,
+		AvailableMuxes:       c.availableMuxes(),
+		SupportsTrustNetwork: true,
+		Warnings:             warnLines(notes.String()),
 	}
 	if restart {
 		r.Command = "restart"
@@ -1830,6 +1846,9 @@ func (c *cli) cmdStatus(args []string) error {
 			fmt.Fprintf(c.out, "  Web: %s\n", webOffLine)
 		} else {
 			fmt.Fprintf(c.out, "  Bind: %s\n", bind)
+			if saved.LAN && running {
+				c.networkStatusLines(port)
+			}
 		}
 		fmt.Fprintf(c.out, "  Auth: %s\n", auth)
 		if saved.Tailscale != "" {
