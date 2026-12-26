@@ -172,7 +172,8 @@ jobs too (made by `schedule:<id>`, titled with their run's date and time).
 - In the PWA, a job in review or finished that still has its agent's tab, or the worktree it made,
   offers **Finish and clean up** to a browser that may give a grant, whoever made the job
   (`server/job_finish_user.go#agentAPI.cleanupOf`, `#agentAPI.handleFinishUser`). The dialog names the
-  tab, the worktree and the branch, and warns when the agent's last turn was not read; the server
+  tab as the tab bar does (its agent's conversation title while nobody named it,
+  `pwa/src/components/job-cleanup-section.tsx#cleanupTabName`), the worktree and the branch, and warns when the agent's last turn was not read; the server
   keeps every other check, refuses when the agent wrote after what the dialog showed
   (`finish_new_turn`), whoever read it since, when the agent left since (`finish_agent_left`), and
   when another job uses the agent or may own the worktree (`finish_other_job`). Env files or other

@@ -487,6 +487,9 @@ Use a production build (the service worker is off in `pnpm dev`) and a pane runn
       screen in a focused window raises none; with push it raises one, replacing any earlier one
       for that pane
 - [ ] Android Chrome (installed app), PWA closed: a dialog raises a push; tapping it opens the pane
+- [ ] A tab nobody named, running Claude Code or Codex: the page's notification and a push name it by the
+      conversation's title, as the tab bar does; hide its workspace, and both show the tab's own name (such as
+      its number), never the title
 - [ ] Desktop Chrome and Firefox, every Termote tab closed: a push arrives
 - [ ] iPhone/iPad Home Screen app (iOS 16.4+): turning it on subscribes, a push arrives with the
       app closed; Safari shows the Home Screen hint instead
@@ -503,7 +506,8 @@ Use a private channel or topic: the messages carry the names of the machine, wor
 - [ ] Settings → Notifications → **Also send to**: pick ntfy, Slack, Discord, Telegram or JSON; the warning about
       the names shows, and once saved **Send a test** arrives
 - [ ] With every Termote page closed, a permission dialog sends `<machine> · <workspace> › <tab> › claude: asks
-      for permission`, without what it asks for
+      for permission`, without what it asks for; a tab nobody named goes by its own name (such as its number),
+      never by the conversation's title
 - [ ] "Finished turns" (Off / Long turns / Always) and the job alerts each stop when switched off
 - [ ] **Link to the pane** on, saved from the LAN or Tailscale address: the link in the message opens that pane
       on another device; saved from `127.0.0.1` or the desktop app, Settings says the links do not work elsewhere
@@ -616,6 +620,8 @@ orchestrator.
 - [ ] `job finish <id> --close --remove-worktree` is refused while the worktree has uncommitted
       changes or unpushed commits; once pushed it closes the tab, removes the worktree and the job
       is done
+- [ ] **Finish and clean up** in the details of a job whose agent's tab nobody named: the dialog names the tab by
+      the conversation's title, as the tab bar does, on a machine open through Machines too
 - [ ] The worktree's workspace has a second tab, a shell at its prompt: `job finish` is refused naming
       it and its key; again with `--close-tabs <key>` it closes both tabs and removes the worktree.
       Instead of `--close-tabs`, **Review tabs** in the job's details confirms the same tabs. With

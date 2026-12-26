@@ -27,7 +27,13 @@ Part of the [security invariants](README.md): notifications, settings proposals,
   HMAC of pane and kind under a random key and `Urgency` is `high` for both kinds, so the push
   service learns neither. The service worker reads the names from the snapshot (3 s) and strips
   the characters `visibleUnsafe` marks (64 characters max); the pane's name (`Pane.Name`), when
-  it has one, goes before the agent's; `Pane.Title` is never used; a workspace hidden on this
+  it has one, goes before the agent's. `Pane.Title` is used for one thing only: a tab nobody named
+  (`Tab.autoNamed`) goes by the title Claude Code or Codex gave its conversation (`autoTabName`, at most
+  32 characters, never a path, a lone word or a command line; cleaned as any name, and the backend's name
+  when nothing is left), as the page shows it; never in a hidden workspace, whose tab keeps the backend's
+  name, nor when the hidden list cannot be read. `notificationContent` and the worker's own copy give the
+  same body (`notify-sw.test.ts` holds both to the same snapshots), and the title is read from the
+  snapshot on the device, never in the push payload. A workspace hidden on this
   browser (`/__hidden` in the `termote-prefs` cache, written by `hooks/use-hidden-workspaces.ts`,
   keyed on the push's `machineId` and the group's name trimmed, as `hiddenKey` builds it) loses
   its name, and every one does when that entry is there but cannot be read (none is hidden
@@ -106,7 +112,9 @@ Part of the [security invariants](README.md): notifications, settings proposals,
   Web Push, a message carries names in plain text: the machine (this host's name, a machine's
   label), workspace, tab, pane, agent, a job's title and a schedule's title (never its prompt), each stripped of control and invisible
   runes and capped (64 bytes, a title 120 runes); hidden workspaces are not filtered (hiding only
-  tidies the page), never what an agent asked or answered. Choosing a destination always shows a
+  tidies the page), never what an agent asked or answered, nor a pane's title: a tab nobody named goes by
+  its backend's name, never by the title of its conversation that the PWA shows
+  (`TestAlertWebhookNeverSendsPaneTitle`). Choosing a destination always shows a
   warning saying so. The names go only to the webhook (`transitionsNamed`, `webhook.offer`), never
   into `pushEvent`: the Web Push payload and the desktop feed stay ids only. Slack names have `&<>`
   as entities and a zero-width space before `*_~` and the backtick; Discord names a backslash

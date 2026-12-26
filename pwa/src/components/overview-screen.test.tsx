@@ -1251,6 +1251,38 @@ describe('OverviewScreen, the Plan', () => {
     )
   })
 
+  it('names an unnamed tab as it shows when asking to clean up its job', async () => {
+    mockFetchJobs.mockResolvedValue({
+      jobs: [
+        {
+          ...job('a', 'p-new', 'web:6'),
+          state: 'review',
+          cleanup: { tab: { key: '@6', name: '6', group: 'web' } },
+        },
+      ],
+      readOnly: false,
+      canGrant: true,
+      serverNow: '',
+    })
+    HTMLDialogElement.prototype.showModal = vi.fn(function (
+      this: HTMLDialogElement,
+    ) {
+      this.setAttribute('open', '')
+    })
+    renderScreen({
+      sessions: [
+        { ...SESSIONS[1], key: '@6', name: '6', autoName: 'Fix the login bug' },
+      ],
+    })
+    await act(async () => {})
+    openPlan()
+    pick('job a')
+    fireEvent.click(screen.getByRole('button', { name: 'Finish and clean up' }))
+    expect(
+      screen.getByText('Closes the tab Fix the login bug in web'),
+    ).toBeVisible()
+  })
+
   it("gives the Activity's room to a job's details on a wide screen, and back", async () => {
     const orig = window.matchMedia
     window.matchMedia = ((query: string) => ({

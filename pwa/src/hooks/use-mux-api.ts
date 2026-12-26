@@ -4834,8 +4834,9 @@ export interface JobEnvConfirm {
   user?: boolean
 }
 
+// key: the tab's own (MuxTab.key), absent from an older server
 export interface JobCleanup {
-  tab?: { name: string; group: string }
+  tab?: { key?: string; name: string; group: string }
   worktree?: boolean
 }
 

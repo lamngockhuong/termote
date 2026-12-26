@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -201,6 +202,49 @@ func TestPushEventNamesNeverInPayload(t *testing.T) {
 	b, _ := json.Marshal(events[0])
 	if strings.Contains(string(b), "api") || strings.Contains(string(b), "claude") || strings.Contains(string(b), "main") {
 		t.Fatalf("payload = %s", b)
+	}
+}
+
+// A tab nobody named goes by its backend's name in a message: the title the
+// agent gave its conversation, which the PWA shows, never leaves for the
+// destination, this server's pane or a machine's.
+func TestAlertWebhookNeverSendsPaneTitle(t *testing.T) {
+	const title = "Fix the login bug"
+	snap := func(status string) Snapshot {
+		s := namedSnap(status)
+		tab := &s.Groups[0].Tabs[0]
+		tab.Name, tab.AutoNamed = "6", true
+		for i := range tab.Panes {
+			tab.Panes[i].Title = title
+		}
+		return s
+	}
+	for _, status := range []string{"blocked", "done"} {
+		for _, machine := range []string{"", "m1"} {
+			now := snap("working")
+			w, a := webhookWatcher(t, func() Snapshot { return now })
+			see := func() {
+				if machine == "" {
+					w.tick(context.Background())
+				} else {
+					w.observeMachine(machine, now)
+				}
+			}
+			see()
+			now = snap(status)
+			see()
+			m, _, _ := a.take()
+			if m == nil || m.Kind != status || m.Tab != "6" {
+				t.Fatalf("%s %q: message = %+v", status, machine, m)
+			}
+			for _, preset := range []string{presetNtfy, presetSlack, presetDiscord, presetTelegram, presetJSON} {
+				p := buildWebhookPost(webhookConfig{Preset: preset, Secret: "https://h.example/x", LinkBase: "https://box.example", Lang: "en"}, m)
+				sent := fmt.Sprintf("%s %v %s", p.url, p.header, p.body)
+				if !strings.Contains(string(p.body), "6") || strings.Contains(sent, "login") {
+					t.Errorf("%s %q to %s: %s", status, machine, preset, sent)
+				}
+			}
+		}
 	}
 }
 

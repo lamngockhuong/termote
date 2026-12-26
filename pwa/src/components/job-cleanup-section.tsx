@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { cleanUpJob, cleanupWaits, useCleanupUnsaved } from '../hooks/use-jobs'
-import { type Job, RequestError } from '../hooks/use-mux-api'
+import { type Job, type JobCleanup, RequestError } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
+import type { Session } from '../types/session'
 import { formatAgo } from '../utils/format-ago'
 import { jobFinished } from '../utils/jobs'
 import { serverErrorText } from '../utils/server-error'
+import { tabName } from '../utils/tab-auto-name'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { Button } from './ui/button'
 import { ConfirmDialog } from './ui/confirm-dialog'
@@ -13,11 +15,23 @@ interface Props {
   job: Job
   // The server's now (ms), for how long ago the agent answered
   now: number
+  // The tabs open where the job is, for the name the job's tab shows
+  sessions?: readonly Session[]
 }
 
 // These may wait for one more yes, which JobEnvConfirmNotice asks for: not
 // when the server found more files than it can name
 const WAITS = ['finish_worktree_env', 'finish_tabs_open', 'finish_tabs_changed']
+
+// What the job's tab is called here: its agent's title while nobody named it,
+// else the name the server gave with the job.
+function cleanupTabName(
+  tab: NonNullable<JobCleanup['tab']>,
+  sessions: readonly Session[],
+): string {
+  const open = tab.key ? sessions.find((s) => s.key === tab.key) : undefined
+  return tabName({ name: tab.name, autoName: open?.autoName })
+}
 
 // One text for each agent a job had, and for none
 const agentOf = (j: Job) => JSON.stringify([j.agent])
@@ -26,11 +40,12 @@ const agentOf = (j: Job) => JSON.stringify([j.agent])
 // or worktree behind: the orchestrator that gave it may be gone. Shown only
 // where the browser may do it (as a grant), and not while one already waits
 // for a yes.
-export function JobCleanupSection({ job, now }: Props) {
+export function JobCleanupSection({ job, now, sessions = [] }: Props) {
   const { t } = useT()
   // The job as it was when the dialog opened: the yes is for what it said,
   // not for what a later read of the jobs brought
   const [asked, setAsked] = useState<Job | null>(null)
+  const [askedTab, setAskedTab] = useState('')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   // The agent of the job cleaned up: a read may still show its tab for a
@@ -70,6 +85,9 @@ export function JobCleanupSection({ job, now }: Props) {
           onClick={() => {
             setProblem(null)
             setAsked(job)
+            setAskedTab(
+              job.cleanup?.tab ? cleanupTabName(job.cleanup.tab, sessions) : '',
+            )
           }}
           className="border border-danger/40 bg-danger/5"
         >
@@ -109,7 +127,7 @@ export function JobCleanupSection({ job, now }: Props) {
           {tab && (
             <li className="break-words">
               {t('jobs.cleanup.tab', {
-                tab: visibleUnsafe(tab.name),
+                tab: visibleUnsafe(askedTab),
                 workspace: visibleUnsafe(tab.group),
               })}
             </li>

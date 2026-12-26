@@ -335,6 +335,21 @@ func TestJobCleanupView(t *testing.T) {
 	if c["worktree"] != true || tab["group"] != "feat" {
 		t.Fatalf("cleanup %v", c)
 	}
+	// The tab's key, for the PWA to find the name it shows; never the title
+	// the agent gave its conversation.
+	ft.f.mu.Lock()
+	open := &ft.f.snap.Groups[1].Tabs[0]
+	was, wasTitle := open.Name, open.Panes[0].Title
+	open.Name, open.AutoNamed, open.Panes[0].Title = "6", true, "Fix the login bug"
+	key := open.Key
+	ft.f.mu.Unlock()
+	tab, _ = ft.cleanup("full")["tab"].(map[string]any)
+	if key == "" || !maps.Equal(tab, map[string]any{"key": key, "name": "6", "group": "feat"}) {
+		t.Errorf("tab %v, want key %q", tab, key)
+	}
+	ft.f.mu.Lock()
+	open.Name, open.AutoNamed, open.Panes[0].Title = was, false, wasTitle
+	ft.f.mu.Unlock()
 	if c := ft.cleanup("view"); c != nil {
 		t.Errorf("view-only: %v", c)
 	}

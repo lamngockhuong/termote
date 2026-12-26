@@ -1,6 +1,8 @@
 // The name a tab nobody named shows: the title Claude Code or Codex gave the
 // conversation in one of its panes. Display only: the backend keeps its own
-// name, which a rename and every request still use.
+// name, which a rename and every request still use. public/notify-sw.js has
+// its own copy for a push (notify-sw.test.ts holds the two to the same names):
+// change both.
 
 import { agentLabel } from '../chat-agents'
 import type { MuxPane, MuxTab } from '../hooks/use-mux-api'
