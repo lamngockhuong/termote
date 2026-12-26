@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -78,6 +79,8 @@ func runFakeLink(mode string) {
 			return true
 		})
 		time.Sleep(30 * time.Second)
+		// Its file closes, and the lock goes, once l is collected
+		runtime.KeepAlive(l)
 		os.Exit(0)
 	case "primary-launch":
 		// Another launch: 0 once the running copy showed its window.
