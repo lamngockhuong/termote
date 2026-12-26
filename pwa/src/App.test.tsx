@@ -926,9 +926,13 @@ vi.mock('./components/settings-modal', () => ({
     userTasks,
     hcLayoutSource,
     onHcLayoutSourceChange,
+    lanVersion,
+    onLanChanged,
   }: {
     hcLayoutSource?: boolean
     onHcLayoutSourceChange?: () => void
+    lanVersion?: string
+    onLanChanged?: () => void
     tasks?: boolean
     userTasks?: boolean
     shortcuts?: unknown[]
@@ -966,7 +970,9 @@ vi.mock('./components/settings-modal', () => ({
         data-tasks={String(tasks)}
         data-user-tasks={String(userTasks)}
         data-hc-layout-source={String(!!hcLayoutSource)}
+        data-lan-version={lanVersion}
       >
+        <button onClick={onLanChanged}>ChangeLan</button>
         <button onClick={onClose}>CloseSettings</button>
         {onHcLayoutSourceChange && (
           <button onClick={onHcLayoutSourceChange}>ChangeLayoutSource</button>
@@ -1614,6 +1620,29 @@ describe('App', () => {
         expect(refreshSessions).toHaveBeenCalled()
       } finally {
         vi.unstubAllGlobals()
+        mockUseLocalSessions.mockReturnValue(base)
+      }
+    })
+
+    it('reads the snapshot again after a change in Settings', async () => {
+      const base = mockUseLocalSessions()
+      const refreshSessions = vi.fn(async () => {})
+      mockUseLocalSessions.mockReturnValue({
+        ...base,
+        refreshSessions,
+        lanNetwork: { ...own, blocking: true },
+      } as any)
+      try {
+        render(<App />)
+        fireEvent.click(await screen.findByRole('button', { name: 'Settings' }))
+        expect(screen.getByTestId('settings-modal')).toHaveAttribute(
+          'data-lan-version',
+          'own:blocking',
+        )
+        refreshSessions.mockClear()
+        fireEvent.click(screen.getByText('ChangeLan'))
+        expect(refreshSessions).toHaveBeenCalledOnce()
+      } finally {
         mockUseLocalSessions.mockReturnValue(base)
       }
     })
