@@ -35,6 +35,9 @@ giới hạn những gì Termote chạm tới, hãy chạy nó dưới một tà
 ## Server chặn những gì
 
 - Server chỉ lắng nghe trên `127.0.0.1`, trừ khi chạy với `--lan`.
+- Khi chạy native với `--lan`, Termote hiện banner cảnh báo nếu máy đang ở một mạng bạn chưa tin cậy. Cài đặt >
+  Mạng LAN liệt kê các mạng bạn tin cậy và cho phép chặn thiết bị khác ở mọi mạng còn lại (mặc định tắt); trong
+  terminal, lệnh `termote network` làm được những việc này.
 - Trên Linux và Windows (native), kết nối xuất phát từ chính máy này (mọi địa chỉ loopback, hoặc địa chỉ
   LAN của máy khi có `--lan`) bị đóng trước khi server đọc byte đầu tiên, trừ khi tiến trình ở đầu bên kia
   chạy dưới tài khoản hệ điều hành của server, root/SYSTEM, hoặc một tài khoản có tên trong

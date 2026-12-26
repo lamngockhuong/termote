@@ -6,6 +6,7 @@ import { DEMO_CAPS, DEMO_HOME } from './fixtures/workspace'
 import { fail, type Handler, json, unsupported } from './http'
 import { gitStatus } from './repo'
 import { lastAssistantText } from './routes-agent'
+import { lanRef } from './routes-lan'
 import { plainScreen } from './screens'
 import {
   type DemoState,
@@ -52,6 +53,7 @@ const snapshot: Handler = ({ state }) =>
     groups: structuredClone(state.groups),
     serverNow: iso(state),
     instanceId: 'demo',
+    lanNetwork: lanRef(state),
   })
 
 const activity: Handler = ({ state, query }) => {

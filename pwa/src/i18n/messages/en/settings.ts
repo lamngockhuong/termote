@@ -49,6 +49,8 @@ export default {
   'settings.keywords.devices':
     'pair, signed-in browsers, log out, sign out, pair again, another user, clear this device',
   'settings.keywords.server': 'logs, start options, service',
+  'settings.keywords.lan':
+    'wifi, wi-fi, trusted networks, block, other devices, unknown network',
   'settings.cluster.agents': 'Agents',
   'settings.cluster.connections': 'Connections',
   'settings.keywords.claudeQuestions':
@@ -1070,6 +1072,37 @@ export default {
   // Settings > Machines, Skills and Termote on this computer's logs (components/machines-section.tsx,
   // logs-section.tsx, skills-section.tsx), the desktop app only
   'settings.tools.error.unreachable': 'The app cannot reach this Termote.',
+  // Settings > LAN network (components/lan-network-section.tsx)
+  'settings.group.lan': 'LAN network',
+  'settings.lan.access': 'Other devices',
+  'settings.lan.block': 'Block other devices on unknown networks',
+  'settings.lan.blockDesc':
+    'With this on, only devices in the same subnet as a trusted network get in. Everything else on the network is refused, a VPN and another Wi-Fi included. This computer always gets in.',
+  'settings.lan.noEffect':
+    'Not in effect: this system does not show Termote the networks it is on.',
+  'settings.lan.fileUnusable':
+    'The saved networks cannot be read, so none is trusted and blocking counts as on. Turning this switch off starts a new list; the old file is kept beside it.',
+  'settings.lan.trusted': 'Trusted networks',
+  'settings.lan.none': 'No trusted network yet.',
+  'settings.lan.inUse': 'In use',
+  'settings.lan.added': 'Added {date}',
+  'settings.lan.forget': 'Stop trusting',
+  'settings.lan.forgetNamed': 'Stop trusting {subnet}',
+  'settings.lan.unidentified': 'Not identified',
+  'settings.lan.unidentifiedDesc':
+    'Network cards on a network whose router does not answer, as with most VPNs. Such a network cannot be trusted.',
+  'settings.lan.cutTitle': 'This page may lose its connection',
+  'settings.lan.cutBlock': 'Block',
+  'settings.lan.cutBlockBody':
+    'You opened this page from another device, which Termote may refuse once blocking is on. To undo it, open Termote on the computer it runs on, or run there: termote network block off',
+  'settings.lan.cutForgetBody':
+    'You opened this page from another device, and Termote refuses other devices once this network is no longer trusted. To undo it, open Termote on the computer it runs on, or run there: termote network trust',
+  'settings.lan.lost':
+    'The connection closed before Termote answered. The change has most likely been made, and this device is now blocked.',
+  'settings.lan.noAnswer':
+    'Termote did not answer, so the change may not have been made. Check again once it is connected.',
+  'settings.lan.undone':
+    'The connection dropped and nothing changed. Try again.',
   'settings.group.machines': 'Machines',
   'settings.machines.intro':
     'Other computers this Termote reaches over SSH, listed in the sidebar. Adding one runs your own ssh (your ~/.ssh/config, a jump host too); the app asks before it connects, shows the host key the machine offers, and asks again before it installs anything there.',

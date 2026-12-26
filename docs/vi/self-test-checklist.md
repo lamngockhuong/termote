@@ -311,6 +311,20 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
       lên. Tìm một từ chỉ có trong lời giải thích thì dòng đó hiện ra kèm lời giải thích
 - [ ] Trên cửa sổ rộng từ 1280 px, hộp thoại Cài đặt rộng tối đa 1152×768; trên điện thoại, Cài đặt vẫn chiếm cả màn hình
 
+### Mạng LAN
+
+Chạy native với `--lan`.
+
+- [ ] Ở mạng chưa tin cậy, banner dưới thanh trên cùng có Tin cậy mạng này, Tắt LAN và Để sau; khi chạy `--no-auth` và không bật chặn,
+      banner màu đỏ và không có Để sau
+- [ ] Bấm Tin cậy mạng này thì banner ẩn trên mọi thiết bị; bấm Để sau thì chỉ ẩn trong tab đó, tải lại trang vẫn ẩn,
+      cho tới khi máy sang mạng khác
+- [ ] Cài đặt → Mạng LAN liệt kê các mạng tin cậy và đánh dấu mạng đang dùng; bấm Bỏ tin cậy thì banner hiện lại
+- [ ] Trên điện thoại, bật Chặn thiết bị khác ở mạng lạ sẽ hỏi trước nếu có thể làm điện thoại mất kết nối; kết nối bị
+      đóng vì thay đổi đó được báo đúng như vậy, không báo lỗi
+- [ ] Không có `--lan`, trong container, hoặc trên thiết bị chỉ xem: không có cả banner lẫn nhóm này
+- [ ] Ứng dụng desktop: khi bật LAN, hộp thoại nói mạng hiện tại sẽ được tin cậy, và sau đó không có banner
+
 ### Theme
 
 - [ ] Theme sáng (bảng màu sáng kiểu GitHub)

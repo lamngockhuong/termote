@@ -4,6 +4,7 @@ import {
   AgentRequestError,
   answerAgentPrompt,
   applyChange,
+  blockUnknownLan,
   checkFileDownload,
   closeGroup,
   closePane,
@@ -40,6 +41,7 @@ import {
   fetchHealth,
   fetchHistoryTranscript,
   fetchHostStats,
+  fetchLanNetwork,
   fetchLastCommit,
   fetchMachineHealth,
   fetchMachines,
@@ -61,6 +63,7 @@ import {
   fetchTrash,
   fetchUserTasks,
   findFiles,
+  forgetLanNetwork,
   getPushKey,
   importTemplates,
   interruptAgent,
@@ -114,6 +117,7 @@ import {
   subscribePush,
   swapPane,
   TASK_RUN_TIMEOUT_MS,
+  trustLanNetwork,
   typeKeys,
   unsubscribePush,
   updateTemplate,
@@ -173,7 +177,7 @@ describe('mux API client', () => {
       mockFetch({
         body: { machines: [{ id: 'x', label: 'X', status: 'online' }] },
       })
-      const machines = await fetchMachines()
+      const { machines } = await fetchMachines()
       expect(machines).toHaveLength(1)
     } finally {
       setCurrentMachineForTest('')
@@ -182,10 +186,69 @@ describe('mux API client', () => {
 
   it('fetchMachines reads this server, an odd answer as none', async () => {
     const { calls } = mockFetch({ body: {} })
-    expect(await fetchMachines()).toEqual([])
+    expect(await fetchMachines()).toEqual({
+      machines: [],
+      lanNetwork: undefined,
+    })
     expect(calls[0].url).toBe('/api/mux/machines')
+    mockFetch({
+      body: { machines: [], lanNetwork: { id: 'n1', trust: 'ok' } },
+    })
+    expect((await fetchMachines()).lanNetwork).toEqual({
+      id: 'n1',
+      trust: 'ok',
+      noAuth: false,
+      blocking: false,
+    })
     mockFetch({ status: 404, body: { error: 'not found' } })
     await expect(fetchMachines()).rejects.toMatchObject({ status: 404 })
+  })
+
+  it("reads this server's LAN networks, whatever machine is open", async () => {
+    setCurrentMachineForTest('0123456789abcdef')
+    try {
+      const { calls } = mockFetch({ body: { state: 'trusted', block: true } })
+      expect(await fetchLanNetwork()).toMatchObject({
+        state: 'trusted',
+        block: true,
+        networks: [],
+      })
+      expect(calls[0].url).toBe('/api/mux/lan-network')
+    } finally {
+      setCurrentMachineForTest('')
+    }
+  })
+
+  it('shows no LAN networks of a server without them, unless blocking is saved', async () => {
+    mockFetch({ status: 404, body: { error: 'not found' } })
+    expect(await fetchLanNetwork()).toBeNull()
+    // LAN access off, or the container
+    mockFetch({ status: 501, body: { code: 'unsupported' } })
+    expect(await fetchLanNetwork()).toBeNull()
+    mockFetch({ status: 501, body: { code: 'unsupported', block: true } })
+    expect(await fetchLanNetwork()).toMatchObject({
+      state: 'unsupported',
+      block: true,
+    })
+    mockFetch({ status: 403, body: { code: 'view_only', error: 'x' } })
+    await expect(fetchLanNetwork()).rejects.toMatchObject({ status: 403 })
+  })
+
+  it('changes the LAN networks of this server', async () => {
+    const { calls } = mockFetch({ body: { state: 'trusted', block: false } })
+    await trustLanNetwork('n1')
+    await blockUnknownLan(true)
+    await forgetLanNetwork('a/b')
+    expect(calls.map((c) => [c.init?.method, c.url, c.init?.body])).toEqual([
+      ['POST', '/api/mux/lan-network/trust', '{"id":"n1"}'],
+      ['POST', '/api/mux/lan-network/block', '{"enabled":true}'],
+      ['DELETE', '/api/mux/lan-network/trusted/a%2Fb', undefined],
+    ])
+    for (const c of calls) expect(c.init?.headers).toEqual(JSON_HEADERS)
+    mockFetch({ status: 409, body: { code: 'network_changed', error: 'x' } })
+    await expect(trustLanNetwork('n1')).rejects.toMatchObject({
+      code: 'network_changed',
+    })
   })
 
   it("retryMachine asks this server's route, whatever machine is open", async () => {

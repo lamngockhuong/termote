@@ -111,6 +111,33 @@ export default {
   'shell.localhost.open': 'Open 127.0.0.1',
   'shell.localhost.body':
     'Opened through localhost: every connection tries IPv6 first, which can slow each tab switch. Use 127.0.0.1 instead. It is another address to the browser: you sign in again there, settings and unsaved drafts stay here, and an installed app has to be installed again.',
+  // The banner of LAN access on in a network that is not trusted
+  // (components/lan-network-banner.tsx)
+  'shell.lan.unknown':
+    'LAN access is on in a network you have not trusted. Other devices on it can open the Termote sign-in page.',
+  'shell.lan.unknownNoAuth':
+    'LAN access is on in a network you have not trusted, and Termote asks for no sign-in. Anyone on it can control your computer.',
+  'shell.lan.unidentified':
+    'LAN access is on, but Termote cannot identify this network. Other devices on it may get in.',
+  'shell.lan.unidentifiedNoAuth':
+    'LAN access is on, but Termote cannot identify this network and asks for no sign-in. Anyone on it may control your computer.',
+  'shell.lan.blocking':
+    'This network is not trusted, so Termote refuses other devices.',
+  'shell.lan.localOnly':
+    'To trust this network, open Termote on the computer it runs on.',
+  'shell.lan.notMachine':
+    'This is about the Termote you opened, not {machine}.',
+  'shell.lan.trust': 'Trust this network',
+  'shell.lan.turnOff': 'Turn LAN off',
+  'shell.lan.later': 'Later',
+  'shell.lan.trustFailed':
+    'Termote did not answer, so this network may not be trusted yet.',
+  'shell.lan.offTitle': 'Turn LAN access off',
+  'shell.lan.offBody':
+    'Run this command on the computer Termote runs on. Termote restarts, and only that computer opens it from then on, besides Tailscale or a Cloudflare Tunnel you set up.',
+  'shell.lan.offCut':
+    'This page was opened over the network: it loses its connection and cannot come back at this address.',
+  'shell.lan.copy': 'Copy the command',
   // The strip above the demo at termote.ohnice.app/demo/ (demo/demo-banner.tsx)
   'shell.demo.label':
     'Demo with fake data: nothing here runs on a real machine',

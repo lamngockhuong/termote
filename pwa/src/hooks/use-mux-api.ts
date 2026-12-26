@@ -8,6 +8,13 @@ import {
   parseGate,
   readUpTo,
 } from '../utils/gate'
+import {
+  type LanNetworkRef,
+  type LanNetworkView,
+  parseLanRef,
+  parseLanView,
+  shownLanView,
+} from '../utils/lan-network'
 
 // /api/mux/* version this bundle speaks; must match apiVersion in
 // server/mux.go. A server reporting another version gets a reload.
@@ -251,6 +258,9 @@ export interface MuxSnapshot {
   // An agent proposed a repository's worktree setup (termote worktree-setup
   // propose): full clients only, a machine's too
   worktreeSetupProposal?: SettingsProposalRef
+  // LAN access is on in a network that is not trusted: full clients of this
+  // server only (a machine's snapshot has none). Read with parseLanRef.
+  lanNetwork?: unknown
 }
 
 export interface SettingsProposalRef {
@@ -315,16 +325,78 @@ export interface MachineInfo {
   }>
 }
 
+export interface MachineList {
+  machines: MachineInfo[]
+  // This server's own, as in its snapshot: a page that shows a machine reads
+  // that machine's snapshot instead
+  lanNetwork?: LanNetworkRef
+}
+
 // The machines this server reaches; always this server's list, whatever
 // machine is open.
-export async function fetchMachines(): Promise<MachineInfo[]> {
+export async function fetchMachines(): Promise<MachineList> {
   const res = await fetch(`${LOCAL_API}/machines`, {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })
   if (!res.ok) throw await requestError(res)
-  const body = (await res.json()) as { machines?: MachineInfo[] }
-  return Array.isArray(body.machines) ? body.machines : []
+  const body = (await res.json()) as {
+    machines?: MachineInfo[]
+    lanNetwork?: unknown
+  }
+  return {
+    machines: Array.isArray(body.machines) ? body.machines : [],
+    lanNetwork: parseLanRef(body.lanNetwork),
+  }
 }
+
+// The networks --lan is trusted on: always this server's, whatever machine
+// is open (LOCAL_API). A change may close this page's own connection before
+// the answer arrives: the call then rejects with anything but a
+// RequestError.
+const LAN_NETWORK = `${LOCAL_API}/lan-network`
+
+// How long a change may take: to trust, the server waits for the router
+export const LAN_CHANGE_TIMEOUT_MS = 20_000
+
+// null when there is nothing to show: a server that predates it (404), LAN
+// access off, or a system that does not show its networks. Blocking saved as
+// on there is told all the same, as it has no effect.
+export async function fetchLanNetwork(): Promise<LanNetworkView | null> {
+  const res = await fetch(LAN_NETWORK, {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+  if (res.status === 501) return shownLanView(parseLanView(await res.json()))
+  if (res.status === 404) return null
+  if (!res.ok) throw await requestError(res, true)
+  return parseLanView(await res.json())
+}
+
+async function changeLanNetwork(
+  method: 'POST' | 'DELETE',
+  url: string,
+  body?: unknown,
+): Promise<LanNetworkView> {
+  const res = await fetch(url, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(LAN_CHANGE_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await requestError(res)
+  return parseLanView(await res.json())
+}
+
+// Trusts the network id names (LanNetworkRef), if the machine is still on it
+export const trustLanNetwork = (id: string) =>
+  changeLanNetwork('POST', `${LAN_NETWORK}/trust`, { id })
+
+// Whether other machines are refused on a network that is not trusted
+export const blockUnknownLan = (enabled: boolean) =>
+  changeLanNetwork('POST', `${LAN_NETWORK}/block`, { enabled })
+
+// Stops trusting a saved network (TrustedLan)
+export const forgetLanNetwork = (id: string) =>
+  changeLanNetwork('DELETE', `${LAN_NETWORK}/trusted/${encodeURIComponent(id)}`)
 
 // How long a retry may take: the server tries the machine at once, for up
 // to 15 s

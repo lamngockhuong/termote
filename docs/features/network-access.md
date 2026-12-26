@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Network access
@@ -29,6 +29,8 @@ refused. Starting and saving options is in [server-lifecycle](server-lifecycle.m
 | Local-user check on every local connection | Nobody (server)    | `server/peer_user_listener.go`                                                                                               |
 | Tailscale mapping at server start and stop | Nobody (server)    | `server/tailscale.go#applyTailscale`, `#releaseTailscale`                                                                    |
 | `termote network`                          | The machine's user | Trusted networks and blocking (`server/cli_network.go#cli.cmdNetwork`)                                                       |
+| Banner under the PWA's top bar             | A full device      | Shown on a network that is not trusted (`pwa/src/components/lan-network-banner.tsx`)                                         |
+| Settings > LAN network                     | A full device      | Trusted networks and blocking (`pwa/src/components/lan-network-section.tsx`)                                                 |
 | Network check on every LAN connection      | Nobody (server)    | `server/lan_network_gate.go`                                                                                                 |
 | `termote status`, `panel`                  | The machine's user | Show the addresses and the Cloudflare Access check (`server/cli_start.go#cli.cmdStatus`, `server/cli_panel.go#cli.cmdPanel`) |
 
@@ -78,6 +80,20 @@ subnet (`server/lan_network.go#lanNetwork`). The state is one of (`server/lan_ne
   `block on|off` turns blocking on or off (`server/cli_network.go#cli.cmdNetwork`). They go to the running
   server over its local socket, so they work over SSH. `termote status` adds a line on an `unknown` or
   `unidentified` network.
+- The PWA warns with a banner on an `unknown` or `unidentified` network, to a full device only
+  (`pwa/src/components/lan-network-banner.tsx#LanNetworkBanner`). **Trust this network** trusts the one the banner
+  is about, and is refused once the machine is on another, whose banner then shows. **Turn LAN off** shows the
+  command to run, or restarts Termote in the desktop app after its dialog. **Later** hides it for that network in
+  that tab until the server restarts; there is no Later while Termote asks for no sign-in and refuses nobody. With
+  a machine open, the banner is still about the Termote the page was opened on, and says so.
+- Settings > LAN network lists the trusted networks, the cards on a network not identified, and has the blocking
+  switch. It is not there without LAN access, in the container, or with a server that predates it
+  (`pwa/src/hooks/use-mux-api.ts#fetchLanNetwork`). A change that may cut the page off asks first
+  (`pwa/src/utils/lan-network.ts#opensOverLan`, `#forgetCutsOff`); when the connection closes before the answer,
+  the page reads the state again and does not call it an error (`pwa/src/hooks/use-lan-network.ts#useLanNetwork`).
+- The desktop app passes `--trust-network` only when the user turns LAN access on in its options, and its dialog
+  says so; never when it puts options back after a failed change
+  (`desktop/internal/core/start_options.go#StartChange.Flags`).
 - Blocking is off by default. When on, another machine is served only from the subnet of a trusted network
   this one is on now (`server/lan_network_gate.go#lanMonitor.lanVerdict`), and not when another card is on
   a network not identified with an overlapping subnet. The source address decides, not the card it came in
@@ -223,11 +239,11 @@ Described in [server-lifecycle](server-lifecycle.md#--webfalse), which owns it.
 
 ## Permissions
 
-| Role                             | May                                               | May not                     |
-| -------------------------------- | ------------------------------------------------- | --------------------------- |
-| The OS user who runs start       | Set every option here                             | Switch the Host check off   |
-| Another OS user (Linux, Windows) | Connect only when named with `--allow-local-user` | Reach the port otherwise    |
-| A browser                        | Reach the server under an allowed name            | Change any of these options |
+| Role                             | May                                                                                    | May not                     |
+| -------------------------------- | -------------------------------------------------------------------------------------- | --------------------------- |
+| The OS user who runs start       | Set every option here                                                                  | Switch the Host check off   |
+| Another OS user (Linux, Windows) | Connect only when named with `--allow-local-user`                                      | Reach the port otherwise    |
+| A browser                        | Reach the server under an allowed name; a full device: trust networks, change blocking | Change any of these options |
 
 ## Data touched
 

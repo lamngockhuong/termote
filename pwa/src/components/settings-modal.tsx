@@ -15,6 +15,7 @@ import {
   MessageCircleQuestion,
   MessageSquare,
   MessageSquareText,
+  Network,
   Palette,
   PanelLeft,
   Rocket,
@@ -47,6 +48,7 @@ import {
   useHistoryClose,
   viewerClosing,
 } from '../hooks/use-history-close'
+import { useLanNetwork } from '../hooks/use-lan-network'
 import { useIsMobile, useMediaQuery } from '../hooks/use-media-query'
 import {
   fetchHcLayoutSource,
@@ -129,6 +131,7 @@ import { CliStartModeRow } from './cli-start-mode-row'
 import { DesktopAppSection } from './desktop-app-section'
 import { DevicesSection } from './devices-section'
 import { DispatchSettingsSection } from './dispatch-settings-section'
+import { LanNetworkSection } from './lan-network-section'
 import { LogsSection } from './logs-section'
 import { MachineListSection } from './machine-list-section'
 import { MachinesSection } from './machines-section'
@@ -271,6 +274,11 @@ interface Props {
   // Log out and clear what this device keeps; given when the server has
   // sign-in (caps.auth), which the desktop app's Sign out card needs
   onLogoutClear?: () => Promise<void> | void
+  // Names the untrusted network the server is on now ('' for none): the LAN
+  // group reads the networks again when it changes
+  lanVersion?: string
+  // The LAN group changed what the server trusts or blocks
+  onLanChanged?: () => void
   // Group to show when the sheet opens (About's "Check for updates")
   initialGroup?: SettingsGroupId
   // Desktop: the commands whose keys the Shortcuts group changes
@@ -1085,6 +1093,7 @@ export type SettingsGroupId =
   | 'tasks'
   | 'skills'
   | 'server'
+  | 'lan'
   | 'machines'
   | 'devices'
   | 'desktopApp'
@@ -1155,6 +1164,8 @@ export function SettingsModal({
   agentStartModes,
   onLogout,
   onLogoutClear,
+  lanVersion = '',
+  onLanChanged,
   initialGroup,
   shortcuts,
 }: Props) {
@@ -1166,6 +1177,14 @@ export function SettingsModal({
   // The desktop app's extra start flags, read each time Settings opens
   const startFlags = useAgentStartFlags(isOpen && isDesktop())
   const startFlagsOn = agentStartFlagsShown(startFlags)
+  // The networks LAN access is trusted on: null hides their group
+  // Bumped when the desktop app applies start options, LAN access maybe
+  const [optionsApplied, setOptionsApplied] = useState(0)
+  const lan = useLanNetwork(
+    isOpen && !readOnly,
+    `${lanVersion} ${optionsApplied}`,
+    onLanChanged,
+  )
   // A phone shows the list of groups, or one group with a way back to it
   const [phoneList, setPhoneList] = useState(true)
   // Bumped when a browser is signed out, whose paired devices go with it
@@ -2380,6 +2399,7 @@ export function SettingsModal({
           </div>
           <StartOptionsSection
             onOpenUpdates={updates ? () => openLinked('about') : undefined}
+            onApplied={() => setOptionsApplied((n) => n + 1)}
           />
           <div className="pt-4">
             <SettingsCard title={t('settings.logs.title')}>
@@ -2388,6 +2408,18 @@ export function SettingsModal({
           </div>
         </SearchGate>
       ),
+    })
+  }
+
+  if (!readOnly && lan.view) {
+    groups.push({
+      id: 'lan',
+      cluster: 'connections',
+      titleKey: 'settings.group.lan',
+      keywords: 'settings.keywords.lan',
+      icon: Network,
+      cards: true,
+      rows: <LanNetworkSection view={lan.view} state={lan} />,
     })
   }
 

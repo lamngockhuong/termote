@@ -44,6 +44,8 @@ export default {
   'settings.keywords.devices':
     'ghép, trình duyệt đã đăng nhập, đăng xuất, ghép cặp lại, người dùng khác, xóa dữ liệu thiết bị',
   'settings.keywords.server': 'log, tùy chọn khởi động, dịch vụ',
+  'settings.keywords.lan':
+    'wifi, wi-fi, mạng tin cậy, chặn, thiết bị khác, mạng lạ',
   'settings.cluster.agents': 'Agent',
   'settings.cluster.connections': 'Kết nối',
   'settings.keywords.claudeQuestions':
@@ -1038,6 +1040,36 @@ export default {
   // logs-section.tsx, skills-section.tsx), chỉ trong app desktop
   'settings.tools.error.unreachable':
     'Ứng dụng không kết nối được tới Termote này.',
+  // Cài đặt > Mạng LAN (components/lan-network-section.tsx)
+  'settings.group.lan': 'Mạng LAN',
+  'settings.lan.access': 'Thiết bị khác',
+  'settings.lan.block': 'Chặn thiết bị khác ở mạng lạ',
+  'settings.lan.blockDesc':
+    'Khi bật, chỉ thiết bị cùng dải mạng với một mạng tin cậy mới vào được. Mọi thiết bị khác đều bị chặn, kể cả qua VPN hay một Wi-Fi khác. Máy này luôn vào được.',
+  'settings.lan.noEffect':
+    'Chưa có hiệu lực: hệ thống này không cho Termote biết máy đang ở mạng nào.',
+  'settings.lan.fileUnusable':
+    'Không đọc được danh sách mạng đã lưu, nên không mạng nào được tin cậy và Termote coi như đang chặn. Tắt công tắc này sẽ tạo danh sách mới; file cũ được giữ lại bên cạnh.',
+  'settings.lan.trusted': 'Mạng tin cậy',
+  'settings.lan.none': 'Chưa có mạng tin cậy nào.',
+  'settings.lan.inUse': 'Đang dùng',
+  'settings.lan.added': 'Thêm ngày {date}',
+  'settings.lan.forget': 'Bỏ tin cậy',
+  'settings.lan.forgetNamed': 'Bỏ tin cậy {subnet}',
+  'settings.lan.unidentified': 'Chưa nhận ra được',
+  'settings.lan.unidentifiedDesc':
+    'Các card ở mạng có router không trả lời, như phần lớn VPN. Không thể tin cậy những mạng này.',
+  'settings.lan.cutTitle': 'Trang này có thể mất kết nối',
+  'settings.lan.cutBlock': 'Chặn',
+  'settings.lan.cutBlockBody':
+    'Bạn đang mở trang này từ một thiết bị khác, và Termote có thể chặn thiết bị đó khi bật tự chặn. Muốn hoàn tác, hãy mở Termote trên chính máy đang chạy Termote, hoặc chạy trên máy đó: termote network block off',
+  'settings.lan.cutForgetBody':
+    'Bạn đang mở trang này từ một thiết bị khác, và Termote sẽ chặn thiết bị khác khi mạng này không còn được tin cậy. Muốn hoàn tác, hãy mở Termote trên chính máy đang chạy Termote, hoặc chạy trên máy đó: termote network trust',
+  'settings.lan.lost':
+    'Kết nối bị đóng trước khi Termote trả lời. Nhiều khả năng thay đổi đã được áp dụng và thiết bị này đang bị chặn.',
+  'settings.lan.noAnswer':
+    'Termote không trả lời nên có thể chưa có gì thay đổi. Hãy kiểm tra lại khi đã kết nối.',
+  'settings.lan.undone': 'Kết nối bị ngắt và chưa có gì thay đổi. Hãy thử lại.',
   'settings.group.machines': 'Máy',
   'settings.machines.intro':
     'Các máy khác mà Termote này kết nối qua SSH, hiện ở thanh bên. Thêm máy sẽ dùng chính lệnh ssh của bạn (theo ~/.ssh/config, kể cả jump host); ứng dụng hỏi trước khi kết nối, cho bạn xem host key của máy, và hỏi lại trước khi cài bất cứ thứ gì lên đó.',

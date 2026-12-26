@@ -46,6 +46,7 @@ import { HeaderStatusMenu } from './components/header-status-menu'
 import { HelpModal, type TabId as HelpTab } from './components/help-modal'
 import { HeaderHostChip } from './components/host-chip'
 import { KeyboardToolbar } from './components/keyboard-toolbar'
+import { LanNetworkBanner } from './components/lan-network-banner'
 import { LanguageNotice } from './components/language-notice'
 import { LazyBoundary, LoadFailed } from './components/lazy-boundary'
 import { LocalhostNotice } from './components/localhost-notice'
@@ -140,7 +141,7 @@ import {
 } from './hooks/use-history-close'
 import { useKeyboardVisible } from './hooks/use-keyboard-visible'
 import { useLocalSessions } from './hooks/use-local-sessions'
-import { useMachines } from './hooks/use-machines'
+import { useMachineList } from './hooks/use-machines'
 import { useIsMobile, useMediaQuery } from './hooks/use-media-query'
 import {
   type HistorySession,
@@ -212,6 +213,7 @@ import { hasControlChar, serverPath, shellQuotedPath } from './utils/file-drop'
 import { signOutPage } from './utils/files-persist'
 import { isFocusWindow } from './utils/focus-mode'
 import { visibleGroups, visibleSessions } from './utils/hidden-workspaces'
+import { lanLaterKey } from './utils/lan-network'
 import {
   LARGE_PACKET_HELP_URL,
   onLargePacketLoss,
@@ -465,7 +467,7 @@ export default function App({
   // Opened from "Open in new window": only the link's target, nothing kept
   const focus = isFocusWindow()
   // The machines this server reaches; the sidebar lists them above the tabs
-  const machines = useMachines()
+  const { machines, lanNetwork: listedLan } = useMachineList()
   const openMachine = machines.find((m) => m.id === currentMachine())
   // A disabled machine is listed in Settings only, unless it is the one open
   const listedMachines = useMemo(
@@ -559,7 +561,15 @@ export default function App({
     clockOffset,
     settingsProposal,
     worktreeSetupProposal,
+    lanNetwork: ownLan,
   } = useLocalSessions(settings.pollInterval)
+  // This server is on a network that is not trusted: its snapshot says so,
+  // or its machines list while the snapshot is a machine's
+  const lanNetwork = currentMachine() ? listedLan : ownLan
+  const refreshLan = useCallback(async () => {
+    if (currentMachine()) machinesChanged()
+    else await refreshSessions()
+  }, [refreshSessions])
   // Workspaces hidden on this browser. hiddenIds holds them whether or not
   // they are shown for a while (notifications leave their names out either
   // way); shownIds only while they are not, for what is drawn.
@@ -3402,6 +3412,12 @@ export default function App({
             onApply={applyProposal}
             onCancel={() => setReviewing(null)}
           />
+          <LanNetworkBanner
+            lan={lanNetwork}
+            machine={machineLabel}
+            onRefresh={refreshLan}
+            onNotice={showToast}
+          />
           {!settings.hasSeenLocalhostNotice && (
             <LocalhostNotice
               onDismiss={() => updateSetting('hasSeenLocalhostNotice', true)}
@@ -3986,6 +4002,8 @@ export default function App({
           shortcuts={desktop ? commands : undefined}
           onLogout={handleLogout}
           onLogoutClear={mux.caps.auth ? handleLogoutClear : undefined}
+          lanVersion={lanNetwork ? lanLaterKey(lanNetwork) : ''}
+          onLanChanged={() => void refreshLan()}
           onEnableNotify={push.enable}
           onDisableNotify={push.disable}
           onShowWelcome={focus ? undefined : showWelcome}

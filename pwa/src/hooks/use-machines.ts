@@ -6,7 +6,12 @@ import {
   onSignedOutElsewhere,
   onSignedOutHere,
 } from '../utils/files-persist'
-import { fetchMachines, type MachineInfo, RequestError } from './use-mux-api'
+import {
+  fetchMachines,
+  type MachineInfo,
+  type MachineList,
+  RequestError,
+} from './use-mux-api'
 
 // How often the machines list is read while it shows a machine, and while
 // it is empty (a machine added with the CLI shows up within this).
@@ -73,7 +78,15 @@ export function resetSavedMachinesForTest() {
 // of the desktop app adding, disabling or removing one (MACHINES_CHANGED) reads it at once.
 // Until the first read, the list kept by the page before (savedMachines).
 export function useMachines(): MachineInfo[] {
-  const [machines, setMachines] = useState<MachineInfo[]>(savedMachines)
+  return useMachineList().machines
+}
+
+// The same, with what the server says beside the list. Only the machines
+// are kept for the next page: the network may be another by then.
+export function useMachineList(): MachineList {
+  const [list, setList] = useState<MachineList>(() => ({
+    machines: savedMachines(),
+  }))
   useEffect(() => {
     let alive = true
     let reading = false
@@ -88,9 +101,10 @@ export function useMachines(): MachineInfo[] {
       if (reading || stopped || document.hidden) return
       reading = true
       try {
-        last = await fetchMachines()
+        const answer = await fetchMachines()
+        last = answer.machines
         read = true
-        if (alive) setMachines(last)
+        if (alive) setList(answer)
       } catch (err) {
         if (err instanceof RequestError && err.status === 404) stopped = true
       } finally {
@@ -133,5 +147,5 @@ export function useMachines(): MachineInfo[] {
       window.removeEventListener('pagehide', onPageHide)
     }
   }, [])
-  return machines
+  return list
 }
