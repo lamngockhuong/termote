@@ -88,6 +88,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/components/lazy-boundary.tsx`            | Error boundary for lazy chunks: fallback and Try again              |
 | `pwa/src/ui-style.ts`                             | Interface styles (neutral, terminal, native) and accent colors      |
 | `pwa/src/themes/`                                 | Color themes: palettes, derived colors, contrast pairs, painting    |
+| `pwa/src/components/theme-picker.tsx`             | Settings → Appearance: the light and the dark theme, with previews  |
 | `pwa/src/markdown-style.ts`                       | Markdown styles of Chat replies and Files previews                  |
 | `pwa/src/chat-width.ts`                           | Chat view column widths (`useChatColumn` applies them)              |
 | `pwa/src/components/toast.tsx`                    | Toast notification component                                        |

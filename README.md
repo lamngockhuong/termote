@@ -75,7 +75,7 @@ Remote control CLI tools (Claude Code, Codex, OpenCode, any terminal) from mobil
 - **Gesture support**: Swipe for Ctrl+C, Tab, scrolling
 - **Command history**: Recall previously sent commands with search
 - **Quick actions**: The ⋯ key pinned at the end of the mobile toolbar shows an Actions row for common operations (clear, cancel, exit)
-- **Interface styles**: Neutral, Terminal or Native, chosen in Settings, independent of light/dark theme, with an accent color shared by every style
+- **Interface styles**: Neutral, Terminal or Native, chosen in Settings, independent of light or dark mode, with an accent color shared by every style and built-in color themes such as Dracula or Gruvbox
 - **Interface language**: English or Vietnamese, chosen in Settings; Auto follows the browser
 - **Settings to go**: export this browser's settings to a file and import them in another, or review the settings a coding agent proposes with `termote settings propose` — see [Settings](https://termote.ohnice.app/usage/settings/#export-and-import)
 - **GPU terminal**: the terminal is drawn with WebGL2 where the device has a GPU, which keeps large output smooth

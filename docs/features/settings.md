@@ -48,7 +48,7 @@ Related: [appearance.md](appearance.md), [interface-language.md](interface-langu
   When the selected group is not offered on this device, the first group shows instead
   (`pwa/src/components/settings-modal.tsx#shownGroup`).
 - On a phone, each group in the list shows its current value under its name where it has one, for
-  example the style, accent, theme and language under Appearance
+  example the style, the color theme on screen, accent, color mode and language under Appearance
   (`pwa/src/components/settings-modal.tsx#GroupDef.cards`, `#GroupDef.summary`, `#SettingsModal`).
 
 ### Groups
