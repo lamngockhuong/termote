@@ -1,6 +1,18 @@
 import type { TranscriptEntry } from '../hooks/use-mux-api'
 import { leadingCorrection } from './chat-sections'
 
+// The reader's message (a tool's result is the agent's turn going on)
+const opensTurn = (e: TranscriptEntry) =>
+  e.role === 'user' && e.parts.some((p) => p.kind !== 'tool')
+
+// The part of a reply that is its first text, and the correction it opens with
+function correctionOf(e: TranscriptEntry) {
+  if (e.role !== 'assistant') return null
+  const part = e.parts.findIndex((p) => p.kind === 'text')
+  const c = part < 0 ? null : leadingCorrection(e.parts[part].text ?? '')
+  return c && { ...c, part }
+}
+
 // An agent asked to reword each message first ("Corrected message: …")
 // writes it again at the start of every reply of the turn: one before a
 // command, the same at the head of the answer after it. Each reply whose
@@ -16,24 +28,27 @@ export function withoutRepeatedCorrections(
   let seen = new Set<string>()
   entries.forEach((e, i) => {
     if (i < from) return
-    if (e.role === 'user') {
-      // The reader's message (a tool's result is the agent's turn going on)
-      if (e.parts.some((p) => p.kind !== 'tool')) seen = new Set()
-      return
-    }
-    if (e.role !== 'assistant') return
-    const k = e.parts.findIndex((p) => p.kind === 'text')
-    if (k < 0) return
-    const c = leadingCorrection(e.parts[k].text ?? '')
+    if (opensTurn(e)) seen = new Set()
+    const c = correctionOf(e)
     if (!c) return
     if (!seen.has(c.key)) {
       seen.add(c.key)
       return
     }
     const parts = e.parts.flatMap((p, j) =>
-      j !== k ? [p] : c.rest.trim() ? [{ ...p, text: c.rest }] : [],
+      j !== c.part ? [p] : c.rest.trim() ? [{ ...p, text: c.rest }] : [],
     )
     out.set(i, parts.length ? { ...e, parts } : null)
   })
   return out
+}
+
+// Where the correction that opens the reply at index is first said in its
+// turn: the copy shown, for one said again.
+export function firstCorrection(entries: TranscriptEntry[], index: number) {
+  const key = correctionOf(entries[index])?.key
+  let first = index
+  for (let i = index - 1; key && i >= 0 && !opensTurn(entries[i]); i--)
+    if (correctionOf(entries[i])?.key === key) first = i
+  return first
 }

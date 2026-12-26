@@ -313,7 +313,8 @@ var markdownLink = regexp.MustCompile(`\[([^\[\]]*)\]\([^()\s]*\)`)
 // own words are drawn as written.
 func (in historyQuery) find(role, text string) (string, []int) {
 	if in.phrase && role == "assistant" && strings.ContainsAny(text, markdownChars) {
-		drawn := withoutMarks(text)
+		// What a mark stood between may leave two blanks together
+		drawn := historyWords(withoutMarks(text))
 		if at := in.first(drawn); at != nil {
 			return drawn, at
 		}

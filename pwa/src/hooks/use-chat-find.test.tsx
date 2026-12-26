@@ -145,11 +145,21 @@ describe('useChatFind', () => {
       const list = [
         entry('u', 'pls login', 'user'),
         entry('first', said),
+        at('between'),
         entry('old', `${said}\n\nDone.`),
         at('b'),
       ]
-      render(<View entries={list} start={start} />)
-      expect(screen.getByText('Message 2 of 3')).toBeTruthy()
+      const { unmount } = render(<View entries={list} start={start} />)
+      expect(current()).toBe('first')
+      expect(screen.getByText('Message 3 of 4')).toBeTruthy()
+      unmount()
+      // Found to be said again once the first is read
+      const { rerender } = render(
+        <View entries={list.slice(2)} start={start} />,
+      )
+      expect(current()).toBe('old')
+      rerender(<View entries={list} start={start} />)
+      expect(current()).toBe('first')
     })
 
     it('goes to its message once that one is read, and only once', () => {

@@ -127,7 +127,9 @@ describe('HistoryTranscriptView', () => {
     expect(screen.queryByText('Showing part of the conversation')).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()
     // The button pressed is gone: focus is on the one that opens find
-    expect(document.activeElement).toBe(slot.querySelector('button'))
+    await waitFor(() =>
+      expect(document.activeElement).toBe(slot.querySelector('button')),
+    )
   })
 
   it("opens an OpenCode session's images, not another agent's", async () => {

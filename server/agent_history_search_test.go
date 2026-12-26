@@ -532,6 +532,9 @@ func TestWithoutMarks(t *testing.T) {
 	if got := find("assistant", "is **next**", "Call `foo_bar` is **next**"); got != "is **next**" {
 		t.Errorf("a phrase as written = %q", got)
 	}
+	if got := find("assistant", "alpha beta", "alpha [](/x) beta"); got != "alpha beta" {
+		t.Errorf("a phrase across an empty link = %q", got)
+	}
 	// The user's own words are drawn as written
 	if got := find("user", "foo_bar is next", "Call `foo_bar` is **next**"); got != "" {
 		t.Errorf("a phrase across the user's marks = %q", got)

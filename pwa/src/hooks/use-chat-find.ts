@@ -8,7 +8,10 @@ import {
   useState,
 } from 'react'
 import { scrollToRange } from '../components/preview-find'
-import { withoutRepeatedCorrections } from '../utils/chat-corrections'
+import {
+  firstCorrection,
+  withoutRepeatedCorrections,
+} from '../utils/chat-corrections'
 import {
   type ChatFindMatch,
   type ChatFindOptions,
@@ -196,19 +199,25 @@ export function useChatFind({
     at?.query === query ? matches.findIndex((m) => m.id === at?.id) : -1
   const wanted =
     query && awaited ? entries.findIndex((e) => e.id === awaited.id) : -1
+  // The match of the entry at index. A correction said again is not drawn:
+  // that of the copy shown.
+  const matchOf = (index: number) =>
+    matches.find((m) => m.index === index) ??
+    (replaced?.has(index)
+      ? matches.find((m) => m.index === firstCorrection(entries, index))
+      : undefined)
   if (query && wanted >= 0) {
-    const { id } = entries[wanted]
-    // A correction said again is not drawn: the one before it says the same
-    const hit =
-      matches.find((m) => m.index === wanted) ??
-      (replaced?.has(wanted)
-        ? matches.find((m) => m.index < wanted)
-        : undefined)
-    if (!hit) setPinned({ query, id })
+    const id = matchOf(wanted)?.id
+    if (!id) setPinned({ query, id: entries[wanted].id })
     setAwaited(undefined)
-    setAt({ query, id: hit?.id ?? id, move: move + 1 })
-  } else if (query && matches.length && found < 0)
-    setAt({ query, id: matches[0].id, move: move + 1 })
+    setAt({ query, id: id ?? entries[wanted].id, move: move + 1 })
+  } else if (query && matches.length && found < 0) {
+    // Older entries read may show the message gone to to be said again
+    const left =
+      at?.query === query ? entries.findIndex((e) => e.id === at.id) : -1
+    const { id } = matchOf(left) ?? matches[0]
+    setAt({ query, id, move: move + 1 })
+  }
   const current = Math.max(found, 0)
   const step = useCallback(
     (s: 1 | -1) => {
