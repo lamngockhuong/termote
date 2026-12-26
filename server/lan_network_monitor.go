@@ -27,6 +27,10 @@ const (
 	// lanTickEvery is how often the clocks are compared, to read at once
 	// after a sleep.
 	lanTickEvery = 3 * time.Second
+	// lanRecheckAfter is how long after a first read that could not identify
+	// the network another one may confirm it: less than a tick, so the next
+	// one reads.
+	lanRecheckAfter = 2 * time.Second
 	// lanConnMaxAge is how old a reading may be to let another machine in,
 	// by the wall clock.
 	lanConnMaxAge = 2 * time.Second
@@ -56,8 +60,10 @@ type lanMonitor struct {
 
 	// slot is held while the networks are read.
 	slot chan struct{}
-	// pubMu orders the changes of cur.
+	// pubMu orders the changes of cur, and guards logged.
 	pubMu sync.Mutex
+	// logged is the last state the log told.
+	logged lanState
 
 	mu  sync.Mutex
 	cur lanStatus
@@ -77,7 +83,16 @@ type lanStatus struct {
 	reading lanReading
 	saved   lanSaved
 	state   lanState
+	// unsureAt is when a read first could not identify the network after a
+	// trusted one or none, zero once another read of run said the same. Wi-Fi
+	// that signs in again takes a card's route away for a moment (WSL 2 with
+	// mirrored networking gives the address back first), so nobody is warned
+	// before that; nobody is let in either.
+	unsureAt time.Time
 }
+
+// unsure: whether the network cannot be identified is still to be confirmed.
+func (s lanStatus) unsure() bool { return !s.unsureAt.IsZero() }
 
 // blocking reports whether other machines are held to the trusted networks.
 func (s lanStatus) blocking() bool { return s.saved.Block && s.state != lanUnsupported }
@@ -110,30 +125,42 @@ func newLANMonitor(path string, sys lanSystem, addrs *machineAddrs, noAuth bool)
 	return m
 }
 
-// run reads the networks until ctx ends: every lanReadEvery, and at once when
-// the machine slept.
+// run reads the networks until ctx ends: every lanReadEvery, at once when the
+// machine slept, and once more at the next tick when one could not identify
+// the network.
 func (m *lanMonitor) run(ctx context.Context) {
 	t := time.NewTicker(lanTickEvery)
 	defer t.Stop()
 	for {
 		m.refresh(ctx, false)
-		for last := m.now(); ctx.Err() == nil; {
+		for last, due := m.now(), false; !due; {
 			select {
 			case <-ctx.Done():
 				return
 			case <-t.C:
 			}
-			if m.reader.slept() || lanOlder(last, m.now(), lanReadEvery-lanTickEvery/2) {
-				break
-			}
-			// The file may have changed under the server (termote start
-			// --lan in a terminal, an editor).
-			m.status()
-		}
-		if ctx.Err() != nil {
-			return
+			last, due = m.tick(ctx, last)
 		}
 	}
+}
+
+// tick is what run does between two regular reads, the last of which ended at
+// last: it reports whether the next one is due, and what to count from.
+func (m *lanMonitor) tick(ctx context.Context, last time.Time) (time.Time, bool) {
+	if m.reader.slept() || lanOlder(last, m.now(), lanReadEvery-lanTickEvery/2) {
+		return last, true
+	}
+	if s := m.last(); s.unsure() && lanOlder(s.unsureAt, m.now(), lanRecheckAfter) {
+		began := m.now()
+		m.readNow(ctx, false, false)
+		// The regular reads stay as far apart as without this one: open
+		// connections close no sooner for it.
+		return last.Add(m.now().Sub(began)), false
+	}
+	// The file may have changed under the server (termote start --lan in a
+	// terminal, an editor).
+	m.status()
+	return last, false
 }
 
 // lanOlder reports whether what began at is older than max by the wall clock,
@@ -146,6 +173,11 @@ func lanOlder(at, now time.Time, max time.Duration) bool {
 // refresh reads the networks. For a connection it shares a reading made while
 // it waited; the error is ctx's, the last reading then stays.
 func (m *lanMonitor) refresh(ctx context.Context, forConn bool) error {
+	return m.readNow(ctx, forConn, !forConn)
+}
+
+// readNow is refresh; regular as in publish.
+func (m *lanMonitor) readNow(ctx context.Context, forConn, regular bool) error {
 	select {
 	case m.slot <- struct{}{}:
 		defer func() { <-m.slot }()
@@ -160,7 +192,7 @@ func (m *lanMonitor) refresh(ctx context.Context, forConn bool) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	m.publish(&reading, at, !forConn)
+	m.publish(&reading, at, forConn, regular)
 	return nil
 }
 
@@ -177,15 +209,17 @@ func (m *lanMonitor) status() lanStatus {
 	if s := m.last(); m.store.load().equal(s.saved) {
 		return s
 	}
-	m.publish(nil, time.Time{}, false)
+	m.publish(nil, time.Time{}, false, false)
 	return m.last()
 }
 
 // publish judges a reading (nil: the last one) against the saved networks,
-// then closes the connections it no longer lets in. regular: a read of run,
-// the only ones counted against connections let in on a network that cannot be
+// then closes the connections it no longer lets in. forConn: read for a
+// connection, which never confirms that the network cannot be identified, as
+// many may come at once. regular: a read run makes every lanReadEvery, the
+// only ones counted against connections let in on a network that cannot be
 // identified now.
-func (m *lanMonitor) publish(reading *lanReading, at time.Time, regular bool) {
+func (m *lanMonitor) publish(reading *lanReading, at time.Time, forConn, regular bool) {
 	m.pubMu.Lock()
 	prev := m.last()
 	next := prev
@@ -194,6 +228,14 @@ func (m *lanMonitor) publish(reading *lanReading, at time.Time, regular bool) {
 		next.reading, next.at = *reading, at
 	}
 	next.state = concludeLAN(next.reading, next.saved.trusts)
+	switch {
+	case next.state != lanUnidentified:
+		next.unsureAt = time.Time{}
+	case prev.state == lanTrusted, prev.state == lanOffline:
+		next.unsureAt = m.now()
+	case reading != nil && !forConn && lanOlder(prev.unsureAt, at, lanRecheckAfter):
+		next.unsureAt = time.Time{}
+	}
 	byUser := !next.saved.equal(prev.saved)
 	changed := next.state != prev.state || byUser || !slices.Equal(next.reading.Networks, prev.reading.Networks) ||
 		!slices.Equal(next.reading.Unidentified, prev.reading.Unidentified)
@@ -206,8 +248,12 @@ func (m *lanMonitor) publish(reading *lanReading, at time.Time, regular bool) {
 		m.userGen = next.gen
 	}
 	m.mu.Unlock()
+	say := !next.at.IsZero() && !next.unsure() && next.state != m.logged
+	if say {
+		m.logged = next.state
+	}
 	m.pubMu.Unlock()
-	if next.state != prev.state || prev.at.IsZero() && !next.at.IsZero() {
+	if say {
 		log.Printf("LAN network: %s", next.state.sentence())
 		if next.state == lanUnsupported && next.saved.Block {
 			log.Printf("LAN network: blocking is saved as on but has no effect here: %s", lanUnsupportedWhy)
@@ -277,7 +323,7 @@ func (m *lanMonitor) ref(here func() bool) *LANNetworkRef {
 
 // refOf is ref under s.
 func (m *lanMonitor) refOf(s lanStatus, here func() bool) *LANNetworkRef {
-	if s.at.IsZero() || s.state != lanUnknown && s.state != lanUnidentified {
+	if s.at.IsZero() || s.unsure() || s.state != lanUnknown && s.state != lanUnidentified {
 		return nil
 	}
 	return &LANNetworkRef{ID: m.networkID(s), Trust: m.trustOf(s, here), NoAuth: m.noAuth, Blocking: s.blocking()}
@@ -351,7 +397,8 @@ func (m *lanMonitor) forget(id string) error {
 
 // lanNetworkView is GET /api/mux/lan-network: no gateway and no MAC.
 type lanNetworkView struct {
-	// State is a lanState, or checking before the first reading.
+	// State is a lanState, or checking before the first reading and while
+	// another one is to confirm that the network cannot be identified.
 	State string `json:"state"`
 	*LANNetworkRef
 	Block bool `json:"block"`
@@ -385,7 +432,8 @@ func (m *lanMonitor) view(here func() bool) lanNetworkView {
 	s := m.status()
 	v := lanNetworkView{State: string(s.state), LANNetworkRef: m.refOf(s, here), Block: s.saved.Block, FileUnusable: s.saved.Corrupt,
 		Networks: []trustedLANView{}, Current: []lanCurrentView{}, Unidentified: []lanCardView{}}
-	if s.at.IsZero() {
+	checking := s.at.IsZero() || s.unsure()
+	if checking {
 		v.State = "checking"
 	}
 	for _, t := range s.saved.Networks {
@@ -396,6 +444,9 @@ func (m *lanMonitor) view(here func() bool) lanNetworkView {
 		v.Current = append(v.Current, lanCurrentView{Subnet: n.Subnet.String(), Trusted: s.saved.trusts(n)})
 	}
 	for _, l := range s.reading.Unidentified {
+		if checking {
+			break
+		}
 		v.Unidentified = append(v.Unidentified, lanCardView{Card: cmp.Or(shownLinkName(l.Name), "?"), Subnet: l.Subnet.String()})
 	}
 	return v

@@ -71,6 +71,11 @@ subnet (`server/lan_network.go#lanNetwork`). The state is one of (`server/lan_ne
 | `offline`      | On no network                                                           |
 | `unsupported`  | The system does not show the networks (WSL 2's NAT networking, for one) |
 
+A first read that finds `unidentified` after `trusted` or `offline` is made again at the next tick, about 3 seconds
+later (`server/lan_network_monitor.go#lanMonitor.tick`): Wi-Fi that signs in again takes the default route away for a
+moment. Until a second read agrees, there is no banner and no log line, and the API and `termote network` say
+`checking`; with blocking on, new connections from other machines are refused meanwhile all the same.
+
 - `--lan` typed in a terminal (stdin and stdout both are one) trusts the networks the machine is on then, and says so. Passed by a program
   it trusts nothing unless `--trust-network` is given, which needs LAN access on
   (`server/cli_start.go#cli.stopAndSave`, `server/cli_network.go#cli.trustNetworkNow`). A network that
