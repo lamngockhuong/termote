@@ -1,5 +1,68 @@
 # Changelog
 
+## [2.52.0](https://github.com/lamngockhuong/termote/compare/v2.51.0...v2.52.0) (2026-12-26)
+
+
+### Features
+
+* copy a link to the pane on screen in the desktop app ([#1513](https://github.com/lamngockhuong/termote/issues/1513)) ([48c4c6d](https://github.com/lamngockhuong/termote/commit/48c4c6d4da0b422789bb8e6ab475d4829a3a8caf))
+* **desktop:** keep the computer awake while more work is about to run ([#1548](https://github.com/lamngockhuong/termote/issues/1548)) ([3d31df4](https://github.com/lamngockhuong/termote/commit/3d31df437027453391c869dda6a54b1c3d0c5424))
+* let a pull request trigger wait for a reviewer to be asked ([#1544](https://github.com/lamngockhuong/termote/issues/1544)) ([b9cc683](https://github.com/lamngockhuong/termote/commit/b9cc68346e721915f964ceec4b28147fbc47f7fb))
+* let checked jobs go on by themselves, and approve a chain at once ([#1534](https://github.com/lamngockhuong/termote/issues/1534)) ([26d6cdd](https://github.com/lamngockhuong/termote/commit/26d6cdddf659741de824b3d048f615fb43aef47d))
+* let the user finish and clean up a job, and any pane an orphaned one ([#1566](https://github.com/lamngockhuong/termote/issues/1566)) ([0059753](https://github.com/lamngockhuong/termote/commit/005975375dea6d059db35f4e73765d68397cdbde))
+* **pwa:** derive readable colours from a theme's palette ([#1580](https://github.com/lamngockhuong/termote/issues/1580)) ([e8f8526](https://github.com/lamngockhuong/termote/commit/e8f8526fd7dbbcece490c523ff15b09b6fc22195))
+* **pwa:** draw the app in a chosen color theme ([#1583](https://github.com/lamngockhuong/termote/issues/1583)) ([0eedc60](https://github.com/lamngockhuong/termote/commit/0eedc60b5c529461e92cbc23e6b32ed911fb4797))
+* **pwa:** find in the agent's commands and output too ([#1584](https://github.com/lamngockhuong/termote/issues/1584)) ([a2fabad](https://github.com/lamngockhuong/termote/commit/a2fabad8ac1f7e8c0695164394ab6ad577fc8282))
+* **pwa:** find jobs in the Plan by prompt, note, workspace, branch, issue and more ([#1542](https://github.com/lamngockhuong/termote/issues/1542)) ([2c09888](https://github.com/lamngockhuong/termote/commit/2c098888c5e96f125ca57284bee131f3e4077cc8))
+* **pwa:** find what was said in old sessions ([#1571](https://github.com/lamngockhuong/termote/issues/1571)) ([7770ab0](https://github.com/lamngockhuong/termote/commit/7770ab06ddaeae649e2287b14fc1994b67975803))
+* **pwa:** find words in a conversation ([#1569](https://github.com/lamngockhuong/termote/issues/1569)) ([0eea0b3](https://github.com/lamngockhuong/termote/commit/0eea0b3c8dc4fd57aeda3d1489339a8330c5abb7))
+* **pwa:** float a job's details over the Plan, its columns of one width ([#1574](https://github.com/lamngockhuong/termote/issues/1574)) ([c2917ec](https://github.com/lamngockhuong/termote/commit/c2917ecd65dc2ea45115087dff8100e30c7c1c40))
+* **pwa:** list the machines in Settings in a browser ([#1577](https://github.com/lamngockhuong/termote/issues/1577)) ([a8a273f](https://github.com/lamngockhuong/termote/commit/a8a273f164544016555685fd813e7767ce0a9077))
+* **pwa:** preview a Markdown file over 256 KiB in chunks ([#1512](https://github.com/lamngockhuong/termote/issues/1512)) ([a6da85a](https://github.com/lamngockhuong/termote/commit/a6da85afd0137eb4f38807c6359684235c03f7ac))
+* **pwa:** repeat a held arrow, delete or paging key on the key toolbar ([#1511](https://github.com/lamngockhuong/termote/issues/1511)) ([e03794b](https://github.com/lamngockhuong/termote/commit/e03794be14ab820a5de82d8ee260316df78591a7))
+* queue heavy commands with termote gate ([#1558](https://github.com/lamngockhuong/termote/issues/1558)) ([9142d27](https://github.com/lamngockhuong/termote/commit/9142d271b52a38cddffae3f9d3df99f08a6939c1))
+* record requests per API and the server's CPU profile in make perf ([#1552](https://github.com/lamngockhuong/termote/issues/1552)) ([eaf6070](https://github.com/lamngockhuong/termote/commit/eaf6070a897ef93b48402c36b4518637dc65d6c6))
+* **server:** keep a history of gate commands on the machine ([#1579](https://github.com/lamngockhuong/termote/issues/1579)) ([d3088cb](https://github.com/lamngockhuong/termote/commit/d3088cb3dab986e21de29cf9f5ef9099087705d2))
+* **server:** search what was said in a folder's old sessions ([#1570](https://github.com/lamngockhuong/termote/issues/1570)) ([921f043](https://github.com/lamngockhuong/termote/commit/921f0431c4a037a5014b3ac747a6b2f2ac15b28f))
+* show the server's download percentage while the desktop app updates it ([#1536](https://github.com/lamngockhuong/termote/issues/1536)) ([f3b163d](https://github.com/lamngockhuong/termote/commit/f3b163deed231cc553a395b5f77c5d28697288fd))
+* **skills:** let Claude Code agents message each other from the orchestrator ([#1553](https://github.com/lamngockhuong/termote/issues/1553)) ([e379868](https://github.com/lamngockhuong/termote/commit/e379868940ef367a4547353722fed1ed37402fbb))
+* start an approved job in its approved mode from the CLI ([#1531](https://github.com/lamngockhuong/termote/issues/1531)) ([cce76b3](https://github.com/lamngockhuong/termote/commit/cce76b3504aa1ec819a2309f3880fe85563672eb))
+* trust networks for LAN access and block other machines elsewhere ([#1573](https://github.com/lamngockhuong/termote/issues/1573)) ([d99b6e3](https://github.com/lamngockhuong/termote/commit/d99b6e363a41a301d24d6a6627a1f4f89ee48a7f))
+* warn about untrusted LAN networks in the PWA ([#1581](https://github.com/lamngockhuong/termote/issues/1581)) ([745fe56](https://github.com/lamngockhuong/termote/commit/745fe560826112f8c913a9d53e4ae372f3f3779d))
+
+
+### Bug Fixes
+
+* **deps:** update module golang.org/x/sys to v0.51.0 ([#1270](https://github.com/lamngockhuong/termote/issues/1270)) ([9f667b2](https://github.com/lamngockhuong/termote/commit/9f667b2524e2f55f1cc0cd7407b3eccf665a2217))
+* **deps:** update npm and Go dependencies to their latest releases ([#1568](https://github.com/lamngockhuong/termote/issues/1568)) ([0036751](https://github.com/lamngockhuong/termote/commit/003675172ee9edf144e10b39476d85134e4c45fe))
+* **desktop:** move the app to Wails 3.2.0 ([#1549](https://github.com/lamngockhuong/termote/issues/1549)) ([0894e3c](https://github.com/lamngockhuong/termote/commit/0894e3ce19fe26a3248e0dfb2c2ae58ce76a8601))
+* **desktop:** name an unnamed tab by its conversation's title ([#1587](https://github.com/lamngockhuong/termote/issues/1587)) ([418cb97](https://github.com/lamngockhuong/termote/commit/418cb97d5ff49e1fc56e6f887efe5e89c0fff184))
+* keep a job chain from going on without all of the work before it ([#1539](https://github.com/lamngockhuong/termote/issues/1539)) ([69105d7](https://github.com/lamngockhuong/termote/commit/69105d7d5fe92c402fba0fb078397013d0feb7f4))
+* make the newer Vietnamese strings and pages read naturally ([#1564](https://github.com/lamngockhuong/termote/issues/1564)) ([106f7b2](https://github.com/lamngockhuong/termote/commit/106f7b2d3982dc9332be84f90b8565326e5ec5a3))
+* name an unnamed tab by its shown title in alerts and job cleanup ([#1582](https://github.com/lamngockhuong/termote/issues/1582)) ([860e96c](https://github.com/lamngockhuong/termote/commit/860e96cf5d7fc06a40c866fecacac99a13212eba))
+* open a job's notification on its job in the Plan ([#1540](https://github.com/lamngockhuong/termote/issues/1540)) ([21cef78](https://github.com/lamngockhuong/termote/commit/21cef7897eeb6851915e985e5ff6f32b414758ba))
+* **pwa:** keep a notification's job in view as the Plan changes ([#1543](https://github.com/lamngockhuong/termote/issues/1543)) ([0aa19ca](https://github.com/lamngockhuong/termote/commit/0aa19cafcf3dc5db73f26cafce0435605fb942de))
+* **pwa:** keep the app in place when a preview goes to a footnote or heading ([#1550](https://github.com/lamngockhuong/termote/issues/1550)) ([af03a41](https://github.com/lamngockhuong/termote/commit/af03a41363c2e9bc425f9a8ad73d5ac944959d58))
+* **pwa:** lay out the heavy commands in the Host sheet ([#1567](https://github.com/lamngockhuong/termote/issues/1567)) ([050119a](https://github.com/lamngockhuong/termote/commit/050119af286474ce83a8bc59ca348029ccb0fcf8))
+* **pwa:** name an unnamed tab by its shown title when closing it ([#1578](https://github.com/lamngockhuong/termote/issues/1578)) ([83e785f](https://github.com/lamngockhuong/termote/commit/83e785fb27868c27ef8a7f02877ebb4cd3646ce0))
+* **pwa:** search a large Markdown preview without drawing all of it ([#1547](https://github.com/lamngockhuong/termote/issues/1547)) ([52e3517](https://github.com/lamngockhuong/termote/commit/52e3517379ce790a802c991b574d70599a53b4e2))
+* **pwa:** show that a row of tabs goes on past its ends ([#1576](https://github.com/lamngockhuong/termote/issues/1576)) ([e685295](https://github.com/lamngockhuong/termote/commit/e685295280f56a47363e925e86c7a71042de6eb9))
+* **pwa:** wait 4 seconds before showing a lost connection as down ([#1509](https://github.com/lamngockhuong/termote/issues/1509)) ([9661c9a](https://github.com/lamngockhuong/termote/commit/9661c9a978223d67fa03bfaa583cf4706debb7f2))
+* **scripts:** put the dev binary in place once it is dated ([#1588](https://github.com/lamngockhuong/termote/issues/1588)) ([178f6fd](https://github.com/lamngockhuong/termote/commit/178f6fd616f645fa45cba41fe8f26f2131aef20c))
+* **scripts:** rebuild when the PWA changes during a dev build ([#1585](https://github.com/lamngockhuong/termote/issues/1585)) ([b5546d0](https://github.com/lamngockhuong/termote/commit/b5546d06db1cabf3acda5947472d14cc64c4c8fb))
+* **server:** move a job whose prompt is refused for good to review ([#1560](https://github.com/lamngockhuong/termote/issues/1560)) ([5e2d90d](https://github.com/lamngockhuong/termote/commit/5e2d90dd46ca74d3eace45c6541cdd53cfb1682b))
+* **server:** read the network again before warning that it is unknown ([#1586](https://github.com/lamngockhuong/termote/issues/1586)) ([9ab6b59](https://github.com/lamngockhuong/termote/commit/9ab6b59e272bc2ba37cd3ef396498f8f84a322f5))
+* **server:** recognise an unnamed Herdr tab by its position ([#1572](https://github.com/lamngockhuong/termote/issues/1572)) ([77ac53a](https://github.com/lamngockhuong/termote/commit/77ac53a9573994a288995345ebafb9c017a16fa3))
+* **server:** retry a scheduled run held up by a locked job ledger ([#1561](https://github.com/lamngockhuong/termote/issues/1561)) ([b2ec81d](https://github.com/lamngockhuong/termote/commit/b2ec81d94089b0e5777ab9adb676a9495467ff98))
+* show a Codex resumed after being killed mid-turn as idle on tmux ([#1514](https://github.com/lamngockhuong/termote/issues/1514)) ([b3d25b4](https://github.com/lamngockhuong/termote/commit/b3d25b433b870e5795348103885fbcab01de5524))
+* show and answer a message Claude Code holds from another session ([#1554](https://github.com/lamngockhuong/termote/issues/1554)) ([9b5ea5d](https://github.com/lamngockhuong/termote/commit/9b5ea5d916f71096958b73a6d2cd53d00eef274a))
+
+
+### Performance Improvements
+
+* **pwa:** read the asks once a period on the overview ([#1563](https://github.com/lamngockhuong/termote/issues/1563)) ([4792adc](https://github.com/lamngockhuong/termote/commit/4792adccb706e7ede590ec379d7d8c4864517189))
+* **server:** share one menu check of a resting agent for 5 seconds ([#1535](https://github.com/lamngockhuong/termote/issues/1535)) ([71ad7af](https://github.com/lamngockhuong/termote/commit/71ad7afaff179536f0556e9469ba827f842a1846))
+
 ## [2.51.0](https://github.com/lamngockhuong/termote/compare/v2.50.0...v2.51.0) (2026-12-24)
 
 
