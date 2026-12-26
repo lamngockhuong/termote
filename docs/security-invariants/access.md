@@ -376,6 +376,11 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
     the sweep of a new status closes the open ones it no longer allows (terminals too): at once when the
     network is not trusted, the source is in no network the machine is still on, or the user changed something, after 5 regular reads (15 s apart) when it cannot
     be identified or there is none.
+  - A first `unidentified` after `trusted` or `offline` (`lanStatus.unsureAt`) is read again at the next tick and
+    only then warned about; until then the API says `checking`. That holds back the warning alone: the state is
+    `unidentified` at once, so new connections are refused and nothing can be trusted. The read in between is no
+    regular one and moves the next regular one by the time it took, so open connections close no sooner for it. A read
+    for a connection never confirms a miss.
   - `unsupported` (WSL 2's NAT, other systems) blocks nothing: the API refuses to turn blocking on, and a
     saved one is reported as without effect. `update` and its rollback refuse a release before the first that
     blocks (`lanGuardDowngrade`) while LAN and blocking are on, checked again before the switch under the lock

@@ -93,6 +93,9 @@ func TestLANNetworkMonitorFollows(t *testing.T) {
 	}
 	f.set(func() { f.linksErr = errors.New("no routes") })
 	m.mustRefresh(t)
+	m.now = func() time.Time { return time.Now().Add(lanTickEvery) }
+	m.mustRefresh(t)
+	m.now = time.Now
 	un := m.ref(notHere)
 	if un == nil || un.Trust != "unidentified" {
 		t.Errorf("unreadable: %+v", un)
