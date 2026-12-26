@@ -236,6 +236,22 @@ EOF
     check "embeds a PWA build whose last file is newer" "worker" "$(cat "$embed/sw.js" 2>/dev/null)"
     "$dir/scripts/termote.sh" version >/dev/null 2>"$TMP/build.err"
     check "then builds no more" "0" "$(grep -c "Building" "$TMP/build.err")"
+
+    # A build cut short once Go wrote its output leaves the old binary, so the
+    # next run still builds
+    cat >"$TMP/slow-go/go" <<EOF
+#!/bin/bash
+sleep 1
+echo '<html>cut short</html>' >"$dir/pwa/dist/index.html"
+sleep 1
+"$(command -v go)" "\$@"
+exit 1
+EOF
+    sleep 1
+    touch "$dir/server/main.go"
+    PATH="$TMP/slow-go:$PATH" "$dir/scripts/termote.sh" version >/dev/null 2>&1
+    "$dir/scripts/termote.sh" version >/dev/null 2>&1
+    check "builds again after a build cut short" "<html>cut short</html>" "$(cat "$embed/index.html")"
 }
 
 test_real_binary() {

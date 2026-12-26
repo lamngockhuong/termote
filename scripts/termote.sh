@@ -59,7 +59,9 @@ if [[ -n "$locked" ]] && stale; then
             find "$api/webui/dist" -mindepth 1 ! -name .gitkeep -delete 2>/dev/null || true
             mkdir -p "$api/webui/dist" && cp -R "$pwa/dist/." "$api/webui/dist/"
         fi
-        (cd "$api" && CGO_ENABLED=0 go build -ldflags="-s -w" -o termote-dev . && touch -r "$lock" termote-dev) || die "Build failed"
+        # Dated before it is in place: a build killed in between leaves the old one
+        (cd "$api" && CGO_ENABLED=0 go build -ldflags="-s -w" -o termote-dev.new . &&
+            touch -r "$lock" termote-dev.new && mv -f termote-dev.new termote-dev) || die "Build failed"
     elif [[ -x "$bin" ]]; then
         warn "Go not found; running the existing (older) Termote build"
     else
