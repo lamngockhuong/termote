@@ -535,6 +535,10 @@ export default {
   'errors.unknown_network': 'This network is not trusted any more',
   'errors.network_changed':
     'The machine is on another network now, or this one is trusted already',
+  'errors.gate_slots_invalid':
+    'The number of slots must be a whole number from 1 to 16',
+  'errors.gate_settings_unreadable':
+    "The gate's settings file on this machine cannot be read, so nothing was changed. Fix or remove gate.json in Termote's config folder",
   'errors.network_unidentified':
     'This network cannot be identified (its router does not answer), so it cannot be trusted',
   'errors.network_local_only':

@@ -260,7 +260,21 @@ type gateBoards struct {
 	mu   sync.Mutex
 	at   time.Time
 	last gateBoard
-	busy chan struct{} // closed when the look going on ends; nil without one
+	busy *gateBoardLook // the look going on; nil without one
+}
+
+// gateBoardLook is one look: board is there once done is closed.
+type gateBoardLook struct {
+	done  chan struct{}
+	board gateBoard
+}
+
+// changed: the settings are others now. A look that began before may hold the
+// old ones: it answers who waits for it already and nobody after.
+func (g *gateBoards) changed() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.at, g.busy = time.Time{}, nil
 }
 
 // get is the board of now, false when ctx ended first. A look goes on without
@@ -272,27 +286,27 @@ func (g *gateBoards) get(ctx context.Context) (gateBoard, bool) {
 		return g.last, true
 	}
 	if g.busy == nil {
-		g.busy = make(chan struct{})
-		go func(done chan struct{}) {
+		g.busy = &gateBoardLook{done: make(chan struct{})}
+		go func(look *gateBoardLook) {
 			ctx, cancel := context.WithTimeout(context.Background(), gateBoardMost)
 			defer cancel()
-			b := g.watch.board(ctx)
+			look.board = g.watch.board(ctx)
 			g.mu.Lock()
-			g.last, g.at, g.busy = b, time.Now(), nil
+			if g.busy == look {
+				g.last, g.at, g.busy = look.board, time.Now(), nil
+			}
 			g.mu.Unlock()
-			close(done)
+			close(look.done)
 		}(g.busy)
 	}
-	busy := g.busy
+	look := g.busy
 	g.mu.Unlock()
 	select {
 	case <-ctx.Done():
 		return gateBoard{}, false
-	case <-busy:
+	case <-look.done:
+		return look.board, true
 	}
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	return g.last, true
 }
 
 // board is the machine and its queue now, judged as the next command started
@@ -474,6 +488,9 @@ func (w *gateWatch) soFar(ctx context.Context, overdue bool) gateReading {
 
 func registerGateRoute(mux *http.ServeMux, w *gateWatch, allowed hostAllowlist) {
 	boards := &gateBoards{watch: w}
+	if w.own != nil {
+		registerGateSlotsRoute(mux, w.own, boards, allowed)
+	}
 	mux.HandleFunc("/api/mux/gate", func(rw http.ResponseWriter, r *http.Request) {
 		if !requireMethod(rw, r, http.MethodGet) {
 			return

@@ -596,6 +596,11 @@ func resolveProjectVolumes(root string, list []gateVolumeFloor) (any, error) {
 	return out, nil
 }
 
+// gateUnreadableError says no more than that; the system's own error is for a log.
+type gateUnreadableError struct{ cause error }
+
+func (*gateUnreadableError) Error() string { return "cannot be read" }
+
 // readUserGate reads the user's file; none is no settings.
 func (c *cli) readUserGate() (gateFile, error) {
 	b, err := readStateFile(c.gateConfigFile())
@@ -603,7 +608,7 @@ func (c *cli) readUserGate() (gateFile, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, errors.New("cannot be read")
+		return nil, &gateUnreadableError{err}
 	}
 	return decodeGateFile(b)
 }
