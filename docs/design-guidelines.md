@@ -28,8 +28,8 @@ a new style or theme is a new token block, not a component change.
 
 The accent color (Settings → Appearance → Accent color, setting `uiAccent`) is a second axis,
 independent of the style the way the color mode is. "Follow style" (`auto`, the default) sets nothing
-and keeps each style's own accent; each of the seven colors has one light and one dark pair shared
-by every style.
+and keeps the accent of the mode's color theme, or the style's own where the mode has no theme; each
+of the seven colors has one light and one dark pair shared by every style.
 
 - `data-accent` on `<html>` selects a `:root[data-accent="<id>"]` block (and its `.dark` one) that
   overrides only `--tm-accent`, `--tm-accent-fg`, `--tm-accent-text` and `--tm-accent-soft`. These blocks come after
