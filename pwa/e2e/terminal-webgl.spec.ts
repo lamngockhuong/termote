@@ -122,7 +122,7 @@ test('a theme picked while open keeps the WebGL renderer and redraws in its colo
   const before = await shot()
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('menuitem', { name: 'Settings' }).click()
-  await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Dark' }).click()
+  await page.getByRole('radiogroup', { name: 'Color mode' }).getByRole('radio', { name: 'Dark' }).click()
   await page.keyboard.press('Escape')
   await expect(page.locator('html')).toHaveClass(/dark/)
   // The canvas is drawn again in the dark colours

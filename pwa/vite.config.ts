@@ -532,6 +532,8 @@ export default defineConfig(({ mode }) => {
             /^\/login(\?|$)/,
             /^\/pair(\?|$)/,
             /^\/login\/link(\?|$)/,
+            // The credits of the color themes, a text file Settings links to
+            /^\/theme-licenses\.txt(\?|$)/,
           ],
         },
       }),

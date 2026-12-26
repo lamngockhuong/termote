@@ -1187,6 +1187,77 @@ describe('SettingsModal', () => {
     expect(preview('terminal')).not.toHaveClass('bg-accent')
   })
 
+  it('follows the color theme on screen with the accent, and says so', () => {
+    localStorage.setItem('termote-theme', 'dark')
+    renderModal({
+      settings: { ...DEFAULT_SETTINGS, darkTheme: 'dracula' },
+    })
+    const auto = document.querySelector<HTMLElement>(
+      '[data-accent-dot="auto"]',
+    )!
+    // Light has no theme: the style's own indigo
+    expect(auto.style.background).toContain('rgb(79, 70, 229)')
+    expect(auto.style.background).toContain('rgb(189, 147, 249)')
+    const accents = screen.getByRole('radiogroup', { name: 'Accent color' })
+    expect(accents).toHaveAccessibleDescription(
+      /Follow theme takes the color of the chosen theme/,
+    )
+    expect(
+      within(accents).getByRole('radio', { name: 'Follow theme' }),
+    ).toBeChecked()
+    expect(document.querySelector('[data-accent-name]')).toHaveTextContent(
+      'Follow theme',
+    )
+  })
+
+  it('follows the style with the accent while no theme is on screen', () => {
+    localStorage.setItem('termote-theme', 'light')
+    renderModal({ settings: { ...DEFAULT_SETTINGS, darkTheme: 'dracula' } })
+    expect(document.querySelector('[data-accent-name]')).toHaveTextContent(
+      'Follow style',
+    )
+    expect(
+      screen.getByRole('radiogroup', { name: 'Accent color' }),
+    ).toHaveAccessibleDescription(/keeps each style's own color/)
+  })
+
+  it('has the color mode and its themes between style and accent', () => {
+    const { onUpdateSetting } = renderModal()
+    const rows = [
+      ...document.querySelectorAll('[data-group="appearance"] [data-setting]'),
+    ].map((r) => r.getAttribute('data-setting'))
+    expect([
+      'settings.style',
+      'shell.menu.theme',
+      'settings.lightTheme',
+      'settings.darkTheme',
+      'settings.accent',
+      'settings.language',
+    ]).toEqual(rows)
+    fireEvent.click(screen.getByRole('radio', { name: 'Dracula' }))
+    expect(onUpdateSetting).toHaveBeenCalledWith('darkTheme', 'dracula')
+  })
+
+  it('finds the color mode by the word theme', () => {
+    renderModal()
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'theme' },
+    })
+    expect(screen.getByRole('radiogroup', { name: 'Color mode' })).toBeVisible()
+  })
+
+  it('finds a color theme by its name', () => {
+    renderModal()
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'dracula' },
+    })
+    expect(
+      [...document.querySelectorAll('[data-setting]:not([hidden])')].map((r) =>
+        r.getAttribute('data-setting'),
+      ),
+    ).toEqual(['settings.darkTheme'])
+  })
+
   it('shows one group at a time on desktop, switched from the left rail', () => {
     renderModal()
     const section = (id: string) =>
@@ -1249,7 +1320,7 @@ describe('SettingsModal', () => {
   it('picks the colour mode in Appearance, as the ⋯ menu does', () => {
     localStorage.setItem('termote-theme', 'light')
     renderModal()
-    const modes = screen.getByRole('radiogroup', { name: 'Theme' })
+    const modes = screen.getByRole('radiogroup', { name: 'Color mode' })
     expect(
       within(modes).getByRole('radio', { name: 'Light', checked: true }),
     ).toBeInTheDocument()
@@ -2929,6 +3000,23 @@ describe('SettingsModal on a phone', () => {
     ).not.toHaveAttribute('aria-current')
   })
 
+  it.each([
+    ['dark', 'Neutral · Dracula · Dark · Auto'],
+    ['light', 'Neutral · One Light · Light · Auto'],
+  ])('sums up Appearance with the color theme of the %s mode', (mode, text) => {
+    localStorage.setItem('termote-theme', mode)
+    renderPhone({
+      settings: {
+        ...DEFAULT_SETTINGS,
+        darkTheme: 'dracula',
+        lightTheme: 'one-light',
+      },
+    })
+    expect(
+      within(list()!).getByRole('button', { name: 'Appearance' }),
+    ).toHaveAccessibleDescription(text)
+  })
+
   it('sums up Appearance and Keyboard under their names', () => {
     localStorage.setItem('termote-theme', 'dark')
     renderPhone({
@@ -2979,6 +3067,19 @@ describe('SettingsModal on a phone', () => {
       within(list()!).getByRole('button', { name: 'Keyboard' }),
     ).toHaveFocus()
     expect(screen.queryByRole('region')).toBeNull()
+  })
+
+  it('opens the folded theme a search found, in the results and after', () => {
+    localStorage.setItem('termote-theme', 'dark')
+    renderPhone()
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'gruvbox light' },
+    })
+    const theme = () => screen.getByRole('radio', { name: 'Gruvbox Light' })
+    expect(theme()).toBeVisible()
+    fireEvent.click(document.querySelector('[data-search-group="appearance"]')!)
+    expect(back()).toBeInTheDocument()
+    expect(theme()).toBeVisible()
   })
 
   it('leaves the session tabs switch free with a compact sidebar saved', () => {

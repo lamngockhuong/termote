@@ -142,11 +142,8 @@ function textOn(ground: string, preferred: readonly string[]): string {
   ) as string
 }
 
-export function deriveTheme(
-  side: ThemeSide,
-  mode: ThemeMode,
-  accentChoice: UiAccent = 'auto',
-): DerivedTheme {
+// What everything else is fitted to: the panels, and the accent on them
+function grounds(side: ThemeSide, mode: ThemeMode, chosen?: string) {
   const bg = side.background
   const end = textSide(side, mode)
   const ansi = (name: AnsiName) => side[name] ?? THEMES[mode][xtermName(name)]
@@ -179,6 +176,38 @@ export function deriveTheme(
   const surface = settle(side.surface ?? step(bg, STEP.surface))
   const raised = settle(side.surfaceRaised ?? step(surface, STEP.raised))
   const surfaces = [bg, surface, raised]
+  const accent = fitOn(chosen ?? side.accent ?? ansi('blue'), surfaces)
+  return { bg, end, ansi, fitOn, step, surface, raised, surfaces, accent }
+}
+
+// The few colours a small drawing of the theme needs, the same as
+// deriveTheme's but for the text, which it also fits to the tints. Settings
+// draws every theme at once, and deriving them all would hold its opening up.
+export interface ThemePreview {
+  background: string
+  surface: string
+  foreground: string
+  accent: string
+}
+
+export function previewTheme(side: ThemeSide, mode: ThemeMode): ThemePreview {
+  const { bg, fitOn, surface, surfaces, accent } = grounds(side, mode)
+  return {
+    background: bg,
+    surface,
+    foreground: fitOn(side.foreground, surfaces),
+    accent,
+  }
+}
+
+export function deriveTheme(
+  side: ThemeSide,
+  mode: ThemeMode,
+  accentChoice: UiAccent = 'auto',
+): DerivedTheme {
+  const chosen = accentColor(accentChoice)?.[mode][0]
+  const { bg, end, ansi, fitOn, step, surface, raised, surfaces, accent } =
+    grounds(side, mode, chosen)
   const border = side.border ?? step(bg, STEP.border)
 
   // A tint gives way, down to nothing, until white or black reads on it
@@ -196,8 +225,6 @@ export function deriveTheme(
   const diffAdd = diff(ansi('green'))
   const diffDel = diff(ansi('red'))
 
-  const chosen = accentColor(accentChoice)?.[mode][0]
-  const accent = fitOn(chosen ?? side.accent ?? ansi('blue'), surfaces)
   const soft = tint(accent, SOFT[mode], surfaces)
   const softs = surfaces.map((under) => mix(accent, under, soft))
   const accentText = fitOn(accent, [...surfaces, ...softs])

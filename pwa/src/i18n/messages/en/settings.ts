@@ -27,7 +27,8 @@ export default {
     'chat, background, shell, monitor, workflow, subagent, running, chip, composer, run_in_background',
   'settings.keywords.chatLayout':
     'chat, layout, bubbles, cards, classic, timeline, messages, steps',
-  'settings.keywords.theme': 'dark mode, light mode, night',
+  'settings.keywords.theme': 'theme, dark mode, light mode, colour mode, night',
+  'settings.keywords.colorTheme': 'color scheme, colour scheme, palette',
   'settings.keywords.language': 'locale, translation, Vietnamese, English',
   'settings.keywords.font': 'typeface, Nerd Font',
   'settings.keywords.fontSize': 'text size, zoom',
@@ -224,10 +225,17 @@ export default {
   'settings.lightTheme': 'Light theme',
   'settings.darkTheme': 'Dark theme',
   'settings.colorTheme.auto': 'Follow style',
+  'settings.colorTheme.inUse': 'In use now',
+  'settings.colorTheme.whenLight': 'Shows when the app is in light mode',
+  'settings.colorTheme.whenDark': 'Shows when the app is in dark mode',
+  'settings.colorTheme.licenses': 'Sources and licenses',
   'settings.accent': 'Accent color',
   'settings.accentDesc':
     "Buttons, links, the selected item and the terminal cursor. Follow style keeps each style's own color.",
+  'settings.accentDescTheme':
+    "Buttons, links, the selected item and the terminal cursor. Follow theme takes the color of the chosen theme; a mode without a theme keeps the style's own.",
   'settings.accent.auto': 'Follow style',
+  'settings.accent.autoTheme': 'Follow theme',
   'settings.accent.indigo': 'Indigo',
   'settings.accent.blue': 'Blue',
   'settings.accent.teal': 'Teal',

@@ -28,6 +28,7 @@ export function SettingsRow({
   shortTitle,
   desc,
   keywords,
+  names = [],
   htmlFor,
   layout = 'inline',
   children,
@@ -39,6 +40,8 @@ export function SettingsRow({
   desc?: string
   // Other words people look for it by
   keywords?: MessageKey
+  // What it offers that is called the same in every language
+  names?: readonly string[]
   htmlFor?: string
   layout?: 'inline' | 'stack'
   // A function is given the hint's id, for a field it holds deeper down
@@ -48,7 +51,7 @@ export function SettingsRow({
   const words = useSettingsWords()
   const texts = useMessageTexts()
   const groupTexts = useContext(SettingsGroupTexts)
-  const named = [...texts(title, keywords), ...groupTexts]
+  const named = [...texts(title, keywords), ...names, ...groupTexts]
   const found = words.length === 0 || matchesSettings(words, [...named, desc])
   const byHint =
     !!desc && found && words.length > 0 && !matchesSettings(words, named)
