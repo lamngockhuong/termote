@@ -44,7 +44,7 @@ If your agent asks before it runs a command, a rule that allows `pnpm test` does
 
 | Reason                           | Default                                                               |
 | -------------------------------- | --------------------------------------------------------------------- |
-| Every slot is in use             | 2 commands at once                                                    |
+| Every slot is in use             | 2 to 6 commands at once, by the CPUs and memory                       |
 | CPU                              | 95% busy, unless another command of the gate is running               |
 | Memory                           | 92% used                                                              |
 | Disk                             | 90% busy, or 100 ms for a request                                     |
@@ -183,6 +183,9 @@ termote gate config unset memoryHold
 termote gate config set memoryHold 80 --project
 ```
 
+Unless you set `slots`, Termote takes one for every 4 CPUs and every 6 GB of memory, whichever is less, from 2 to 6:
+3 on a machine with 12 CPUs and 24 GB. `termote gate config get slots` shows the number in use.
+
 Your settings are in `gate.json` in Termote's config folder. With `--project` they go into `.termote/gate.json`
 of the repository, for everybody who works on it. A project can only be more careful than your own settings, free
 space included, and never sets `slots` or `runAnyway`. Each setting but `slots` also has a variable, such as
@@ -201,6 +204,8 @@ space included, and never sets `slots` or `runAnyway`. Each setting but `slots` 
 - Termote keeps a short [history](/privacy/#command-history) of the commands that went through the gate on this
   machine: how long each waited and ran, never its arguments beyond a known first word such as `test`.
 - WSL, Windows and a container count their commands separately.
+- A container does not see a CPU or memory limit set above it, such as one for a whole pod. Set `slots` yourself there.
+- After you change the machine's CPUs or memory, run `termote restart`, so that the server counts with the new default too.
 - In a sandbox that cannot write to Termote's state folder, such as Codex's default one, the gate warns once: it
   cannot limit how many commands run, but still waits while the machine is overloaded.
 - On Windows, `npm`, `pnpm` and other `.cmd` files work. A line break in their arguments is refused.

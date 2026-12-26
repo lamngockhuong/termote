@@ -45,7 +45,7 @@ Nếu agent của bạn hỏi trước khi chạy lệnh, quy tắc cho phép `p
 
 | Lý do                                   | Mặc định                                                    |
 | --------------------------------------- | ----------------------------------------------------------- |
-| Mọi suất đều có lệnh đang chạy          | 2 lệnh cùng lúc                                             |
+| Mọi suất đều có lệnh đang chạy          | 2 đến 6 lệnh cùng lúc, tùy số CPU và RAM                    |
 | CPU                                     | Bận 95%, trừ khi đang có lệnh khác chạy qua gate |
 | Bộ nhớ                                  | Đã dùng 92%                                                 |
 | Ổ đĩa                                   | Bận 90%, hoặc mỗi yêu cầu mất 100 ms                        |
@@ -189,6 +189,9 @@ termote gate config unset memoryHold
 termote gate config set memoryHold 80 --project
 ```
 
+Nếu bạn chưa đặt `slots`, cứ 4 CPU và cứ 6 GB RAM Termote tính một suất, lấy số nhỏ hơn, từ 2 đến 6: máy 12 CPU, 24 GB
+có 3 suất. Lệnh `termote gate config get slots` cho biết số suất đang dùng.
+
 Cài đặt của bạn nằm trong `gate.json` ở thư mục cấu hình của Termote. Thêm `--project` thì cài đặt được ghi vào
 `.termote/gate.json` của repository, áp dụng cho mọi người cùng làm dự án. Dự án chỉ có thể đặt mức thận trọng hơn
 cài đặt của bạn, kể cả mức dung lượng trống, và không đặt được `slots` hay `runAnyway`. Trừ `slots`, cài đặt nào cũng có biến môi trường
@@ -207,6 +210,8 @@ riêng, chẳng hạn `TERMOTE_GATE_MAX_WAIT=20m`, và phần lớn có tùy ch�
 - Termote giữ một [lịch sử ngắn](/vi/privacy/#lịch-sử-lệnh) về các lệnh đã qua gate trên máy này: mỗi lệnh chờ
   bao lâu, chạy bao lâu, không bao giờ ghi tham số của lệnh, trừ từ đầu tiên quen thuộc như `test`.
 - WSL, Windows và container đếm lệnh riêng.
+- Container không thấy được giới hạn CPU hay RAM đặt ở cấp trên nó, chẳng hạn giới hạn cho cả pod. Khi đó, hãy tự đặt `slots`.
+- Sau khi đổi số CPU hay RAM của máy, hãy chạy `termote restart` để server cũng dùng số suất mặc định mới.
 - Trong sandbox không ghi được vào thư mục trạng thái của Termote, như sandbox mặc định của Codex, gate cảnh báo
   một lần: không giới hạn được số lệnh cùng chạy, nhưng vẫn chờ khi máy quá tải.
 - Trên Windows, `npm`, `pnpm` và các file `.cmd` khác đều chạy được. Tham số có ký tự xuống dòng thì bị từ chối.
