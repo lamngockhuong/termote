@@ -1,0 +1,50 @@
+// Saving and deleting a theme together with the settings that name it
+import { readSettings, writeSettingsPatch } from '../hooks/use-settings'
+import {
+  customTheme,
+  readCustomThemes,
+  replacedTheme,
+  type ThemeWrite,
+  themeId,
+  writeCustomThemes,
+} from './custom-themes'
+import type { CustomTheme } from './parse-theme'
+import { AUTO_THEME, customChoice } from './theme-choice'
+
+// Saves a theme and chooses it for each mode it has. Both or neither: where
+// the settings cannot be written the theme goes back to what it was.
+export function saveAndUse(theme: CustomTheme): ThemeWrite {
+  const id = replacedTheme(theme, readCustomThemes()) ?? themeId(theme)
+  const before = customTheme(id) ?? null
+  const written = writeCustomThemes({ [id]: theme })
+  if (written !== 'ok') return written
+  const choice = customChoice(id)
+  try {
+    writeSettingsPatch({
+      ...(theme.light && { lightTheme: choice }),
+      ...(theme.dark && { darkTheme: choice }),
+    })
+  } catch {
+    writeCustomThemes({ [id]: before })
+    return 'failed'
+  }
+  return 'ok'
+}
+
+// Deletes a theme; a mode that used it goes back to the style's colors
+export function deleteTheme(id: string): ThemeWrite {
+  const written = writeCustomThemes({ [id]: null })
+  if (written !== 'ok') return written
+  const { lightTheme, darkTheme } = readSettings()
+  const choice = customChoice(id)
+  if (lightTheme === choice || darkTheme === choice)
+    try {
+      writeSettingsPatch({
+        ...(lightTheme === choice && { lightTheme: AUTO_THEME }),
+        ...(darkTheme === choice && { darkTheme: AUTO_THEME }),
+      })
+    } catch {
+      // The choice stays and shows as the style's colors all the same
+    }
+  return 'ok'
+}

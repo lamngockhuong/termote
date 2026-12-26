@@ -67,6 +67,37 @@ test.describe('settings proposed by an agent', () => {
     expect(r.stderr).toContain('nope: unknown setting')
   })
 
+  test('a color theme is proposed, reviewed and used', async ({ browser, baseURL }) => {
+    test.setTimeout(60_000)
+    const dark = { background: '#181613', foreground: '#d8d0c3', red: '#402020' }
+    const refused = propose(JSON.stringify({ customThemes: { dusk: { name: 'Dusk', light: { background: '#707070', foreground: '#000000' } } } }))
+    expect(refused.status).toBe(1)
+    expect(refused.stderr).toContain('customThemes: dusk: light.background is too dark')
+
+    const context = await openBrowser(browser, baseURL)
+    const page = await context.newPage()
+    await page.goto('/')
+    // One of the browser's own, which the proposal does not name
+    await page.evaluate(
+      (dark) => localStorage.setItem('termote-color-themes', JSON.stringify({ mine: { name: 'Mine', dark } })),
+      dark,
+    )
+    const r = propose(JSON.stringify({ theme: 'dark', darkTheme: 'custom:dusk', customThemes: { dusk: { name: 'Dusk', dark } } }))
+    expect(r.status, r.stderr).toBe(0)
+    await expect(bar(page)).toBeVisible({ timeout: 15000 })
+    await bar(page).getByRole('button', { name: 'Review' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Settings an agent proposes' })
+    const row = dialog.getByRole('row', { name: /^Your theme/ })
+    await expect(row).toContainText('Dusk')
+    await expect(row).toContainText('Hard to read on the dark background: red')
+    await expect(dialog.getByRole('row', { name: /^Dark theme/ })).toContainText('Dusk')
+    await dialog.getByRole('button', { name: 'Apply' }).click()
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(24, 22, 19)')
+    const themes = await page.evaluate(() => JSON.parse(localStorage.getItem('termote-color-themes') ?? '{}'))
+    expect(Object.keys(themes).sort()).toEqual(['dusk', 'mine'])
+    await context.close()
+  })
+
   test('each browser applies or dismisses it for itself', async ({ browser, baseURL }) => {
     // Three pages, a few snapshot polls and an export and import
     test.setTimeout(90_000)

@@ -3,6 +3,11 @@
 import type { UiAccent } from '../ui-style'
 import { BUILTIN_THEMES } from './builtin-themes'
 import {
+  type CustomThemes,
+  customTheme,
+  readCustomThemes,
+} from './custom-themes'
+import {
   type DerivedTheme,
   deriveTheme,
   previewTheme,
@@ -27,25 +32,47 @@ export function resolveThemeChoice(value: unknown): ThemeChoice {
     : AUTO_THEME
 }
 
+const CUSTOM = 'custom:'
+export const customChoice = (id: string): ThemeChoice => CUSTOM + id
+// The id of the user's own theme a choice names
+export const customIdOf = (choice: ThemeChoice): string | undefined =>
+  choice.startsWith(CUSTOM) ? choice.slice(CUSTOM.length) : undefined
+
 const builtin = (choice: ThemeChoice, mode: ThemeMode) =>
   BUILTIN_THEMES.find((t) => t.id === choice && t.mode === mode)
+
+// The name and colors of a chosen theme, built in or among the user's own;
+// none for 'auto', and for a theme that is not there or lacks that mode
+function find(
+  choice: ThemeChoice,
+  mode: ThemeMode,
+  themes?: CustomThemes,
+): { name: string; side: ThemeSide } | undefined {
+  const id = customIdOf(choice)
+  if (id === undefined) return builtin(choice, mode)
+  const theme = customTheme(id, themes)
+  const side = theme?.[mode]
+  return side && { name: theme.name, side }
+}
 
 // Whether a choice may be saved for that mode: what the server checks too,
 // which does not know the user's own themes
 export function validThemeChoice(choice: ThemeChoice, mode: ThemeMode) {
   return (
     choice === AUTO_THEME ||
-    choice.startsWith('custom:') ||
+    customIdOf(choice) !== undefined ||
     !!builtin(choice, mode)
   )
 }
 
-// The name of a chosen theme, or undefined when there is none here
+// The name of a chosen theme, or undefined when there is none here (or among
+// the given themes of the user's own)
 export function themeName(
   choice: ThemeChoice,
   mode: ThemeMode,
+  themes?: CustomThemes,
 ): string | undefined {
-  return builtin(choice, mode)?.name
+  return find(choice, mode, themes)?.name
 }
 
 // A theme as Settings offers it
@@ -55,19 +82,41 @@ export interface ThemeOption {
   preview: ThemePreview
 }
 
-// The themes to choose from for a mode. Made once: Settings draws them on
-// every change.
-const options = new Map<ThemeMode, readonly ThemeOption[]>()
+const previews = new WeakMap<ThemeSide, ThemePreview>()
+export function sidePreview(side: ThemeSide, mode: ThemeMode): ThemePreview {
+  let preview = previews.get(side)
+  if (!preview) {
+    preview = previewTheme(side, mode)
+    previews.set(side, preview)
+  }
+  return preview
+}
+
+// The themes to choose from for a mode, the user's own first. Made once for
+// the themes there are: Settings draws them on every change.
+const options = new Map<
+  ThemeMode,
+  { themes: CustomThemes; list: readonly ThemeOption[] }
+>()
 export function themeOptions(mode: ThemeMode): readonly ThemeOption[] {
-  let list = options.get(mode)
-  if (!list) {
-    list = BUILTIN_THEMES.filter((t) => t.mode === mode).map((t) => ({
+  const themes = readCustomThemes()
+  const made = options.get(mode)
+  if (made?.themes === themes) return made.list
+  const list = [
+    ...Object.entries(themes).flatMap(([id, theme]) => {
+      const side = theme[mode]
+      return side ? [{ choice: customChoice(id), name: theme.name, side }] : []
+    }),
+    ...BUILTIN_THEMES.filter((t) => t.mode === mode).map((t) => ({
       choice: t.id,
       name: t.name,
-      preview: previewTheme(t.side, mode),
-    }))
-    options.set(mode, list)
-  }
+      side: t.side,
+    })),
+  ].map(({ side, ...option }) => ({
+    ...option,
+    preview: sidePreview(side, mode),
+  }))
+  options.set(mode, { themes, list })
   return list
 }
 
@@ -93,7 +142,7 @@ export function chosenTheme(
   mode: ThemeMode,
   accent: UiAccent,
 ): DerivedTheme | undefined {
-  const side = builtin(choice, mode)?.side
+  const side = find(choice, mode)?.side
   if (!side) return undefined
   let byAccent = derived.get(side)
   if (!byAccent) {

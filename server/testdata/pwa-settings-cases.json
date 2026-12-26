@@ -737,6 +737,1075 @@
     "darkTheme",
     "lightTheme"
    ]
+  },
+  {
+   "name": "a color theme of both modes, chosen",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      },
+      "light": {
+       "background": "#faf7f0",
+       "foreground": "#3a342a"
+      }
+     }
+    },
+    "darkTheme": "custom:mine",
+    "lightTheme": "custom:mine"
+   },
+   "bad": []
+  },
+  {
+   "name": "a color theme with every field",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3",
+       "cursorColor": "#C0FFEE",
+       "selectionBackground": "#C0FFEE",
+       "accent": "#C0FFEE",
+       "surface": "#C0FFEE",
+       "surfaceRaised": "#C0FFEE",
+       "border": "#C0FFEE",
+       "black": "#C0FFEE",
+       "red": "#C0FFEE",
+       "green": "#C0FFEE",
+       "yellow": "#C0FFEE",
+       "blue": "#C0FFEE",
+       "purple": "#C0FFEE",
+       "cyan": "#C0FFEE",
+       "white": "#C0FFEE",
+       "brightBlack": "#C0FFEE",
+       "brightRed": "#C0FFEE",
+       "brightGreen": "#C0FFEE",
+       "brightYellow": "#C0FFEE",
+       "brightBlue": "#C0FFEE",
+       "brightPurple": "#C0FFEE",
+       "brightCyan": "#C0FFEE",
+       "brightWhite": "#C0FFEE"
+      },
+      "light": {
+       "background": "#faf7f0",
+       "foreground": "#3a342a",
+       "cursorColor": "#C0FFEE",
+       "selectionBackground": "#C0FFEE",
+       "accent": "#C0FFEE",
+       "surface": "#C0FFEE",
+       "surfaceRaised": "#C0FFEE",
+       "border": "#C0FFEE",
+       "black": "#C0FFEE",
+       "red": "#C0FFEE",
+       "green": "#C0FFEE",
+       "yellow": "#C0FFEE",
+       "blue": "#C0FFEE",
+       "purple": "#C0FFEE",
+       "cyan": "#C0FFEE",
+       "white": "#C0FFEE",
+       "brightBlack": "#C0FFEE",
+       "brightRed": "#C0FFEE",
+       "brightGreen": "#C0FFEE",
+       "brightYellow": "#C0FFEE",
+       "brightBlue": "#C0FFEE",
+       "brightPurple": "#C0FFEE",
+       "brightCyan": "#C0FFEE",
+       "brightWhite": "#C0FFEE"
+      }
+     }
+    }
+   },
+   "bad": []
+  },
+  {
+   "name": "theme colors in upper case",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#D8D0C3"
+      }
+     }
+    }
+   },
+   "bad": []
+  },
+  {
+   "name": "no color theme",
+   "values": {
+    "customThemes": {}
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "color themes in a list",
+   "values": {
+    "customThemes": []
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "color themes as text",
+   "values": {
+    "customThemes": "mine"
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "twelve color themes",
+   "values": {
+    "customThemes": {
+     "t0": {
+      "name": "T0",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     },
+     "t1": {
+      "name": "T1",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     },
+     "t2": {
+      "name": "T2",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     },
+     "t3": {
+      "name": "T3",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     },
+     "t4": {
+      "name": "T4",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     },
+     "t5": {
+      "name": "T5",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     },
+     "t6": {
+      "name": "T6",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     },
+     "t7": {
+      "name": "T7",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     },
+     "t8": {
+      "name": "T8",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     },
+     "t9": {
+      "name": "T9",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     },
+     "t10": {
+      "name": "T10",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     },
+     "t11": {
+      "name": "T11",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     }
+    }
+   },
+   "bad": []
+  },
+  {
+   "name": "thirteen color themes",
+   "values": {
+    "customThemes": {
+     "t0": {
+      "name": "T0",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     },
+     "t1": {
+      "name": "T1",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     },
+     "t2": {
+      "name": "T2",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     },
+     "t3": {
+      "name": "T3",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     },
+     "t4": {
+      "name": "T4",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     },
+     "t5": {
+      "name": "T5",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     },
+     "t6": {
+      "name": "T6",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     },
+     "t7": {
+      "name": "T7",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     },
+     "t8": {
+      "name": "T8",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     },
+     "t9": {
+      "name": "T9",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     },
+     "t10": {
+      "name": "T10",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     },
+     "t11": {
+      "name": "T11",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     },
+     "t12": {
+      "name": "T12",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a theme id with a capital",
+   "values": {
+    "customThemes": {
+     "Mine": {
+      "name": "Mine",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "an empty theme id",
+   "values": {
+    "customThemes": {
+     "": {
+      "name": "Mine",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a theme id of 40 characters",
+   "values": {
+    "customThemes": {
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+      "name": "Mine",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     }
+    }
+   },
+   "bad": []
+  },
+  {
+   "name": "a theme id of 41 characters",
+   "values": {
+    "customThemes": {
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+      "name": "Mine",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "constructor as a theme id",
+   "values": {
+    "customThemes": {
+     "constructor": {
+      "name": "Mine",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     }
+    }
+   },
+   "bad": []
+  },
+  {
+   "name": "__proto__ as a theme id",
+   "values": {
+    "customThemes": {
+     "__proto__": {
+      "name": "Mine",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a theme that is null",
+   "values": {
+    "customThemes": {
+     "mine": null
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a theme that is a list",
+   "values": {
+    "customThemes": {
+     "mine": []
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "one bad theme among good ones",
+   "values": {
+    "customThemes": {
+     "a": {
+      "name": "A",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     },
+     "b": {
+      "name": "B"
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "an unknown field of a theme",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      },
+      "css": "body{}"
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a theme field in another case",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "Dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "an unknown field of a side",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3",
+       "url": "#ffffff"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "__proto__ as a field of a side",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3",
+       "__proto__": "#ffffff"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a color field in another case",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "dark": {
+       "Background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a side that is null",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "dark": null,
+      "light": {
+       "background": "#faf7f0",
+       "foreground": "#3a342a"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a side that is a list",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "dark": []
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a side without a background",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "dark": {
+       "foreground": "#d8d0c3"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a side without a foreground",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "light": {
+       "background": "#faf7f0"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a short color",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3",
+       "red": "#fff"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a named color",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3",
+       "red": "red"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a color with alpha",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3",
+       "red": "#ff7b70ff"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "css after a color",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3",
+       "red": "#ff7b70;}body{display:none"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a line break after a color",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3",
+       "red": "#ff7b70\n"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a url as a color",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3",
+       "red": "url(https://example.com/x)"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a number as a color",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3",
+       "red": 5
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "null as a color",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3",
+       "red": null
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a light background in the dark side",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "dark": {
+       "background": "#faf7f0",
+       "foreground": "#3a342a"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a dark background in the light side",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "light": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a background equal to the text, dark",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "dark": {
+       "background": "#444444",
+       "foreground": "#444444"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a background equal to the text, light",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "light": {
+       "background": "#ffffff",
+       "foreground": "#ffffff"
+      }
+     }
+    }
+   },
+   "bad": []
+  },
+  {
+   "name": "dark text at 2.9:1",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "dark": {
+       "background": "#000000",
+       "foreground": "#585858"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "dark text at 3.1:1",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "dark": {
+       "background": "#000000",
+       "foreground": "#5c5c5c"
+      }
+     }
+    }
+   },
+   "bad": []
+  },
+  {
+   "name": "a light background black reads on",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "light": {
+       "background": "#757575",
+       "foreground": "#000000"
+      }
+     }
+    }
+   },
+   "bad": []
+  },
+  {
+   "name": "a light background too dark for black text",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "Mine",
+      "light": {
+       "background": "#747474",
+       "foreground": "#000000"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a theme without a name",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "an empty theme name",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a blank theme name",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": " ",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a theme name after a space",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": " Mine",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a theme name with a tab",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "My\ttheme",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a theme name with a line break",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "My\ntheme",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a theme name with a hidden character",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "My\u200btheme",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a theme name that is a number",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": 5,
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a theme name that is null",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": null,
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
+  },
+  {
+   "name": "a theme name of 40 characters, emoji among them",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀Hổ pháchxxxxxxxxxxxx",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     }
+    }
+   },
+   "bad": []
+  },
+  {
+   "name": "a theme name of 41 characters, emoji among them",
+   "values": {
+    "customThemes": {
+     "mine": {
+      "name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀xxxxxxxxxxxxxxxxxxxx",
+      "dark": {
+       "background": "#181613",
+       "foreground": "#d8d0c3"
+      }
+     }
+    }
+   },
+   "bad": [
+    "customThemes"
+   ]
   }
  ]
 }

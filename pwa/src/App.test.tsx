@@ -355,6 +355,8 @@ const mockUseSettings = vi.fn(() => ({
     showSessionTabs: false,
     showKeyToolbar: true,
     pollInterval: 5,
+    lightTheme: 'auto',
+    darkTheme: 'auto',
   },
   updateSetting: vi.fn(),
 }))
@@ -1446,6 +1448,8 @@ describe('App', () => {
         disableContextMenu: true,
         showSessionTabs: false,
         pollInterval: 5,
+        lightTheme: 'auto',
+        darkTheme: 'auto',
       },
       updateSetting: vi.fn(),
     })
@@ -3242,6 +3246,8 @@ describe('App', () => {
         disableContextMenu: true,
         showSessionTabs: true,
         pollInterval: 5,
+        lightTheme: 'auto',
+        darkTheme: 'auto',
       },
       updateSetting: vi.fn(),
     })
@@ -4018,6 +4024,8 @@ describe('App', () => {
         disableContextMenu: true,
         showSessionTabs: false,
         pollInterval: 5,
+        lightTheme: 'auto',
+        darkTheme: 'auto',
       },
       updateSetting: vi.fn(),
     } as any)
@@ -5273,6 +5281,8 @@ describe('shouldShowPasteError (via handlePaste)', () => {
         disableContextMenu: true,
         showSessionTabs: false,
         pollInterval: 5,
+        lightTheme: 'auto',
+        darkTheme: 'auto',
       },
       updateSetting: vi.fn(),
     })
@@ -5382,6 +5392,8 @@ describe('getClipboardErrorMsg long-press variant (via CtrlShiftV toast)', () =>
         disableContextMenu: true,
         showSessionTabs: false,
         pollInterval: 5,
+        lightTheme: 'auto',
+        darkTheme: 'auto',
       },
       updateSetting: vi.fn(),
     })
@@ -5484,6 +5496,8 @@ describe('App with tmux paste source', () => {
         disableContextMenu: true,
         showSessionTabs: false,
         pollInterval: 5,
+        lightTheme: 'auto',
+        darkTheme: 'auto',
       },
       updateSetting: vi.fn(),
     } as any)
@@ -5510,6 +5524,8 @@ describe('App server reachability effect', () => {
         disableContextMenu: true,
         showSessionTabs: false,
         pollInterval: 5,
+        lightTheme: 'auto',
+        darkTheme: 'auto',
       },
       updateSetting: vi.fn(),
     })
@@ -5602,6 +5618,8 @@ describe('App welcome screen (mobile)', () => {
         disableContextMenu: true,
         showSessionTabs: false,
         pollInterval: 5,
+        lightTheme: 'auto',
+        darkTheme: 'auto',
       },
       updateSetting: vi.fn(),
     })
@@ -5705,6 +5723,8 @@ describe('App groups and panes', () => {
         disableContextMenu: true,
         showSessionTabs: true,
         pollInterval: 5,
+        lightTheme: 'auto',
+        darkTheme: 'auto',
       },
       updateSetting: vi.fn(),
     })
@@ -10500,6 +10520,25 @@ describe('App settings proposals', () => {
     expect(localStorage.getItem('termote-settings-proposal-seen')).toBe(
       '["p1"]',
     )
+  })
+
+  it('keeps the proposal open when the storage refuses it', async () => {
+    withProposal('p8')
+    render(<App />)
+    await screen.findByText('An agent proposes 1 settings change')
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+    const dialog = screen.getByRole('dialog')
+    const refused = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new DOMException('', 'QuotaExceededError')
+      })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Apply' }))
+    refused.mockRestore()
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      'nothing was applied',
+    )
+    expect(localStorage.getItem('termote-settings-proposal-seen')).toBeNull()
   })
 
   it('dismisses it, and cancels the dialog without a change', async () => {

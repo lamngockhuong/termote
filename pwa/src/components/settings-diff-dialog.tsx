@@ -1,7 +1,10 @@
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
+import { CUSTOM_THEMES_MAX } from '../themes/custom-themes'
+import { type CustomTheme, themeProblem } from '../themes/parse-theme'
 import { themeName } from '../themes/theme-choice'
+import { faintColors } from '../themes/theme-notes'
 import { isApplePlatform } from '../utils/platform'
 import {
   COMMAND_LABEL,
@@ -14,7 +17,9 @@ import {
   THEME_MODE,
 } from '../utils/settings-registry'
 import { formatChord, isCommandId } from '../utils/shortcuts'
+import { themeProblemText } from '../utils/theme-problem-text'
 import { visibleUnsafe } from '../utils/unsafe-chars'
+import { ThemeSwatches } from './theme-swatches'
 import { Button } from './ui/button'
 import { Sheet } from './ui/sheet'
 
@@ -23,9 +28,13 @@ const SKIP_LABEL: Record<SkipReason, MessageKey> = {
   invalid: 'settings.diff.skip.invalid',
   device: 'settings.diff.skip.device',
   deviceOnly: 'settings.diff.skip.deviceOnly',
+  noTheme: 'settings.diff.skip.noTheme',
+  themesFull: 'settings.diff.skip.themesFull',
 }
 
-function isShortcut(v: unknown): v is { key?: unknown; inTerminal?: unknown } {
+function isObject(
+  v: unknown,
+): v is { key?: unknown; inTerminal?: unknown; name?: unknown } {
   return !!v && typeof v === 'object' && !Array.isArray(v)
 }
 
@@ -46,9 +55,16 @@ export function formatSettingValue(
       ? VALUE_LABEL[row.key][String(v)]
       : undefined
   if (word) return t(word)
+  if (row.themeId !== undefined) {
+    // By its name, never as JSON; one without a name by its id
+    const name = isObject(v) ? v.name : undefined
+    return visibleUnsafe(typeof name === 'string' ? name : row.themeId)
+  }
+  // Added by the same rows, so not among the themes yet
+  if (row.chosenName && v === row.after) return visibleUnsafe(row.chosenName)
   const mode = THEME_MODE[row.key]
   const theme = mode && typeof v === 'string' && themeName(v, mode)
-  if (theme) return theme
+  if (theme) return visibleUnsafe(theme)
   if (row.key === 'pollInterval' && typeof v === 'number')
     return v >= 60
       ? t('settings.pollMinutes', { n: v / 60 })
@@ -64,7 +80,7 @@ export function formatSettingValue(
           .map((x) => visibleUnsafe(typeof x === 'string' ? x : String(x)))
           .join(', ')
       : t('settings.diff.empty')
-  if (row.command && isShortcut(v) && !row.skip) {
+  if (row.command && isObject(v) && !row.skip) {
     const key =
       v.key === null
         ? t('settings.diff.none')
@@ -95,6 +111,23 @@ export function settingName(
     : visibleUnsafe(row.key)
 }
 
+// Under the name of a theme that applies: its colors, and on the new one
+// those hard to read
+function ThemeDetails({ theme, isNew }: { theme: CustomTheme; isNew?: true }) {
+  const { t } = useT()
+  const faint = isNew && theme.dark ? faintColors(theme.dark) : []
+  return (
+    <>
+      <ThemeSwatches theme={theme} />
+      {faint.length > 0 && (
+        <span className="block text-[12px] text-warning">
+          {t('settings.themes.faint', { colors: faint.join(', ') })}
+        </span>
+      )}
+    </>
+  )
+}
+
 interface Props {
   isOpen: boolean
   title: string
@@ -102,6 +135,8 @@ interface Props {
   // Applying is off: a newer proposal arrived since this one was opened,
   // or it is gone (expired, the server restarted, a machine opened)
   stale?: 'newer' | 'gone'
+  // Why the last Apply changed nothing (useSettingsReview)
+  notice?: 'changed' | 'failed'
   onApply: () => void
   onCancel: () => void
 }
@@ -114,10 +149,11 @@ export function SettingsDiffDialog({
   title,
   rows,
   stale,
+  notice,
   onApply,
   onCancel,
 }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const apple = isApplePlatform()
   const applicable = rows.filter((r) => !r.skip).length
   return (
@@ -127,6 +163,15 @@ export function SettingsDiffDialog({
         {stale && (
           <p role="alert" className="m-0 text-sm text-warning">
             {t(stale === 'gone' ? 'settings.diff.gone' : 'settings.diff.stale')}
+          </p>
+        )}
+        {notice && (
+          <p role="alert" className="m-0 text-sm text-warning">
+            {t(
+              notice === 'changed'
+                ? 'settings.diff.changed'
+                : 'settings.diff.failed',
+            )}
           </p>
         )}
         {applicable === 0 && (
@@ -151,30 +196,58 @@ export function SettingsDiffDialog({
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => (
-                  <tr
-                    key={`${row.key}/${row.command ?? ''}`}
-                    data-skip={row.skip}
-                    className="border-t border-border align-top"
-                  >
-                    <th scope="row" className="py-1.5 pr-2 font-normal text-fg">
-                      {settingName(row, t)}
-                    </th>
-                    <td className="py-1.5 pr-2 break-all text-fg-muted">
-                      {formatSettingValue(row, row.before, t, apple)}
-                    </td>
-                    <td className="py-1.5 break-all text-fg">
-                      <span className={row.skip ? 'line-through' : ''}>
-                        {formatSettingValue(row, row.after, t, apple)}
-                      </span>
-                      {row.skip && (
-                        <span className="block text-[12px] text-warning">
-                          {t(SKIP_LABEL[row.skip])}
+                {rows.map((row) => {
+                  // What is wrong with a theme, field by field
+                  const problem =
+                    row.themeId !== undefined && row.skip === 'invalid'
+                      ? themeProblem(row.after)
+                      : undefined
+                  return (
+                    <tr
+                      key={`${row.key}/${row.command ?? row.themeId ?? ''}`}
+                      data-skip={row.skip}
+                      className="border-t border-border align-top"
+                    >
+                      <th
+                        scope="row"
+                        className="py-1.5 pr-2 font-normal text-fg"
+                      >
+                        {settingName(row, t)}
+                      </th>
+                      <td className="py-1.5 pr-2 wrap-anywhere text-fg-muted">
+                        {formatSettingValue(row, row.before, t, apple)}
+                        {row.inUse && ` (${t('settings.diff.themeInUse')})`}
+                        {row.themeId !== undefined && !!row.before && (
+                          <ThemeDetails theme={row.before as CustomTheme} />
+                        )}
+                      </td>
+                      <td className="py-1.5 wrap-anywhere text-fg">
+                        <span className={row.skip ? 'line-through' : ''}>
+                          {formatSettingValue(row, row.after, t, apple)}
                         </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                        {row.skip && (
+                          <span className="block text-[12px] text-warning">
+                            {t(SKIP_LABEL[row.skip], {
+                              max: CUSTOM_THEMES_MAX,
+                            })}
+                          </span>
+                        )}
+                        {problem && (
+                          <span className="block text-[12px] text-fg-muted">
+                            {themeProblemText(problem, t, locale)}
+                          </span>
+                        )}
+                        {row.themeId !== undefined &&
+                          row.skip !== 'invalid' && (
+                            <ThemeDetails
+                              theme={row.after as CustomTheme}
+                              isNew
+                            />
+                          )}
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>

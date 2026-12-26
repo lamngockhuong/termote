@@ -1,16 +1,14 @@
 import { type ChangeEvent, useId, useRef, useState } from 'react'
+import { useSettingsReview } from '../hooks/use-settings-review'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { copyText } from '../utils/copy-text'
 import { saveMadeFile } from '../utils/download-file'
 import {
-  applySettings,
-  diffSettings,
   exportSettings,
   IMPORT_MAX_BYTES,
   type ImportError,
   parseImport,
-  type SettingChange,
 } from '../utils/settings-registry'
 import { SettingsDiffDialog } from './settings-diff-dialog'
 import { Button, FOCUS_RING } from './ui/button'
@@ -34,7 +32,7 @@ export function SettingsTransferSection() {
   const [pasted, setPasted] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
-  const [rows, setRows] = useState<SettingChange[] | null>(null)
+  const reviewed = useSettingsReview()
 
   const tell = (p: string | null, d: string | null = null) => {
     setProblem(p)
@@ -63,7 +61,7 @@ export function SettingsTransferSection() {
       return
     }
     tell(null)
-    setRows(diffSettings(parsed.values))
+    reviewed.open(parsed.values)
   }
 
   const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -89,11 +87,8 @@ export function SettingsTransferSection() {
   }
 
   const apply = () => {
-    // Apply shows only with rows to apply
-    /* v8 ignore next */
-    if (!rows) return
-    const count = applySettings(rows)
-    setRows(null)
+    const count = reviewed.apply()
+    if (count === undefined) return
     setPasted('')
     tell(null, t('settings.transfer.applied', { count }))
   }
@@ -153,11 +148,12 @@ export function SettingsTransferSection() {
         </Button>
       </div>
       <SettingsDiffDialog
-        isOpen={rows !== null}
+        isOpen={reviewed.review !== null}
         title={t('settings.diff.titleImport')}
-        rows={rows ?? []}
+        rows={reviewed.review?.rows ?? []}
+        notice={reviewed.review?.notice}
         onApply={apply}
-        onCancel={() => setRows(null)}
+        onCancel={reviewed.close}
       />
     </div>
   )

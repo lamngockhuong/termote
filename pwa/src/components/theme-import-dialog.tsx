@@ -1,0 +1,189 @@
+import { useMemo, useState } from 'react'
+import { useT } from '../i18n/i18n-context'
+import {
+  CUSTOM_THEMES_MAX,
+  type CustomThemes,
+  readCustomThemes,
+  replacedTheme,
+  sameTheme,
+  useCustomThemes,
+} from '../themes/custom-themes'
+import {
+  ANSI_NAMES,
+  deriveTheme,
+  type ThemeMode,
+  type ThemeSide,
+  xtermName,
+} from '../themes/derive-theme'
+import { saveAndUse } from '../themes/manage-themes'
+import type { CustomTheme } from '../themes/parse-theme'
+import { faintColors, fittedColors } from '../themes/theme-notes'
+import { visibleUnsafe } from '../utils/unsafe-chars'
+import { Button } from './ui/button'
+import { Sheet } from './ui/sheet'
+
+// One side of the theme: the app and the terminal in the colors it would
+// give them, and what to know about those colors
+function SidePreview({ side, mode }: { side: ThemeSide; mode: ThemeMode }) {
+  const { t } = useT()
+  const theme = useMemo(() => deriveTheme(side, mode), [side, mode])
+  const { tokens, terminal } = theme
+  const fitted = fittedColors(side, mode, theme)
+  const faint = mode === 'dark' ? faintColors(side) : []
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="m-0 text-[13px] font-medium text-fg">
+        {t(mode === 'dark' ? 'settings.darkTheme' : 'settings.lightTheme')}
+      </h3>
+      <div
+        aria-hidden="true"
+        data-side-preview={mode}
+        className="overflow-hidden rounded-control border border-border text-[13px]"
+        style={{ background: tokens['--tm-bg'], color: tokens['--tm-fg'] }}
+      >
+        <div
+          className="flex flex-wrap items-center gap-3 px-3 py-2"
+          style={{ background: tokens['--tm-surface'] }}
+        >
+          <span>{t('settings.themes.previewText')}</span>
+          <span style={{ color: tokens['--tm-fg-muted'] }}>
+            {t('settings.themes.previewMuted')}
+          </span>
+          <span
+            className="ml-auto rounded-control px-2.5 py-1"
+            style={{
+              background: tokens['--tm-accent'],
+              color: tokens['--tm-accent-fg'],
+            }}
+          >
+            {t('settings.themes.previewButton')}
+          </span>
+        </div>
+        <div
+          className="grid grid-cols-3 gap-x-2 gap-y-0.5 px-3 py-2 font-mono text-[11px] sm:grid-cols-4"
+          style={{ background: terminal.background }}
+        >
+          {ANSI_NAMES.map((name) => (
+            <span key={name} style={{ color: terminal[xtermName(name)] }}>
+              {name}
+            </span>
+          ))}
+        </div>
+      </div>
+      {fitted.length > 0 && (
+        <p className="m-0 text-[12px] break-words text-fg-muted">
+          {t('settings.themes.fitted', { colors: fitted.join(', ') })}
+        </p>
+      )}
+      {faint.length > 0 && (
+        <p className="m-0 text-[12px] break-words text-warning">
+          {t('settings.themes.faint', { colors: faint.join(', ') })}
+        </p>
+      )}
+    </section>
+  )
+}
+
+// A theme read from a file, drawn before anything is saved
+export function ThemeImportDialog({
+  theme,
+  onClose,
+  onSaved,
+}: {
+  // null: closed
+  theme: CustomTheme | null
+  onClose: () => void
+  onSaved: (theme: CustomTheme) => void
+}) {
+  const { t } = useT()
+  return (
+    <Sheet
+      isOpen={theme !== null}
+      onClose={onClose}
+      title={t('settings.themes.previewTitle')}
+    >
+      {theme && (
+        <ImportPreview theme={theme} onClose={onClose} onSaved={onSaved} />
+      )}
+    </Sheet>
+  )
+}
+
+// The theme already here that saving this one replaces, and whether to ask: the
+// same theme again takes nothing away
+function replaces(theme: CustomTheme, themes: CustomThemes) {
+  const replaced = replacedTheme(theme, themes)
+  const asks = replaced !== undefined && !sameTheme(themes[replaced], theme)
+  return { replaced, asks }
+}
+
+function ImportPreview({
+  theme,
+  onClose,
+  onSaved,
+}: {
+  theme: CustomTheme
+  onClose: () => void
+  onSaved: (theme: CustomTheme) => void
+}) {
+  const { t } = useT()
+  const themes = useCustomThemes()
+  const [failed, setFailed] = useState(false)
+  const [, setLooked] = useState(0)
+  const { replaced, asks } = replaces(theme, themes)
+  const full =
+    replaced === undefined && Object.keys(themes).length >= CUSTOM_THEMES_MAX
+
+  const save = () => {
+    // Another tab may have saved one since this was drawn: the user sees what
+    // would be replaced before it is
+    const now = replaces(theme, readCustomThemes())
+    if (now.asks && !(asks && now.replaced === replaced)) {
+      setLooked((n) => n + 1)
+      return
+    }
+    if (saveAndUse(theme) === 'ok') onSaved(theme)
+    else setFailed(true)
+  }
+
+  return (
+    <div className="flex flex-col gap-4 p-4">
+      <p className="m-0 text-[15px] font-medium break-words text-fg">
+        {visibleUnsafe(theme.name)}
+      </p>
+      {(['light', 'dark'] as const).map((mode) => {
+        const side = theme[mode]
+        return side && <SidePreview key={mode} side={side} mode={mode} />
+      })}
+      <p className="m-0 text-sm text-fg-muted">
+        {t(
+          theme.dark && theme.light
+            ? 'settings.themes.usedBoth'
+            : theme.dark
+              ? 'settings.themes.usedDark'
+              : 'settings.themes.usedLight',
+        )}
+      </p>
+      {asks && replaced !== undefined && (
+        <p role="alert" className="m-0 text-sm break-words text-warning">
+          {t('settings.themes.replaces', {
+            name: visibleUnsafe(themes[replaced].name),
+          })}
+        </p>
+      )}
+      {(full || failed) && (
+        <p role="alert" className="m-0 text-sm text-danger">
+          {full
+            ? t('settings.themes.full', { max: CUSTOM_THEMES_MAX })
+            : t('settings.themes.storageFailed')}
+        </p>
+      )}
+      <div className="flex justify-end gap-2">
+        <Button onClick={onClose}>{t('common.cancel')}</Button>
+        <Button variant="primary" disabled={full} onClick={save}>
+          {t(asks ? 'settings.themes.replaceUse' : 'settings.themes.saveUse')}
+        </Button>
+      </div>
+    </div>
+  )
+}

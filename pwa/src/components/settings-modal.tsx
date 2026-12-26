@@ -81,6 +81,7 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
 import { MARKDOWN_STYLES, type MarkdownStyle } from '../markdown-style'
+import { useCustomThemes } from '../themes/custom-themes'
 import { themeAccent, themeName } from '../themes/theme-choice'
 import { UI_ACCENTS, UI_STYLES, type UiAccent, type UiStyle } from '../ui-style'
 import {
@@ -165,6 +166,7 @@ import { Sheet } from './ui/sheet'
 import { Switch } from './ui/switch'
 import { UpdatesSection } from './updates-section'
 import { UserTasksSection } from './user-tasks-section'
+import { YourThemes } from './your-themes'
 
 // A sheet of a group open over Settings (a template being edited, a
 // confirmation): content is anything inside Settings
@@ -1483,7 +1485,9 @@ export function SettingsModal({
   )
   const pasteOption = pasteOptions.find((o) => o.value === settings.pasteSource)
 
-  // The color theme on screen, whose accent "auto" then follows
+  // The color theme on screen, whose accent "auto" then follows. One of the
+  // user's own may change or go in another tab.
+  useCustomThemes()
   const shownTheme =
     resolvedTheme === 'dark'
       ? themeName(settings.darkTheme, 'dark')
@@ -1545,6 +1549,7 @@ export function SettingsModal({
           compact={isMobile}
           searched={isMobile ? words : NO_WORDS}
         />
+        <YourThemes settings={settings} />
         <SettingsRow
           title="settings.accent"
           keywords="settings.keywords.accent"

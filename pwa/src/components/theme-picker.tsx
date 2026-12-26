@@ -4,6 +4,7 @@ import { useTheme } from '../contexts/theme-context'
 import { RowHintId } from '../hooks/use-row-hint'
 import type { Settings } from '../hooks/use-settings'
 import { useT } from '../i18n/i18n-context'
+import { useCustomThemes } from '../themes/custom-themes'
 import type { ThemeMode, ThemePreview } from '../themes/derive-theme'
 import { AUTO_THEME, themeName, themeOptions } from '../themes/theme-choice'
 import { UI_STYLES, type UiStyle } from '../ui-style'
@@ -57,7 +58,7 @@ function ThemeCard({ name, preview }: { name: string; preview: ThemePreview }) {
           />
         </span>
       </span>
-      <span className="px-0.5">{name}</span>
+      <span className="px-0.5 break-words">{name}</span>
     </>
   )
 }
@@ -79,6 +80,8 @@ function ThemeRow({
   const { resolvedTheme } = useTheme()
   const noteId = useId()
   const { setting, title, when } = ROW[mode]
+  // The user's own come first, and may change in another tab
+  useCustomThemes()
   const themes = themeOptions(mode)
   const names = themes.map((o) => o.name)
   const auto = t('settings.colorTheme.auto')

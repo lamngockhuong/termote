@@ -53,6 +53,11 @@ func (c *cli) settingsSchema(args []string) error {
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", k.Key, settingValuesLabel(k), shortDefault(string(def)), k.Description)
 	}
 	tw.Flush()
+	for _, k := range pwaSettings.Keys {
+		if len(k.Fields) > 0 {
+			fmt.Fprintf(c.out, "\nColors of a side (dark, light) in %s: %s\n", k.Key, strings.Join(k.Fields, ", "))
+		}
+	}
 	fmt.Fprintf(c.out, "\nSet on the device only, never proposed: %s\n", strings.Join(pwaSettings.DeviceOnly, ", "))
 	fmt.Fprintln(c.out, "Propose with: termote settings propose '{\"editorVim\":true}' (the user applies it in the PWA)")
 	return nil
@@ -61,10 +66,12 @@ func (c *cli) settingsSchema(args []string) error {
 // settingValuesLabel says in a few words what values a key takes.
 func settingValuesLabel(k pwaSettingSpec) string {
 	switch k.Type {
-	case "enum", "themeChoice":
-		// custom:<id> of a theme choice is reserved: the PWA has no themes of
-		// the user's own yet, so it is not offered
+	case "enum":
 		return formatValues(k.Values)
+	case "themeChoice":
+		return formatValues(k.Values) + ", custom:<id>"
+	case "themes":
+		return fmt.Sprintf("{id: {name, dark, light}}, up to %d", k.MaxItems)
 	case "integer":
 		return fmt.Sprintf("%d-%d", *k.Min, *k.Max)
 	case "string":

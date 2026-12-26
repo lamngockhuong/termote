@@ -164,4 +164,40 @@ describe('SettingsTransferSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Import a file…' }))
     expect(click).toHaveBeenCalled()
   })
+
+  it('shows the table again when another tab changed the themes', () => {
+    const night = {
+      name: 'Night',
+      dark: { background: '#181613', foreground: '#d8d0c3' },
+    }
+    render(<SettingsTransferSection />)
+    fireEvent.change(screen.getByLabelText('Or paste exported settings'), {
+      target: { value: exported({ customThemes: { night } }) },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+    const dialog = screen.getByRole('dialog')
+    localStorage.setItem(
+      'termote-color-themes',
+      JSON.stringify({ night: { ...night, name: 'Other' } }),
+    )
+    const apply = () =>
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Apply' }))
+    apply()
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      'Your themes changed in another tab',
+    )
+    expect(dialog).toHaveTextContent('Other')
+    const refused = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new DOMException('', 'QuotaExceededError')
+      })
+    apply()
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      'storage is full or blocked',
+    )
+    refused.mockRestore()
+    apply()
+    expect(screen.getByRole('status')).toHaveTextContent('Applied 1 change')
+  })
 })

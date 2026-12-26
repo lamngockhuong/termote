@@ -160,6 +160,7 @@ import {
 import { usePushSubscription } from './hooks/use-push-subscription'
 import { useSettings } from './hooks/use-settings'
 import { useSettingsProposal } from './hooks/use-settings-proposal'
+import { useSettingsReview } from './hooks/use-settings-review'
 import { useKeymap, useShortcutDispatcher } from './hooks/use-shortcuts'
 import { useSidebarCollapsed } from './hooks/use-sidebar-collapsed'
 import { useStartAgent } from './hooks/use-start-agent'
@@ -240,11 +241,7 @@ import { isApplePlatform } from './utils/platform'
 import { formatRunning, uniqueNames } from './utils/running-commands'
 import { errorKey, serverErrorText } from './utils/server-error'
 import { matchesFilter } from './utils/session-filter'
-import {
-  applySettings,
-  diffSettings,
-  type SettingChange,
-} from './utils/settings-registry'
+import { diffSettings } from './utils/settings-registry'
 import { formatChord } from './utils/shortcuts'
 import { spareAllowed } from './utils/spare-stream-token'
 import { tabName } from './utils/tab-auto-name'
@@ -618,17 +615,12 @@ export default function App({
     ? diffSettings(proposal.proposal.values)
     : []
   const proposalCount = proposalRows.filter((r) => !r.skip).length
-  const [reviewing, setReviewing] = useState<{
-    id: string
-    rows: SettingChange[]
-  } | null>(null)
+  const settingsReview = useSettingsReview()
+  const reviewing = settingsReview.review
   const applyProposal = () => {
-    // Apply shows only while reviewing
-    /* v8 ignore next */
-    if (!reviewing) return
-    const count = applySettings(reviewing.rows)
+    const count = settingsReview.apply()
+    if (!reviewing || count === undefined) return
     proposal.markSeen(reviewing.id)
-    setReviewing(null)
     showToast(t('settings.transfer.applied', { count }), 'success')
   }
   // The server refuses every write of a view-only device; the UI hides them.
@@ -3361,10 +3353,10 @@ export default function App({
               count={proposalCount}
               onView={() =>
                 proposal.proposal &&
-                setReviewing({
-                  id: proposal.proposal.id,
-                  rows: proposalRows,
-                })
+                settingsReview.open(
+                  proposal.proposal.values,
+                  proposal.proposal.id,
+                )
               }
               onDismiss={() =>
                 proposal.proposal && proposal.markSeen(proposal.proposal.id)
@@ -3415,8 +3407,9 @@ export default function App({
                   ? 'gone'
                   : 'newer'
             }
+            notice={reviewing?.notice}
             onApply={applyProposal}
-            onCancel={() => setReviewing(null)}
+            onCancel={settingsReview.close}
           />
           <LanNetworkBanner
             lan={lanNetwork}

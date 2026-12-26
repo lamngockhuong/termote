@@ -24,6 +24,8 @@ export default {
     'chat, chạy nền, lệnh, shell, monitor, workflow, subagent, đang chạy, chip, ô soạn tin, background, run_in_background',
   'settings.keywords.theme': 'nền tối, nền sáng, ban đêm',
   'settings.keywords.colorTheme': 'bảng màu, bộ màu, phối màu',
+  'settings.keywords.yourThemes':
+    'theme riêng, tự tạo, nhập theme, bảng màu, phối màu, Windows Terminal, JSON',
   'settings.keywords.language': 'tiếng Việt, tiếng Anh, bản dịch',
   'settings.keywords.font': 'font chữ, kiểu chữ',
   'settings.keywords.fontSize': 'phông chữ, font chữ, kích thước chữ',
@@ -223,6 +225,65 @@ export default {
   'settings.colorTheme.whenLight': 'Hiện khi ứng dụng ở chế độ sáng',
   'settings.colorTheme.whenDark': 'Hiện khi ứng dụng ở chế độ tối',
   'settings.colorTheme.licenses': 'Nguồn và giấy phép',
+  'settings.yourThemes': 'Theme của bạn',
+  'settings.yourThemesDesc':
+    'Nhập theme của Termote hoặc bảng màu Windows Terminal. Theme của bạn chỉ nằm trong trình duyệt này.',
+  'settings.themes.importFile': 'Nhập từ file…',
+  'settings.themes.fileLabel': 'File theme để nhập',
+  'settings.themes.paste': 'Dán JSON',
+  'settings.themes.pasteLabel': 'Theme dạng JSON',
+  'settings.themes.preview': 'Xem trước',
+  'settings.themes.sample': 'Tải file mẫu',
+  'settings.themes.format': 'Định dạng file',
+  'settings.themes.list': 'Theme của bạn trong trình duyệt này',
+  'settings.themes.export': 'Xuất {name}',
+  'settings.themes.delete': 'Xóa {name}',
+  'settings.themes.deleteTitle': 'Xóa {name}?',
+  'settings.themes.deleteBody':
+    'Xóa rồi thì không lấy lại được. Hãy xuất theme trước nếu muốn giữ một bản.',
+  'settings.themes.deleteInUse':
+    'Theme này đang dùng: ứng dụng sẽ trở về màu của kiểu giao diện.',
+  'settings.themes.deleteConfirm': 'Xóa',
+  'settings.themes.deleted': 'Đã xóa {name}',
+  'settings.themes.saved': 'Đã lưu {name}',
+  'settings.themes.readFailed': 'Không đọc được file',
+  'settings.themes.exportFailed': 'Không lưu được file',
+  'settings.themes.storageFailed':
+    'Bộ nhớ của trình duyệt đã đầy hoặc bị chặn: chưa có gì thay đổi',
+  'settings.themes.full': 'Bạn đã có {max} theme. Hãy xóa bớt một theme trước.',
+  'settings.themes.previewTitle': 'Xem trước theme',
+  'settings.themes.previewText': 'Chữ thường',
+  'settings.themes.previewMuted': 'Chữ phụ',
+  'settings.themes.previewButton': 'Nút',
+  'settings.themes.fitted':
+    'Được chỉnh sáng hoặc đậm hơn ở chỗ cần để dễ đọc: {colors}',
+  'settings.themes.faint': 'Khó đọc trên nền tối: {colors}',
+  'settings.themes.usedDark': 'Ứng dụng sẽ dùng theme này ở chế độ tối.',
+  'settings.themes.usedLight': 'Ứng dụng sẽ dùng theme này ở chế độ sáng.',
+  'settings.themes.usedBoth':
+    'Ứng dụng sẽ dùng theme này ở cả chế độ sáng và tối.',
+  'settings.themes.replaces':
+    'Bạn đã có theme tên {name}. Lưu theme này sẽ thay theme đó.',
+  'settings.themes.saveUse': 'Lưu và dùng',
+  'settings.themes.replaceUse': 'Thay và dùng',
+  'settings.themes.error.tooLarge': 'Nội dung lớn hơn {size} KB',
+  'settings.themes.error.json': 'Đây không phải JSON',
+  'settings.themes.error.format':
+    'Đây không phải theme của Termote hay bảng màu Windows Terminal',
+  'settings.themes.error.version':
+    'Theme này đến từ bản Termote mới hơn: hãy cập nhật bản này trước',
+  'settings.themes.error.name':
+    '"name" phải có từ 1 đến {max} ký tự và không có ký tự ẩn',
+  'settings.themes.error.noSide': 'Theme cần có "dark", "light" hoặc cả hai',
+  'settings.themes.error.missing': 'Thiếu "{field}"',
+  'settings.themes.error.color': '"{field}" không phải mã màu như #1a2b3c',
+  'settings.themes.error.unknown': 'Theme không có trường "{field}"',
+  'settings.themes.error.sideDark': 'Bên "dark" phải có nền tối hơn chữ',
+  'settings.themes.error.sideLight': 'Bên "light" phải có nền sáng hơn chữ',
+  'settings.themes.error.text':
+    'Chữ của bên tối quá gần màu nền: độ tương phản {ratio}:1, cần ít nhất {min}:1',
+  'settings.themes.error.ground':
+    'Nền của bên sáng quá tối: chữ đen trên nền này chỉ có độ tương phản {ratio}:1, cần ít nhất {min}:1',
   'settings.accent': 'Màu nhấn',
   'settings.accentDesc':
     'Nút, liên kết, mục đang chọn và con trỏ terminal. Khi chọn Theo style, mỗi style giữ màu riêng của nó.',
@@ -1047,6 +1108,15 @@ export default {
   'settings.diff.skip.invalid': 'Bỏ qua: giá trị không hợp lệ',
   'settings.diff.skip.device': 'Bỏ qua: không dùng được trên thiết bị này',
   'settings.diff.skip.deviceOnly': 'Bỏ qua: chỉ đặt trên từng thiết bị',
+  'settings.diff.skip.noTheme':
+    'Bỏ qua: trình duyệt này không có theme đó cho chế độ này',
+  'settings.diff.skip.themesFull': 'Bỏ qua: đã có {max} theme',
+  'settings.diff.colorTheme': 'Theme của bạn',
+  'settings.diff.themeInUse': 'đang dùng',
+  'settings.diff.changed':
+    'Theme của bạn vừa thay đổi ở tab khác nên chưa có gì được áp dụng. Hãy xem lại bảng này.',
+  'settings.diff.failed':
+    'Bộ nhớ của trình duyệt đã đầy hoặc bị chặn: chưa có gì được áp dụng.',
   // Cài đặt > Máy, Skill và log trong Termote trên máy này (components/machines-section.tsx,
   // logs-section.tsx, skills-section.tsx), chỉ trong app desktop
   'settings.tools.error.unreachable':

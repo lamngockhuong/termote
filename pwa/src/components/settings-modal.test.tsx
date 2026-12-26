@@ -1231,6 +1231,7 @@ describe('SettingsModal', () => {
       'shell.menu.theme',
       'settings.lightTheme',
       'settings.darkTheme',
+      'settings.yourThemes',
       'settings.accent',
       'settings.language',
     ]).toEqual(rows)

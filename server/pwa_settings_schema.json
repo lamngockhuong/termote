@@ -45,7 +45,7 @@
       "type": "themeChoice",
       "values": ["auto", "amber-light", "charcoal-light", "codex-light", "catppuccin-latte", "tokyo-night-day", "gruvbox-light", "one-light", "solarized-light", "kanagawa-lotus", "rose-pine-dawn"],
       "default": "auto",
-      "description": "Color theme of the light mode, terminal and code included; auto keeps the interface style's colors"
+      "description": "Color theme of the light mode, terminal and code included; auto keeps the interface style's colors, custom:<id> is a theme of customThemes with a light side, in this browser or in the same proposal"
     },
     {
       "key": "darkTheme",
@@ -53,7 +53,17 @@
       "type": "themeChoice",
       "values": ["auto", "amber", "charcoal", "codex", "black", "catppuccin-mocha", "tokyo-night", "gruvbox", "one-dark", "solarized", "kanagawa", "rose-pine", "dracula", "nord", "vesper"],
       "default": "auto",
-      "description": "Color theme of the dark mode, terminal and code included; auto keeps the interface style's colors"
+      "description": "Color theme of the dark mode, terminal and code included; auto keeps the interface style's colors, custom:<id> is a theme of customThemes with a dark side, in this browser or in the same proposal"
+    },
+    {
+      "key": "customThemes",
+      "store": "color-themes",
+      "type": "themes",
+      "maxItems": 12,
+      "maxChars": 40,
+      "fields": ["background", "foreground", "cursorColor", "selectionBackground", "accent", "surface", "surfaceRaised", "border", "black", "red", "green", "yellow", "blue", "purple", "cyan", "white", "brightBlack", "brightRed", "brightGreen", "brightYellow", "brightBlue", "brightPurple", "brightCyan", "brightWhite"],
+      "default": {},
+      "description": "The user's own color themes, merged per id: {\"<id>\": {\"name\": \"Dusk\", \"dark\": {\"background\": \"#181613\", \"foreground\": \"#d8d0c3\", \"red\": \"#ff7b70\"}}} adds that theme or replaces it whole, and one left out stays; to use it, also set darkTheme or lightTheme to custom:<id>. An id is 1 to 40 of a-z, 0-9 and -; a theme has a name (1 to 40 characters) and dark, light or both. Each side needs background and foreground; the other fields are optional. Colors are #rrggbb. Dark: the background is darker than the text, contrast at least 3:1, and ANSI colors under 4.5:1 are kept but hard to read. Light: the background is lighter than the text and light enough for black text to reach 4.5:1 (#757575 or lighter); text and ANSI colors are darkened to be readable"
     },
     {
       "key": "markdownStyle",
