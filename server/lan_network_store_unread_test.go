@@ -28,6 +28,18 @@ func TestLANNetworkFileUnread(t *testing.T) {
 	if s := m.status(); s.state != lanTrusted || s.saved.Block {
 		t.Fatalf("a moment: %s %+v", s.state, s.saved)
 	}
+	// Readable again in between: the next time counts from its own start.
+	m.store.unread = time.Now().Add(-lanFileGrace + time.Second)
+	if err := os.Chmod(path, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if m.status(); !m.store.unread.IsZero() {
+		t.Error("still counting")
+	}
+	hide()
+	if s := m.status(); s.state != lanTrusted || time.Since(m.store.unread) > lanFileGrace/2 {
+		t.Fatalf("a second moment: %s %+v", s.state, s.saved)
+	}
 	m.store.unread = time.Now().Add(-lanFileGrace)
 	if s := m.status(); s.state != lanUnknown || !s.saved.Block || !s.saved.Corrupt {
 		t.Fatalf("for long: %s %+v", s.state, s.saved)

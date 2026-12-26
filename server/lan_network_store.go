@@ -234,7 +234,7 @@ func (s *lanStore) load() lanSaved {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	info, _ := os.Lstat(s.path)
-	if s.loaded && sameFileState(s.info, info) {
+	if s.loaded && s.unread.IsZero() && sameFileState(s.info, info) {
 		return s.saved
 	}
 	wasCorrupt := s.saved.Corrupt
