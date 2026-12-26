@@ -1041,6 +1041,10 @@ export default {
   'settings.group.machines': 'Máy',
   'settings.machines.intro':
     'Các máy khác mà Termote này kết nối qua SSH, hiện ở thanh bên. Thêm máy sẽ dùng chính lệnh ssh của bạn (theo ~/.ssh/config, kể cả jump host); ứng dụng hỏi trước khi kết nối, cho bạn xem host key của máy, và hỏi lại trước khi cài bất cứ thứ gì lên đó.',
+  'settings.machines.viewIntro':
+    'Các máy khác mà Termote này kết nối qua SSH. Mở từng máy ở thanh bên.',
+  'settings.machines.viewManage':
+    'Để thêm, vô hiệu hóa hoặc xóa máy, hãy vào Cài đặt > Máy của ứng dụng desktop, hoặc chạy lệnh sau trên máy đang chạy Termote:',
   'settings.machines.none': 'Chưa có máy nào.',
   'settings.machines.remove': 'Xóa',
   'settings.machines.disable': 'Vô hiệu hóa',

@@ -54,6 +54,7 @@ import {
   type HcLayoutSource,
   type HcLayoutSourceName,
   type HcRestoreScreen,
+  type MachineInfo,
   RequestError,
   type StartAgentKind,
   setHcLayoutSource,
@@ -129,6 +130,7 @@ import { DesktopAppSection } from './desktop-app-section'
 import { DevicesSection } from './devices-section'
 import { DispatchSettingsSection } from './dispatch-settings-section'
 import { LogsSection } from './logs-section'
+import { MachineListSection } from './machine-list-section'
 import { MachinesSection } from './machines-section'
 import { PlanLimitsSection } from './plan-limits-section'
 import { PromptTemplatesSection } from './prompt-templates-section'
@@ -196,6 +198,9 @@ interface Props {
   // The label of the machine open, '' or absent for this server: plan
   // limits are that machine's
   machine?: string
+  // The machines this server reaches, listed in Machines in a browser (the
+  // desktop app reads its own list there)
+  machines?: MachineInfo[]
   // Shows the welcome screen again (closing Settings)
   onShowWelcome?: () => void
   // Starts the tour (closing Settings)
@@ -1124,6 +1129,7 @@ export function SettingsModal({
   settings,
   onUpdateSetting,
   machine,
+  machines = [],
   onShowWelcome,
   onStartTour,
   updates,
@@ -2383,18 +2389,25 @@ export function SettingsModal({
         </SearchGate>
       ),
     })
-    groups.push({
-      id: 'machines',
-      cluster: 'connections',
-      titleKey: 'settings.group.machines',
-      icon: Server,
-      rows: (
-        <SearchGate>
-          <MachinesSection />
-        </SearchGate>
-      ),
-    })
   }
+
+  // The desktop app adds and removes machines (it asks in native dialogs); a
+  // browser only lists them
+  groups.push({
+    id: 'machines',
+    cluster: 'connections',
+    titleKey: 'settings.group.machines',
+    icon: Server,
+    rows: (
+      <SearchGate>
+        {isDesktop() ? (
+          <MachinesSection />
+        ) : (
+          <MachineListSection machines={machines} readOnly={readOnly} />
+        )}
+      </SearchGate>
+    ),
+  })
 
   // Not in the header's menu in the desktop app: it pairs itself again with
   // one press on its sign-in page, so signing out is for signing in as

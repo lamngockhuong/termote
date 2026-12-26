@@ -3958,6 +3958,7 @@ export default function App({
           settings={settings}
           onUpdateSetting={updateSetting}
           machine={machineLabel}
+          machines={machines}
           tmuxBufferSupported={copyModeSupported}
           pasteBufferLabel={
             mux.backend === 'tmux'

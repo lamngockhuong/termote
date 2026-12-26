@@ -27,6 +27,7 @@ sees its host name, user or key.
 | `/api/machines/{id}/mux/*`                                                                       | The PWA with a machine open         | Only the routes in the allowlist `machineRouteRe` are forwarded to that machine's `/api/mux/*` (`server/machine_proxy.go#machineRouteRe`)                                                      |
 | Sidebar **Machines**, `?machine=<id>`                                                            | Any signed-in client                | Status dot, busy agents, switch (`pwa/src/components/sidebar-machines.tsx#SidebarMachines`, `pwa/src/utils/api-base.ts#machineURL`)                                                            |
 | Settings > Machines (desktop app)                                                                | Desktop app user                    | See [desktop-app.md](desktop-app.md)                                                                                                                                                           |
+| Settings > Machines (browser)                                                                    | Any signed-in client                | Lists the machines and their status, **Retry** for a full client; changes none (`pwa/src/components/machine-list-section.tsx#MachineListSection`)                                              |
 | Snapshot poll                                                                                    | Nobody                              | Every 5 s (15 s on Windows) while a client listed machines in the last 60 s, or Web Push needs it (`server/machine_routes.go#machinePollEvery`, `#machineListActive`, `#machinePoller.active`) |
 
 ## Behaviour
@@ -157,7 +158,7 @@ stops its replacement's (`server/machine_link.go#machineLink.retry`,
   connections to it and stops polling it; `machine enable` undoes it
   (`server/cli_machine_disable.go#cli.machineSetDisabled`, `server/machine_link.go#machineManager.reload`). Its jobs
   and asks stay. The sidebar leaves it out unless it is the one open; Settings > Machines lists it with **Enable**,
-  which also tries it at once (`pwa/src/components/machines-section.tsx#MachinesSection`). `wait --mine` warns, exits 12 rather than 6 and
+  which also tries it at once (`pwa/src/components/machines-section.tsx#MachinesSection`); a browser's only lists it. `wait --mine` warns, exits 12 rather than 6 and
   leaves its jobs out. `machine update` still reaches it, over the user's own ssh.
 - `machine status [--json]` prints what the running server sees
   (`server/cli_machine.go#cli.machineStatusCmd`).

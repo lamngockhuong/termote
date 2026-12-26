@@ -1802,6 +1802,8 @@ kiểm: issue #1143).
       duyệt phải đăng nhập lại
 - [ ] Vào Cài đặt > Máy > Thêm máy: có gợi ý các `Host` trong `~/.ssh/config`. Chọn một tên thì tên đó chỉ được điền vào ô, phải bấm
       **Kết nối** mới bắt đầu kết nối. Máy nào đang ngoại tuyến thì có nút **Thử lại**
+- [ ] Trên trình duyệt, Cài đặt > Máy chỉ liệt kê các máy kèm trạng thái và hướng dẫn thêm máy bằng ứng dụng desktop hoặc
+      `termote machine add`. Máy đang ngoại tuyến có nút **Thử lại**, trừ trên thiết bị chỉ xem
 
 ### Log và chế độ gỡ lỗi
 

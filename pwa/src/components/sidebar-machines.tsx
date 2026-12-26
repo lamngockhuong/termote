@@ -53,7 +53,7 @@ export const STATUS_DOT: Record<MachineStatus, string> = {
 }
 
 // A status this version knows, else offline (a newer server's)
-function knownStatus(s: string): MachineStatus {
+export function knownStatus(s: string): MachineStatus {
   return Object.hasOwn(STATUS_LABEL, s) ? (s as MachineStatus) : 'offline'
 }
 

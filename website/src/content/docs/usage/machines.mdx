@@ -154,7 +154,7 @@ termote machine status                  # what the running server sees: online, 
 After a failure the server waits before trying again (5 seconds, doubling up to 5 minutes); `Termote
 machine status` and the sidebar show why. To try at once, without that wait (the computer is back on, or
 the VPN connected again), press **Retry** under the machine in the sidebar, or beside it in
-**Settings > Machines** of the desktop app. While a machine keeps failing, the server log repeats why at
+**Settings > Machines**. While a machine keeps failing, the server log repeats why at
 most every 10 minutes, and after each Retry: `termote logs server`.
 
 ## Update a machine
@@ -193,7 +193,8 @@ termote machine enable pi
 A machine you do not need for now can stay in the list without costing anything: once disabled, this Termote
 closes its SSH connection, polls nothing there and leaves it out of the sidebar (unless it is the one open), and no notification comes from
 its agents. Its key, host key and jobs are kept, so enabling it needs no new setup. Each machine is disabled on its
-own; the desktop app has **Disable** and **Enable** beside each one in **Settings > Machines**.
+own; the desktop app has **Disable** and **Enable** beside each one in **Settings > Machines**, which in a
+browser only lists the machines and their status.
 
 Nothing stops on the machine itself: its agents go on, and so does its Automation.
 

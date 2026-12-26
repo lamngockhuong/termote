@@ -145,6 +145,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `desktop/internal/core/watchdog.go`               | Desktop: the main thread's watchdog (probe, stall, recovery)        |
 | `desktop/dump.go`                                 | Desktop: `--dump` and the watchdog's wiring                         |
 | `pwa/src/components/desktop-app-log.tsx`          | Settings > Desktop app > Desktop app log (desktop app only)         |
+| `pwa/src/components/machine-list-section.tsx`     | Settings > Machines in a browser: list, status, Retry               |
 | `pwa/src/components/machines-section.tsx`         | Settings > Machines: the add, step by step (desktop only)           |
 | `pwa/src/components/logs-section.tsx`             | Settings > Termote on this computer > Logs (desktop app only)       |
 | `pwa/src/components/skills-section.tsx`           | Settings > Skills: install for Claude Code, Codex (desktop)         |
