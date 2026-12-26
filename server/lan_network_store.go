@@ -164,22 +164,28 @@ func changeLANFile(path string, change func(*lanFile) error) error {
 	return nil
 }
 
-// writeLANFile is writeStateFile; tests make it fail.
-var writeLANFile = writeStateFile
+// Tests make these fail.
+var (
+	writeLANFile = writeStateFile
+	linkLANFile  = os.Link
+)
 
-// keepLANFile gives the file at path, which cannot be used, a second name, so
-// that it goes on counting as blocking on until the new one replaces it. It is
-// moved only where it cannot have two (some file systems). undo takes that
-// back, for a new one that could not be written.
+// keepLANFile keeps the file at path, which cannot be used, under a second
+// name: a link, or a copy where the file system has none. It never moves it, so
+// that it goes on counting as blocking on until the new one replaces it. undo
+// takes the second name back, for a new one that could not be written.
 func keepLANFile(path string) (undo func(), err error) {
 	kept := path + ".corrupt-" + time.Now().UTC().Format("20060102T150405.000Z")
-	if os.Link(path, kept) == nil {
-		return func() { os.Remove(kept) }, nil
+	if linkLANFile(path, kept) != nil {
+		b, err := readStateFile(path)
+		if err == nil {
+			err = writeStateFile("LAN networks", filepath.Dir(path), "lan-networks", kept, b, true)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("cannot keep a copy of %s, which cannot be used; move it away by hand: %w", filepath.Base(path), err)
+		}
 	}
-	if err := os.Rename(path, kept); err != nil {
-		return nil, err
-	}
-	return func() { os.Rename(kept, path) }, nil
+	return func() { os.Remove(kept) }, nil
 }
 
 // trustLANNetworks adds nets to the file at path and returns the ids of those

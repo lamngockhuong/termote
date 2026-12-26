@@ -356,7 +356,8 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   - A file whose content cannot be used, or that has not been readable for 30 s, trusts nothing and counts
     as blocking on (what it held before counts until then, and it is read again at every look); `trust` and `block` keep it as
     `lan-networks.json.corrupt-<time>` and write a new one, `forget` leaves it. It stays in place until the new
-    one replaces it, also when that write fails (`keepLANFile`), so blocking never reads as off in between.
+    one replaces it, also when that write fails; when no link or copy of it can be made the change fails
+    (`keepLANFile`). So blocking never reads as off in between.
   - Blocking (`block`, off by default) serves another machine only from the subnet of a trusted network this
     one is on now; `unknown`, `unidentified`, `offline`, and a source that may or may not be this machine's
     are refused before a byte is read, and so is one in that subnet while another card is on a network not
