@@ -25,7 +25,7 @@ export function AsksCountBadge({
     <span
       aria-hidden="true"
       data-testid="asks-count"
-      className={`inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-none text-white ${className}`}
+      className={`inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-none text-white dark:text-bg ${className}`}
     >
       {count > 9 ? '9+' : count}
     </span>
