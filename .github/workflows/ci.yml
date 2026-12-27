@@ -231,14 +231,24 @@ jobs:
   # timeout-minutes would not change it: it counts from when a runner takes
   # the job. Rerun the job; test-install-macos ends the same way.
   go-test:
-    name: Go Test (${{ matrix.os }})
+    name: Go Test (${{ matrix.os }}${{ matrix.shard && format(', {0}', matrix.shard) }})
     runs-on: ${{ matrix.os }}
     needs: changes
     if: needs.changes.outputs.api == 'true' || needs.changes.outputs.scripts == 'true'
     strategy:
       fail-fast: false
+      # A shard runs its part of the server package's tests, each test in
+      # exactly one (server/test_shard_test.go); without one, all of them.
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        include:
+          - os: ubuntu-latest
+          - os: macos-latest
+          - os: windows-latest
+            shard: 1/3
+          - os: windows-latest
+            shard: 2/3
+          - os: windows-latest
+            shard: 3/3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -278,13 +288,15 @@ jobs:
         working-directory: server
         run: go vet ./...
 
-      # The server package runs its tests one after another and takes 7-10
-      # minutes on Windows runners (5-8 on macOS and Linux), so go test's
-      # default 10 minute limit failed green runs on a slow runner. 20 minutes
-      # leaves twice the slowest green run and still ends a hang with its
-      # goroutine dump.
+      # The server package runs its tests one after another: 10-11 minutes on
+      # Linux runners, 13-15 on macOS and 14 to over 20 on Windows (December
+      # 2026), so Windows splits them over three jobs. The limit still ends a
+      # hang with its goroutine dump. When a job's package time nears 14
+      # minutes (70% of the limit), split that system further.
       - name: Test
         working-directory: server
+        env:
+          TERMOTE_TEST_SHARD: ${{ matrix.shard }}
         run: go test -timeout 20m ./...
 
       - name: Vulnerability check
