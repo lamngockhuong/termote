@@ -234,6 +234,36 @@ func TestProxyOwnRoutes(t *testing.T) {
 	}
 }
 
+// The page shows the installer of the OS Termote runs on: PowerShell's on
+// Windows itself, the shell's inside a WSL distro reached from there.
+func TestOfflinePageInstallCommand(t *testing.T) {
+	const sh, ps = "curl -fsSL https://termote.ohnice.app/install.sh | sh\n", "irm https://termote.ohnice.app/install.ps1 | iex\n"
+	for _, c := range []struct {
+		name, local string
+		target      Target
+		want, not   string
+	}{
+		{"Windows", "windows", NativeTarget(""), ps, "install.sh"},
+		{"WSL", "windows", WSLTarget("Ubuntu"), sh, "install.ps1"},
+		{"Linux", "linux", NativeTarget(""), sh, "install.ps1"},
+		{"macOS", "darwin", NativeTarget(""), sh, "install.ps1"},
+	} {
+		info := OfflineInfo{Target: c.target.Label, GOOS: targetGOOS(c.target, c.local)}
+		missing, old := info, info
+		missing.Missing = true
+		old.Old, old.Version = true, "1.9.0"
+		for state, page := range map[string]string{
+			"missing\ntermote start --web=false": offlinePage("en", missing, false),
+			"old\ntermote restart":               offlinePage("en", old, false),
+		} {
+			_, next, _ := strings.Cut(state, "\n")
+			if !strings.Contains(page, "<pre>"+c.want+next+"</pre>") || strings.Contains(page, c.not) {
+				t.Errorf("%s, %s: %s", c.name, state, page)
+			}
+		}
+	}
+}
+
 func TestProxyOfflinePages(t *testing.T) {
 	p, h := newTestProxy(t, nil)
 	p.Offline = func() OfflineInfo {

@@ -664,7 +664,7 @@ func (d *desktop) setTarget(t core.Target, reload bool) {
 	if reload {
 		// Nothing the offline page knew or offered was the new target's.
 		d.mu.Lock()
-		d.offline = core.OfflineInfo{Target: t.Label}
+		d.offline = core.OfflineInfo{Target: t.Label, GOOS: core.TargetGOOS(t)}
 		d.mu.Unlock()
 		d.proxy.ForgetPageKeys()
 		d.wins.setOffline(false)
@@ -929,7 +929,7 @@ func (d *desktop) check(ctx context.Context, b *core.Backend, seq uint64) error 
 	} else {
 		d.connect.Finish(seq, err)
 	}
-	info := core.OfflineInfo{Target: b.Target.Label, Reached: err == nil}
+	info := core.OfflineInfo{Target: b.Target.Label, GOOS: core.TargetGOOS(b.Target), Reached: err == nil}
 	var le *core.LinkError
 	if errors.As(err, &le) {
 		info.Missing, info.Old, info.Version, info.Message = le.Missing, le.Old, le.Version, le.Message

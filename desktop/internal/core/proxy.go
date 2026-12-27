@@ -464,6 +464,9 @@ func isPageRoute(p string) bool {
 // be reached.
 type OfflineInfo struct {
 	Target string
+	// GOOS is the OS the target's Termote runs on (TargetGOOS): the page
+	// shows its installer's command.
+	GOOS string
 	// Reached: the last check reached the target (no page is offline).
 	Reached bool
 	Missing bool
@@ -585,6 +588,15 @@ func due(last *atomic.Int64) bool {
 	return now-prev >= int64(retryEvery) && last.CompareAndSwap(prev, now)
 }
 
+// installCommand is the line that runs Termote's installer on goos, with
+// nothing HTML has to escape.
+func installCommand(goos string) string {
+	if goos == "windows" {
+		return "irm https://termote.ohnice.app/install.ps1 | iex"
+	}
+	return "curl -fsSL https://termote.ohnice.app/install.sh | sh"
+}
+
 // offlinePage tells, in lang, how to start Termote on the target;
 // canUpdate offers the app's own update to a Termote too old for the app.
 // Everything put in it is escaped.
@@ -614,10 +626,10 @@ func offlinePageWith(lang string, info OfflineInfo, canUpdate bool, button strin
 		} else {
 			b.WriteString(`<p>` + tr("offline.install") + `</p>`)
 		}
-		b.WriteString(`<pre>curl -fsSL https://termote.ohnice.app/install.sh | sh` + "\ntermote start --web=false</pre>")
+		b.WriteString(`<pre>` + installCommand(info.GOOS) + "\ntermote start --web=false</pre>")
 	case info.Old && versionBefore(info.Version, signedUpdateVersion):
 		// Its own update checks no release signature: the installer does.
-		b.WriteString(`<p>` + tr("offline.installer") + `</p><pre>curl -fsSL https://termote.ohnice.app/install.sh | sh` +
+		b.WriteString(`<p>` + tr("offline.installer") + `</p><pre>` + installCommand(info.GOOS) +
 			"\ntermote restart</pre>")
 	case info.Old:
 		if canUpdate {
