@@ -227,10 +227,11 @@ export function renderLicenses({ upstream, themes }, names) {
   const lines = [
     "Termote theme library: sources and licenses",
     "",
-    "The themes below were made by the people named with them. Termote changed",
-    "their format, from the Windows Terminal color schemes of the collection named",
-    "here to Termote's own theme files; the colors are the collection's. None of",
-    "these projects endorses Termote.",
+    "The themes whose author is Termote were made for it. The others were made by",
+    "the people named with them. Termote changed the format of those, from the",
+    "Windows Terminal color schemes of the collection named here to Termote's own",
+    "theme files; the colors are the collection's. None of the other projects",
+    "endorses Termote.",
     "",
     "iTerm2-Color-Schemes, the collection",
     `  Source:  ${collection}`,
@@ -304,7 +305,10 @@ export async function importThemes({ root, check = false, fetchFn = fetch }) {
   for (const { id, from } of themes) {
     if (from !== undefined) continue;
     try {
-      const theme = JSON.parse(readFileSync(join(dir, `${id}.json`), "utf8"));
+      const bytes = readFileSync(join(dir, `${id}.json`));
+      // parseThemeFile of pwa/src/themes/parse-theme.ts refuses a larger file
+      if (bytes.length > THEME_MAX_BYTES) throw new Error(`its file is larger than ${THEME_MAX_BYTES} bytes`);
+      const theme = JSON.parse(bytes.toString("utf8"));
       checkTheme(theme);
       names.set(id, theme.name);
     } catch (error) {

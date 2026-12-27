@@ -112,6 +112,14 @@ test("keeps a theme of Termote's own, which has no from, as it is", async (t) =>
   assert.match(readFileSync(join(dir, "licenses.txt"), "utf8"), /^Own Theme\n {2}File: {4}own\.json$/m);
 });
 
+test("takes a theme of Termote's own of just the size the app takes", async (t) => {
+  const { root, dir } = project(t, library(listed(), listed({ id: "own", from: undefined })));
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "own.json"), own({}).padEnd(THEME_MAX_BYTES));
+  const { changed } = await importThemes({ root, ...network(answers()) });
+  assert.deepEqual(changed, ["licenses.txt", "night-sky.json"]);
+});
+
 test("writes nothing at all when one theme cannot be used", async (t) => {
   const wrong = {
     "the license differs": { "licenses.yml": YAML.replace("MIT", "unknown") },
@@ -153,6 +161,7 @@ test("writes nothing when a theme of Termote's own is one the app refuses", asyn
     "an unknown field": own({ dark: { ...dark, orange: "#ff8800" } }),
     "a color that is not one": own({ dark: { ...dark, red: "red" } }),
     "no text color": own({ dark: { background: "#101010" } }),
+    "a file too large": own({}).padEnd(THEME_MAX_BYTES + 1),
   };
   for (const [name, text] of Object.entries(wrong)) {
     await t.test(name, async (t) => {

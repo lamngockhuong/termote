@@ -823,8 +823,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `website/src/pages/themes.astro`                  | `/themes/` (`vi/` too): the theme library page                      |
 | `website/src/components/ThemeLibrary.astro`       | Its groups of `ThemeCard.astro`, and the copy button's script       |
 | `website/src/theme-library.ts`                    | Its data at build time, through the app's parser and `deriveTheme`  |
-| `website/public/themes/`                          | Its theme files and `licenses.txt`, written by the script below     |
-| `scripts/import-library-themes.mjs`               | Writes them from the list, by hand (`--check` only compares)        |
+| `website/public/themes/`                          | Its theme files, Termote's own by hand, and `licenses.txt`          |
+| `scripts/import-library-themes.mjs`               | Writes the others and the credits, run by hand (`--check` compares) |
 | `pwa/src/themes/theme-library.test.ts`            | Checks them with the app's own parser                               |
 | `Dockerfile`                                      | Docker mode container                                               |
 | `entrypoint.sh`                                   | Container entrypoint                                                |

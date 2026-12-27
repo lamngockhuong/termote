@@ -1,6 +1,6 @@
 ---
 // The theme library page's cards (src/pages/themes.astro, vi/themes.astro):
-// the dark themes, then the light ones. The HTML has every preview and
+// Termote's own themes, the other dark ones, then the light ones. The HTML has every preview and
 // download, so the page works without JavaScript; the script below only adds
 // the copy buttons, whose text is the file's own.
 import type { LibraryTheme } from "../theme-library";
@@ -15,12 +15,16 @@ const { lang } = Astro.props;
 
 const S = {
   en: {
+    termote: "Made for Termote",
+    termoteDesc: "Designed by Termote. Each one has a dark and a light side.",
     dark: "Dark themes",
     light: "Light themes",
     copied: "Copied",
     copiedName: "Copied the JSON of {name}",
   },
   vi: {
+    termote: "Của Termote",
+    termoteDesc: "Do Termote tự thiết kế, theme nào cũng có cả bên tối và bên sáng.",
     dark: "Theme tối",
     light: "Theme sáng",
     copied: "Đã sao chép",
@@ -29,9 +33,17 @@ const S = {
 }[lang];
 
 const themes = libraryThemes();
-// A theme with both sides is among the dark ones, its first side
-const groups = (["dark", "light"] as const)
-  .map((mode) => ({ mode, themes: themes.filter((t: LibraryTheme) => t.sides[0].mode === mode) }))
+const own = (t: LibraryTheme) => t.from === undefined;
+// Another's theme with both sides is among the dark ones, its first side
+const groups = [
+  { id: "made-for-termote", title: S.termote, desc: S.termoteDesc, themes: themes.filter(own) },
+  ...(["dark", "light"] as const).map((mode) => ({
+    id: `${mode}-themes`,
+    title: S[mode],
+    desc: undefined,
+    themes: themes.filter((t: LibraryTheme) => !own(t) && t.sides[0].mode === mode),
+  })),
+]
   .filter((group) => group.themes.length > 0);
 const files = Object.fromEntries(themes.map((t) => [t.id, t.text]));
 ---
@@ -39,7 +51,8 @@ const files = Object.fromEntries(themes.map((t) => [t.id, t.text]));
 {
   groups.map((group) => (
     <>
-      <h2 id={`${group.mode}-themes`}>{S[group.mode]}</h2>
+      <h2 id={group.id}>{group.title}</h2>
+      {group.desc && <p>{group.desc}</p>}
       <ul class="tl-grid not-content" role="list">
         {group.themes.map((theme) => (
           <ThemeCard lang={lang} theme={theme} />

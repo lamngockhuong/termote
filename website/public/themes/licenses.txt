@@ -1,9 +1,10 @@
 Termote theme library: sources and licenses
 
-The themes below were made by the people named with them. Termote changed
-their format, from the Windows Terminal color schemes of the collection named
-here to Termote's own theme files; the colors are the collection's. None of
-these projects endorses Termote.
+The themes whose author is Termote were made for it. The others were made by
+the people named with them. Termote changed the format of those, from the
+Windows Terminal color schemes of the collection named here to Termote's own
+theme files; the colors are the collection's. None of the other projects
+endorses Termote.
 
 iTerm2-Color-Schemes, the collection
   Source:  https://github.com/mbadolato/iTerm2-Color-Schemes
@@ -12,6 +13,76 @@ iTerm2-Color-Schemes, the collection
            https://github.com/mbadolato/iTerm2-Color-Schemes/blob/a2c9cece16eee4ebbb5b8381c0a459dad302acf4/LICENSE
 
 ============================================================================
+Ocean & Sand
+  File:    ocean-sand.json
+  Author:  Termote
+  Source:  https://github.com/lamngockhuong/termote
+  License: MIT, Copyright (c) 2026 Lam Ngoc Khuong
+           https://github.com/lamngockhuong/termote/blob/main/LICENSE
+
+Lotus Pond
+  File:    lotus-pond.json
+  Author:  Termote
+  Source:  https://github.com/lamngockhuong/termote
+  License: MIT, Copyright (c) 2026 Lam Ngoc Khuong
+           https://github.com/lamngockhuong/termote/blob/main/LICENSE
+
+Lacquer Box
+  File:    lacquer-box.json
+  Author:  Termote
+  Source:  https://github.com/lamngockhuong/termote
+  License: MIT, Copyright (c) 2026 Lam Ngoc Khuong
+           https://github.com/lamngockhuong/termote/blob/main/LICENSE
+
+Night Market
+  File:    night-market.json
+  Author:  Termote
+  Source:  https://github.com/lamngockhuong/termote
+  License: MIT, Copyright (c) 2026 Lam Ngoc Khuong
+           https://github.com/lamngockhuong/termote/blob/main/LICENSE
+
+Rice Terrace
+  File:    rice-terrace.json
+  Author:  Termote
+  Source:  https://github.com/lamngockhuong/termote
+  License: MIT, Copyright (c) 2026 Lam Ngoc Khuong
+           https://github.com/lamngockhuong/termote/blob/main/LICENSE
+
+Drip Coffee
+  File:    drip-coffee.json
+  Author:  Termote
+  Source:  https://github.com/lamngockhuong/termote
+  License: MIT, Copyright (c) 2026 Lam Ngoc Khuong
+           https://github.com/lamngockhuong/termote/blob/main/LICENSE
+
+Wet Slate
+  File:    wet-slate.json
+  Author:  Termote
+  Source:  https://github.com/lamngockhuong/termote
+  License: MIT, Copyright (c) 2026 Lam Ngoc Khuong
+           https://github.com/lamngockhuong/termote/blob/main/LICENSE
+
+Drafting Table
+  File:    drafting-table.json
+  Author:  Termote
+  Source:  https://github.com/lamngockhuong/termote
+  License: MIT, Copyright (c) 2026 Lam Ngoc Khuong
+           https://github.com/lamngockhuong/termote/blob/main/LICENSE
+
+Paper Lantern
+  File:    paper-lantern.json
+  Author:  Termote
+  Source:  https://github.com/lamngockhuong/termote
+  License: MIT, Copyright (c) 2026 Lam Ngoc Khuong
+           https://github.com/lamngockhuong/termote/blob/main/LICENSE
+
+High Relief
+  File:    high-relief.json
+  Author:  Termote
+  Source:  https://github.com/lamngockhuong/termote
+  License: MIT, Copyright (c) 2026 Lam Ngoc Khuong
+           https://github.com/lamngockhuong/termote/blob/main/LICENSE
+
 Aura
   File:    aura.json
   Author:  Dalton Menezes

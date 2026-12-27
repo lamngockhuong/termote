@@ -4,14 +4,15 @@ import { describe, expect, it } from 'vitest'
 import licenses from '../../../website/public/themes/licenses.txt?raw'
 import library from '../../../website/src/theme-library.json'
 import { BUILTIN_THEMES } from './builtin-themes'
-import type { ThemeMode, ThemeSide } from './derive-theme'
+import { deriveTheme, type ThemeMode, type ThemeSide } from './derive-theme'
 import {
   type CustomTheme,
   parseThemeFile,
+  SIDE_FIELDS,
   themeFile,
   themeProblem,
 } from './parse-theme'
-import { faintColors } from './theme-notes'
+import { faintColors, fittedColors } from './theme-notes'
 
 interface Credit {
   author: string
@@ -40,6 +41,8 @@ const ALLOWED = [
 const FAINT_MAX = 2
 
 const LISTED: Listed[] = library.themes
+// Termote's own, which come from no collection
+const OWN = LISTED.filter((t) => t.from === undefined)
 const FILES = Object.fromEntries(
   Object.entries(
     import.meta.glob<string>('../../../website/public/themes/*.json', {
@@ -88,6 +91,27 @@ describe('theme library', () => {
   it.each(LISTED)('$id reads well in the dark terminal', ({ id }) => {
     const { dark } = parsed(id)
     if (dark) expect(faintColors(dark).length).toBeLessThanOrEqual(FAINT_MAX)
+  })
+
+  it('has themes of its own, credited to Termote', () => {
+    expect(OWN.length).toBeGreaterThanOrEqual(8)
+    for (const { author, license, source } of OWN)
+      expect({ author, license, source }).toEqual({
+        author: 'Termote',
+        license: 'MIT',
+        source: 'https://github.com/lamngockhuong/termote',
+      })
+  })
+
+  // Stricter than for the others: Termote draws these exactly as they are
+  it.each(OWN)('$id has both sides, whole and with no color to fit', (t) => {
+    const theme = parsed(t.id)
+    expect(sides(theme).map(([mode]) => mode)).toEqual(['dark', 'light'])
+    for (const [mode, side] of sides(theme)) {
+      expect(Object.keys(side)).toEqual([...SIDE_FIELDS])
+      expect(fittedColors(side, mode, deriveTheme(side, mode))).toEqual([])
+      if (mode === 'dark') expect(faintColors(side)).toEqual([])
+    }
   })
 
   it('has no name twice, nor one of a built-in theme', () => {
