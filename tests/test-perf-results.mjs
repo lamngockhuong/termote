@@ -391,7 +391,8 @@ const alive = (pid) => {
   }
 }
 const until = async (what, fn) => {
-  for (let i = 0; i < 100; i++) {
+  // Long: a loaded Mac may take 20 s to let a new script start
+  for (let i = 0; i < 600; i++) {
     if (fn()) return
     await new Promise((r) => setTimeout(r, 100))
   }
@@ -401,7 +402,6 @@ const until = async (what, fn) => {
 // environment, and ends when told to, as Chrome does
 function unixRun(t, root) {
   const runDir = fs.mkdtempSync('/tmp/termote-perf-test-')
-  t.after(() => fs.rmSync(runDir, { recursive: true, force: true }))
   const chrome = path.join(runDir, 'chrome-stand-in')
   fs.writeFileSync(chrome, `#!/bin/bash\nsleep 300 &\necho "$$ $!" > '${runDir}/pids'\nenv > '${runDir}/env'\nwait\n`, { mode: 0o755 })
   const logs = []
@@ -409,6 +409,7 @@ function unixRun(t, root) {
   const pids = () => (fs.existsSync(`${runDir}/pids`) ? fs.readFileSync(`${runDir}/pids`, 'utf8').trim().split(' ').filter(Boolean).map(Number) : [])
   t.after(() => {
     for (const p of pids()) if (alive(p)) process.kill(p, 'SIGKILL')
+    fs.rmSync(runDir, { recursive: true, force: true })
   })
   return { host, runDir, pids }
 }

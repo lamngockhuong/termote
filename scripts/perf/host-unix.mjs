@@ -70,7 +70,9 @@ export function unixHost({ root, opt, id, runDir, log, fail }) {
       exited.add(child.pid)
     })
     child.unref()
-    for (let i = 0; i < 40 && !gone; i++) {
+    // A loaded Mac may take 20 s to let a program it never ran start
+    const end = Date.now() + 60_000
+    while (Date.now() < end && !gone) {
       let all
       try {
         all = await list()
