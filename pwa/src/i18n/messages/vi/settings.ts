@@ -234,6 +234,7 @@ export default {
   'settings.themes.pasteLabel': 'Theme dạng JSON',
   'settings.themes.preview': 'Xem trước',
   'settings.themes.sample': 'Tải file mẫu',
+  'settings.themes.more': 'Xem thêm theme',
   'settings.themes.format': 'Định dạng file',
   'settings.themes.list': 'Theme của bạn trong trình duyệt này',
   'settings.themes.export': 'Xuất {name}',

@@ -32,6 +32,13 @@ for (const [name, viewport] of Object.entries(SIZES)) {
       await expect(section.getByText('0 of 2 slots in use')).toBeVisible({ timeout: 15000 })
       await expect(section.getByText(/^Nothing runs or waits here/)).toBeVisible()
 
+      // Without sign-in nobody changes the slots here: the command does it
+      const slots = section.getByRole('button', { name: '0 of 2 slots in use' })
+      await slots.click()
+      await expect(section.getByText(/^termote gate config set slots \d+$/)).toBeVisible()
+      await expect(section.getByRole('button', { name: 'Save' })).toHaveCount(0)
+      await slots.click()
+
       gates.start('first')
       gates.start('second')
       await expect(section.getByText('2 running · 0 waiting')).toBeVisible({ timeout: 20000 })

@@ -261,6 +261,39 @@ export default {
   // termote gate: the load, slots and queue (components/gate-section.tsx)
   'shell.gate.title': 'Heavy commands',
   'shell.gate.slots': '{used} of {limit} slots in use',
+  'shell.gate.set.fewer': 'Fewer slots',
+  'shell.gate.set.more': 'More slots',
+  'shell.gate.set.save': 'Save',
+  'shell.gate.set.saving': 'Saving…',
+  'shell.gate.set.saved': 'Saved. Commands that wait follow it by themselves.',
+  'shell.gate.set.failed': 'It could not be saved. Try again.',
+  'shell.gate.set.unsure':
+    'No answer came, so it may have been saved. Check the number before you save again.',
+  'shell.gate.set.reset': 'Use the default',
+  'shell.gate.set.default_one': 'Default of this machine: {count} slot',
+  'shell.gate.set.default_other': 'Default of this machine: {count} slots',
+  'shell.gate.set.cost':
+    'With more slots, commands that run at once use more CPU and memory.',
+  'shell.gate.set.lowering': 'Commands that already run are not stopped.',
+  'shell.gate.set.cli': 'To change the number of slots, run on that machine:',
+  'shell.gate.set.fill_one': 'Choose {count}',
+  'shell.gate.set.fill_other': 'Choose {count}',
+  'shell.gate.advice.raise_one':
+    'Try {count} slot: {percent}% of commands had to wait, mostly while the machine had room',
+  'shell.gate.advice.raise_other':
+    'Try {count} slots: {percent}% of commands had to wait, mostly while the machine had room',
+  'shell.gate.advice.lower_one':
+    'Try {count} slot: memory ran short with every slot in use',
+  'shell.gate.advice.lower_other':
+    'Try {count} slots: memory ran short with every slot in use',
+  'shell.gate.advice.keep_one':
+    'The last {count} command does not call for a change that would suit this machine.',
+  'shell.gate.advice.keep_other':
+    'The last {count} commands do not call for a change that would suit this machine.',
+  'shell.gate.advice.notEnough':
+    'Not enough yet to advise on the number. Commands: {commands}, days: {days}; it takes 30 on 3 days.',
+  'shell.gate.advice.notMeasured':
+    'No advice: too little is known of how busy the machine was meanwhile.',
   'shell.gate.slotsUnknown': 'Slots in use not known, of {limit}',
   'shell.gate.queueUnknown': 'The queue is not known',
   'shell.gate.unread_one': '{count} more in the queue could not be read',

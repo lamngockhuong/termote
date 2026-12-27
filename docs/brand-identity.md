@@ -34,6 +34,7 @@ Edit a source under `assets/branding/termote/`, then run `make brand-assets`
 | `icons/app-icon-maskable.svg`   | `pwa/public/pwa-maskable-512x512.png` (manifest `maskable`), `apple-touch-icon.png` (PWA and website) |
 | `icons/app-icon-monochrome.svg` | `pwa/public/pwa-monochrome-512x512.png` (manifest `monochrome`)                                       |
 | `icons/notification-badge.svg`  | `pwa/public/badge-96x96.png` (notification `badge`)                                                   |
+| `icons/menu-bar-icon.svg`       | `desktop/build/darwin/menu-bar-icon.png` (the desktop app's status icon on macOS, a template)         |
 | `logo/symbol-knockout.svg`      | `website/src/assets/brand/symbol-{light,dark}.svg`, `symbol-blink-{light,dark}.svg` (hero, blinking)  |
 | `social/banner-github.svg`      | `social/banner-github.png`, `website/public/og-image.png`                                             |
 

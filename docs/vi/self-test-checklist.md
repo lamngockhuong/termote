@@ -192,6 +192,9 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
       `termote gate -- powershell -NoProfile -Command "Start-Sleep 60"`) thì cả hai chạy, lệnh thứ ba chờ suất; thiết bị
       chỉ xem chỉ thấy số lượng. **Các máy khác** cũng cho biết như vậy về từng máy chưa bị vô hiệu hóa, máy ngoại tuyến không
       làm các máy còn lại phải đợi
+- [ ] Khi lệnh thứ ba đang chờ, chạm vào số suất đang dùng trong **Lệnh nặng**, chọn 3 rồi lưu: lệnh đó chạy ngay, và
+      `termote gate config get slots` in ra 3; bấm **Dùng mặc định** rồi lưu thì số suất về
+      mặc định của máy. Trên server tắt đăng nhập, khối này chỉ hiện lệnh cần chạy
 - [ ] `termote gate status --all-machines` liệt kê máy này và mọi máy khác, kèm lý do nếu máy nào không trả lời
 - [ ] Sau khi chạy `termote gate config unset slots`, `termote gate config get slots` in ra số suất theo máy: cứ 4 CPU
       và 6 GB RAM được một suất, lấy số nhỏ hơn, từ 2 đến 6 (2 nếu Termote không đọc được một trong hai). Nếu số đã ghi lại là do bạn tự đặt thì đặt lại số đó

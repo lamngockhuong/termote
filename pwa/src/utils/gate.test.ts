@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { isWaiting, parseGate, readUpTo } from './gate'
+import { isWaiting, parseGate, parseGateSlots, readUpTo } from './gate'
 
 describe('parseGate', () => {
   it('reads a full answer', () => {
@@ -186,6 +186,59 @@ describe('what an answer is without', () => {
     ])
     expect(at({ counts: true })).toEqual([{ what: 'space', why: 'failed' }])
     expect(at({ counts: true, free: 5 })).toEqual([])
+  })
+})
+
+describe('parseGateSlots', () => {
+  const good = { slots: 2, default: 3, custom: true, max: 8, canChange: true }
+  const advice = (a: object, slots = 2) =>
+    parseGateSlots({ ...good, slots, advice: a }).advice
+
+  it('takes whole numbers in range only', () => {
+    expect(parseGateSlots(good)).toEqual({ ...good, advice: null })
+    expect(parseGateSlots({ slots: 1, default: 1, max: 99 })).toEqual({
+      slots: 1,
+      default: 1,
+      custom: false,
+      max: 16,
+      canChange: false,
+      advice: null,
+    })
+    for (const bad of [
+      null,
+      {},
+      { ...good, slots: 0 },
+      { ...good, slots: 9 },
+      { ...good, slots: 2.5 },
+      { ...good, slots: '2' },
+      { ...good, default: null },
+    ])
+      expect(() => parseGateSlots(bad), JSON.stringify(bad)).toThrow()
+  })
+
+  it('takes advice it knows, for a number that way', () => {
+    const basis = { commands: 40, days: 5, waitedPercent: 135, x: 1 }
+    expect(advice({ action: 'raise', suggested: 3, basis })).toEqual({
+      action: 'raise',
+      suggested: 3,
+      basis: { commands: 40, days: 5, waitedPercent: 100 },
+    })
+    expect(advice({ action: 'lower', suggested: 1 })?.suggested).toBe(1)
+    expect(advice({ action: 'keep', suggested: 3 })).toEqual({
+      action: 'keep',
+      suggested: null,
+      basis: { commands: 0, days: 0, waitedPercent: 0 },
+    })
+    for (const bad of [
+      { action: 'toString', suggested: 3 },
+      { action: 'raise', suggested: 2 },
+      { action: 'raise', suggested: 1 },
+      { action: 'lower', suggested: 2 },
+      { action: 'lower', suggested: 3 },
+      { action: 'raise', suggested: 9 },
+      { action: 'raise' },
+    ])
+      expect(advice(bad), JSON.stringify(bad)).toBeNull()
   })
 })
 

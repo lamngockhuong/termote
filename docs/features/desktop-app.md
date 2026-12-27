@@ -13,9 +13,9 @@ The desktop app (in `desktop/`, built with Wails v3) is a window onto a Termote 
 port. For example, with the server started as `termote start --web=false`, the app runs `termote
 desktop-link` on the same computer, talks HTTP to the server over that process's stdin and stdout, pairs
 itself once as a full device by running `termote pair --json`, and shows the PWA's desktop build in a
-system webview, with native notifications, a waiting-agents count on its icon and a tray icon. On Windows
-it can also reach a Termote inside a WSL distro. Everything it changes on the server, it changes by
-running the server's own CLI.
+system webview, with native notifications, a waiting-agents count on its icon and a tray icon (on
+macOS, a status icon in the menu bar). On Windows it can also reach a Termote inside a WSL distro.
+Everything it changes on the server, it changes by running the server's own CLI.
 
 ## Where it is reached
 
@@ -23,6 +23,7 @@ running the server's own CLI.
 | ------------------------------------------------------------------------ | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The app's main window                                                    | The computer's user    | The PWA's desktop build, served from the app (`desktop/internal/core/proxy.go`)                                                                                                                                                                      |
 | Tray icon (Windows, Linux with a tray host), Dock (macOS)                | The computer's user    | Opens the window again (`desktop/main.go#desktop.run`, `desktop/README.md#termote-desktop-app`)                                                                                                                                                      |
+| Status icon in the menu bar (macOS)                                      | The computer's user    | Its menu opens the window again, among the tray menu's items (`desktop/status_icon.go#desktop.addStatusIcon`)                                                                                                                                        |
 | Native notifications                                                     | The computer's user    | Agents waiting or done (`desktop/main.go#desktop.startNotifications`)                                                                                                                                                                                |
 | `termote desktop-link`                                                   | The app, never by hand | One long-lived process per target (`server/cli_desktop_link.go#cli.cmdDesktopLink`)                                                                                                                                                                  |
 | The server's desktop socket                                              | `desktop-link` only    | `<stateDir>/run/<port>.desktop.sock`, a named pipe on Windows (`server/desktop_socket.go`)                                                                                                                                                           |
@@ -128,6 +129,10 @@ running the server's own CLI.
   the notification on some platforms, and the waiting count on the icon
   (`desktop/main.go#desktop.run`, `#desktop.startNotifications`; details per platform in
   `desktop/README.md#termote-desktop-app`).
+- **Status icon (macOS):** an icon at the right of the menu bar whose click opens the tray menu's items, kept the
+  same as the menu bar's Termote menu, with the tray icon's tooltip; the menu bar and the Dock icon stay as they
+  are, and closing the window does not depend on it (`desktop/status_icon.go#desktop.addStatusIcon`,
+  `desktop/main.go#desktop.menus`).
 - **Closing the window** hides it and the app keeps running, unless Settings > Desktop app turns
   that off; on Linux without a tray host closing always quits, since nothing could show it again
   (`desktop/windows.go#desktop.windowClosing`, `desktop/README.md#termote-desktop-app`).

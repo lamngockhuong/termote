@@ -120,6 +120,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/hooks/use-desktop-web-address.ts`        | Desktop: the web address Copy link puts the pane's link on          |
 | `desktop/main.go`                                 | Desktop app: Wails window, menu, dialogs, notifications             |
 | `desktop/windows.go`                              | Desktop: windows Go opens for the page, titles, file drops          |
+| `desktop/status_icon.go`                          | Desktop: macOS's status icon, its menu and tooltip                  |
 | `desktop/internal/core/windows.go`                | Desktop: window and title routes, link grammar, title filter        |
 | `desktop/internal/core/runtime_filter.go`         | Desktop: the Wails runtime calls the page may make                  |
 | `desktop/internal/core/proxy.go`                  | Desktop: token and Origin checks, `/api/*` to the server            |
@@ -259,6 +260,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/components/host-chip.tsx`                | Header chip: CPU, RAM, battery of Termote's machine                 |
 | `pwa/src/components/host-sheet.tsx`               | Host sheet: scope, CPU/RAM lines, load, meters                      |
 | `pwa/src/components/gate-section.tsx`             | Host sheet: heavy commands here, and the other machines             |
+| `pwa/src/components/gate-slots.tsx`               | Host sheet: the number of slots, its advice and a change of it      |
+| `pwa/src/hooks/use-gate-slots.ts`                 | Asks and saves the open machine's number of slots                   |
 | `pwa/src/hooks/use-gate-status.ts`                | Polls one machine's gate (5 s) while shown and visible              |
 | `pwa/src/utils/gate.ts`                           | `/api/mux/gate`'s answer, checked and bounded                       |
 | `pwa/src/components/sparkline.tsx`                | Inline SVG line of the last values, gaps for nulls                  |
@@ -825,8 +828,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `website/src/pages/themes.astro`                  | `/themes/` (`vi/` too): the theme library page                      |
 | `website/src/components/ThemeLibrary.astro`       | Its groups of `ThemeCard.astro`, and the copy button's script       |
 | `website/src/theme-library.ts`                    | Its data at build time, through the app's parser and `deriveTheme`  |
-| `website/public/themes/`                          | Its theme files and `licenses.txt`, written by the script below     |
-| `scripts/import-library-themes.mjs`               | Writes them from the list, by hand (`--check` only compares)        |
+| `website/public/themes/`                          | Its theme files, Termote's own by hand, and `licenses.txt`          |
+| `scripts/import-library-themes.mjs`               | Writes the others and the credits, run by hand (`--check` compares) |
 | `pwa/src/themes/theme-library.test.ts`            | Checks them with the app's own parser                               |
 | `Dockerfile`                                      | Docker mode container                                               |
 | `entrypoint.sh`                                   | Container entrypoint                                                |

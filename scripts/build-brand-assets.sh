@@ -89,6 +89,10 @@ SVG
 blink_svg "#101316" "$ROOT/website/src/assets/brand/symbol-blink-light.svg"
 blink_svg "#F0F3F6" "$ROOT/website/src/assets/brand/symbol-blink-dark.svg"
 
+# The desktop app's status icon on macOS: a template image, whose alpha alone
+# counts, at twice the menu bar's 22 points
+png "$SRC/icons/menu-bar-icon.svg" 44 "$ROOT/desktop/build/darwin/menu-bar-icon.png"
+
 # The desktop app's MSIX package (Microsoft Store): the app icon on a
 # transparent tile, square logos and the Start menu's sizes, the wide tile
 # with the icon centred

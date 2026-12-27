@@ -20,7 +20,7 @@ func newWaitingDesktop(t *testing.T, tray bool) (*desktop, *application.Menu) {
 	d.feed = core.NewFeed(d.proxy, nil, nil)
 	d.startWaiting()
 	m := application.NewMenu()
-	d.addWaitingMenu(m, tray)
+	d.addWaitingMenu(m, &d.menuItems, tray)
 	return d, m
 }
 

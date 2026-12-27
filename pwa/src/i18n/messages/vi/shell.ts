@@ -216,6 +216,31 @@ export default {
   'shell.host.left': 'còn {time}',
   'shell.gate.title': 'Lệnh nặng',
   'shell.gate.slots': 'Đang dùng {used}/{limit} suất',
+  'shell.gate.set.fewer': 'Bớt suất',
+  'shell.gate.set.more': 'Thêm suất',
+  'shell.gate.set.save': 'Lưu',
+  'shell.gate.set.saving': 'Đang lưu…',
+  'shell.gate.set.saved': 'Đã lưu. Các lệnh đang chờ sẽ tự theo số mới.',
+  'shell.gate.set.failed': 'Chưa lưu được. Hãy thử lại.',
+  'shell.gate.set.unsure':
+    'Chưa nhận được câu trả lời, nên có thể số mới đã được lưu. Hãy xem lại số suất trước khi lưu lần nữa.',
+  'shell.gate.set.reset': 'Dùng mặc định',
+  'shell.gate.set.default_other': 'Mặc định của máy này: {count} suất',
+  'shell.gate.set.cost':
+    'Nhiều suất hơn thì các lệnh chạy cùng lúc dùng nhiều CPU và RAM hơn.',
+  'shell.gate.set.lowering': 'Lệnh đang chạy không bị dừng.',
+  'shell.gate.set.cli': 'Để đổi số suất, hãy chạy lệnh này trên máy đó:',
+  'shell.gate.set.fill_other': 'Chọn {count}',
+  'shell.gate.advice.raise_other':
+    'Nên thử {count} suất: {percent}% lệnh phải chờ, phần lớn khi máy còn rảnh',
+  'shell.gate.advice.lower_other':
+    'Nên thử {count} suất: máy thiếu bộ nhớ khi mọi suất đều bận',
+  'shell.gate.advice.keep_other':
+    '{count} lệnh gần đây không cho thấy nên đổi sang số nào hợp với máy này hơn.',
+  'shell.gate.advice.notEnough':
+    'Chưa đủ số liệu để gợi ý số suất: mới có {commands} lệnh trong {days} ngày, cần 30 lệnh trong 3 ngày.',
+  'shell.gate.advice.notMeasured':
+    'Chưa gợi ý được: có quá ít số đo cho biết máy bận tới đâu trong lúc đó.',
   'shell.gate.slotsUnknown': 'Chưa rõ đang dùng mấy suất, tối đa {limit}',
   'shell.gate.queueUnknown': 'Không rõ tình trạng hàng đợi',
   'shell.gate.unread_other': 'Không đọc được {count} lệnh nữa trong hàng đợi',

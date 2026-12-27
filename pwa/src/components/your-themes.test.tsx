@@ -18,7 +18,12 @@ import {
   themeFile,
 } from '../themes/parse-theme'
 import { SAMPLE_THEME } from '../themes/sample-theme'
-import { THEMES_DOCS_URL, themeFileName, YourThemes } from './your-themes'
+import {
+  THEME_LIBRARY_URL,
+  THEMES_DOCS_URL,
+  themeFileName,
+  YourThemes,
+} from './your-themes'
 
 const saved = vi.hoisted(() => vi.fn(async (_f: File) => {}))
 vi.mock('../utils/download-file', () => ({ saveMadeFile: saved }))
@@ -302,6 +307,20 @@ describe('YourThemes', () => {
       screen.getByRole('link', { name: /Định dạng file/ }),
     ).toHaveAttribute('href', THEMES_DOCS_URL.vi)
     expect(screen.getByRole('button', { name: 'Tải file mẫu' })).toBeVisible()
+  })
+
+  it('links to the theme library in the language of the app', () => {
+    const { unmount } = render(<Row />)
+    const link = screen.getByRole('link', { name: /More themes/ })
+    expect(link).toHaveAttribute('href', THEME_LIBRARY_URL.en)
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(link).toHaveAccessibleName(/opens in a new tab/)
+    unmount()
+    renderWithLocale(<Row />, 'vi')
+    expect(
+      screen.getByRole('link', { name: /Xem thêm theme/ }),
+    ).toHaveAttribute('href', THEME_LIBRARY_URL.vi)
   })
 
   it('says which mode loses its colors to a theme of one side', async () => {

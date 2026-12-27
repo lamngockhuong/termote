@@ -199,6 +199,84 @@ export function parseGate(value: unknown): GateStatus {
   }
 }
 
+const ADVICE = ['raise', 'lower', 'keep', 'not_enough', 'not_measured'] as const
+
+// What the history of the machine's commands says about its number of slots
+export interface GateAdvice {
+  action: (typeof ADVICE)[number]
+  // Another number to try: raise and lower only
+  suggested: number | null
+  basis: { commands: number; days: number; waitedPercent: number }
+}
+
+// The answer of /api/mux/gate/slots
+export interface GateSlots {
+  slots: number
+  // What the machine uses when the user set none
+  default: number
+  // The user set it
+  custom: boolean
+  max: number
+  // This client may set it
+  canChange: boolean
+  // null: the history could not be read
+  advice: GateAdvice | null
+}
+
+// No machine takes more
+const MOST_SLOTS = 16
+
+function adviceOf(
+  value: unknown,
+  slots: number,
+  max: number,
+): GateAdvice | null {
+  const v = raw(value)
+  const action = word(v.action, ADVICE)
+  if (!action) return null
+  const basis = raw(v.basis)
+  const count = (n: unknown) => Math.round(amount(n) ?? 0)
+  const other = countUpTo(v.suggested, max)
+  const moves = action === 'raise' || action === 'lower'
+  // Advice for no number, or for one the other way, is none
+  if (
+    moves &&
+    (!other || (action === 'raise' ? other <= slots : other >= slots))
+  )
+    return null
+  return {
+    action,
+    suggested: moves ? other : null,
+    basis: {
+      commands: count(basis.commands),
+      days: count(basis.days),
+      waitedPercent: Math.min(count(basis.waitedPercent), 100),
+    },
+  }
+}
+
+const countUpTo = (v: unknown, max: number): number | null =>
+  Number.isInteger(v) && (v as number) >= 1 && (v as number) <= max
+    ? (v as number)
+    : null
+
+// Throws for an answer without a usable number.
+export function parseGateSlots(value: unknown): GateSlots {
+  const v = raw(value)
+  const max = countUpTo(v.max, MOST_SLOTS) ?? MOST_SLOTS
+  const slots = countUpTo(v.slots, max)
+  const usual = countUpTo(v.default, max)
+  if (!slots || !usual) throw new Error('not a number of slots')
+  return {
+    slots,
+    default: usual,
+    custom: v.custom === true,
+    max,
+    canChange: v.canChange === true,
+    advice: adviceOf(v.advice, slots, max),
+  }
+}
+
 export const isWaiting = (c: GateCommand) =>
   c.state === 'waiting-load' || c.state === 'waiting-slot'
 

@@ -9,17 +9,17 @@ import (
 )
 
 // The waiting agents of the target's server in the Termote menu
-// (internal/core/waiting.go): with a tray icon, a block right under Open
-// Termote; in a menu bar (macOS, Linux without a tray host), a submenu of the
-// Termote menu. A row opens its pane as a notification's click does; the
-// count lines open the main window. The tray icon's tooltip adds the count,
-// never a name.
+// (internal/core/waiting.go): in an icon's menu (the tray icon's, macOS's
+// status icon's), a block right under Open Termote; in a menu bar (macOS,
+// Linux without a tray host), a submenu of the Termote menu. A row opens its
+// pane as a notification's click does; the count lines open the main window.
+// The icon's tooltip adds the count, never a name.
 
 // waitingMenu holds the items the list fills: made once, then relabelled
 // and shown or hidden, so the menu keeps its shape.
 type waitingMenu struct {
-	// header: with a tray, the title line; in a menu bar, the submenu's
-	// item.
+	// header: in an icon's menu (tray), the title line; in a menu bar, the
+	// submenu's item.
 	header *application.MenuItem
 	rows   [core.WaitingMax]*application.MenuItem
 	// count stands alone while no agent may be named; more and hidden count
@@ -123,10 +123,10 @@ func (d *desktop) pageEnded(id uint) {
 	}
 }
 
-// addWaitingMenu adds the waiting agents' items to the Termote menu t: at
-// its top level with tray, else as a submenu.
-func (d *desktop) addWaitingMenu(t *application.Menu, tray bool) {
-	m := &waitingMenu{tray: tray, open: d.open, show: d.showWindow}
+// addWaitingMenu adds the waiting agents' items to the Termote menu t, kept
+// in it: at its top level with tray (an icon's menu), else as a submenu.
+func (d *desktop) addWaitingMenu(t *application.Menu, it *menuItems, tray bool) {
+	m := &waitingMenu{tray: tray, open: d.open, show: func() { d.showFromMenu(it) }}
 	label := d.tr("menu.waiting", 0)
 	in := t
 	if tray {
@@ -143,16 +143,24 @@ func (d *desktop) addWaitingMenu(t *application.Menu, tray bool) {
 	m.more = in.Add("").SetHidden(true).OnClick(show)
 	m.hidden = in.Add("").SetHidden(true).OnClick(show)
 	m.none = in.Add(d.tr("menu.waitingNone")).SetEnabled(false)
-	d.waitingItems = m
+	it.waitingItems = m
 }
 
-// showWaiting shows l in the menu and the tray icon's tooltip.
+// showWaiting shows l in every Termote menu and the icon's tooltip.
 func (d *desktop) showWaiting(l core.WaitingList) {
-	m := d.waitingItems
-	if m == nil {
+	if d.waitingItems == nil {
 		return
 	}
-	v := viewWaiting(d.lang(), currentOS, l, m.tray)
+	for _, it := range d.menus() {
+		it.waitingItems.fill(d.lang(), l)
+	}
+	d.updateMenu()
+	d.showTooltip()
+}
+
+// fill shows l, in lang, on m's items.
+func (m *waitingMenu) fill(lang string, l core.WaitingList) {
+	v := viewWaiting(lang, currentOS, l, m.tray)
 	m.mu.Lock()
 	m.total = l.Total
 	for i := range m.links {
@@ -162,7 +170,7 @@ func (d *desktop) showWaiting(l core.WaitingList) {
 		}
 	}
 	m.mu.Unlock()
-	none := d.tr("menu.waitingNone")
+	none := core.NativeText(lang, "menu.waitingNone")
 	onMainThread(func() {
 		if m.header != nil {
 			m.header.SetLabel(v.header)
@@ -186,18 +194,19 @@ func (d *desktop) showWaiting(l core.WaitingList) {
 		m.none.SetLabel(none)
 		m.none.SetHidden(!v.none)
 	})
-	d.updateMenu()
-	d.showTooltip()
 }
 
-// showTooltip sets the tray icon's tooltip (tooltip).
+// showTooltip sets the tooltip of the tray icon, or of macOS's status icon.
 func (d *desktop) showTooltip() {
 	if d.tray != nil {
 		d.tray.SetTooltip(d.tooltip())
 	}
+	if d.status != nil {
+		d.showStatusTooltip()
+	}
 }
 
-// tooltip is the tray icon's tooltip, from the hold's state and the count
+// tooltip is the icon's tooltip, from the hold's state and the count
 // of waiting agents shown.
 func (d *desktop) tooltip() string {
 	awake, total := "", 0

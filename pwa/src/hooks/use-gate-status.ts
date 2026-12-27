@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GateStatus } from '../utils/gate'
 import { fetchGate, RequestError } from './use-mux-api'
 
@@ -26,12 +26,19 @@ function lostCode(err: unknown): string {
 // The load and the queue of the machine behind base (an /api/mux or
 // /api/machines/<id>/mux), asked at once and GATE_POLL after each answer for
 // as long as the component is mounted and the page visible. Each machine is
-// asked on its own: a slow one holds up no other.
-export function useGateStatus(base: string): GateState {
+// asked on its own: a slow one holds up no other. again asks anew after a
+// change; what a read going on brings is from before it, so that is dropped.
+export function useGateStatus(base: string): {
+  state: GateState
+  again: () => void
+} {
   const [state, setState] = useState<GateState>({ is: 'loading' })
+  const ask = useRef<(() => void) | null>(null)
+  const again = useCallback(() => ask.current?.(), [])
   useEffect(() => {
     let alive = true
     let reading = false
+    let stale = false
     let timer: ReturnType<typeof setTimeout> | undefined
     const load = async () => {
       if (reading || document.hidden) return
@@ -48,6 +55,11 @@ export function useGateStatus(base: string): GateState {
       }
       reading = false
       if (!alive) return
+      if (stale) {
+        stale = false
+        void load()
+        return
+      }
       setState(next)
       timer = setTimeout(load, GATE_POLL)
     }
@@ -56,13 +68,21 @@ export function useGateStatus(base: string): GateState {
       clearTimeout(timer)
       void load()
     }
+    ask.current = () => {
+      if (reading) stale = true
+      else {
+        clearTimeout(timer)
+        void load()
+      }
+    }
     void load()
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
       alive = false
+      ask.current = null
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [base])
-  return state
+  return { state, again }
 }
