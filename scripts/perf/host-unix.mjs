@@ -49,11 +49,12 @@ export function unixHost({ root, opt, id, runDir, log, fail }) {
   // needs to reach the desktop; nothing else of this shell
   function environment(dataDir) {
     const vars = { HOME: dataDir, PATH: '/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin', LANG: process.env.LANG || 'en_US.UTF-8' }
-    if (mac) {
-      const tmp = path.join(dataDir, 'tmp')
-      fs.mkdirSync(tmp, { recursive: true, mode: 0o700 })
-      return Object.assign(vars, { CFFIXED_USER_HOME: dataDir, TMPDIR: `${tmp}/` })
-    }
+    // What a copy leaves in its temporary folder (Chrome its socket) goes with
+    // the run's
+    const tmp = path.join(dataDir, 'tmp')
+    fs.mkdirSync(tmp, { recursive: true, mode: 0o700 })
+    vars.TMPDIR = `${tmp}/`
+    if (mac) return Object.assign(vars, { CFFIXED_USER_HOME: dataDir })
     for (const k of ['DISPLAY', 'WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR', 'XDG_SESSION_TYPE', 'XDG_CURRENT_DESKTOP', 'XDG_DATA_DIRS', 'DBUS_SESSION_BUS_ADDRESS', 'GDK_BACKEND']) {
       if (process.env[k]) vars[k] = process.env[k]
     }

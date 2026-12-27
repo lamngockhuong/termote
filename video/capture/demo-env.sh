@@ -415,14 +415,16 @@ chmod 600 "$work/pass"
 # A clean start: go test would answer (cached), Herdr would restore the last
 # run's workspaces next to the new ones
 rm -rf "$work/cache" "$work/state" "$work/xdg" "$work/data" "$work/run"
-mkdir -p "$work/xdg" "$work/cache" "$work/state" "$work/data"
+mkdir -p "$work/xdg" "$work/cache/go-tmp" "$work/state" "$work/data"
 mkdir -m 700 "$work/run"
 echo "$mux" >"$work/mux"
 # Run from inside your own Herdr or tmux, their variables would point the
 # demo's server and panes at them; SSH_AUTH_SOCK would hand the demo's panes
 # your SSH agent (Herdr links <socket>.agent to it)
 unset HERDR_ENV HERDR_SOCKET_PATH HERDR_PANE_ID HERDR_TAB_ID HERDR_WORKSPACE_ID TMUX TMUX_PANE CLAUDE_CONFIG_DIR SSH_AUTH_SOCK
-demo_env=(HOME="$home" SHELL=/bin/bash
+# GOTMPDIR: a go test cut short by the demo's stop leaves its files in here,
+# which goes with the demo, not in /tmp
+demo_env=(HOME="$home" SHELL=/bin/bash GOTMPDIR="$work/cache/go-tmp"
   XDG_CONFIG_HOME="$work/xdg" XDG_CACHE_HOME="$work/cache" XDG_STATE_HOME="$work/state"
   XDG_DATA_HOME="$work/data" XDG_RUNTIME_DIR="$work/run")
 if [ "$mux" = herdr ]; then

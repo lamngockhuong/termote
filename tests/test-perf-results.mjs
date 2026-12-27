@@ -423,6 +423,7 @@ test('a copy starts with a HOME of its own, and stops with its children', async 
   assert.equal(host.hasEnded(root.pid), false)
   const env = fs.readFileSync(`${runDir}/env`, 'utf8')
   assert.match(env, new RegExp(`^HOME=${runDir}/S4$`, 'm'))
+  assert.match(env, new RegExp(`^TMPDIR=${runDir}/S4/tmp/$`, 'm'))
   assert.doesNotMatch(env, /^SSH_AUTH_SOCK=/m)
   assert.deepEqual(host.stop(root.pid, root.start), [])
   // A moment later: Node takes note of its child's end only once it is idle
