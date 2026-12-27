@@ -180,10 +180,18 @@ func gateDo(what string, args []string) {
 		}
 	case "deaf": // <gate dir> <version>: a watcher that never answers
 		w := newGateWatch(gateDir(args[0]), watchStandalone, args[1], testSampler(""))
-		if w.take(time.Now()) == nil {
-			defer w.release() // keeps the lock's file from a garbage collection
-			time.Sleep(gateTestMost)
+		// The test looks at the lock while this starts, and a look holds it
+		// for a moment: one try could meet it.
+		err := w.take(time.Now())
+		for end := time.Now().Add(10 * time.Second); err != nil && time.Now().Before(end); err = w.take(time.Now()) {
+			time.Sleep(time.Millisecond)
 		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "deaf:", err)
+			os.Exit(1)
+		}
+		defer w.release() // keeps the lock's file from a garbage collection
+		time.Sleep(gateTestMost)
 	case "write": // <dir>: writes to the disk without end
 		for i := 0; ; i++ {
 			if f, err := os.Create(filepath.Join(args[0], "data")); err == nil {

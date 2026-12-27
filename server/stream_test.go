@@ -60,6 +60,10 @@ func TestMain(m *testing.M) {
 	gateHardware = func() hardware { return hardware{4, 8 << 30} }
 	switch os.Getenv(helperEnv) {
 	case "":
+		if err := applyTestShard(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
 		// Files' git runs with an empty hooks dir of the tests' own, not
 		// one in the user's cache dir.
 		hooks, err := os.MkdirTemp("", "termote-no-hooks-")

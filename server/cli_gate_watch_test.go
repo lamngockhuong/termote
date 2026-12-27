@@ -179,6 +179,7 @@ func startDeaf(t *testing.T, h *gateHome, version string) *exec.Cmd {
 		t.Fatal(err)
 	}
 	cmd := h.command("do", "deaf", string(d), version)
+	cmd.Stderr = os.Stderr
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}

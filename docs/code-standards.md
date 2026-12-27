@@ -283,7 +283,9 @@ go test ./...              # Unit + integration tests
 go test ./... -cover       # With coverage
 ```
 
-CI runs `go test ./...` on Ubuntu, macOS and Windows (see `.github/workflows/ci.yml`).
+CI runs `go test ./...` on Ubuntu, macOS and Windows (see `.github/workflows/ci.yml`). On Windows it splits the
+server package's tests over three jobs with `TERMOTE_TEST_SHARD=<shard>/<total>` (`server/test_shard_test.go`).
+To run one of its shards: `TERMOTE_TEST_SHARD=2/3 go test .`.
 
 **PWA:**
 
