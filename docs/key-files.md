@@ -818,5 +818,9 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `website/src/desktop-release.mjs`                 | Its links: each file from the newest release that has it            |
 | `website/src/detect-platform.mjs`                 | Its first choice: the visitor's system and architecture             |
 | `website/src/download-commands.mjs`               | Its commands (a Go test holds the release key to install.sh)        |
+| `website/src/theme-library.json`                  | Theme library: each theme's author, license and source              |
+| `website/public/themes/`                          | Its theme files and `licenses.txt`, written by the script below     |
+| `scripts/import-library-themes.mjs`               | Writes them from the list, by hand (`--check` only compares)        |
+| `pwa/src/themes/theme-library.test.ts`            | Checks them with the app's own parser                               |
 | `Dockerfile`                                      | Docker mode container                                               |
 | `entrypoint.sh`                                   | Container entrypoint                                                |

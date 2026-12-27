@@ -62,7 +62,8 @@ termote/
 │                               #   termote-plugins.sh (the plugin marketplace at each stable release),
 │                               #   package-desktop.sh (the desktop app's release packages),
 │                               #   dev/ (Android phone testing, docs/android-device-testing.md)
-│                               #   perf/ (RAM and CPU before a release, docs/performance-measurement.md)
+│                               #   perf/ (RAM and CPU before a release, docs/performance-measurement.md),
+│                               #   import-library-themes.mjs (the website's theme files, by hand)
 ├── tests/                      # Shell/PowerShell tests (dev shim, installers, entrypoints, Herdr plugin),
 │                               #   test-perf-*.mjs (node --test)
 │   └── fixtures/               # Stand-in Claude Code and Codex for the Chat view E2E (Linux)
