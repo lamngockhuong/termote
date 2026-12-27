@@ -163,6 +163,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/e2e/request-budget.ts`                       | E2E: each screen's limit of requests per API                        |
 | `scripts/perf/api-name.mjs`                       | The name an API's requests are counted under, no id or path         |
 | `scripts/perf/measure.mjs`                        | `make perf`: RAM, CPU, requests per API, the server's CPU profile   |
+| `scripts/perf/host-windows.mjs`, `host-unix.mjs`  | What `make perf` does on Windows (from WSL), and on macOS and Linux |
+| `desktop/internal/core/drive_dev.go`              | How `make perf` drives the app on macOS, Linux (development builds) |
 | `pwa/src/utils/terminal-probe.ts`                 | E2E only: a terminal's rows read from its buffer                    |
 | `pwa/src/components/chat-view.tsx`                | Chat view of a pane running Claude Code (lazy-loaded)               |
 | `pwa/src/components/chat-composer.tsx`            | Chat view message box                                               |

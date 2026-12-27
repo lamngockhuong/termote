@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Starts a throwaway Termote with demo content, for the intro video's captures
-# (pwa/e2e/capture-video.spec.ts). Linux only, like the Claude Code stand-in.
+# (pwa/e2e/capture-video.spec.ts). Linux; on macOS only what the performance
+# measurement starts (DEMO_SAVED_CONFIG=1 on Herdr).
 #
 #   video/capture/demo-env.sh start <work-dir> [herdr|tmux]   build the demo, start the server
 #   video/capture/demo-env.sh stop <work-dir>                  stop it and its Herdr or tmux
@@ -209,11 +210,13 @@ commit() {
     git -c user.name="$1" -c user.email="$2" commit -qm "$4"
 }
 git add -A
-ago() { date -u -d "$1 ago" +%Y-%m-%dT%H:%M:%SZ; }
-commit Dev dev@example.com "$(ago '3 weeks')" "feat: sign-in endpoint"
+# Days ago (python3: date -d is GNU's only)
+ago() { python3 -c 'import sys, time
+print(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - int(sys.argv[1]) * 86400)))' "$1"; }
+commit Dev dev@example.com "$(ago 21)" "feat: sign-in endpoint"
 perl -pi -e 's|"bad request"|"invalid JSON body"|' auth/login.go
 git add -A
-commit "Alex Kim" alex@example.com "$(ago '5 days')" "fix(auth): say what was wrong with a bad sign-in request"
+commit "Alex Kim" alex@example.com "$(ago 5)" "fix(auth): say what was wrong with a bad sign-in request"
 
 # The agent's edits, left uncommitted for the Changes view
 cat >auth/ratelimit.go <<'EOF'
@@ -412,14 +415,16 @@ chmod 600 "$work/pass"
 # A clean start: go test would answer (cached), Herdr would restore the last
 # run's workspaces next to the new ones
 rm -rf "$work/cache" "$work/state" "$work/xdg" "$work/data" "$work/run"
-mkdir -p "$work/xdg" "$work/cache" "$work/state" "$work/data"
+mkdir -p "$work/xdg" "$work/cache/go-tmp" "$work/state" "$work/data"
 mkdir -m 700 "$work/run"
 echo "$mux" >"$work/mux"
 # Run from inside your own Herdr or tmux, their variables would point the
 # demo's server and panes at them; SSH_AUTH_SOCK would hand the demo's panes
 # your SSH agent (Herdr links <socket>.agent to it)
 unset HERDR_ENV HERDR_SOCKET_PATH HERDR_PANE_ID HERDR_TAB_ID HERDR_WORKSPACE_ID TMUX TMUX_PANE CLAUDE_CONFIG_DIR SSH_AUTH_SOCK
-demo_env=(HOME="$home" SHELL=/bin/bash
+# GOTMPDIR: a go test cut short by the demo's stop leaves its files in here,
+# which goes with the demo, not in /tmp
+demo_env=(HOME="$home" SHELL=/bin/bash GOTMPDIR="$work/cache/go-tmp"
   XDG_CONFIG_HOME="$work/xdg" XDG_CACHE_HOME="$work/cache" XDG_STATE_HOME="$work/state"
   XDG_DATA_HOME="$work/data" XDG_RUNTIME_DIR="$work/run")
 if [ "$mux" = herdr ]; then
@@ -533,6 +538,8 @@ if [ "$mux" = herdr ]; then
   # its service.json into the demo's XDG_STATE_HOME
   mkdir -p "$home/mobile" "$work/opencode"
   cp "$(command -v bash)" "$work/opencode/opencode"
+  # macOS kills a copy of its own bash until it is signed again
+  if [ "$(uname -s)" = Darwin ]; then codesign -f -s - "$work/opencode/opencode" 2>/dev/null; fi
   mobile=$(h workspace create --cwd "$home/mobile" --label mobile --no-focus | jq -r .result.workspace.workspace_id)
   mobile_pane=$(h pane list | jq -r --arg w "$mobile" '.result.panes[] | select(.workspace_id == $w) | .pane_id')
   h tab rename "$mobile:t1" opencode >/dev/null

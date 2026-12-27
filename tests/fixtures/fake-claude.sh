@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Stands in for Claude Code in the chat view E2E (Linux only: it records its
-# start time from /proc, as Claude Code does).
+# Stands in for Claude Code in the chat view E2E (Linux) and in the performance
+# measurement's demo (Linux and macOS, whose bash is 3.2: nothing is typed into
+# it there). It records its start time as Claude Code does on each system.
 #
 # It writes what Termote reads from a real Claude Code: a session file
 # <CLAUDE_CONFIG_DIR>/sessions/<pid>.json (sessionId, status, procStart,
@@ -76,6 +77,11 @@
 set -u
 export LC_ALL=C.UTF-8
 
+# How long a read waits for a key. macOS' bash 3.2 refuses a fraction: the
+# read then fails at once, and the loop below never rests.
+wait_idle=0.5 wait_key=0.2 wait_esc=0.05
+[ "${BASH_VERSINFO[0]}" -ge 4 ] || wait_idle=1 wait_key=1 wait_esc=1
+
 dir=${CLAUDE_CONFIG_DIR:?CLAUDE_CONFIG_DIR must be set}
 here=$(cd "$(dirname "$0")" && pwd)
 screens="$here/../../server/testdata/claude/screens"
@@ -98,13 +104,18 @@ done
 [ -n "$resume" ] && sid=$resume
 pid=$$
 
-# Field 22 of /proc/<pid>/stat, counted after the command name.
-stat=$(cat /proc/$pid/stat)
-set -- ${stat##*) }
-proc_start=${20}
 domain=""
-if [ -r /etc/machine-id ]; then
-  domain="linux:$(tr -d '\n' </etc/machine-id):$(readlink /proc/$pid/ns/pid)"
+if [ -r "/proc/$pid/stat" ]; then
+  # Field 22 of /proc/<pid>/stat, counted after the command name.
+  stat=$(cat /proc/$pid/stat)
+  set -- ${stat##*) }
+  proc_start=${20}
+  if [ -r /etc/machine-id ]; then
+    domain="linux:$(tr -d '\n' </etc/machine-id):$(readlink /proc/$pid/ns/pid)"
+  fi
+else
+  # macOS: ps' lstart in the C locale and UTC
+  proc_start=$(LC_ALL=C TZ=UTC ps -o lstart= -p "$pid" | sed 's/ *$//')
 fi
 
 project="$dir/projects/$(printf '%s' "$PWD" | tr -c 'A-Za-z0-9' '-')"
@@ -112,7 +123,7 @@ journal="$project/$sid.jsonl"
 mkdir -p "$dir/sessions" "$project"
 if [ -n "$fork" ] && [ -n "$resume" ]; then
   # A new session that starts with the old one's conversation
-  sid=$(cat /proc/sys/kernel/random/uuid)
+  sid=$(cat /proc/sys/kernel/random/uuid 2>/dev/null || uuidgen | tr A-F a-f)
   [ -f "$journal" ] && cp "$journal" "$project/$sid.jsonl"
   journal="$project/$sid.jsonl"
 fi
@@ -156,9 +167,9 @@ slow_turn() {
   local end key
   end=$(($(date +%s%N) + ${1%.*} * 1000000000))
   while [ "$(date +%s%N)" -lt "$end" ]; do
-    if IFS= read -rsn1 -t 0.2 key && [ "$key" = $'\e' ]; then
+    if IFS= read -rsn1 -t $wait_key key && [ "$key" = $'\e' ]; then
       # Alone, not the start of an arrow key's sequence
-      if ! IFS= read -rsn1 -t 0.05 key; then return 1; fi
+      if ! IFS= read -rsn1 -t $wait_esc key; then return 1; fi
     fi
   done
   return 0
@@ -571,7 +582,7 @@ fi
 
 pasting=0
 while :; do
-  if ! IFS= read -r -s -n1 -d '' -t 0.5 ch; then
+  if ! IFS= read -r -s -n1 -d '' -t $wait_idle ch; then
     if [ $interrupted = 1 ]; then
       interrupted=0
       [ $state != idle ] || { draft="" && images=() && draw; }
@@ -590,7 +601,7 @@ while :; do
     # run past before the read even starts (a paste then lost its marker
     # into the message). The wait is for an Esc alone.
     while { read -t 0 && IFS= read -r -s -n1 -d '' c; } ||
-      IFS= read -r -s -n1 -d '' -t 0.05 c; do
+      IFS= read -r -s -n1 -d '' -t $wait_esc c; do
       seq+=$c
       case $c in [~A-Za-z]) break ;; esac
     done

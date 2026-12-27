@@ -232,7 +232,8 @@ test.describe('session history', () => {
     await expect(sheet.getByText('Message 2 of 2')).toBeVisible()
     const list = sheet.getByRole('region', { name: 'Conversation' })
     await expect(list.getByText('Where is the marmalade?')).toBeInViewport()
-    await expect(list.getByText('Reply 599')).toHaveCount(0)
+    // Exact: "Reply 59" and a time after it ("9:30 PM") read as this one too
+    await expect(list.getByText('Reply 599', { exact: true })).toHaveCount(0)
     await expect(sheet.getByText('Showing part of the conversation')).toBeVisible()
     // Back: the results as they were, without another search
     await sheet.getByRole('button', { name: 'Back to the list' }).click()
@@ -247,7 +248,7 @@ test.describe('session history', () => {
     expect(searches).toHaveLength(1)
     await hit.click()
     await sheet.getByRole('button', { name: 'Go to the end' }).click()
-    await expect(list.getByText('Reply 599')).toBeInViewport()
+    await expect(list.getByText('Reply 599', { exact: true })).toBeInViewport()
     await expect(sheet.getByText('Showing part of the conversation')).toHaveCount(0)
   })
 

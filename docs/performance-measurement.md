@@ -2,9 +2,9 @@
 
 How much RAM and CPU the desktop app and the PWA use, what the page asks the server for while it is idle, and which
 functions the server spends its CPU in, measured the same way before each release so that one
-release compares with the last. It covers the desktop app on Windows (Wails v3 + WebView2) and the PWA in a
-normal Chrome window; Linux and macOS are not measured yet (issue
-[#1358](https://github.com/lamngockhuong/termote/issues/1358)).
+release compares with the last. It covers the desktop app (Wails v3 on the system's webview) and the PWA in a
+normal Chrome window, on Windows, macOS and Linux. A run compares only with runs of the same system: their
+webviews, and what each system calls a process's memory, differ too much.
 
 How often the PWA asks the server for each API is checked on every pull request instead:
 [Request budget](#request-budget).
@@ -13,23 +13,52 @@ The kit lives in `scripts/perf/`, the results in [`docs/records/perf/`](records/
 
 | File                              | What it does                                                                                                                                                   |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/perf/measure.mjs`        | Runs the scenarios: launches the app or Chrome, drives the page over its DevTools port, samples, writes the record                                             |
+| `scripts/perf/measure.mjs`        | Runs the scenarios: launches the app or Chrome, drives the page, samples, writes the record                                                                    |
+| `scripts/perf/host-windows.mjs`   | What it does through WSL on Windows, with `sample.ps1`                                                                                                         |
 | `scripts/perf/sample.ps1`         | Windows side, run through `powershell.exe`: launches, minimizes and stops the copies measure.mjs owns, and samples their process tree                          |
+| `scripts/perf/host-unix.mjs`      | The same on macOS and Linux; `proc-tree.mjs` tells which processes are the copy's, and of which kind                                                           |
+| `scripts/perf/proc-linux.mjs`     | Reads processes from `/proc` (Linux, and the server in WSL)                                                                                                    |
+| `scripts/perf/macos-proc.py`      | Reads your processes on macOS, without root, and starts a copy                                                                                                 |
+| `scripts/perf/page-cdp.mjs`       | A Chromium page (Chrome, WebView2) over its DevTools port                                                                                                      |
+| `scripts/perf/page-drive.mjs`     | The app's page on macOS and Linux, over the [drive](#macos-and-linux-the-drive) of a development build                                                         |
 | `scripts/perf/demo-server.sh`     | The fixed demo server: [`video/capture/demo-env.sh`](../video/capture/demo-env.sh) on Herdr from a saved config, 6 Claude Code agents, an OpenCode one, 6 jobs |
-| `docs/records/perf/*.md`          | One record per run: `YYYY-MM-DD-<version>-windows.md`                                                                                                          |
+| `docs/records/perf/*.md`          | One record per run: `YYYY-MM-DD-<version>-<windows, macos or linux>.md`                                                                                        |
+| `scripts/perf/numbers.mjs`        | What the samples of an idle window come to                                                                                                                     |
 | `scripts/perf/api-name.mjs`       | The name an API's requests are counted under, shared with the request budget                                                                                   |
-| `scripts/perf/api-cost.mjs`       | The requests, bytes and answer times per API, from the page's resource timing                                                                                  |
+| `scripts/perf/api-cost.mjs`       | The requests, bytes and answer times per API                                                                                                                   |
 | `scripts/perf/server-profile.mjs` | The server's CPU profile: takes it, reads it, or says why there is none                                                                                        |
-| `scripts/perf/history.mjs`        | Reads `results.jsonl`, finds the run to compare with, and the tables (tests of these four: `make test-perf`)                                                   |
+| `scripts/perf/history.mjs`        | Reads `results.jsonl`, finds the run to compare with, and the tables (tests: `make test-perf`)                                                                 |
 | `docs/records/perf/results.jsonl` | One line per run, every number of the record: what the next run compares with                                                                                  |
 
 ## Run it
 
-From WSL on the Windows machine, in a checkout (Node 22 or later, Go, pnpm, Herdr, `jq`, `curl`, `perl`, `python3` and `openssl` in WSL, Chrome
+In a checkout, on the system to measure:
+
+- **macOS**: Node 22 or later, Go, pnpm, Herdr, `jq`, the Xcode command line tools (their `/usr/bin/python3` too) and
+  Google Chrome.
+- **Linux**: the same with GTK 4 and WebKitGTK 6.0's development packages
+  ([`desktop/README.md`](../desktop/README.md)), `curl`, `perl`, `python3`, `openssl`, `ss` (iproute2), Chrome or
+  Chromium, from a terminal in a desktop session. A Chromium that cannot open a profile under `/tmp` (Ubuntu's snap)
+  does not do: name another with `--chrome`. One you downloaded may end at once on Ubuntu 23.10 or later ("No usable
+  sandbox"): it needs an AppArmor profile, which Chrome's own package installs.
+- **Windows**: from WSL, see [below](#windows-from-wsl).
+
+On macOS and Linux a run refuses to record on battery power, and on macOS in Low Power Mode: both slow the CPU
+down and draw fewer frames. It looks every 5 seconds at least from the start of each idle window to the end of the
+server's profile, and a scenario that saw either once is not recorded, even when the computer was plugged in again
+before the end. `--no-record` runs anyway. Keep the screen unlocked (on macOS the run keeps the display on): a locked
+one shows no window, and S1, S2 and S4 then record nothing. S3 cannot tell: its window is minimized, so hidden either
+way.
+
+### Windows, from WSL
+
+From WSL on the Windows machine (Node 22 or later, Go, pnpm, Herdr, `jq`, `curl`, `perl`, `python3` and `openssl` in WSL, Chrome
 installed on Windows). WSL needs mirrored networking (`networkingMode=mirrored` under `[wsl2]` in
 `%UserProfile%\.wslconfig`, then `wsl --shutdown`): the app's and Chrome's DevTools listen on Windows' loopback,
 which WSL 2's default NAT does not let WSL reach as `127.0.0.1`. The run checks `wslinfo --networking-mode` and
 stops when it is not mirrored.
+
+### The commands
 
 ```sh
 make perf                          # builds, then runs S1 to S4 against the demo server (about 45 min)
@@ -39,8 +68,8 @@ make perf PERF_ARGS=--real         # your own server instead of the demo (see be
 node scripts/perf/measure.mjs --help
 ```
 
-`make perf` runs `make build` (the server, which embeds the PWA) and `make build-desktop-windows` (a
-**development** build of the app, `desktop/termote-desktop.exe`), then `measure.mjs`. Leave the machine alone
+`make perf` runs `make build` (the server, which embeds the PWA) and `make build-desktop` (a **development** build of
+the app, `desktop/termote-desktop`; from WSL `make build-desktop-windows`, `desktop/termote-desktop.exe`), then `measure.mjs`. Leave the machine alone
 while it runs: other work on it shows in the CPU numbers.
 
 What it starts, and removes at the end (also on Ctrl+C):
@@ -49,20 +78,23 @@ What it starts, and removes at the end (also on Ctrl+C):
   yours. It starts again before each scenario. For the app it runs from a saved config (which `desktop-link`
   needs) with no TCP port, only its sockets in a dir of your own, and no sign-in (a saved password is an
   argon2id hash only `termote start` writes). For Chrome it runs on 127.0.0.1 with a password, which
-  `measure.mjs` types into the sign-in page: through WSL 2's loopback every Windows user of the machine reaches
-  a port in WSL ([security model](security-model.md));
-- `termote-perf-*` in your Windows temporary folder (`%TEMP%`, which other users cannot read): a copy of the app
+  `measure.mjs` types into the sign-in page: every user of the machine reaches a port on the loopback (through
+  WSL 2's, every Windows user; [security model](security-model.md));
+- on macOS and Linux, in that same dir: a copy of the app named `termote-perf-<id>` and Chrome's profile, each started
+  with a HOME of its own there (on Linux its XDG dirs too), so its config, instance lock, cookies and WebKit's data are
+  its own (on macOS, also empty folders with that name in your temporary and cache folders);
+- on Windows, `termote-perf-*` in your Windows temporary folder (`%TEMP%`, which other users cannot read): a copy of the app
   named `termote-perf-<id>.exe` (a name of its own, so it never shares another copy's WebView2), with `%LOCALAPPDATA%` and `%APPDATA%` pointed inside it, so its config, instance
   lock, cookies and WebView2 folder are its own, and Chrome's profile. Your own copy of the app can stay open;
   the copy never reads its data;
-- `termote.cmd` there, which the copy runs as its Termote (`TERMOTE_DESKTOP_TERMOTE`): `wsl.exe` running
+- on Windows, `termote.cmd` there, which the copy runs as its Termote (`TERMOTE_DESKTOP_TERMOTE`): `wsl.exe` running
   `scripts/perf/demo-server.sh cli`, so `desktop-link` reaches the demo server;
 - a Chrome window on a temporary profile with remote debugging on 127.0.0.1, for S4.
 
 It stops only the processes it launched, by the PID and start time it got, with the children they started (a
-process counts as a child only when it started after its parent: Windows reuses PIDs).
+process counts as a child only when it started after its parent: PIDs are reused).
 
-### The development build and its DevTools port
+### Windows: the development build and its DevTools port
 
 A release build (`-tags production`) has no DevTools and ignores `TERMOTE_DESKTOP_DEVTOOLS_PORT`
 ([`desktop/README.md`](../desktop/README.md#packages),
@@ -74,6 +106,32 @@ run's browser holds (the listener has to be in the tree it launched).
 
 The development build differs from a release in DevTools and in Wails' own log only, which do not change what
 is measured.
+
+### macOS and Linux: the drive
+
+WKWebView and WebKitGTK have no DevTools port a script can use, so a development build has a **drive** instead
+(`desktop/internal/core/drive_dev.go`): started with `TERMOTE_DESKTOP_DRIVE_SOCKET=<path>`, it listens on that Unix
+socket, in a folder that must be yours alone (0700). `measure.mjs` sends it the same JavaScript it sends over
+DevTools, which WebKit's own call runs in the page (`callAsyncJavaScript`,
+`webkit_web_view_call_async_javascript_function`), and asks it to minimize the window. A release build
+(`-tags production`) does not contain it ([desktop security invariants](security-invariants/desktop.md)).
+
+What differs from a run on Windows, while the drive is on:
+
+- The app counts the page's requests itself, as WebKit keeps no resource timing for the app's own scheme. It counts
+  from the request's arrival in the app to the end of its answer: the page's own queue is not in it, so compare these
+  times with neither S4's nor Windows'.
+- WebKit tells no JS heap, DOM node or listener count: they show `–`. It cannot be asked to collect garbage either, so
+  a growth holds garbage not collected yet; look at a longer `--idle` before calling it a leak.
+- On macOS, WebKit stops drawing a window that others cover, and the page then counts as hidden. The drive turns that
+  off (`_setWindowOcclusionDetectionEnabled:`, a selector WebKit does not document), as the Chrome flags do for S4. A
+  minimized window still counts as hidden.
+- `--deep` reads Chromium only: with it, run `--scenarios S4`.
+
+Which processes are the copy's: on Linux its children, as on Windows. On macOS launchd starts WebKit's processes, not
+the app; the system keeps which app it holds responsible for each, and `macos-proc.py` reads that
+(`responsibility_get_pid_responsible_for_pid`, not documented either). It starts the copy as responsible for itself,
+or the terminal's app would be. A run stops when it finds no page process, instead of recording the app without it.
 
 ### Against your own server: `--real`
 
@@ -113,11 +171,13 @@ After the idle window, and once every number of it is taken, the server's CPU is
 (`--profile-seconds`, 1 to 300, 0 for not at all) while the page stays as it was: a window of its own, so that
 profiling is in no RAM or CPU number. It adds about two minutes to a full run.
 
-The page is driven only by `Runtime.evaluate` (clicks on the agent list and the view tabs).
+The page is driven only by JavaScript evaluated in it (clicks on the agent list and the view tabs).
 
 ## Reading a record
 
 Per scenario, one row per kind of process over the idle window:
+
+On Windows:
 
 | Kind                                 | What it is                                                                                                                                    |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -127,9 +187,21 @@ Per scenario, one row per kind of process over the idle window:
 | `server (WSL)`, `desktop-link (WSL)` | The Termote server and its `desktop-link` processes, inside WSL                                                                               |
 | `other (<file>)`                     | Anything else in the app's process tree, by its file name                                                                                     |
 
-- **Private start / end**: the private working set (Task Manager's Memory column) at the start and end of the
-  idle window. For a process in WSL it is its private memory (`Private_Clean + Private_Dirty` of
-  `smaps_rollup`), and **Commit end** its Rss; for a Windows process Commit is its commit charge.
+On macOS and Linux:
+
+| Kind                           | What it is                                                                                              |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `app`                          | `termote-perf-<id>`, the app's Go process                                                               |
+| `webkit web`                   | The page's process (`com.apple.WebKit.WebContent`, `WebKitWebProcess`): what the renderer is on Windows |
+| `webkit gpu`, `webkit network` | WebKit's other processes; WebKitGTK may have no GPU process                                             |
+| `chrome <type>`                | Chrome's, in S4                                                                                         |
+| `server`, `desktop-link`       | The Termote server, and the `desktop-link` process of this copy                                         |
+| `other (<file>)`               | Anything else that belongs to the copy, by its file name                                                |
+
+- **Private start / end**: at the start and end of the idle window, on Windows the private working set (Task Manager's
+  Memory column), on macOS the physical footprint (Activity Monitor's Memory column, compressed memory included), on
+  Linux `Private_Clean + Private_Dirty` of `smaps_rollup`. **Commit end** is the resident size on macOS and Linux. For a
+  process in WSL they are as on Linux; for a Windows process Commit is its commit charge.
 - **Growth (MB/min)**: the least-squares slope of the private working set over the idle window. A renderer
   that keeps growing while nothing happens is what this kit is for; a few tenths of a MB a minute is noise.
 - **CPU avg / peak**: percent of one logical core, per sample interval (`--interval`, 10 s).
@@ -160,7 +232,7 @@ Per scenario, one row per kind of process over the idle window:
 - A note says when the server restarted during the scenario (its PID changed): the numbers of that scenario
   then do not compare.
 
-`measure.mjs` prints a table against the previous run of the same kind from `results.jsonl`: the same machine,
+`measure.mjs` prints a table against the previous run of the same kind from `results.jsonl`: the same machine and system,
 demo or real, `--deep` or not, and the same `--idle`, `--interval` and `--rounds`; a scenario whose server
 restarted on either side shows no earlier number. Below it, each scenario's APIs and server functions are printed
 against the same run. `(was –)` is a number the earlier record does not hold: one made before these numbers were
@@ -171,16 +243,16 @@ Records an append joined on one line (no newline) are split again, and a last re
 failed to append) is left out: the next run to record writes the file again without it, under a lock it holds
 while it reads the file again and appends; a damaged line before the last stops the run before it measures. The machine is a random id kept in
 `~/.local/state/termote/perf-machine-id` (under `XDG_STATE_HOME` when set), which names no host or user; a
-record keeps it in `machine`. Another Windows or WebView2 version on the same machine still moves every number:
+record keeps it in `machine`. Another version of the system or its webview on the same machine still moves every number:
 the record names both.
 
-A run records nothing for a scenario whose Windows sampler failed, or left fewer than 80 % of the samples its
+A run records nothing for a scenario whose sampler failed, or left fewer than 80 % of the samples its
 window holds (and never fewer than 2): it stops with an error instead of writing a record of zeros.
 
 ### When there is no profile
 
 The run goes on, and the record says why. The profile needs a server that opens Termote's local socket (one with a
-saved config) and Go in WSL to read it:
+saved config) and Go to read it (in WSL, for Windows):
 
 - **S4 on the demo server never has one**: for Chrome, the demo runs from its environment, without a saved config.
   S1 to S3 have one, and so has S4 with `--real`.

@@ -10,7 +10,9 @@
 // later Wails, never a walk without end.
 #define TERMOTE_VIEW_DEPTH 8
 
-static WebKitWebView *termote_find_webview(GtkWidget *w, int depth) {
+// Also called by drive_dev_linux.c.
+
+WebKitWebView *termote_find_webview(GtkWidget *w, int depth) {
 	if (w == NULL) {
 		return NULL;
 	}

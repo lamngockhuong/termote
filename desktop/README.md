@@ -425,6 +425,12 @@ WebView2 then serves Chromium's remote debugging on `127.0.0.1:<port>`. Wails' W
 first one's browser process and its arguments, so run it under another file name (its own data folder) when the
 first is open. A release build ignores the variable.
 
+WebKit has no such port. On macOS and Linux a development build started with
+`TERMOTE_DESKTOP_DRIVE_SOCKET=<path>` opens the drive instead, a Unix socket that runs JavaScript in the main
+window, minimizes it and counts its requests: what `make perf` uses
+([performance measurement](../docs/performance-measurement.md#macos-and-linux-the-drive)). A release build does
+not contain it.
+
 The AppImage holds the binary, its `.desktop` entry and icon; GTK 4 and WebKitGTK 6.0 come from the
 system. appimagetool and its runtime are downloaded at a pinned version and sha256. CI builds every
 package on a pull request that touches `desktop/` (`.github/workflows/desktop.yml`); the release signs
