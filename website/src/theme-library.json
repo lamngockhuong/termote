@@ -5,6 +5,86 @@
   },
   "themes": [
     {
+      "id": "ocean-sand",
+      "author": "Termote",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 Lam Ngoc Khuong",
+      "source": "https://github.com/lamngockhuong/termote",
+      "licenseUrl": "https://github.com/lamngockhuong/termote/blob/main/LICENSE"
+    },
+    {
+      "id": "lotus-pond",
+      "author": "Termote",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 Lam Ngoc Khuong",
+      "source": "https://github.com/lamngockhuong/termote",
+      "licenseUrl": "https://github.com/lamngockhuong/termote/blob/main/LICENSE"
+    },
+    {
+      "id": "lacquer-box",
+      "author": "Termote",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 Lam Ngoc Khuong",
+      "source": "https://github.com/lamngockhuong/termote",
+      "licenseUrl": "https://github.com/lamngockhuong/termote/blob/main/LICENSE"
+    },
+    {
+      "id": "night-market",
+      "author": "Termote",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 Lam Ngoc Khuong",
+      "source": "https://github.com/lamngockhuong/termote",
+      "licenseUrl": "https://github.com/lamngockhuong/termote/blob/main/LICENSE"
+    },
+    {
+      "id": "rice-terrace",
+      "author": "Termote",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 Lam Ngoc Khuong",
+      "source": "https://github.com/lamngockhuong/termote",
+      "licenseUrl": "https://github.com/lamngockhuong/termote/blob/main/LICENSE"
+    },
+    {
+      "id": "drip-coffee",
+      "author": "Termote",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 Lam Ngoc Khuong",
+      "source": "https://github.com/lamngockhuong/termote",
+      "licenseUrl": "https://github.com/lamngockhuong/termote/blob/main/LICENSE"
+    },
+    {
+      "id": "wet-slate",
+      "author": "Termote",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 Lam Ngoc Khuong",
+      "source": "https://github.com/lamngockhuong/termote",
+      "licenseUrl": "https://github.com/lamngockhuong/termote/blob/main/LICENSE"
+    },
+    {
+      "id": "drafting-table",
+      "author": "Termote",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 Lam Ngoc Khuong",
+      "source": "https://github.com/lamngockhuong/termote",
+      "licenseUrl": "https://github.com/lamngockhuong/termote/blob/main/LICENSE"
+    },
+    {
+      "id": "paper-lantern",
+      "author": "Termote",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 Lam Ngoc Khuong",
+      "source": "https://github.com/lamngockhuong/termote",
+      "licenseUrl": "https://github.com/lamngockhuong/termote/blob/main/LICENSE"
+    },
+    {
+      "id": "high-relief",
+      "author": "Termote",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 Lam Ngoc Khuong",
+      "source": "https://github.com/lamngockhuong/termote",
+      "licenseUrl": "https://github.com/lamngockhuong/termote/blob/main/LICENSE"
+    },
+    {
       "id": "aura",
       "from": "Aura",
       "author": "Dalton Menezes",

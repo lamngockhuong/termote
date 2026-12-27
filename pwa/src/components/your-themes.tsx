@@ -28,6 +28,12 @@ export const THEMES_DOCS_URL = {
   vi: 'https://termote.ohnice.app/vi/usage/themes/',
 }
 
+// The website's theme library. Only a link: the app loads nothing from it.
+export const THEME_LIBRARY_URL = {
+  en: 'https://termote.ohnice.app/themes/',
+  vi: 'https://termote.ohnice.app/vi/themes/',
+}
+
 // "Hổ phách" is saved as termote-theme-ho-phach.json
 export function themeFileName(name: string): string {
   const words = fold(name)
@@ -230,16 +236,26 @@ export function YourThemes({
             {t('settings.themes.preview')}
           </Button>
         </div>
-        <a
-          href={THEMES_DOCS_URL[locale === 'vi' ? 'vi' : 'en']}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`inline-flex min-h-6 items-center gap-1 self-start rounded-control text-[12px] text-fg-muted hover:text-fg pointer-coarse:min-h-touch ${FOCUS_RING}`}
-        >
-          {t('settings.themes.format')}
-          <ArrowUpRight size={12} aria-hidden="true" />
-          <span className="sr-only"> {t('settings.newTab')}</span>
-        </a>
+        <div className="flex flex-wrap gap-x-4">
+          {(
+            [
+              ['settings.themes.more', THEME_LIBRARY_URL],
+              ['settings.themes.format', THEMES_DOCS_URL],
+            ] as const
+          ).map(([label, url]) => (
+            <a
+              key={label}
+              href={url[locale === 'vi' ? 'vi' : 'en']}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`inline-flex min-h-6 items-center gap-1 rounded-control text-[12px] text-fg-muted hover:text-fg pointer-coarse:min-h-touch ${FOCUS_RING}`}
+            >
+              {t(label)}
+              <ArrowUpRight size={12} aria-hidden="true" />
+              <span className="sr-only"> {t('settings.newTab')}</span>
+            </a>
+          ))}
+        </div>
         <ThemeImportDialog
           theme={previewed}
           // Saving folds the paste field with the button that opened this

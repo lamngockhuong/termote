@@ -17,6 +17,8 @@ export interface Credit {
 export interface LibraryTheme extends Credit {
   id: string;
   name: string;
+  // Its name in the collection it was taken from; none for Termote's own
+  from?: string;
   // Whose palette this one is made from, credited too
   basedOn?: Credit;
   // The file as it is served, to the byte

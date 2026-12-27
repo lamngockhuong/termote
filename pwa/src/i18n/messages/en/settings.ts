@@ -242,6 +242,7 @@ export default {
   'settings.themes.pasteLabel': 'A theme as JSON',
   'settings.themes.preview': 'Preview',
   'settings.themes.sample': 'Download a sample',
+  'settings.themes.more': 'More themes',
   'settings.themes.format': 'File format',
   'settings.themes.list': 'Your themes in this browser',
   'settings.themes.export': 'Export {name}',
