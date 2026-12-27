@@ -404,7 +404,7 @@ const until = async (what, fn) => {
 function unixRun(t, root, named = (p) => p) {
   const runDir = fs.mkdtempSync('/tmp/termote-perf-test-')
   const chrome = path.join(runDir, 'chrome-stand-in')
-  fs.writeFileSync(chrome, `#!/bin/bash\nsleep 300 &\necho "$$ $!" > '${runDir}/pids'\nenv > '${runDir}/env'\nwait\n`, { mode: 0o755 })
+  fs.writeFileSync(chrome, `#!/bin/bash\nsleep 300 &\necho "$$ $!" > '${runDir}/pids'\nenv > '${runDir}/env.part' && mv '${runDir}/env.part' '${runDir}/env'\nwait\n`, { mode: 0o755 })
   const logs = []
   const host = unixHost({ root: root ?? path.join(import.meta.dirname, '..'), opt: { chrome: named(chrome) }, id: 'test', runDir, log: (m) => logs.push(m), fail: (m) => assert.fail(m) })
   const pids = () => (fs.existsSync(`${runDir}/pids`) ? fs.readFileSync(`${runDir}/pids`, 'utf8').trim().split(' ').filter(Boolean).map(Number) : [])
