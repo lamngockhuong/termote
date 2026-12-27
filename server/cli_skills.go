@@ -453,9 +453,10 @@ func (c *cli) skillsRefresh(args []string) error {
 // nobody changed since and that is not the one this binary carries. It
 // installs none that was not there, and leaves a directory Termote did not
 // write alone, saying nothing of either. One that was changed, or whose marker
-// has no hashes to tell, is named with the command that replaces it, once its
-// version is not this binary's. A failure is a warning; false when there was
-// one.
+// has no hashes to tell, is named with the command that replaces it. So is one
+// whose marker already has this binary's version while its files are others: an
+// install cut short and an edit by hand leave the same marker, so what is said
+// is true of both. A failure is a warning; false when there was one.
 func (c *cli) refreshSkills() bool {
 	done := true
 	for _, a := range c.skillAgents() {
@@ -466,6 +467,7 @@ func (c *cli) refreshSkills() bool {
 		if !skillUnchanged(a, m) {
 			switch {
 			case m.Version == c.version:
+				c.infof("The termote-orchestrator skill for %s is v%s, but its files are not the ones this Termote carries, so it is left as it is; to replace it: termote skills install --agent %s", a.label, m.Version, a.id)
 			case len(m.Files) > 0:
 				c.infof("The termote-orchestrator skill for %s is v%s and was changed since, so it is left as it is; to replace it: termote skills install --agent %s", a.label, m.Version, a.id)
 			default:

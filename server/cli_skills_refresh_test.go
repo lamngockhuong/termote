@@ -214,12 +214,40 @@ func TestSkillsRefresh(t *testing.T) {
 			}
 		}
 	})
+	const differs = "The termote-orchestrator skill for Claude Code is v1.0.0, but its files are not the ones this Termote carries, so it is left as it is; to replace it: termote skills install --agent claude"
 	t.Run("changed, this version", func(t *testing.T) {
 		tc := releaseSkillsCLI(t, "claude")
 		tc.dispatch("skills", []string{"install"})
 		writeFile(t, filepath.Join(claudeSkillDir(tc), "SKILL.md"), "edited")
-		if out := refresh(t, tc); out != "" || string(mustRead(t, filepath.Join(claudeSkillDir(tc), "SKILL.md"))) != "edited" {
+		if out := refresh(t, tc); strings.Count(out, differs) != 1 || strings.Count(out, "\n") != 1 || string(mustRead(t, filepath.Join(claudeSkillDir(tc), "SKILL.md"))) != "edited" {
 			t.Errorf("out %q", out)
+		}
+	})
+	t.Run("cut short, this version", func(t *testing.T) {
+		tc := releaseSkillsCLI(t, "claude")
+		a := tc.skillAgents()[0]
+		earlierSkill(t, a)
+		// A directory where a reference goes stops the install halfway: the
+		// marker and some references are new, SKILL.md is not.
+		inTheWay := filepath.Join(a.skillDir(), "references", "errors.md")
+		os.Remove(inTheWay)
+		writeFile(t, filepath.Join(inTheWay, "x"), "x")
+		if err := tc.installSkill(a); err == nil {
+			t.Fatal("the install was not cut short")
+		}
+		os.RemoveAll(inTheWay)
+		if m, _, _ := installedSkill(a); m.Version != "1.0.0" || !fileExists(filepath.Join(a.skillDir(), "references", "automation.md")) {
+			t.Fatalf("not halfway: marker %+v", m)
+		}
+		if out := refresh(t, tc); strings.Count(out, differs) != 1 || strings.Count(out, "\n") != 1 || string(mustRead(t, filepath.Join(a.skillDir(), "SKILL.md"))) != "earlier\n" || fileExists(inTheWay) {
+			t.Errorf("out %q", out)
+		}
+		// The command it names finishes the install, and refresh is silent again.
+		if err := tc.dispatch("skills", []string{"install", "--agent", "claude"}); err != nil || !skillCurrent(a) {
+			t.Fatalf("install: %v %s", err, tc.stderr)
+		}
+		if out := refresh(t, tc); out != "" {
+			t.Errorf("after the install: %q", out)
 		}
 	})
 	t.Run("foreign", func(t *testing.T) {

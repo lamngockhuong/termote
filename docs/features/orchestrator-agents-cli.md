@@ -201,8 +201,10 @@ page that shows all of it in [agent-overview.md](agent-overview.md).
   the server is healthy, and `start` and `restart` do the same, which covers Homebrew
   (`server/cli_skills.go#cli.refreshSkillsAfterUpdate`, `#cli.refreshSkillsOnStart`). Only a skill
   whose every file matches its SHA-256 is rewritten; one the user changed, or installed before the
-  marker had hashes, is named with `termote skills install`; none is installed that was not there
-  (`#cli.refreshSkills`, `#skillUnchanged`). A failure is a warning. A checkout's build never does it.
+  marker had hashes, is named with `termote skills install`, and so is one marked with this version
+  whose files are not this version's (an install cut short, or an edit by hand: the marker cannot
+  tell which); none is installed that was not there (`#cli.refreshSkills`, `#skillUnchanged`).
+  A failure is a warning. A checkout's build never does it.
 - `--agent claude|codex|all`; `all` (the default) means every agent whose config directory exists;
   neither set up is an error (`server/cli_skills.go#cli.skillTargets`).
 - A directory of that name Termote did not write is never written to or removed, nor a file in it

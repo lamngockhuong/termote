@@ -378,9 +378,10 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   after a rollback (30 s at most), and `start` and `restart` do the same once the server answers, for Homebrew; never a
   checkout's build, nor when the service runs another install. It rewrites only a skill whose marker lists the
   SHA-256 of every file and whose every file matches it, so none that was not installed, that the user changed or that
-  Termote did not write; one with a marker for another version is named with `skills install` instead. A failure is a
-  warning, never a failed or rolled back update. The server itself never writes to an agent's directory. An install writes
-  the files and the marker `.termote-skill.json` (`{version, files: {name: sha256}}`) into
+  Termote did not write; one of Termote's left that way is named with `skills install` instead, also when the marker has this
+  binary's version but the files are not its own (an install cut short or an edit by hand: the marker cannot tell which).
+  A failure is a warning, never a failed or rolled back update. The server itself never writes to an agent's directory.
+  An install writes the files and the marker `.termote-skill.json` (`{version, files: {name: sha256}}`) into
   `<agent dir>/skills/termote-orchestrator` (`CLAUDE_CONFIG_DIR` or `~/.claude`, `CODEX_HOME` or `~/.codex`), only
   for an agent whose dir exists: a marker naming the old files and the new first, then `references/`, `SKILL.md`, the
   removal of files the old marker listed and this version no longer has, and the final marker last, each file through a
