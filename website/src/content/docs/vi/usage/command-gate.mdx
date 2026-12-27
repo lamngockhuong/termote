@@ -120,7 +120,7 @@ Mục nào không đọc được sẽ được nêu tên kèm lý do, không hi
 Muốn đổi số lệnh được chạy cùng lúc, bấm vào dòng số suất đang dùng, chọn số mới rồi lưu. Số này áp dụng cho cả máy:
 lệnh đang chờ sẽ tự theo số mới, lệnh đang chạy không bị dừng. Muốn về số suất mặc định của máy, bấm **Dùng mặc định** rồi lưu.
 Khi số liệu hai tuần gần nhất cho thấy nên dùng số khác, bảng sẽ gợi ý kèm lý do; số suất chỉ đổi khi bạn lưu. Bạn cần
-trình duyệt đã đăng nhập bằng mật khẩu, hoặc thiết bị đã ghép nối có toàn quyền; nếu có toàn quyền mà không thuộc hai
+trình duyệt đã đăng nhập bằng mật khẩu, hoặc thiết bị đã ghép cặp có toàn quyền; nếu có toàn quyền mà không thuộc hai
 trường hợp này, bạn sẽ thấy lệnh cần chạy. Khi đang mở một máy khác, bạn đổi số suất của chính máy đó.
 
 Thiết bị chỉ xem biết máy bận tới đâu, bao nhiêu lệnh đang chạy và đang chờ, nhưng không biết đó là lệnh nào và không đổi
@@ -209,8 +209,8 @@ Sau vài ngày sử dụng, Termote cho biết số suất khác có hợp với
 tuần gần nhất: nên tăng nếu nhiều lệnh phải chờ dù máy còn rảnh, nên giảm nếu máy hay thiếu bộ nhớ khi mọi suất đều có
 lệnh chạy. Lệnh này không đổi gì cả, chỉ in ra lệnh cần gõ để bạn tự quyết định.
 
-Cần ít nhất 30 lệnh trong 3 ngày với cùng một số suất, và chỉ tính các lệnh chạy sau lệnh gần nhất đã xin suất theo một
-số khác. Lệnh nào đang chờ suất mà số suất bị đổi thì không tính. Trong thời gian đó
+Cần ít nhất 30 lệnh trong 3 ngày với cùng một số suất, và chỉ tính các lệnh chạy sau lần gần nhất có lệnh xin suất khi
+số suất còn khác. Nếu số suất thay đổi trong lúc một lệnh đang chờ suất, lệnh đó không được tính. Trong thời gian đó
 hãy để server Termote hoặc `termote gate watch` chạy, vì chúng đo xem máy bận tới đâu. Bộ nhớ do các chương trình khác
 dùng cũng được tính.
 
@@ -232,9 +232,9 @@ riêng, chẳng hạn `TERMOTE_GATE_MAX_WAIT=20m`, và phần lớn có tùy ch�
 - Trên Linux và macOS, tiến trình mà bạn không có quyền dừng, chẳng hạn tiến trình chạy bằng `sudo`, giữ suất cho đến khi tự kết thúc,
   kể cả khi lượt kiểm tra đã tạo ra nó đã xong hoặc gate đã bị buộc dừng. Log của lượt kiểm tra ghi rõ điều đó.
 - Termote giữ một [lịch sử ngắn](/vi/privacy/#lịch-sử-lệnh) về các lệnh đã qua gate trên máy này: mỗi lệnh chờ
-  bao lâu, chạy bao lâu, không bao giờ ghi tham số của lệnh, trừ từ đầu tiên quen thuộc như `test`.
+  bao lâu, chạy bao lâu, không bao giờ ghi tham số của lệnh, trừ tham số đầu tiên khi đó là từ quen thuộc như `test`.
 - WSL, Windows và container đếm lệnh riêng.
-- Container không thấy được giới hạn CPU hay RAM đặt ở cấp trên nó, chẳng hạn giới hạn cho cả pod. Khi đó, hãy tự đặt `slots`.
+- Trong container, Termote không thấy được giới hạn CPU hay RAM đặt ở cấp cao hơn, chẳng hạn giới hạn cho cả pod. Khi đó, hãy tự đặt `slots`.
 - Sau khi đổi số CPU hay RAM của máy, hãy chạy `termote restart` (với container là `termote container up`) để server cũng dùng số
   suất mặc định mới. Gate đang chờ từ trước vẫn theo số cũ.
 - Trong sandbox không ghi được vào thư mục trạng thái của Termote, như sandbox mặc định của Codex, gate cảnh báo

@@ -344,6 +344,8 @@ Chạy native với `--lan`.
 - [ ] Theme chọn ở Cài đặt → Giao diện → Theme tối đổi màu ứng dụng, terminal và code ngay, và chỉ ở chế độ tối; chọn
       Theo kiểu giao diện thì trở về màu của kiểu
 - [ ] Trên điện thoại, theme của chế độ không hiển thị thu gọn còn tên, chạm vào thì mở ra
+- [ ] Theme của bạn: tải file mẫu, sửa rồi nhập qua hộp xem trước thì theme được dùng ngay và vẫn còn sau khi tải lại; màu
+      viết sai thì báo đúng tên trường; trùng tên thì hỏi có thay không; xóa theme thì trở về Theo kiểu giao diện
 - [ ] Khi hệ điều hành bật giảm chuyển động, các hiệu ứng động tắt
 - [ ] Chế độ màu và theme vẫn giữ sau khi tải lại
 
@@ -521,6 +523,9 @@ Dùng bản build production (service worker tắt trong `pnpm dev`) và một p
       pane này
 - [ ] Chrome trên Android (ứng dụng đã cài), PWA đang đóng: agent hiện hộp thoại thì có push, chạm vào push thì mở
       đúng pane
+- [ ] Tab chưa ai đặt tên, đang chạy Claude Code hoặc Codex: thông báo của trang và push gọi tab theo tiêu đề cuộc trò
+      chuyện, giống thanh tab; ẩn workspace của tab thì cả hai chỉ ghi tên gốc của tab (chẳng hạn một con số), không bao
+      giờ ghi tiêu đề
 - [ ] Chrome và Firefox trên máy tính, đã đóng mọi tab Termote: push vẫn tới
 - [ ] Ứng dụng trên Màn hình chính của iPhone/iPad (iOS 16.4+): bật lên thì đăng ký nhận, push tới khi
       ứng dụng đang đóng; trong Safari thì hiện gợi ý thêm vào Màn hình chính
@@ -537,7 +542,8 @@ Hãy gửi vào một kênh riêng tư, vì tin nhắn có ghi tên máy, worksp
 - [ ] Trong Cài đặt → Thông báo → **Gửi thêm tới**, chọn `ntfy`, Slack, Discord, Telegram hoặc JSON: có lời cảnh báo rằng
       các tên trên sẽ được gửi đi. Lưu lại rồi bấm **Gửi thử** thì nhận được một tin
 - [ ] Đóng hết các trang Termote rồi để Claude Code xin quyền: vẫn nhận được tin
-      `<máy> · <workspace> › <tab> › claude: xin quyền`, trong tin không nói agent xin quyền làm gì
+      `<máy> · <workspace> › <tab> › claude: xin quyền`, trong tin không nói agent xin quyền làm gì; tab chưa ai đặt tên được gọi bằng tên gốc (chẳng hạn
+      một con số), không bao giờ bằng tiêu đề cuộc trò chuyện
 - [ ] Đặt "Lượt đã xong" thành Tắt, hoặc tắt một loại cảnh báo về việc, thì không còn nhận tin loại đó; "Lượt đã xong" còn
       có Chỉ lượt dài và Luôn báo
 - [ ] Mở Termote qua địa chỉ LAN hoặc Tailscale, bật **Link tới pane** rồi lưu: bấm link trong tin trên thiết bị khác thì
@@ -653,6 +659,8 @@ orchestrator.
       --base main` báo ra stderr rằng `--base` không được dùng rồi vẫn mở agent ở đó; `job finish <id> --close
       --remove-worktree` bị từ chối, còn `job finish <id> --close` đóng tab cùng workspace, và thư mục, file cùng
       nhánh vẫn còn nguyên
+- [ ] **Kết thúc và dọn** trong chi tiết của một việc mà tab của agent chưa ai đặt tên: hộp thoại gọi tab theo tiêu đề cuộc
+      trò chuyện, giống thanh tab, kể cả khi đang mở một máy khác trong mục Máy
 - [ ] Workspace của worktree có tab thứ hai, một shell đang ở dấu nhắc: `job finish` bị từ chối, ghi
       tên tab đó và khóa của nó; chạy lại với `--close-tabs <key>` thì đóng cả hai tab và xóa worktree.
       Thay cho `--close-tabs`, **Xem các tab** trong chi tiết của việc xác nhận đúng các tab đó. Khi tab đó
@@ -1770,6 +1778,11 @@ kiểm: issue #1143).
       desktop không có khay, danh sách này nằm ở thanh menu
 - [ ] Khi không agent nào chờ, menu ghi "Không có agent nào đang chờ". Agent trong workspace ẩn chỉ được tính vào số đếm
       (`1 agent trong workspace ẩn`). Tab tên `a & b_c` hiện trong menu đúng từng ký tự
+- [ ] Tab chưa ai đặt tên, đang chạy Claude Code hoặc Codex: dòng trong menu và thông báo gọi tab theo tiêu đề cuộc trò
+      chuyện, giống thanh tab. Ẩn workspace của tab thì thông báo ghi tên gốc của tab (chẳng hạn một con số), còn menu chỉ
+      đếm chứ không ghi tên, kể cả với worktree của một checkout đã ẩn
+- [ ] Linux, tab tên `Fix <b> & co`: thông báo có nút và thông báo không có nút (câu hỏi có bốn lựa chọn) đều hiện đúng tên
+      như đã đặt
 - [ ] Khi truy cập web đang bật, **Mở trong trình duyệt** mở địa chỉ dùng trên chính máy này. Mục **Sao chép …** ghi sẵn địa chỉ sẽ
       sao chép: ưu tiên Tailscale, Cloudflare rồi LAN, không có thì lấy địa chỉ trên máy này. Tắt truy cập web hoặc dừng server thì
       cả hai mục mờ đi, không bấm được

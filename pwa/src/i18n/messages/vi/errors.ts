@@ -80,7 +80,7 @@ export default {
   'errors.finish_agent_background':
     'Agent vẫn còn việc chạy nền. Hãy chờ nó xong',
   'errors.finish_agent_left':
-    'Agent đã thoát sau lúc bạn xem. Hãy xem lại việc này rồi thử lại',
+    'Agent đã thoát trong lúc bạn đang xem. Hãy xem lại việc này rồi thử lại',
   'errors.finish_agent_changed': 'Pane của việc này giờ chạy một agent khác',
   'errors.finish_agent_working': 'Agent đang làm. Hãy chờ nó dừng',
   'errors.finish_env_changed':
@@ -103,9 +103,9 @@ export default {
   'errors.finish_from_job_agent':
     'Agent của việc do Termote tự khởi động không được dọn việc do lịch hay trigger tạo ra',
   'errors.finish_new_turn':
-    'Agent vừa trả lời thêm sau lúc bạn xem. Hãy đọc câu trả lời cuối rồi thử lại',
+    'Agent vừa trả lời thêm trong lúc bạn đang xem. Hãy đọc câu trả lời cuối rồi thử lại',
   'errors.finish_other_job':
-    'Một việc khác đang dùng agent của việc này, hoặc có thể là chủ của worktree',
+    'Một việc khác đang dùng agent của việc này, hoặc worktree có thể là của việc khác',
   'errors.finish_user_pwa_only':
     'Chỉ bạn mới dọn được việc theo cách này, từ ứng dụng đã đăng nhập bằng mật khẩu hoặc thiết bị đã ghép',
   'errors.finish_open_ask': 'Vẫn còn một câu hỏi về việc này đang chờ trả lời',
@@ -533,7 +533,7 @@ export default {
     'Máy đã sang mạng khác, hoặc mạng này đã được tin cậy',
   'errors.gate_slots_invalid': 'Số suất phải là số nguyên từ 1 đến 16',
   'errors.gate_settings_unreadable':
-    'Không đọc được file cài đặt của gate trên máy này nên chưa đổi gì. Hãy sửa hoặc xóa gate.json trong thư mục cấu hình của Termote',
+    'Không đọc được file cài đặt của gate trên máy này nên chưa có gì thay đổi. Hãy sửa hoặc xóa gate.json trong thư mục cấu hình của Termote',
   'errors.network_unidentified':
     'Không nhận ra được mạng này (router không trả lời) nên không thể tin cậy',
   'errors.network_local_only':

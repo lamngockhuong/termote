@@ -227,7 +227,7 @@ export default {
   'settings.colorTheme.licenses': 'Nguồn và giấy phép',
   'settings.yourThemes': 'Theme của bạn',
   'settings.yourThemesDesc':
-    'Nhập theme của Termote hoặc bảng màu Windows Terminal. Theme của bạn chỉ nằm trong trình duyệt này.',
+    'Nhập theme của Termote hoặc bảng màu Windows Terminal. Theme của bạn chỉ được lưu trong trình duyệt này.',
   'settings.themes.importFile': 'Nhập từ file…',
   'settings.themes.fileLabel': 'File theme để nhập',
   'settings.themes.paste': 'Dán JSON',
@@ -252,21 +252,21 @@ export default {
   'settings.themes.storageFailed':
     'Bộ nhớ của trình duyệt đã đầy hoặc bị chặn: chưa có gì thay đổi',
   'settings.themes.partial':
-    'Bộ nhớ của trình duyệt đã từ chối một phần thay đổi. Hãy kiểm tra theme của bạn và theme của từng chế độ.',
+    'Trình duyệt chỉ lưu được một phần thay đổi. Hãy kiểm tra lại theme của bạn và theme của từng chế độ.',
   'settings.themes.full': 'Bạn đã có {max} theme. Hãy xóa bớt một theme trước.',
   'settings.themes.previewTitle': 'Xem trước theme',
-  'settings.themes.previewText': 'Chữ thường',
+  'settings.themes.previewText': 'Chữ chính',
   'settings.themes.previewMuted': 'Chữ phụ',
   'settings.themes.previewButton': 'Nút',
   'settings.themes.fitted':
-    'Được chỉnh sáng hoặc đậm hơn ở chỗ cần để dễ đọc: {colors}',
+    'Đã chỉnh các màu này sáng hoặc đậm hơn cho dễ đọc: {colors}',
   'settings.themes.faint': 'Khó đọc trên nền tối: {colors}',
   'settings.themes.usedDark': 'Ứng dụng sẽ dùng theme này ở chế độ tối.',
   'settings.themes.usedLight': 'Ứng dụng sẽ dùng theme này ở chế độ sáng.',
   'settings.themes.usedBoth':
     'Ứng dụng sẽ dùng theme này ở cả chế độ sáng và tối.',
   'settings.themes.replaces':
-    'Bạn đã có theme tên {name}. Lưu theme này sẽ thay theme đó.',
+    'Bạn đã có theme tên {name}. Nếu bạn lưu, theme này sẽ thay theme đó.',
   'settings.themes.losesLight':
     'Chế độ sáng đang dùng theme đó và sẽ trở về màu của kiểu giao diện.',
   'settings.themes.losesDark':
@@ -278,25 +278,25 @@ export default {
   'settings.themes.error.format':
     'Đây không phải theme của Termote hay bảng màu Windows Terminal',
   'settings.themes.error.version':
-    'Theme này đến từ bản Termote mới hơn: hãy cập nhật bản này trước',
+    'Theme này là của một bản Termote mới hơn: hãy cập nhật Termote trước',
   'settings.themes.error.name':
     '"name" phải có từ 1 đến {max} ký tự và không có ký tự ẩn',
   'settings.themes.error.noSide': 'Theme cần có "dark", "light" hoặc cả hai',
   'settings.themes.error.missing': 'Thiếu "{field}"',
   'settings.themes.error.color': '"{field}" không phải mã màu như #1a2b3c',
   'settings.themes.error.unknown': 'Theme không có trường "{field}"',
-  'settings.themes.error.sideDark': 'Bên "dark" phải có nền tối hơn chữ',
-  'settings.themes.error.sideLight': 'Bên "light" phải có nền sáng hơn chữ',
+  'settings.themes.error.sideDark': 'Phần "dark" phải có nền tối hơn chữ',
+  'settings.themes.error.sideLight': 'Phần "light" phải có nền sáng hơn chữ',
   'settings.themes.error.text':
-    'Chữ của bên tối quá gần màu nền: độ tương phản {ratio}:1, cần ít nhất {min}:1',
+    'Màu chữ của phần tối quá gần với màu nền: độ tương phản {ratio}:1, cần ít nhất {min}:1',
   'settings.themes.error.ground':
-    'Nền của bên sáng quá tối: chữ đen trên nền này chỉ có độ tương phản {ratio}:1, cần ít nhất {min}:1',
+    'Nền của phần sáng quá tối: chữ đen trên nền này chỉ có độ tương phản {ratio}:1, cần ít nhất {min}:1',
   'settings.accent': 'Màu nhấn',
   'settings.accentDesc':
-    'Nút, liên kết, mục đang chọn và con trỏ terminal. Khi chọn Theo style, mỗi style giữ màu riêng của nó.',
+    'Nút, liên kết, mục đang chọn và con trỏ terminal. Khi chọn Theo kiểu giao diện, mỗi kiểu giữ màu riêng của mình.',
   'settings.accentDescTheme':
-    'Nút, liên kết, mục đang chọn và con trỏ terminal. Khi chọn Theo theme, màu lấy từ theme đã chọn; chế độ nào không có theme thì giữ màu riêng của style.',
-  'settings.accent.auto': 'Theo style',
+    'Nút, liên kết, mục đang chọn và con trỏ terminal. Khi chọn Theo theme, màu lấy từ theme đã chọn; chế độ nào không có theme thì giữ màu của kiểu giao diện.',
+  'settings.accent.auto': 'Theo kiểu giao diện',
   'settings.accent.autoTheme': 'Theo theme',
   'settings.accent.indigo': 'Chàm',
   'settings.accent.blue': 'Xanh dương',
@@ -1138,7 +1138,7 @@ export default {
   'settings.lan.noEffect':
     'Chưa có hiệu lực: hệ thống này không cho Termote biết máy đang ở mạng nào.',
   'settings.lan.fileUnusable':
-    'Không đọc được danh sách mạng đã lưu, nên không mạng nào được tin cậy và Termote coi như đang chặn. Tắt công tắc này sẽ tạo danh sách mới; file cũ được giữ lại bên cạnh.',
+    'Không đọc được danh sách mạng đã lưu, nên không mạng nào được tin cậy và Termote coi như đang chặn. Khi bạn tắt công tắc này, Termote tạo danh sách mới; file cũ vẫn được giữ trong cùng thư mục.',
   'settings.lan.trusted': 'Mạng tin cậy',
   'settings.lan.none': 'Chưa có mạng tin cậy nào.',
   'settings.lan.inUse': 'Đang dùng',
@@ -1147,13 +1147,13 @@ export default {
   'settings.lan.forgetNamed': 'Bỏ tin cậy {subnet}',
   'settings.lan.unidentified': 'Chưa nhận ra được',
   'settings.lan.unidentifiedDesc':
-    'Các card ở mạng có router không trả lời, như phần lớn VPN. Không thể tin cậy những mạng này.',
+    'Các card mạng đang nối vào mạng có router không trả lời, như phần lớn VPN. Không thể tin cậy những mạng này.',
   'settings.lan.cutTitle': 'Trang này có thể mất kết nối',
   'settings.lan.cutBlock': 'Chặn',
   'settings.lan.cutBlockBody':
-    'Bạn đang mở trang này từ một thiết bị khác, và Termote có thể chặn thiết bị đó khi bật tự chặn. Muốn hoàn tác, hãy mở Termote trên chính máy đang chạy Termote, hoặc chạy trên máy đó: termote network block off',
+    'Bạn đang mở trang này từ một thiết bị khác. Khi bật chặn, Termote có thể chặn luôn thiết bị này. Muốn hoàn tác, hãy mở Termote trên chính máy đang chạy Termote, hoặc chạy trên máy đó: termote network block off',
   'settings.lan.cutForgetBody':
-    'Bạn đang mở trang này từ một thiết bị khác. Nếu tự chặn đang bật và thiết bị này ở trong mạng đó, Termote sẽ chặn nó khi mạng không còn được tin cậy. Muốn hoàn tác, hãy mở Termote trên chính máy đang chạy Termote, hoặc chạy trên máy đó: termote network trust',
+    'Bạn đang mở trang này từ một thiết bị khác. Nếu đang bật chặn và thiết bị này ở trong mạng đó, Termote sẽ chặn thiết bị này khi mạng không còn được tin cậy. Muốn hoàn tác, hãy mở Termote trên chính máy đang chạy Termote, hoặc chạy trên máy đó: termote network trust',
   'settings.lan.lost':
     'Kết nối bị đóng trước khi Termote trả lời. Nhiều khả năng thay đổi đã được áp dụng và có thể thiết bị này đang bị chặn.',
   'settings.lan.noAnswer':

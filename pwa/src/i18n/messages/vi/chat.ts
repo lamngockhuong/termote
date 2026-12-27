@@ -51,7 +51,7 @@ export default {
   'chat.view.scrollToBottom': 'Cuộn xuống cuối',
 
   // Finding in the conversation (chat-find-bar.tsx)
-  'chat.find.label': 'Tìm trong hội thoại',
+  'chat.find.label': 'Tìm trong cuộc trò chuyện',
   'chat.find.at': 'Tin {current}/{total}',
   'chat.find.up': 'Tin cũ hơn',
   'chat.find.upTitle': 'Tin cũ hơn (Enter, F3)',
@@ -552,21 +552,21 @@ export default {
   'chat.history.truncated':
     'Chỉ hiện các phiên trong 2000 lần chạy Codex gần nhất.',
   'chat.history.find.start': 'Tìm “{words}” trong nội dung',
-  'chat.history.find.searching_other': 'Đã tìm {count} phiên…',
+  'chat.history.find.searching_other': 'Đã tìm trong {count} phiên…',
   'chat.history.find.found_other':
     'Thấy {count} phiên khớp trong {searched} phiên đã tìm',
   'chat.history.find.messages_other': '{count} tin nhắn khớp',
   'chat.history.find.you': 'Bạn',
   'chat.history.find.stop': 'Dừng',
   'chat.history.find.more': 'Tìm tiếp trong phiên cũ hơn',
-  'chat.history.find.titlesOnly': 'Phiên OpenCode chỉ tìm theo tiêu đề.',
+  'chat.history.find.titlesOnly': 'Phiên OpenCode chỉ tìm được theo tiêu đề.',
   'chat.history.find.busy':
-    'Đang có một lượt tìm khác chạy. Hãy thử lại sau giây lát.',
-  'chat.history.find.failed': 'Không tìm được.',
+    'Một lượt tìm khác đang chạy. Hãy thử lại sau giây lát.',
+  'chat.history.find.failed': 'Tìm kiếm bị lỗi.',
   'chat.history.find.outdated':
-    'Termote trên máy này quá cũ để tìm trong nội dung. Hãy cập nhật để tìm ở đây.',
-  'chat.history.partial': 'Đang xem một phần hội thoại',
-  'chat.history.toEnd': 'Tới cuối hội thoại',
+    'Termote trên máy này quá cũ nên chưa tìm được trong nội dung. Hãy cập nhật Termote để dùng tính năng này.',
+  'chat.history.partial': 'Đang xem một phần cuộc trò chuyện',
+  'chat.history.toEnd': 'Tới cuối cuộc trò chuyện',
   'chat.history.running': 'Đang chạy',
   'chat.history.untitled': 'Phiên chưa có tên',
   'chat.history.back': 'Quay lại danh sách',

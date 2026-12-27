@@ -693,7 +693,7 @@ termote agents job finish <id> --close   # worktree được giữ lại
 
 Termote vẫn kiểm tra agent và tab như trên. Nếu đó là tab cuối, workspace đóng theo; thư mục worktree,
 các file chưa commit và nhánh vẫn còn nguyên, và lệnh in ra worktree nào còn lại. Nếu worktree đó do một
-việc trước tạo, dọn việc ấy bằng `--close --remove-worktree` vẫn xóa được nó; nếu không thì giữ hay xóa là do bạn.
+việc trước tạo, dọn việc ấy bằng `--close --remove-worktree` vẫn xóa được nó; nếu không thì giữ hay xóa là tùy bạn.
 
 Các file git bỏ qua trong worktree (cơ sở dữ liệu cục bộ, `node_modules`, kết quả build) bị xóa theo.
 Nhánh chỉ bị xóa khi một pull request đã merge của việc có head trùng với head của worktree; nếu
@@ -713,15 +713,15 @@ chi tiết của việc trong Kế hoạch trên PWA rồi chọn **Kết thúc 
 ứng dụng đã đăng nhập bằng mật khẩu hoặc trên thiết bị đã ghép có toàn quyền.
 
 Hộp thoại nêu tab sẽ đóng, worktree sẽ xóa (kèm mọi file trong đó mà git bỏ qua) và nhánh của nó, đồng thời
-báo khi orchestrator chưa đọc câu trả lời cuối của agent. Việc đang chờ xem lại sẽ chuyển thành đã xong. Termote
+báo nếu orchestrator chưa đọc câu trả lời cuối của agent. Việc đang chờ xem lại sẽ chuyển thành đã xong. Termote
 kiểm tra mọi điều như với lệnh trên, trừ ba điều: ai đã giao việc, yêu cầu đến từ pane nào, và orchestrator đã đọc
 câu trả lời cuối hay chưa (chỉ cảnh báo). Termote còn từ chối thêm ba trường hợp:
 
 - agent trả lời thêm sau khi hộp thoại mở ra: hãy đọc câu trả lời đó rồi thử lại;
 - agent đã thoát sau khi hộp thoại mở ra: hãy xem lại việc này rồi thử lại;
-- một việc khác đang dùng chính agent đó, hoặc có thể là chủ của worktree.
+- một việc khác đang dùng chính agent đó, hoặc worktree có thể là của việc khác.
 
-Nếu còn file `.env` hoặc tab khác cản việc dọn, phần chi tiết sẽ liệt kê chúng và hỏi bạn thêm một lần.
+Nếu còn file `.env` hoặc tab khác nên chưa dọn được, phần chi tiết sẽ liệt kê chúng và hỏi bạn thêm một lần.
 Khi bạn tự chuyển một việc sang đã xong, chỉ trạng thái thay đổi, không có gì bị đóng hay xóa.
 
 ## Dừng

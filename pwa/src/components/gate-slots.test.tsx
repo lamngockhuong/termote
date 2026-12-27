@@ -338,7 +338,7 @@ describe('the number of slots', () => {
     await settle()
     expect(
       screen.getByText(
-        'Nên thử 3 suất: 35% lệnh phải chờ, phần lớn khi máy còn rảnh',
+        'Nên thử 3 suất: 35% lệnh phải chờ, phần lớn là lúc máy còn rảnh',
       ),
     ).toBeTruthy()
     await press('Đang dùng 2/2 suất')
