@@ -87,6 +87,8 @@ Used by the desktop app and by scripts that want to see every question first
   ("no native Termote here: run 'termote start' on this machine first"), connects to its bridge
   socket, writes the greeting `TERMOTE-BRIDGE 1 <version>`, then joins stdin/stdout to the socket
   (`server/cli_bridge.go#cli.cmdBridge`, `server/bridge_socket.go#bridgeGreeting`).
+  That version is the bridge binary's, which may be another install than the server's: the machines list
+  and its update button take the server's, from its health (`server/machine_link.go#machineLink.refreshVersion`).
 - The bridge socket is `<stateDir>/run/<port>.bridge.sock` (Windows: a named pipe). A request
   arriving there signs in as a machine, carrying the role the main Termote sends, view when it sends
   none (`server/bridge_socket.go`). The main Termote sends the role of the client that made the

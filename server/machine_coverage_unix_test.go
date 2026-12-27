@@ -257,12 +257,12 @@ func TestCheckMachineHealthAnswers(t *testing.T) {
 		b.Write([]byte("HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"))
 		b.Close()
 	}()
-	if err := checkMachineHealth(context.Background(), a); !errors.Is(err, errMachineIncompatible) {
+	if _, err := checkMachineHealth(context.Background(), a); !errors.Is(err, errMachineIncompatible) {
 		t.Errorf("500: %v", err)
 	}
 	dead, deadEnd := net.Pipe()
 	deadEnd.Close()
-	if err := checkMachineHealth(context.Background(), dead); !errors.Is(err, errMachineOffline) {
+	if _, err := checkMachineHealth(context.Background(), dead); !errors.Is(err, errMachineOffline) {
 		t.Errorf("closed: %v", err)
 	}
 }

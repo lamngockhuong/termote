@@ -22,7 +22,7 @@ type MachineInfo struct {
 	ID     string `json:"id"`
 	Label  string `json:"label"`
 	Status string `json:"status"`
-	// Version is the machine's Termote release (versionRe only), online
+	// Version is the release the machine's server runs (versionRe only), online
 	// machines in the machines list only.
 	Version string         `json:"version,omitempty"`
 	Groups  []MachineGroup `json:"groups,omitempty"`
@@ -146,6 +146,9 @@ func (p *machinePoller) poll(ctx context.Context, l *machineLink) {
 		p.drop(l.rec.ID)
 		return
 	}
+	// Read to its end, so the connection serves the next request.
+	io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<10))
+	resp.Body.Close()
 	p.mu.Lock()
 	// Removed or disabled during the read: retired before keepOnly, so
 	// nothing of it is kept or notified after.
@@ -159,6 +162,7 @@ func (p *machinePoller) poll(ctx context.Context, l *machineLink) {
 	if on != nil {
 		on(l.rec.ID, s)
 	}
+	l.refreshVersion(ctx)
 }
 
 // machineRetryBody bounds the body of a retry: one machine id.

@@ -150,13 +150,17 @@ type machineLink struct {
 	mu     sync.Mutex
 	status string
 	err    error
-	// version is the machine's Termote release, from the greeting of the
-	// last connection; "" while it is not online, so a stale one never
-	// shows.
+	// version is the release the machine's server runs, from its health:
+	// never the bridge's greeting, whose binary may be another install than
+	// the server's. "" while it is not online, so a stale one never shows.
 	version string
-	backoff time.Duration
-	nextTry time.Time
-	checked bool // health compared since the last failure
+	// versionOld: a connection was made since version was read, so the
+	// server may have restarted on another release; the poller reads it
+	// again (refreshVersion).
+	versionOld bool
+	backoff    time.Duration
+	nextTry    time.Time
+	checked    bool // health compared since the last failure
 	// retired: its record was removed or replaced; it connects no more,
 	// and a connection made meanwhile is closed (reload's closeAll).
 	retired bool
@@ -305,13 +309,14 @@ func (l *machineLink) connect(ctx context.Context, retry bool) (net.Conn, error)
 		cancel()
 	}()
 	if !checked {
+		var version string
 		conn, stderr, err := l.dialer.dial(ctx, l.rec)
 		if err == nil {
 			// Tracked like any other, so a reload retiring the link
 			// closes it during the check too.
 			var tc *linkConn
 			if tc, err = l.track(conn); err == nil {
-				err = checkMachineHealth(ctx, tc)
+				version, err = checkMachineHealth(ctx, tc)
 				tc.Close()
 			}
 		}
@@ -319,7 +324,7 @@ func (l *machineLink) connect(ctx context.Context, retry bool) (net.Conn, error)
 			return nil, l.connectFailed(err, stderr, logIt)
 		}
 		l.mu.Lock()
-		l.checked = true
+		l.checked, l.version = true, version
 		l.mu.Unlock()
 	}
 	conn, stderr, err := l.dialer.dial(ctx, l.rec)
@@ -330,7 +335,7 @@ func (l *machineLink) connect(ctx context.Context, retry bool) (net.Conn, error)
 	if err != nil {
 		return nil, err
 	}
-	l.succeed(connBridgeVersion(conn))
+	l.succeed(checked)
 	return tc, nil
 }
 
@@ -400,14 +405,15 @@ func (l *machineLink) failLogged(err error, stderr string, logIt bool) {
 	l.nextTry = time.Now().Add(l.backoff)
 }
 
-// succeed records a connection made, with the release its greeting named.
-func (l *machineLink) succeed(version string) {
+// succeed records a connection made; versionOld when the machine's health
+// was not read just before it.
+func (l *machineLink) succeed(versionOld bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.status != "online" {
 		log.Printf("machine %s: online", l.rec.Label)
 	}
-	l.status, l.err, l.backoff, l.nextTry, l.version = "online", nil, 0, time.Time{}, version
+	l.status, l.err, l.backoff, l.nextTry, l.versionOld = "online", nil, 0, time.Time{}, versionOld
 }
 
 // onlineVersion is the machine's release while it is online, else "".
@@ -418,6 +424,34 @@ func (l *machineLink) onlineVersion() string {
 		return ""
 	}
 	return l.version
+}
+
+// refreshVersion reads the server's release again when a connection was made
+// since it was last read. A failed read keeps what was known, for the next
+// poll to try.
+func (l *machineLink) refreshVersion(ctx context.Context) {
+	l.mu.Lock()
+	old := l.versionOld && l.status == "online"
+	l.mu.Unlock()
+	if !old {
+		return
+	}
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+localSocketHost+"/api/mux/health", nil)
+	req.Header.Set(bridgeRoleHeader, string(roleView))
+	resp, err := l.transport.RoundTrip(req)
+	if err != nil {
+		return
+	}
+	defer resp.Body.Close()
+	version, _, ok := readMachineHealth(resp)
+	if !ok {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.status == "online" {
+		l.version, l.versionOld = version, false
+	}
 }
 
 // retry tries the machine once now, as a user asked: whatever the backoff,

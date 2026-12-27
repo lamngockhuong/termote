@@ -555,7 +555,8 @@ func (c *cli) checkMachine(m machineRecord) error {
 		return err
 	}
 	defer conn.Close()
-	return checkMachineHealth(ctx, conn)
+	_, err = checkMachineHealth(ctx, conn)
+	return err
 }
 
 // machineHealthWait bounds the wait for a machine's health answer, which
@@ -565,8 +566,9 @@ var machineHealthWait = 20 * time.Second
 
 // checkMachineHealth asks the bridge for health over conn, waiting at most
 // machineHealthWait for its answer: an apiVersion other than this one's is
-// incompatible.
-func checkMachineHealth(ctx context.Context, conn net.Conn) error {
+// incompatible. The version is the release of the server that answered
+// (readMachineHealth).
+func checkMachineHealth(ctx context.Context, conn net.Conn) (version string, err error) {
 	var used atomic.Bool
 	cl := &http.Client{Transport: &http.Transport{DisableKeepAlives: true, ResponseHeaderTimeout: machineHealthWait,
 		DialContext: func(context.Context, string, string) (net.Conn, error) {
@@ -578,16 +580,30 @@ func checkMachineHealth(ctx context.Context, conn net.Conn) error {
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+localSocketHost+"/api/mux/health", nil)
 	resp, err := cl.Do(req)
 	if err != nil {
-		return errMachineOffline
+		return "", errMachineOffline
 	}
 	defer resp.Body.Close()
+	version, api, ok := readMachineHealth(resp)
+	if !ok || api != apiVersion {
+		return "", errMachineIncompatible
+	}
+	return version, nil
+}
+
+// readMachineHealth reads a machine's health answer: its apiVersion, and the
+// release its server runs, "" when it is no version (a build without one).
+func readMachineHealth(resp *http.Response) (version string, api int, ok bool) {
 	var h struct {
-		APIVersion int `json:"apiVersion"`
+		APIVersion int    `json:"apiVersion"`
+		Version    string `json:"version"`
 	}
-	if resp.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&h) != nil || h.APIVersion != apiVersion {
-		return errMachineIncompatible
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&h) != nil {
+		return "", 0, false
 	}
-	return nil
+	if !versionRe.MatchString(h.Version) {
+		h.Version = ""
+	}
+	return h.Version, h.APIVersion, true
 }
 
 // machineCheckHint says what to do about a failed check.

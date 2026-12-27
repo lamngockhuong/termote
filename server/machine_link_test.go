@@ -38,7 +38,7 @@ type fakeDialer struct {
 	err     error
 	stderr  string
 	v       int
-	version string // the greeting's release on each connection
+	version string // the release its health names
 	dials   int
 	forgot  []string
 	idled   []string
@@ -52,51 +52,61 @@ func (d *fakeDialer) dial(ctx context.Context, m machineRecord) (net.Conn, strin
 	if d.err != nil {
 		return nil, d.stderr, d.err
 	}
-	return versionedConn{newHealthConn(d.t, d.v), d.version}, "", nil
+	return newVersionConn(d.t, d.v, d.version), "", nil
 }
 
-// versionedConn is a connection whose greeting named version.
-type versionedConn struct {
-	net.Conn
-	version string
-}
-
-func (c versionedConn) bridgeVersion() string { return c.version }
-
-// The release of the last connection's greeting is the machine's version
-// while it is online; a failure clears it, a new connection sets it again.
+// The machine's version is the one its server's health names while it is
+// online; a failure clears it, and a server restarted on another release
+// without a failed connection is read again by the poller.
 func TestMachineLinkVersion(t *testing.T) {
 	captureLog(t)
 	d := &fakeDialer{t: t, v: apiVersion, version: "2.40.0"}
 	l := newMachineLink(testMachine("0123456789abcdef", "Box", "box"), d)
-	if v := l.onlineVersion(); v != "" {
-		t.Errorf("version before any connection: %q", v)
-	}
-	c, err := l.dial(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	c.Close()
-	if v := l.onlineVersion(); v != "2.40.0" {
-		t.Errorf("version after a connection: %q", v)
-	}
-	d.set(errMachineOffline, apiVersion)
-	l.dial(context.Background())
-	if v := l.onlineVersion(); v != "" {
-		t.Errorf("version of an offline machine: %q", v)
-	}
-	d.set(nil, apiVersion)
-	d.version = "2.41.0"
-	l.retryNow()
-	if c, err := l.dial(context.Background()); err != nil {
-		t.Fatal(err)
-	} else {
+	dial := func() {
+		t.Helper()
+		c, err := l.dial(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
 		c.Close()
 	}
-	if v := l.onlineVersion(); v != "2.41.0" {
-		t.Errorf("version after the machine updated: %q", v)
+	want := func(when, v string) {
+		t.Helper()
+		if got := l.onlineVersion(); got != v {
+			t.Errorf("version %s: %q, want %q", when, got, v)
+		}
+	}
+	want("before any connection", "")
+	dial()
+	want("after a connection", "2.40.0")
+
+	dials := d.dials
+	l.refreshVersion(context.Background())
+	if d.dials != dials {
+		t.Error("the version was read again without a new connection")
+	}
+	d.version = "2.41.0"
+	dial()
+	l.refreshVersion(context.Background())
+	want("after an unseen restart", "2.41.0")
+
+	d.set(errMachineOffline, apiVersion)
+	l.dial(context.Background())
+	want("of an offline machine", "")
+	d.set(nil, apiVersion)
+	d.version = "2.42.0"
+	l.retryNow()
+	dial()
+	want("after the machine came back", "2.42.0")
+
+	for _, v := range []string{"dev", "", "1.0.0 extra", "\x1b[31m1.0.0"} {
+		d.version = v
+		dial()
+		l.refreshVersion(context.Background())
+		want("of a server that names none", "")
 	}
 }
+
 func (d *fakeDialer) idle(m machineRecord) {
 	d.mu.Lock()
 	d.idled = append(d.idled, m.ID)
