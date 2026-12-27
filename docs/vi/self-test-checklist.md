@@ -608,6 +608,9 @@ orchestrator.
       `skills uninstall` gỡ nó. Nếu cài từ marketplace termote-plugins thay vào đó (Claude Code:
       `/plugin marketplace add lamngockhuong/termote-plugins`, `/plugin install termote@termote`;
       Codex: `codex plugin marketplace add ...`, `codex plugin add termote@termote`) thì skill cũng được nạp
+- [ ] Sau `termote update` (hoặc `brew upgrade termote && termote restart`) lên phiên bản có skill khác,
+      `skills status` báo skill đã cài khớp; skill bạn đã sửa thì được giữ nguyên, và lần cập nhật nhắc
+      chạy `termote skills install`
 - [ ] Gợi ý trên tab Kế hoạch trống, và nút **?** của nó, hiện các dòng lệnh cài đặt, mỗi dòng có nút sao chép riêng
 - [ ] Khi được nhờ giao nhiệm vụ cho một agent trong worktree mới, orchestrator chạy `agents start
       --worktree ... --job`: việc đó hiện trong Kế hoạch, thẻ của nó ghi agent, pane và nhánh

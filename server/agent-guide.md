@@ -285,7 +285,8 @@ The termote-orchestrator skill teaches this to Claude Code and Codex. It comes w
 marketplace: in Claude Code `/plugin marketplace add lamngockhuong/termote-plugins`, then
 `/plugin install termote@termote`; in Codex `codex plugin marketplace add lamngockhuong/termote-plugins`,
 then `codex plugin add termote@termote`. Install it one way only, or the agent sees it twice;
-installing it is the user's call.
+installing it is the user's call. An update refreshes an installed skill that nobody changed; when it
+says to run `termote skills install` instead, tell the user.
 
 ```bash
 termote agents list --json                     # every agent: pane id, workspace, name, status, directory; latest, self

@@ -40,11 +40,38 @@ termote skills uninstall
 
 Lệnh này ghi vào `~/.claude/skills/termote-orchestrator/` (hoặc dưới `CLAUDE_CONFIG_DIR`) và
 `~/.codex/skills/termote-orchestrator/` (hoặc dưới `CODEX_HOME`), và chỉ cho agent đã có thư mục
-trên máy. Thư mục cùng tên do bạn tự tạo thì được giữ nguyên. Sau `termote update`, Termote báo khi
-skill đã cài thuộc phiên bản khác; chạy lại `termote skills install` để cập nhật. `termote skills status`
-còn so file đã cài với bản nằm trong file chạy, nên skill còn sót lại từ một bản build trước của cùng phiên
-bản cũng được báo là đã cũ; `--json` có thêm mã SHA-256 của skill đi kèm
+trên máy. Thư mục cùng tên do bạn tự tạo thì được giữ nguyên.
+
+Skill gồm `SKILL.md`, được nạp khi skill bắt đầu, và thư mục `references/`: mỗi file dành cho một loại
+việc (khởi động agent, kết thúc job, lịch chạy, máy khác...), agent chỉ đọc trước khi làm việc đó.
+
+Khi cập nhật Termote, skill đã cài cũng được cập nhật theo: với `termote update`, hoặc với Homebrew là
+lúc chạy `termote restart` sau `brew upgrade termote`. Termote chỉ ghi lại skill do nó cài và bạn chưa
+sửa; nếu không, nó báo cho bạn, và `termote skills install` sẽ thay bản đó. Skill cài từ trước khi
+Termote có tính năng này cần chạy lệnh đó một lần. Phiên agent đang mở vẫn giữ skill đã nạp, nên hãy mở
+phiên mới. Nếu bạn có đặt `CLAUDE_CONFIG_DIR` hoặc `CODEX_HOME`, hãy cập nhật từ terminal cũng có đặt biến đó.
+
+`termote skills status` so mọi file đã cài với bản nằm trong file chạy, nên skill còn sót lại từ một bản
+build trước của cùng phiên bản cũng được báo là đã cũ; `--json` có thêm mã SHA-256 của `SKILL.md` đi kèm
 Termote này (`sha256`) và của từng bản đã cài.
+
+### Khi Claude Code hỏi trước khi đọc file trong `references/`
+
+Khi làm việc ở thư mục khác, Claude Code hỏi bạn trước khi đọc một file trong `references/` nếu đang ở chế độ
+quyền `default` hoặc `acceptEdits`. Chế độ `auto` và `plan` thì không hỏi (đo với Claude Code 2.1.358). Để
+không bị hỏi nữa, thêm quy tắc này vào `~/.claude/settings.json`:
+
+```json
+{
+  "permissions": {
+    "allow": ["Read(~/.claude/skills/termote-orchestrator/**)"]
+  }
+}
+```
+
+Nếu có đặt `CLAUDE_CONFIG_DIR`, hãy ghi đường dẫn tuyệt đối của thư mục đó sau hai dấu gạch chéo:
+`Read(//home/me/claude/skills/termote-orchestrator/**)`. Nếu bạn từ chối, agent báo file nào nó không
+đọc được chứ không đoán. Codex đọc được các file này trong sandbox mặc định.
 
 **Dưới dạng plugin**, từ marketplace nhỏ `termote-plugins` (không tải repo Termote về):
 

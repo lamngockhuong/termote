@@ -195,8 +195,8 @@ it in Partner Center.
 
 The `termote-plugins` job writes the [termote-plugins](https://github.com/lamngockhuong/termote-plugins)
 marketplace (the orchestrator skill as a Claude Code and Codex plugin) with
-`scripts/termote-plugins.sh` from the release's own `server/skills/orchestrator/SKILL.md`, the only
-copy anyone edits, and pushes it with a deploy key that can push to that repository and nothing
+`scripts/termote-plugins.sh` from the release's own `server/skills/orchestrator/` (`SKILL.md` and
+`references/`, the only copy anyone edits; a reference no longer shipped is removed), and pushes it with a deploy key that can push to that repository and nothing
 else. It skips a pre-release and a dry run, and leaves a marketplace already on a newer version as
 it is (a patch of an older line). Nothing else waits on it: if it fails, the marketplace stays one
 version behind until the job is run again. `make test-termote-plugins` tests the script.

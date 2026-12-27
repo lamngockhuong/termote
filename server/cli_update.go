@@ -151,7 +151,7 @@ func (c *cli) cmdUpdate(args []string) error {
 	if sup == nil {
 		c.pruneVersions()
 		c.infof("Updated to v%s. Start it with: termote start", target)
-		c.skillUpdateHint(target)
+		c.refreshSkillsAfterUpdate(target)
 		c.warnSharedPassword(saved)
 		c.oldContainerHint()
 		return nil
@@ -160,7 +160,7 @@ func (c *cli) cmdUpdate(args []string) error {
 	if err := c.restartAndCheck(sup, port, socketOnly, target); err == nil {
 		c.pruneVersions()
 		c.infof("Updated to v%s (%s); config unchanged", target, sup.Name())
-		c.skillUpdateHint(target)
+		c.refreshSkillsAfterUpdate(target)
 		c.warnSharedPassword(saved)
 		c.oldContainerHint()
 		return nil

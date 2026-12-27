@@ -40,11 +40,40 @@ termote skills uninstall
 
 It writes `~/.claude/skills/termote-orchestrator/` (or under `CLAUDE_CONFIG_DIR`) and
 `~/.codex/skills/termote-orchestrator/` (or under `CODEX_HOME`), and only for an agent whose
-directory exists. A folder of that name you made yourself is left alone. After `termote update`,
-Termote tells you when the installed skill is from another version; run `termote skills install`
-again. `termote skills status` compares the installed file with the one in the binary too, so a
-skill left from an earlier build of the same version is reported as out of date; `--json` gives the
-SHA-256 of the skill this Termote carries (`sha256`) and of each installed one.
+directory exists. A folder of that name you made yourself is left alone.
+
+The skill is a `SKILL.md`, loaded when the skill starts, and a `references/` folder: one file for each
+kind of task (starting an agent, finishing a job, schedules, machines and so on), read only before
+that task.
+
+An update refreshes the installed skill for you: `termote update`, or with Homebrew the
+`termote restart` after `brew upgrade termote`. It rewrites only a skill that Termote installed and
+that you did not change; otherwise it says so, and `termote skills install` replaces it. A skill
+installed before Termote could do this needs that command once. An agent session that is already open
+keeps the skill it loaded: start a new one. When `CLAUDE_CONFIG_DIR` or `CODEX_HOME` is set, update
+from a terminal where it is set too.
+
+`termote skills status` compares every installed file with the ones in the binary, so a skill left
+from an earlier build of the same version is reported as out of date; `--json` gives the SHA-256 of
+the `SKILL.md` this Termote carries (`sha256`) and of each installed one.
+
+### When Claude Code asks to read a reference
+
+Outside the skill's own folder, Claude Code asks before it reads a file of `references/` in the
+`default` and `acceptEdits` permission modes. It does not ask in `auto` or `plan` (measured with Claude
+Code 2.1.358). To stop the question, add this rule to `~/.claude/settings.json`:
+
+```json
+{
+  "permissions": {
+    "allow": ["Read(~/.claude/skills/termote-orchestrator/**)"]
+  }
+}
+```
+
+With `CLAUDE_CONFIG_DIR` set, write that folder's absolute path after two slashes instead:
+`Read(//home/me/claude/skills/termote-orchestrator/**)`. If you refuse the question, the agent tells you
+which file it could not read instead of guessing. Codex can read these files in its default sandbox.
 
 **As a plugin**, from the small `termote-plugins` marketplace (it never downloads the Termote
 repository):

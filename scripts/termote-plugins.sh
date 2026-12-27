@@ -2,10 +2,12 @@
 # Writes the lamngockhuong/termote-plugins marketplace for a stable release
 # into a directory (a clone of that repository): the Claude Code and Codex
 # marketplace files, the Termote plugin's manifests at that version, and the
-# orchestrator skill copied from server/skills/orchestrator/SKILL.md, which is
-# the only copy anyone edits. Every file it writes is generated; a file of the
-# repository it does not write (a LICENSE, the git history) is left alone.
-# Usage: scripts/termote-plugins.sh <X.Y.Z> <SKILL.md> <dir>
+# orchestrator skill copied from server/skills/orchestrator (SKILL.md and
+# references/*.md), which is the only copy anyone edits. Every file it writes is
+# generated, and the skill's directory holds nothing else: a reference no longer
+# shipped is removed. A file of the repository it does not write (a LICENSE, the
+# git history) is left alone.
+# Usage: scripts/termote-plugins.sh <X.Y.Z> <skill dir> <dir>
 set -eu
 
 die() {
@@ -13,7 +15,7 @@ die() {
     exit 1
 }
 
-[ $# -eq 3 ] || die "usage: termote-plugins.sh <X.Y.Z> <SKILL.md> <dir>"
+[ $# -eq 3 ] || die "usage: termote-plugins.sh <X.Y.Z> <skill dir> <dir>"
 VERSION=$1
 SKILL=$2
 DIR=$3
@@ -23,8 +25,12 @@ case $VERSION in
 '' | *[!0-9.]* | .* | *. | *..*) die "version must be X.Y.Z (no pre-release): $VERSION" ;;
 esac
 [ "$(printf '%s' "$VERSION" | tr -cd . | wc -c)" -eq 2 ] || die "version must be X.Y.Z (no pre-release): $VERSION"
-[ -f "$SKILL" ] && [ -r "$SKILL" ] || die "cannot read $SKILL"
-head -n 2 "$SKILL" | grep -qx 'name: termote-orchestrator' || die "$SKILL does not name the termote-orchestrator skill"
+[ -f "$SKILL/SKILL.md" ] && [ -r "$SKILL/SKILL.md" ] || die "cannot read $SKILL/SKILL.md"
+head -n 2 "$SKILL/SKILL.md" | grep -qx 'name: termote-orchestrator' || die "$SKILL/SKILL.md does not name the termote-orchestrator skill"
+# SKILL.md sends the agent to its references: never ship it without them.
+for f in "$SKILL"/references/*.md; do
+    [ -f "$f" ] && [ -r "$f" ] || die "cannot read $f"
+done
 [ -d "$DIR" ] || die "no directory $DIR"
 
 DESCRIPTION="Coordinate the coding agents in your Termote panes from one Claude Code or Codex session: their status, a task for one of them, its answer, its dialogs, and a new agent. Needs Termote (https://termote.ohnice.app) running natively."
@@ -33,8 +39,7 @@ HOME_URL="https://termote.ohnice.app"
 KEYWORDS='["termote", "orchestrator", "agents", "tmux", "herdr", "zellij"]'
 
 mkdir -p "$DIR/.claude-plugin" "$DIR/.agents/plugins" \
-    "$DIR/plugins/termote/.claude-plugin" "$DIR/plugins/termote/.codex-plugin" \
-    "$DIR/plugins/termote/skills/termote-orchestrator"
+    "$DIR/plugins/termote/.claude-plugin" "$DIR/plugins/termote/.codex-plugin"
 
 cat >"$DIR/.claude-plugin/marketplace.json" <<EOF
 {
@@ -119,7 +124,11 @@ cat >"$DIR/plugins/termote/.codex-plugin/plugin.json" <<EOF
 }
 EOF
 
-cp "$SKILL" "$DIR/plugins/termote/skills/termote-orchestrator/SKILL.md"
+OUT="$DIR/plugins/termote/skills/termote-orchestrator"
+rm -rf "$OUT"
+mkdir -p "$OUT/references"
+cp "$SKILL/SKILL.md" "$OUT/SKILL.md"
+cp "$SKILL"/references/*.md "$OUT/references/"
 
 cat >"$DIR/README.md" <<EOF
 # Termote plugins

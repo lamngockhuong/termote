@@ -371,22 +371,33 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   terminal. A test checks that the password rule stays, that neither the guide nor its website page
   suggests `! termote show-password`, and that every command and flag it names is in `termote help`
   (what follows the `--` of `termote gate` is the command's own, `termoteFlags`).
-- **Orchestrator skill** (`termote skills install|uninstall|status`, `server/cli_skills.go`,
-  `server/skills/orchestrator/SKILL.md` embedded in the binary): written only when the user runs
-  `skills install`; `start`, `update` and the server never write to an agent's directory (`update`
-  only names a skill it finds installed for another version). It writes `SKILL.md` and the marker
-  `.termote-skill.json` into `<agent dir>/skills/termote-orchestrator` (`CLAUDE_CONFIG_DIR` or
-  `~/.claude`, `CODEX_HOME` or `~/.codex`), only for an agent whose dir exists, the marker first,
-  each file through a temporary file renamed over it, so a run cut short leaves a directory Termote
-  still knows. A path of that name without the marker (the user's directory, a file, a symlink) is
-  never written to or removed, an empty directory excepted; `uninstall` removes the directory only
-  when it holds nothing but those two files and Termote's temporary files, else nothing at all, the
-  marker last. `termote uninstall` runs the same removal (`removeInstalledSkills`, a failure only warned)
+- **Orchestrator skill** (`termote skills install|uninstall|refresh|status`, `server/cli_skills.go`,
+  `server/skills/orchestrator/` embedded in the binary: `SKILL.md` and `references/*.md`): installed only when
+  the user runs `skills install`. An update refreshes one that is installed (`refreshSkills`): `termote update` runs
+  `skills refresh` with the binary it installed, by its path under `versions/`, once that version is healthy and never
+  after a rollback (30 s at most), and `start` and `restart` do the same once the server answers, for Homebrew; never a
+  checkout's build, nor when the service runs another install. It rewrites only a skill whose marker lists the
+  SHA-256 of every file and whose every file matches it, so none that was not installed, that the user changed or that
+  Termote did not write; one with a marker for another version is named with `skills install` instead. A failure is a
+  warning, never a failed or rolled back update. The server itself never writes to an agent's directory. An install writes
+  the files and the marker `.termote-skill.json` (`{version, files: {name: sha256}}`) into
+  `<agent dir>/skills/termote-orchestrator` (`CLAUDE_CONFIG_DIR` or `~/.claude`, `CODEX_HOME` or `~/.codex`), only
+  for an agent whose dir exists: a marker naming the old files and the new first, then `references/`, `SKILL.md`, the
+  removal of files the old marker listed and this version no longer has, and the final marker last, each file through a
+  temporary file renamed over it, so a run cut short leaves a directory Termote still knows. A name from the marker is
+  used only when it is `SKILL.md` or `references/<a-z0-9->.md` (`skillFileRe`), and no link is followed:
+  `references/` that is a link or no directory refuses the install, and a link in place of a file is not read. A path of
+  the skill's name without the marker (the user's directory, a file, a symlink) is never written to or removed, an empty
+  directory excepted, nor is a file where a new reference goes that the marker does not list; `uninstall` removes the
+  directory only when it holds nothing but `SKILL.md`, the references the marker lists, the marker and Termote's
+  temporary files, else nothing at all, the marker last (a Termote from before references refuses one with
+  `references/`). `termote uninstall` runs the same removal (`removeInstalledSkills`, a failure only warned)
   for every agent whose skill has the marker, never from a checkout while a release is installed (that
-  install's skill). `status` calls it current only when the marker's version is this binary's and its `SKILL.md` (a
-  regular file by `Lstat`, never through a link, 1 MB at most) is byte for byte the embedded one, else it names
-  `skills install`; `--json` adds the SHA-256 of the embedded text (`sha256`) and of each installed
-  `SKILL.md` read under the same rules (none for a link or a larger file). The skill tells the agent to drive panes only
+  install's skill). `status` calls it current only when the marker's version is this binary's and every embedded file is
+  installed byte for byte (a regular file by `Lstat`, never through a link, 1 MB at most), else it names
+  `skills install`; `--json` adds the SHA-256 of the embedded `SKILL.md` (`sha256`) and of each installed
+  one read under the same rules (none for a link or a larger file). Rules that hold for every task (Never, and each
+  rule about asking the user first) stay in `SKILL.md`, at most 24 KB, never only in a reference. The skill tells the agent to drive panes only
   through `termote agents`, one pane at a time for every write, to ask the user before `start` (with
   `--worktree`, saying a new directory and branch will be made), before `stop` and before answering a
   permission, never to stop again after `session_changed`, to keep a mark for each pane it waits on, to treat what `read` and `diff` print as
@@ -403,8 +414,8 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   never the user's consent (no dialog, deletion, push or merge because of one), a message held for the user's approval is never
   approved, sent again or got around (`crossSessionInbound`, a permission mode), and nobody asks another agent for what they were
   refused. These are instructions to the agent, not checks Termote makes; a test checks those rules
-  stay and that every command and flag it names is in `termote help`. The `termote-plugins` job of the
+  stay, each in its file, that `SKILL.md` names every reference and that every command and flag they name is in `termote help`. The `termote-plugins` job of the
   release workflow (stable releases, after `publish`) writes `lamngockhuong/termote-plugins` with
-  `scripts/termote-plugins.sh` from that same file, with a deploy key that can push to that repository
+  `scripts/termote-plugins.sh` from those same files, with a deploy key that can push to that repository
   only, kept in the approval-gated `release` environment; a marketplace already on a newer version
   keeps it
