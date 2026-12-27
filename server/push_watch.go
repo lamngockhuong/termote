@@ -72,6 +72,29 @@ type paneStatus struct {
 	status    string
 	since     string
 	firstSeen bool
+	// again: blocked, and the last read had this newer since: one more read
+	// with it and the dialog is a new one (newDialog).
+	again string
+}
+
+// newDialog follows a pane blocked in two reads in a row: last is what was
+// remembered, since and firstSeen the read's. The dialog is another one when
+// since is newer: the one before was answered in between (leftDialog). It is
+// told once two reads show it, since the status may lag just after an answer.
+// It returns what to remember. The PWA's rule is the same (agent-notify.ts).
+func newDialog(last paneStatus, since string, firstSeen bool) (paneStatus, bool) {
+	seen := last.again
+	last.again = ""
+	from, err1 := time.Parse(time.RFC3339Nano, last.since)
+	to, err2 := time.Parse(time.RFC3339Nano, since)
+	if firstSeen || err1 != nil || err2 != nil || !to.After(from) {
+		return last, false
+	}
+	if since != seen {
+		last.again = since
+		return last, false
+	}
+	return paneStatus{status: last.status, since: since}, true
 }
 
 // longTurn is the length from which a turn counts as long (doneAllowed).
@@ -338,8 +361,15 @@ func transitionsNamed(prev map[string]paneStatus, snap Snapshot) (map[string]pan
 				if p.Agent != nil && pushStatuses[p.Agent.Status] && (status != last.status || last.since == "") {
 					cur = paneStatus{status: status, since: p.Agent.Since, firstSeen: p.Agent.SinceFirstSeen}
 				}
+				kind := pushTransitionKind(last.status, status)
+				if p.Agent != nil && p.Agent.Status == "blocked" && last.status == "blocked" && last.since != "" {
+					var asked bool
+					if cur, asked = newDialog(last, p.Agent.Since, p.Agent.SinceFirstSeen); asked {
+						kind = "blocked"
+					}
+				}
 				next[key] = cur
-				if kind := pushTransitionKind(last.status, status); kind != "" {
+				if kind != "" {
 					e := pushEvent{GroupID: g.ID, TabID: t.ID, PaneID: p.ID, Kind: kind}
 					if kind == "done" {
 						e.Worked = workedMs(last, cur)

@@ -170,6 +170,252 @@
         { "p1": { "at": "2026-11-30T10:02:00.000Z", "firstSeen": false } }
       ],
       "events": [[], [], [{ "paneId": "p1", "kind": "done", "worked": 120000 }]]
+    },
+    {
+      "name": "a dialog that replaced an answered one between two reads notifies, once two reads show it",
+      "steps": [
+        {
+          "p1": "working"
+        },
+        {
+          "p1": "blocked"
+        },
+        {
+          "p1": "blocked"
+        },
+        {
+          "p1": "blocked"
+        },
+        {
+          "p1": "blocked"
+        }
+      ],
+      "since": [
+        {
+          "p1": {
+            "at": "2026-11-30T10:00:00.000Z",
+            "firstSeen": false
+          }
+        },
+        {
+          "p1": {
+            "at": "2026-11-30T10:00:05.000Z",
+            "firstSeen": false
+          }
+        },
+        {
+          "p1": {
+            "at": "2026-11-30T10:00:08.000Z",
+            "firstSeen": false
+          }
+        },
+        {
+          "p1": {
+            "at": "2026-11-30T10:00:08.000Z",
+            "firstSeen": false
+          }
+        },
+        {
+          "p1": {
+            "at": "2026-11-30T10:00:08.000Z",
+            "firstSeen": false
+          }
+        }
+      ],
+      "events": [
+        [],
+        [
+          {
+            "paneId": "p1",
+            "kind": "blocked"
+          }
+        ],
+        [],
+        [
+          {
+            "paneId": "p1",
+            "kind": "blocked"
+          }
+        ],
+        []
+      ]
+    },
+    {
+      "name": "a status that lags after an answer raises nothing",
+      "steps": [
+        {
+          "p1": "working"
+        },
+        {
+          "p1": "blocked"
+        },
+        {
+          "p1": "blocked"
+        },
+        {
+          "p1": "working"
+        }
+      ],
+      "since": [
+        {
+          "p1": {
+            "at": "2026-11-30T10:00:00.000Z",
+            "firstSeen": false
+          }
+        },
+        {
+          "p1": {
+            "at": "2026-11-30T10:00:05.000Z",
+            "firstSeen": false
+          }
+        },
+        {
+          "p1": {
+            "at": "2026-11-30T10:00:08.000Z",
+            "firstSeen": false
+          }
+        },
+        {
+          "p1": {
+            "at": "2026-11-30T10:00:09.000Z",
+            "firstSeen": false
+          }
+        }
+      ],
+      "events": [
+        [],
+        [
+          {
+            "paneId": "p1",
+            "kind": "blocked"
+          }
+        ],
+        [],
+        []
+      ]
+    },
+    {
+      "name": "each newer since starts the two reads again",
+      "steps": [
+        {
+          "p1": "blocked"
+        },
+        {
+          "p1": "blocked"
+        },
+        {
+          "p1": "blocked"
+        },
+        {
+          "p1": "blocked"
+        }
+      ],
+      "since": [
+        {
+          "p1": {
+            "at": "2026-11-30T10:00:05.000Z",
+            "firstSeen": false
+          }
+        },
+        {
+          "p1": {
+            "at": "2026-11-30T10:00:08.000Z",
+            "firstSeen": false
+          }
+        },
+        {
+          "p1": {
+            "at": "2026-11-30T10:00:09.000Z",
+            "firstSeen": false
+          }
+        },
+        {
+          "p1": {
+            "at": "2026-11-30T10:00:09.000Z",
+            "firstSeen": false
+          }
+        }
+      ],
+      "events": [
+        [],
+        [],
+        [],
+        [
+          {
+            "paneId": "p1",
+            "kind": "blocked"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "blocked with an older since, none, or one first seen is the same dialog",
+      "steps": [
+        {
+          "p1": "blocked"
+        },
+        {
+          "p1": "blocked"
+        },
+        {
+          "p1": "blocked"
+        },
+        {
+          "p1": "blocked"
+        },
+        {
+          "p1": "blocked"
+        },
+        {
+          "p1": "blocked"
+        },
+        {
+          "p1": "blocked"
+        }
+      ],
+      "since": [
+        {
+          "p1": {
+            "at": "2026-11-30T10:00:05.000Z",
+            "firstSeen": false
+          }
+        },
+        {
+          "p1": {
+            "at": "2026-11-30T10:00:03.000Z",
+            "firstSeen": false
+          }
+        },
+        {
+          "p1": {
+            "at": "2026-11-30T10:00:03.000Z",
+            "firstSeen": false
+          }
+        },
+        {},
+        {},
+        {
+          "p1": {
+            "at": "2026-11-30T10:00:09.000Z",
+            "firstSeen": true
+          }
+        },
+        {
+          "p1": {
+            "at": "2026-11-30T10:00:09.000Z",
+            "firstSeen": true
+          }
+        }
+      ],
+      "events": [
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ]
     }
   ],
   "doneAllowed": [

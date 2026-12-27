@@ -61,6 +61,8 @@ describe('agentTransitions (shared fixture)', () => {
       const { next, events } = agentTransitions(
         prev,
         sessionsOf(step, c.since?.[i]),
+        // The server's watcher reads every 5 s
+        i * 5000,
       )
       const got = events
         .map((e) => ({
@@ -78,6 +80,28 @@ describe('agentTransitions (shared fixture)', () => {
     fixture.doneAllowed.map((d) => [d.mode, d.worked, d.allowed] as const),
   )('doneAllowed(%j, %j) is %j', (mode, worked, allowed) => {
     expect(doneAllowed(mode, worked)).toBe(allowed)
+  })
+
+  it('waits before it tells of a new dialog, also when read again at once', () => {
+    const at = (s: string) => ({
+      p1: { at: `2026-11-30T10:00:${s}.000Z`, firstSeen: false },
+    })
+    let prev = new Map<string, PaneStatusEntry>()
+    const read = (since: string, now: number) => {
+      const r = agentTransitions(
+        prev,
+        sessionsOf({ p1: 'blocked' }, at(since)),
+        now,
+      )
+      prev = r.next
+      return r.events.map((e) => e.kind)
+    }
+    expect(read('05', 0)).toEqual([])
+    expect(read('08', 5000)).toEqual([])
+    expect(read('08', 5000)).toEqual([])
+    expect(read('08', 5250)).toEqual([])
+    expect(read('08', 6000)).toEqual(['blocked'])
+    expect(read('08', 9000)).toEqual([])
   })
 
   it("keeps a pane's since with its status through a remap", () => {

@@ -1662,7 +1662,9 @@ It is fed only by the snapshot reads that already run: the snapshot route, a str
 attaching and the push watcher's tick; besides those, a dialog answered through
 `agent/answer` moves its pane from `blocked` to `working`, so the next read that still shows
 it blocked (the next question of the same dialog, another tab) records a new dialog that
-`termote agents wait` reports. While such a wait runs, its request to `/api/mux/activity/hold` is
+`termote agents wait` reports. An answer that stays in the dialog (a tick, a wizard's question,
+another tab: `staysInDialog`) keeps the `since` the dialog began with; any other gives the next
+one its own. While such a wait runs, its request to `/api/mux/activity/hold` is
 held until something it waits on may have changed, and one loop reads the snapshot every 2 s for all of
 them (`server/agent_activity_hold.go`). With no page open, no push subscription and no such wait
 nothing is recorded, and a restart starts over: every agent is then first seen (`sinceFirstSeen`,
@@ -1972,6 +1974,11 @@ Agent status (Herdr event / Claude session file)
                 pushsubscriptionchange → POST the new subscription
 ```
 
+- **A dialog right after another**: a pane read `blocked` twice in a row raises nothing, unless
+  its `since` is newer, as the first dialog was answered through Termote in between. That is told once
+  two reads show it, since a status may lag just after an answer (`newDialog` in
+  `server/push_watch.go` and `pwa/src/utils/agent-notify.ts`). A dialog answered in the terminal
+  between two reads leaves no trace.
 - **Unseen turns** (`server/agent_activity.go`, `server/native_viewers.go`): on tmux, Zellij and
   Herdr the server keeps, in memory and shared by every device, which panes ended a turn while no
   one looked, and every snapshot shows them as `done` until someone does. A viewer is a full
