@@ -652,6 +652,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/gate_slots.go`                            | Slots as file locks; `gate_entry.go`: the queue's records           |
 | `server/gate_history.go`                          | One line for each command that ended: write, cut, read              |
 | `server/gate_tally.go`                            | What a gate notes for its line: phases, watcher's readings          |
+| `server/gate_advice.go`                           | The rules of `gate advise`; `cli_gate_advise.go`: the command       |
 | `server/gate_hardware.go`                         | CPUs and memory of the machine or container, the same everywhere    |
 | `server/gate_config.go`                           | The gate's settings: flags, variables, user, project                |
 | `server/gate_watch.go`                            | The one watcher: lock, snapshot, handover, the server's             |

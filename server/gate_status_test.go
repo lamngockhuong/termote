@@ -190,6 +190,11 @@ func TestGateOtherStateDir(t *testing.T) {
 	if w := c.otherGateDir(); !strings.Contains(w, other) || !strings.Contains(w, "XDG_STATE_HOME") {
 		t.Errorf("warning = %q", w)
 	}
+	// The advice tells it beside its answer, which stays JSON alone.
+	t.Chdir(t.TempDir())
+	if err := c.cmdGate([]string{"advise", "--json"}); err != nil || !json.Valid([]byte(c.out.(*strings.Builder).String())) || !strings.Contains(c.errOut.(*strings.Builder).String(), other) {
+		t.Errorf("advise --json = %q, %q, %v", c.out, c.errOut, err)
+	}
 	// The server whose PID is in this shell's own state directory is no other.
 	writeFile(t, c.pidFile(), strconv.Itoa(cmd.Process.Pid))
 	if w := c.otherGateDir(); w != "" {

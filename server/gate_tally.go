@@ -43,9 +43,12 @@ func (c *cli) newGateTally(argv []string, scope string) *gateTally {
 		snap: func() (gateSnapshot, bool) { return c.gateDir().snap(c.version, scope, time.Now()) }}
 }
 
-// userGate is the settings of the user's own file alone. A repository's file
-// or a variable of its shell must not reach what is said of the whole machine.
-func (c *cli) userGate() gateConfig {
+// userGate is the settings of the user's own file alone.
+func (c *cli) userGate() gateConfig { return c.ownGate().cfg }
+
+// ownGate resolves the user's own file alone. A repository's file or a variable
+// of its shell must not reach what is said of the whole machine.
+func (c *cli) ownGate() gateResolved {
 	own := *c
 	own.getenv = func(k string) string {
 		if strings.HasPrefix(k, gateEnvPrefix) {
@@ -54,7 +57,7 @@ func (c *cli) userGate() gateConfig {
 		return c.getenv(k)
 	}
 	set, _ := own.resolveGate("", nil)
-	return set.cfg
+	return set
 }
 
 // watch samples until end.

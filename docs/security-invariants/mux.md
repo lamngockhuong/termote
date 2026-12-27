@@ -1230,6 +1230,9 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     folder allows (`makeOwnerOnly`). A line that cannot be
     written, or a disk that hangs, changes neither the command's status nor its output (`rememberGate`). The reader takes
     each line as damaged input (`gateHistoryRow.clean`)
+  - `gate advise` only reads the history and the user's own settings (`ownGate`, no project's file or variable), and changes
+    nothing: it prints the command for the user. `--json` holds numbers and fixed words, never a command's name
+    (`TestGateAdviseCommand`)
   - What cannot be read is told as null with a reason (`gateReport`), never as 0, an empty list or "no watcher", and
     never as idle, roomy or over
   - Of another process Termote reads its counters, directory, and whether it is a coding agent. Only the

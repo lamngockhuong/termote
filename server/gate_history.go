@@ -30,8 +30,8 @@ const (
 	gateHistoryKeep  = 30 * 24 * time.Hour
 	gateHistorySweep = gateHistoryKeep + 24*time.Hour
 	// Past gateHistoryFull the file is cut to its newest gateHistoryLeft.
-	// Where it cannot be replaced (Windows, while it is read) it grows to
-	// gateHistoryMost and no further.
+	// Where it cannot be replaced (Windows, while another program holds it) it
+	// grows to gateHistoryMost and no further. No more than that is read.
 	gateHistoryFull = 1 << 20
 	gateHistoryLeft = 512 << 10
 	gateHistoryMost = 2 << 20
@@ -40,6 +40,10 @@ const (
 	// how long a reader does.
 	gateHistoryLock = 200 * time.Millisecond
 	gateHistoryRead = 2 * time.Second
+	// gateHistoryReadings is more readings than a line can have: one a second,
+	// the most a watcher takes, for as long as a line is kept. Sums and products
+	// of such counts do not overflow.
+	gateHistoryReadings = int(gateHistoryKeep / time.Second)
 )
 
 // gateHistoryWrite is how long the end of a command waits for its line, on a
@@ -156,7 +160,7 @@ func (r *gateHistoryRow) admit() { r.Admitted = new(time.Now()) }
 // clean reports whether r is a line this version reads, with words of its own
 // lists only.
 func (r *gateHistoryRow) clean(now time.Time) bool {
-	if r.V != gateHistoryVersion || !gateHistoryFresh(r.At, now, gateHistoryKeep) || r.SlotWaitMs < 0 || r.RunMs != nil && *r.RunMs < 0 ||
+	if r.V != gateHistoryVersion || !gateHistoryFresh(r.At, now, gateHistoryKeep) || !gateHistoryWait(r.SlotWaitMs) || r.RunMs != nil && *r.RunMs < 0 ||
 		!slices.Contains([]string{gateRan, gateNotStarted, gateInterrupted}, r.Outcome) ||
 		r.Outcome == gateNotStarted && !slices.Contains([]string{gateBlockedSlot, gateBlockedLoad, gateBlockedSpace, gateBlockedStart, gateBlockedTime}, r.Blocked) {
 		return false
@@ -166,7 +170,7 @@ func (r *gateHistoryRow) clean(now time.Time) bool {
 	}
 	r.Name = gateKnownName(r.Name)
 	for kind, ms := range r.LoadWaitMs {
-		if !slices.Contains(gateLoads, kind) || ms < 0 {
+		if !slices.Contains(gateLoads, kind) || !gateHistoryWait(ms) {
 			delete(r.LoadWaitMs, kind)
 		}
 	}
@@ -180,15 +184,19 @@ func (r *gateHistoryRow) clean(now time.Time) bool {
 	if r.MemoryStart != nil && !percent(*r.MemoryStart) {
 		r.MemoryStart = nil
 	}
-	if w := r.Waiting; w != nil && (w.N < 1 || w.Go < 0 || w.Go > w.N || !percent(w.MemoryMax)) {
+	if w := r.Waiting; w != nil && (w.N < 1 || w.N > gateHistoryReadings || w.Go < 0 || w.Go > w.N || !percent(w.MemoryMax)) {
 		r.Waiting = nil
 	}
-	if s := r.Running; s != nil && (s.N < 1 || s.Alone < 0 || s.Alone > s.N || s.Full < 0 || s.Full > s.N ||
+	if s := r.Running; s != nil && (s.N < 1 || s.N > gateHistoryReadings || s.Alone < 0 || s.Alone > s.N || s.Full < 0 || s.Full > s.N ||
 		s.FullMemoryHold < 0 || s.FullMemoryHold > s.Full || !percent(s.MemoryMax)) {
 		r.Running = nil
 	}
 	return true
 }
+
+// gateHistoryWait reports whether ms may be a wait: none is longer than a line
+// is kept, and sums of such ones do not overflow.
+func gateHistoryWait(ms int64) bool { return ms >= 0 && ms <= gateHistoryKeep.Milliseconds() }
 
 // gateHistoryFresh reports whether a line of at is at most keep old. One from a
 // day ahead or more was written under a wrong clock.
@@ -220,7 +228,8 @@ func (c *cli) rememberGate(row gateHistoryRow) error {
 	}
 }
 
-// lockHistory takes the lock every reader and writer of the history holds.
+// lockHistory takes the lock a writer of the history holds, and a reader while
+// it opens the file.
 func (d gateDir) lockHistory(wait time.Duration) (*os.File, error) {
 	for deadline := time.Now().Add(wait); ; time.Sleep(gateAdmitRetry) {
 		f, err := tryStateLock(filepath.Join(string(d), "history.lock"))
@@ -374,23 +383,53 @@ func (d gateDir) cutHistory(now time.Time) error {
 	return nil
 }
 
+// openHistory opens the history and says how long it is up to its last whole
+// line. The lock is free again before anything is read: a writer waits a moment
+// only, and a slow read would cost it its line. What is written meanwhile comes
+// after size, or in a new file.
+func (d gateDir) openHistory() (f *os.File, size int64, err error) {
+	lock, err := d.lockHistory(gateHistoryRead)
+	if errors.Is(err, errStateLockTimeout) {
+		return nil, 0, err
+	}
+	// Any other error: a directory that is not there, or cannot be written.
+	if err == nil {
+		defer closeGateLock(lock)
+	}
+	// Through a root: opened so, Windows lets the file be replaced meanwhile.
+	root, err := os.OpenRoot(string(d))
+	if err != nil {
+		return nil, 0, err
+	}
+	defer root.Close()
+	fi, err := root.Lstat(gateHistoryName)
+	if err != nil {
+		return nil, 0, err
+	}
+	if !fi.Mode().IsRegular() {
+		return nil, 0, errors.New("the history is not a regular file")
+	}
+	f, err = root.Open(gateHistoryName)
+	return f, fi.Size(), err
+}
+
 // history reads the lines of the last gateHistoryKeep, in the order they were
 // written; damaged ones and those of another version are left out.
 func (d gateDir) history(now time.Time) ([]gateHistoryRow, error) {
-	lock, err := d.lockHistory(gateHistoryRead)
-	if errors.Is(err, errStateLockTimeout) {
-		return nil, err
-	}
-	// Any other error: a directory that is not there, or cannot be written.
-	b, readErr := readStateFile(d.historyFile())
-	if err == nil {
-		closeGateLock(lock)
-	}
-	if errors.Is(readErr, os.ErrNotExist) {
+	f, size, err := d.openHistory()
+	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
-	if readErr != nil {
-		return nil, readErr
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	// The newest lines of one that something else made larger. A first line cut
+	// in two is no line.
+	from := max(size-gateHistoryMost, 0)
+	b, err := io.ReadAll(io.NewSectionReader(f, from, size-from))
+	if err != nil {
+		return nil, err
 	}
 	var out []gateHistoryRow
 	for line := range bytes.Lines(b) {

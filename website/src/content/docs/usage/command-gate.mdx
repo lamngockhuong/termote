@@ -187,6 +187,24 @@ Unless you set `slots`, Termote takes one for every 4 CPUs and every 6 GB of mem
 3 on a machine with 12 CPUs and 24 GB. It is 2 where Termote
 cannot read either. `termote gate config get slots` shows the number a new command gets.
 
+### How many slots?
+
+```bash
+termote gate advise          # raise, lower or keep, and the numbers behind it
+termote gate advise --json   # the same for a script or an agent
+```
+
+After some days of use Termote can tell whether another number would suit this machine better. It looks at the
+commands of the last two weeks: raise when many waited although the machine had room, lower when memory was often short
+with every slot in use. It changes nothing: it prints the command, and you decide.
+
+It needs at least 30 commands on 3 days with the same number of slots, and counts only those since the last command that
+asked for a slot under another number. A command does not count when the number changed while it waited for a slot. Keep the
+Termote server or `termote gate watch` running meanwhile: they measure how busy the machine is. Memory that other
+programs use counts too.
+
+### Where they are kept
+
 Your settings are in `gate.json` in Termote's config folder. With `--project` they go into `.termote/gate.json`
 of the repository, for everybody who works on it. A project can only be more careful than your own settings, free
 space included, and never sets `slots` or `runAnyway`. Each setting but `slots` also has a variable, such as
