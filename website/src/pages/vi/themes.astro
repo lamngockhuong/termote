@@ -1,0 +1,63 @@
+---
+// The Vietnamese theme library; see ../themes.astro.
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+import { Steps } from "@astrojs/starlight/components";
+import ThemeLibrary from "../../components/ThemeLibrary.astro";
+
+const headings = [
+  { depth: 2, slug: "import-a-theme", text: "Nhập theme" },
+  { depth: 2, slug: "dark-themes", text: "Theme tối" },
+  { depth: 2, slug: "light-themes", text: "Theme sáng" },
+  { depth: 2, slug: "more-themes", text: "Tìm thêm theme" },
+];
+---
+
+<StarlightPage
+  frontmatter={{
+    title: "Thư viện theme",
+    description:
+      "Theme màu tối và sáng cho Termote: xem trước từng theme, sao chép JSON hoặc tải file, rồi nhập vào trong Cài đặt.",
+    head: [{ tag: "title", content: "Thư viện theme màu cho terminal | Termote" }],
+    editUrl: false,
+  }}
+  headings={headings}
+>
+  <p>
+    Theme màu cho giao diện và terminal, ngoài 24 theme có sẵn trong Termote. Ô xem trước dùng đúng những màu mà Termote
+    sẽ hiển thị.
+  </p>
+
+  <h2 id="import-a-theme">Nhập theme</h2>
+
+  <Steps>
+    <ol>
+      <li>Ở theme bạn thích bên dưới, chọn <strong>Sao chép JSON</strong> hoặc <strong>Tải file</strong>.</li>
+      <li>
+        Trong Termote, mở <strong>Cài đặt → Giao diện → Theme của bạn</strong>. Chọn <strong>Dán JSON</strong>, dán vào
+        rồi bấm <strong>Xem trước</strong>. Hoặc chọn <strong>Nhập từ file…</strong> rồi mở file vừa tải.
+      </li>
+      <li>Xem lại màu trong hộp xem trước, rồi chọn <strong>Lưu và dùng</strong>.</li>
+    </ol>
+  </Steps>
+
+  <p>
+    Bạn lưu được tối đa 12 theme của riêng mình. Muốn sửa màu hoặc tự làm theme từ đầu, xem{" "}
+    <a href="/vi/usage/themes/">Theme màu</a>.
+  </p>
+
+  <ThemeLibrary lang="vi" />
+
+  <h2 id="more-themes">Tìm thêm theme</h2>
+
+  <p>
+    Các theme trên được chọn từ <a href="https://github.com/mbadolato/iTerm2-Color-Schemes">iTerm2-Color-Schemes</a>, nơi
+    còn rất nhiều theme khác. Termote nhập được nguyên các file trong{" "}
+    <a href="https://github.com/mbadolato/iTerm2-Color-Schemes/tree/HEAD/windowsterminal">thư mục windowsterminal</a> của
+    bộ này, trừ vài theme có chữ quá khó đọc.
+  </p>
+  <p>
+    Mỗi theme có giấy phép riêng, ở đó cũng như ở đây: hãy xem giấy phép trước khi chia sẻ theme hoặc làm theme mới từ
+    nó. Tác giả, nguồn và toàn văn giấy phép của các theme trên trang này nằm trong{" "}
+    <a href="/themes/licenses.txt">licenses.txt</a>. Các dự án này không bảo trợ cho Termote.
+  </p>
+</StarlightPage>

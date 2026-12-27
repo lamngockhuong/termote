@@ -1,0 +1,173 @@
+---
+// One theme of the library: its preview, whose it is, and the two ways to
+// take it. "Copy JSON" stays hidden until ThemeLibrary.astro's script shows
+// it; the download is a plain link.
+import type { LibraryTheme } from "../theme-library";
+import ThemePreview from "./ThemePreview.astro";
+
+interface Props {
+  lang: "en" | "vi";
+  theme: LibraryTheme;
+}
+
+const { lang, theme } = Astro.props;
+
+const S = {
+  en: {
+    dark: "Dark theme",
+    light: "Light theme",
+    both: "Dark and light theme",
+    by: (author: string) => `by ${author}`,
+    license: (name: string) => `${name} license`,
+    source: "Source",
+    basedOn: "Based on the work of",
+    copy: "Copy JSON",
+    download: "Download file",
+    refused: "The browser did not allow copying. Download the file instead.",
+    preview: { text: "Text", muted: "Muted text", button: "Button" },
+  },
+  vi: {
+    dark: "Theme tối",
+    light: "Theme sáng",
+    both: "Theme tối và sáng",
+    // "for iTerm2 by": how theme-library.json credits who ported a theme
+    by: (author: string) => `của ${author.replace(", for iTerm2 by ", ", bản cho iTerm2 của ")}`,
+    license: (name: string) => `Giấy phép ${name}`,
+    source: "Nguồn",
+    basedOn: "Dựa trên theme của",
+    copy: "Sao chép JSON",
+    download: "Tải file",
+    refused: "Trình duyệt không cho sao chép. Bạn hãy tải file về.",
+    preview: { text: "Chữ thường", muted: "Chữ phụ", button: "Nút" },
+  },
+}[lang];
+
+const mode = theme.sides.length > 1 ? S.both : S[theme.sides[0].mode];
+const credits = [
+  { ...theme, lead: `${mode} ${S.by(theme.author)}` },
+  ...(theme.basedOn ? [{ ...theme.basedOn, lead: `${S.basedOn} ${theme.basedOn.author}` }] : []),
+];
+---
+
+<li class:list={["tl-card", { "tl-both": theme.sides.length > 1 }]} id={`theme-${theme.id}`}>
+  <div class="tl-previews">
+    {theme.sides.map(({ derived }) => <ThemePreview derived={derived} words={S.preview} />)}
+  </div>
+  <div class="tl-body">
+    <h3 class="tl-name">{theme.name}</h3>
+    {
+      credits.map((credit) => (
+        <p class="tl-credit">
+          {credit.lead}
+          <br />
+          <a href={credit.licenseUrl} aria-label={`${S.license(credit.license)}: ${theme.name}, ${credit.author}`}>
+            {S.license(credit.license)}
+          </a>
+          {" · "}
+          <a href={credit.source} aria-label={`${S.source}: ${theme.name}, ${credit.author}`}>
+            {S.source}
+          </a>
+        </p>
+      ))
+    }
+    <div class="tl-actions">
+      <button
+        type="button"
+        class="tl-action"
+        data-copy-theme={theme.id}
+        data-name={theme.name}
+        aria-label={`${S.copy}: ${theme.name}`}
+        hidden>{S.copy}</button
+      >
+      <a class="tl-action" href={`/themes/${theme.id}.json`} download aria-label={`${S.download}: ${theme.name}`}
+        >{S.download}</a
+      >
+    </div>
+    <p class="tl-refused" hidden>{S.refused}</p>
+  </div>
+</li>
+
+<style>
+  .tl-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.75rem;
+    /* under the site's fixed header, for a link to one theme */
+    scroll-margin-top: calc(var(--sl-nav-height) + var(--sl-mobile-toc-height, 0px) + 1rem);
+  }
+  .tl-card:target {
+    border-color: var(--sl-color-accent);
+  }
+  /* Two previews: side by side over the whole row, one under the other on a
+     phone */
+  .tl-both {
+    grid-column: 1 / -1;
+  }
+  .tl-previews {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .tl-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.9rem 1rem 1rem;
+  }
+  .tl-name {
+    margin: 0;
+    font-size: var(--sl-text-h5);
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--sl-color-white);
+  }
+  .tl-credit {
+    margin: 0;
+    font-size: var(--sl-text-sm);
+    line-height: 1.6;
+    color: var(--sl-color-gray-3);
+  }
+  .tl-credit a {
+    color: var(--sl-color-text-accent);
+  }
+  .tl-credit a:hover {
+    color: var(--sl-color-white);
+  }
+  .tl-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: auto;
+    padding-top: 0.4rem;
+  }
+  .tl-action {
+    display: inline-flex;
+    flex: 1 1 8rem;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding: 0.4rem 0.75rem;
+    border: 1px solid var(--sl-color-gray-4);
+    border-radius: 0.5rem;
+    background: transparent;
+    font: inherit;
+    font-size: var(--sl-text-sm);
+    font-weight: 600;
+    color: var(--sl-color-white);
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .tl-action[hidden] {
+    display: none;
+  }
+  .tl-action:hover {
+    border-color: var(--sl-color-accent);
+  }
+  .tl-refused {
+    margin: 0;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-white);
+  }
+</style>

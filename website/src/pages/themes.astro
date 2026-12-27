@@ -1,0 +1,65 @@
+---
+// The theme library: color themes to copy or download, then import into
+// Termote. Out of the docs collection like download.astro, so that
+// llms-full.txt does not carry it. The Vietnamese page is vi/themes.astro.
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+import { Steps } from "@astrojs/starlight/components";
+import ThemeLibrary from "../components/ThemeLibrary.astro";
+
+const headings = [
+  { depth: 2, slug: "import-a-theme", text: "Import a theme" },
+  { depth: 2, slug: "dark-themes", text: "Dark themes" },
+  { depth: 2, slug: "light-themes", text: "Light themes" },
+  { depth: 2, slug: "more-themes", text: "More themes" },
+];
+---
+
+<StarlightPage
+  frontmatter={{
+    title: "Theme library",
+    description:
+      "Color themes for Termote, dark and light: preview each one, copy its JSON or download the file, then import it in Settings.",
+    head: [{ tag: "title", content: "Color Theme Library for Your Terminal | Termote" }],
+    editUrl: false,
+  }}
+  headings={headings}
+>
+  <p>
+    Color themes for the app and the terminal, on top of the 24 that come with Termote. Each preview uses the colors
+    Termote will draw.
+  </p>
+
+  <h2 id="import-a-theme">Import a theme</h2>
+
+  <Steps>
+    <ol>
+      <li>Below, choose <strong>Copy JSON</strong> or <strong>Download file</strong> on the theme you like.</li>
+      <li>
+        In Termote, open <strong>Settings → Appearance → Your themes</strong>. Choose <strong>Paste JSON</strong>, paste,
+        then <strong>Preview</strong>. Or choose <strong>Import a file…</strong> and pick the file you downloaded.
+      </li>
+      <li>Check the preview, then choose <strong>Save and use</strong>.</li>
+    </ol>
+  </Steps>
+
+  <p>
+    You can keep up to 12 themes of your own. To change the colors or make a theme from scratch, see{" "}
+    <a href="/usage/themes/">Color Themes</a>.
+  </p>
+
+  <ThemeLibrary lang="en" />
+
+  <h2 id="more-themes">More themes</h2>
+
+  <p>
+    These themes were picked from <a href="https://github.com/mbadolato/iTerm2-Color-Schemes">iTerm2-Color-Schemes</a>,
+    which has many more. Termote imports the files in its{" "}
+    <a href="https://github.com/mbadolato/iTerm2-Color-Schemes/tree/HEAD/windowsterminal">windowsterminal folder</a> as
+    they are, except the few whose text is too hard to read.
+  </p>
+  <p>
+    Each theme has its own license, there and here: check it before you share a theme or build on it. The authors,
+    sources and full license texts of the themes on this page are in <a href="/themes/licenses.txt">licenses.txt</a>.
+    None of these projects endorses Termote.
+  </p>
+</StarlightPage>

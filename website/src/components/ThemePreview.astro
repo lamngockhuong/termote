@@ -1,0 +1,103 @@
+---
+// One side of a theme as a small Termote: the app's bar over the terminal,
+// in the colors the app derives from the theme. A picture, for the eye only:
+// the card says in words what it is. The colors come from parseThemeFile, so
+// each is #rrggbb.
+import { ANSI_NAMES, xtermName, type DerivedTheme } from "../../../pwa/src/themes/derive-theme";
+
+interface Props {
+  derived: DerivedTheme;
+  words: { text: string; muted: string; button: string };
+}
+
+const { derived, words } = Astro.props;
+const { tokens, terminal } = derived;
+---
+
+<div
+  class="tp"
+  aria-hidden="true"
+  data-pagefind-ignore
+  style={{ background: tokens["--tm-term-bg"], color: terminal.foreground, borderColor: tokens["--tm-border"] }}
+>
+  <div class="tp-bar" style={{ background: tokens["--tm-surface"], borderColor: tokens["--tm-border"] }}>
+    <span class="tp-text" style={{ color: tokens["--tm-fg"] }}>{words.text}</span>
+    <span class="tp-muted" style={{ color: tokens["--tm-fg-muted"] }}>{words.muted}</span>
+    <span class="tp-button" style={{ background: tokens["--tm-accent"], color: tokens["--tm-accent-fg"] }}
+      >{words.button}</span
+    >
+  </div>
+  <div class="tp-term">
+    <div>
+      <span style={{ color: terminal.green }}>~/app</span> <span style={{ color: terminal.blue }}>main</span> $ git diff
+    </div>
+    <div style={{ color: terminal.cyan }}>@@ -12,2 +12,2 @@ greet()</div>
+    <div style={{ color: terminal.red }}>-  return "hi"</div>
+    <div style={{ color: terminal.green }}>+  return "hello"</div>
+    <div>
+      <span style={{ color: terminal.yellow }}>2 warnings</span> <span style={{ color: terminal.magenta }}>#128</span>{" "}
+      <span style={{ background: terminal.selectionBackground, color: terminal.selectionForeground }}>selected</span><span
+        class="tp-cursor"
+        style={{ background: terminal.cursor }}></span>
+    </div>
+  </div>
+  <div class="tp-ansi">
+    {ANSI_NAMES.map((name) => <span style={{ background: terminal[xtermName(name)] }} />)}
+  </div>
+</div>
+
+<style>
+  .tp {
+    flex: 1 1 16rem;
+    min-width: 0;
+    overflow: hidden;
+    border-width: 0 0 1px;
+    border-style: solid;
+    user-select: none;
+  }
+  .tp-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.45rem 0.75rem;
+    border-bottom: 1px solid;
+    font-size: var(--sl-text-xs);
+    white-space: nowrap;
+  }
+  .tp-text {
+    font-weight: 600;
+  }
+  .tp-muted {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tp-button {
+    padding: 0.15rem 0.6rem;
+    border-radius: 0.375rem;
+    font-weight: 600;
+  }
+  .tp-term {
+    padding: 0.6rem 0.75rem;
+    overflow: hidden;
+    font-family: var(--__sl-font-mono);
+    font-size: var(--sl-text-xs);
+    line-height: 1.55;
+    white-space: pre;
+  }
+  .tp-cursor {
+    display: inline-block;
+    width: 0.55em;
+    height: 1.15em;
+    margin-inline-start: 0.25em;
+    vertical-align: text-bottom;
+  }
+  .tp-ansi {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+  }
+  .tp-ansi span {
+    height: 0.7rem;
+  }
+</style>

@@ -219,6 +219,7 @@ export default defineConfig({
             { label: "Agent Chat", link: "/usage/agent-chat/", translations: { vi: "Chat với agent" } },
             { label: "Agent Overview", link: "/usage/overview/", translations: { vi: "Tổng quan agent" } },
             { label: "Color Themes", link: "/usage/themes/", translations: { vi: "Theme màu" } },
+            { label: "Theme Library", link: "/themes/", translations: { vi: "Thư viện theme" } },
             { label: "Files", link: "/usage/files/", translations: { vi: "File" } },
             { label: "Editing Files", link: "/usage/file-editing/", translations: { vi: "Sửa file" } },
             { label: "File Previews", link: "/usage/file-previews/", translations: { vi: "Xem trước file" } },
