@@ -298,9 +298,15 @@ function stopOwned(pid, start) {
   for (const l of left) live.set(l.pid, l.start)
   return left.length
 }
+// The cleanup named the device of a copy it stopped while it started: that
+// copy's failed launch does not name it again
+let startHinted = false
 async function cleanup() {
   // A copy still starting when a stop's 30 s ended is in no list yet
-  if (host.stopStarting?.() && opt.real) log(`a copy was stopped while it started: if it paired already, ${revokeHint}`)
+  if (host.stopStarting?.() && opt.real) {
+    startHinted = true
+    log(`a copy was stopped while it started: if it paired already, ${revokeHint}`)
+  }
   // Twice: a survivor of the first try gets a second one
   for (let i = 0; i < 2 && live.size; i++) for (const [pid, start] of [...live]) stopOwned(pid, start)
   for (const pid of live.keys()) log(`could not stop pid ${pid}, which this run launched: stop it in ${host.taskManager}`)
@@ -470,7 +476,14 @@ async function scenario(name) {
     const signIn = opt.real ? (realAuth ? '/pair' : '/') : '/login'
     launched = await host.launchChrome(name, { port, url: `${origin}${signIn}` })
   } else {
-    launched = await host.launchApp(name, { port, cliScript })
+    try {
+      launched = await host.launchApp(name, { port, cliScript })
+    } catch (e) {
+      // Its first start may have paired it before the launch failed, and no
+      // page is open yet to revoke it from
+      if (opt.real && !startHinted) log(`${name}: the app's copy did not start: if it paired already, ${revokeHint}`)
+      throw e
+    }
   }
   live.set(launched.pid, launched.start)
   // With --real the app's copy pairs itself at its first start, so it has a
