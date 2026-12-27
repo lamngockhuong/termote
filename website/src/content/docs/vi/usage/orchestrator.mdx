@@ -42,24 +42,24 @@ Lệnh này ghi vào `~/.claude/skills/termote-orchestrator/` (hoặc dưới `C
 `~/.codex/skills/termote-orchestrator/` (hoặc dưới `CODEX_HOME`), và chỉ cho agent đã có thư mục
 trên máy. Thư mục cùng tên do bạn tự tạo thì được giữ nguyên.
 
-Skill gồm `SKILL.md`, được nạp khi skill bắt đầu, và thư mục `references/`: mỗi file dành cho một loại
-việc (khởi động agent, kết thúc job, lịch chạy, máy khác...), agent chỉ đọc trước khi làm việc đó.
+Skill gồm `SKILL.md`, được nạp khi skill bắt đầu, và thư mục `references/`: mỗi file hướng dẫn một loại
+thao tác (khởi động agent, kết thúc một việc, lịch chạy, máy khác...) và agent chỉ đọc khi sắp cần đến.
 
-Khi cập nhật Termote, skill đã cài cũng được cập nhật theo: với `termote update`, hoặc với Homebrew là
-lúc chạy `termote restart` sau `brew upgrade termote`. Termote chỉ ghi lại skill do nó cài và bạn chưa
-sửa; nếu không, nó báo cho bạn, và `termote skills install` sẽ thay bản đó. Skill cài từ trước khi
-Termote có tính năng này cần chạy lệnh đó một lần. Phiên agent đang mở vẫn giữ skill đã nạp, nên hãy mở
-phiên mới. Nếu bạn có đặt `CLAUDE_CONFIG_DIR` hoặc `CODEX_HOME`, hãy cập nhật từ terminal cũng có đặt biến đó.
+Khi bạn cập nhật Termote, skill đã cài cũng được cập nhật theo: ngay trong `termote update`, còn với Homebrew
+là khi chạy `termote restart` sau `brew upgrade termote`. Termote chỉ thay skill do chính nó cài và bạn chưa
+sửa; nếu không, Termote báo cho bạn, và muốn thay thì chạy `termote skills install`. Skill cài từ trước khi có
+tính năng này cũng cần chạy lệnh đó một lần. Phiên agent đang mở vẫn dùng skill đã nạp, nên hãy mở phiên
+mới. Nếu bạn dùng biến `CLAUDE_CONFIG_DIR` hoặc `CODEX_HOME`, hãy cập nhật từ một terminal cũng đặt biến đó.
 
-`termote skills status` so mọi file đã cài với bản nằm trong file chạy, nên skill còn sót lại từ một bản
+`termote skills status` so từng file đã cài với bản nằm trong file chạy, nên skill còn sót lại từ một bản
 build trước của cùng phiên bản cũng được báo là đã cũ; `--json` có thêm mã SHA-256 của `SKILL.md` đi kèm
 Termote này (`sha256`) và của từng bản đã cài.
 
 ### Khi Claude Code hỏi trước khi đọc file trong `references/`
 
-Khi làm việc ở thư mục khác, Claude Code hỏi bạn trước khi đọc một file trong `references/` nếu đang ở chế độ
-quyền `default` hoặc `acceptEdits`. Chế độ `auto` và `plan` thì không hỏi (đo với Claude Code 2.1.358). Để
-không bị hỏi nữa, thêm quy tắc này vào `~/.claude/settings.json`:
+Khi làm việc ngoài thư mục của skill, Claude Code hỏi bạn trước khi đọc một file trong `references/` nếu đang ở
+chế độ quyền `default` hoặc `acceptEdits`. Ở chế độ `auto` và `plan` thì không hỏi (đã thử với Claude Code
+2.1.358). Để không bị hỏi nữa, hãy thêm quy tắc này vào `~/.claude/settings.json`:
 
 ```json
 {
@@ -69,9 +69,9 @@ không bị hỏi nữa, thêm quy tắc này vào `~/.claude/settings.json`:
 }
 ```
 
-Nếu có đặt `CLAUDE_CONFIG_DIR`, hãy ghi đường dẫn tuyệt đối của thư mục đó sau hai dấu gạch chéo:
-`Read(//home/me/claude/skills/termote-orchestrator/**)`. Nếu bạn từ chối, agent báo file nào nó không
-đọc được chứ không đoán. Codex đọc được các file này trong sandbox mặc định.
+Nếu bạn dùng `CLAUDE_CONFIG_DIR`, hãy thay bằng đường dẫn tuyệt đối của thư mục đó, viết sau hai dấu gạch chéo:
+`Read(//home/me/claude/skills/termote-orchestrator/**)`. Nếu bạn từ chối, agent cho biết không đọc được file
+nào chứ không đoán nội dung. Codex đọc được các file này trong sandbox mặc định.
 
 **Dưới dạng plugin**, từ marketplace nhỏ `termote-plugins` (không tải repo Termote về):
 
@@ -748,8 +748,8 @@ câu trả lời cuối hay chưa (chỉ cảnh báo). Termote còn từ chối 
 - agent đã thoát sau khi hộp thoại mở ra: hãy xem lại việc này rồi thử lại;
 - một việc khác đang dùng chính agent đó, hoặc worktree sắp xóa có thể là của việc khác.
 
-Nếu việc không tự tạo worktree của nó thì chỉ tab bị đóng, kể cả khi worktree đó do một việc khác tạo hoặc
-việc khác vẫn đang làm trong đó: hộp thoại nêu rõ worktree được giữ lại.
+Nếu worktree không do chính việc đó tạo thì chỉ tab bị đóng, kể cả khi worktree là của một việc khác hoặc
+việc khác vẫn đang làm trong đó; hộp thoại nêu rõ worktree được giữ lại.
 
 Nếu còn file `.env` hoặc tab khác nên chưa dọn được, phần chi tiết sẽ liệt kê chúng và hỏi bạn thêm một lần.
 Khi bạn tự chuyển một việc sang đã xong, chỉ trạng thái thay đổi, không có gì bị đóng hay xóa.

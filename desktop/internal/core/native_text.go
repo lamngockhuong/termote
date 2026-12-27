@@ -383,7 +383,7 @@ var nativeTexts = map[string]map[string]string{
 		"web.open.proxy":      "Sau proxy, địa chỉ client lấy từ header",
 		"web.offExposed.tunnel": "Sau đó hãy dừng tunnel hoặc reverse proxy mà bạn chạy để trỏ vào cổng %d (cloudflared, " +
 			"ngrok, web server): cổng đó không còn chương trình nào lắng nghe nữa.",
-		"web.offExposed.remembered": "Ứng dụng ghi nhớ những cách này và sẽ hỏi bạn có mở lại không khi bạn bật truy cập web từ menu. Cài đặt vẫn giữ các tên đã dùng.",
+		"web.offExposed.remembered": "Ứng dụng ghi nhớ những cách này; khi bạn bật lại truy cập web từ menu, ứng dụng sẽ hỏi bạn có muốn mở lại chúng không. Các tên đã nhập vẫn còn trong Cài đặt.",
 		"web.yes.asBefore":          "Như trước",
 		"web.yes.here":              "Chỉ máy này",
 		"web.confirm.restore": "Bật truy cập web như trước?\n\nKhi bạn tắt truy cập web, những cách dưới đây cũng tắt theo. Nếu bật " +
@@ -392,11 +392,11 @@ var nativeTexts = map[string]map[string]string{
 			"nhập bằng mật khẩu, kể cả ứng dụng này, phải đăng nhập lại (thiết bị đã ghép vẫn giữ đăng nhập).",
 		"web.restore.moved": "Chương trình khác đang dùng cổng %d, nên Termote mở cổng %d thay thế và giữ cổng đó cho các " +
 			"lần sau: các link tới cổng cũ sẽ không dùng được nữa.",
-		"web.restore.trust": "Ứng dụng không tự tin cậy mạng mà máy này đang kết nối. Nếu bạn chưa tin cậy mạng này, Termote " +
-			"sẽ cảnh báo bạn, hoặc từ chối thiết bị khác nếu bạn đã chặn chúng trên những mạng như vậy (termote network).",
-		"web.restore.tunnel":  "Nếu bật như trước, hãy chạy lại cả tunnel hoặc reverse proxy của bạn và trỏ nó vào cổng %d (cloudflared, ngrok, web server).",
-		"web.restore.yesNo":   "Chọn Yes (Có) để mở lại. Chọn No (Không) thì ứng dụng hỏi tiếp về việc chỉ bật cho máy này.",
-		"web.restore.refused": "Không bật lại truy cập web như trước được: %s\n\nBạn có thể bật chỉ cho máy này, rồi bật phần còn lại trong Cài đặt sau.",
+		"web.restore.trust": "Ứng dụng không tự thêm mạng máy này đang kết nối vào danh sách mạng tin cậy. Nếu bạn chưa tin cậy mạng này, Termote " +
+			"sẽ cảnh báo bạn, hoặc từ chối thiết bị khác nếu bạn đã bật chặn ở mạng chưa tin cậy (termote network).",
+		"web.restore.tunnel":  "Nếu bật như trước, bạn cũng cần chạy lại tunnel hoặc reverse proxy của mình, trỏ vào cổng %d (cloudflared, ngrok, web server).",
+		"web.restore.yesNo":   "Chọn Yes (Có) để mở lại. Chọn No (Không) thì ứng dụng sẽ hỏi bạn có muốn chỉ bật cho máy này không.",
+		"web.restore.refused": "Không thể bật truy cập web như trước: %s\n\nBạn có thể chỉ bật cho máy này, những phần còn lại thì bật sau trong Cài đặt.",
 		"web.confirm.off": "Tắt truy cập web?\n\nTermote khởi động lại mà không mở cổng TCP (%d): không trình duyệt nào, trên máy này hay " +
 			"máy khác, vào được nữa. Ứng dụng này và lệnh termote vẫn hoạt động. Các terminal đang mở sẽ kết nối lại; " +
 			"ai đăng nhập bằng mật khẩu, kể cả ứng dụng này, phải đăng nhập lại (thiết bị đã ghép vẫn giữ đăng nhập).",

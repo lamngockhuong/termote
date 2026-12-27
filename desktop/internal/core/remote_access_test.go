@@ -172,8 +172,8 @@ func TestWebRestoreText(t *testing.T) {
 	for lang, wants := range map[string][]string{
 		"en": {"Port 7680 is in use", "port 17680 instead", "without sign-in", "has to pair again", "does not trust the network",
 			"start the tunnel", "Termote says: careful", "Yes opens them again"},
-		"vi": {"đang dùng cổng 7680", "cổng 17680 thay thế", "không cần đăng nhập", "phải ghép cặp lại", "không tự tin cậy mạng",
-			"chạy lại cả tunnel", "Termote báo: careful", "Chọn Yes"},
+		"vi": {"đang dùng cổng 7680", "cổng 17680 thay thế", "không cần đăng nhập", "phải ghép cặp lại", "không tự thêm mạng",
+			"chạy lại tunnel", "Termote báo: careful", "Chọn Yes"},
 	} {
 		text := WebRestoreText(lang, s, StartPreview{Next: next}, true)
 		for _, want := range wants {
