@@ -256,8 +256,8 @@ func (b *Backend) do(req *http.Request) (*http.Response, error) {
 // asked, and when nothing answers the link starts again, which reports the
 // server as any start does.
 func (b *Backend) Check(ctx context.Context) error {
-	running, used := b.Link.Running(), b.Link.current()
-	if err := b.Link.Check(ctx); err != nil || !running {
+	used := b.Link.current()
+	if err := b.Link.Check(ctx); err != nil || used == nil {
 		return err
 	}
 	req, err := b.request(ctx, http.MethodGet, "/api/mux/health", nil)
@@ -275,6 +275,10 @@ func (b *Backend) Check(ctx context.Context) error {
 	}
 	// Not one another check, or an update, started meanwhile.
 	b.Link.restartIf(func(s *yamux.Session) bool { return s == used })
+	// It may have waited for another start.
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	return b.Link.Check(ctx)
 }
 
