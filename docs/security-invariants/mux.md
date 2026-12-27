@@ -1331,13 +1331,15 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     (`run_user_only`), looked at before the body. As for a schedule that is no wall against a process of the same user, who can
     write the file (`TestGateSlotsWho`, `TestGateSlotsServer`, `TestMachineGateSlots`)
   - Its body is 1 KB at most and exactly `{"slots": <1 to 16>}` or `{"slots": null}` (the default): a body without the key,
-    with another one, with a text or a fraction is `gate_slots_invalid` and changes nothing (`readGateSlots`, `TestGateSlotsBadBody`).
+    with another one, with the key twice, with a text or a fraction is `gate_slots_invalid` and changes nothing (`readGateSlots`, `TestGateSlotsBadBody`).
     No other setting can be reached, nor a project's file
   - The CLI and the route save through one function (`saveGateSetting`) under `gate.lock`, which changes one key and keeps the
-    others. A file that cannot be read is never written over (`gate_settings_unreadable`, 409). What is wrong with it, its path and
+    others. A file system that cannot lock is logged, not refused, as in every store (`lockStateFile`): there two changes at the
+    same moment can undo one another. A file that cannot be read is never written over (`gate_settings_unreadable`, 409). What is wrong with it, its path and
     the system's errors are not told; the last only go to the log (`gateUnreadableError`, `TestGateSlotsUnreadableFile`, `TestGateSlotsDamagedFile`, `TestGateSlotsSystemError`)
   - A change that was made is never answered as a failure, also when the settings cannot be read again in time (`TestGateSlotsStuckSettings`)
-  - A change leaves an `audit: gate_slots` line with the old and the new number, never the text of a damaged one. A look
+  - A change leaves an `audit: gate_slots` line with the old and the new number, never the text of a damaged one. It is
+    written after the file, so a server that stops between the two leaves a change without its line. A look
     of `GET /api/mux/gate` that began before it is not kept for anybody who asks after it (`gateBoards.changed`, `TestGateBoardsAfterChange`)
   - Its `advice` holds numbers and fixed words (`gateAdvice`), null when the history cannot be read
   - The proxy ends a question to a machine (`gate`, and a `GET` of `gate/slots`; a `PUT` waits as any write, so one without an answer is `machine_maybe_sent`, `TestMachineProxyGateSlots`) after `machineGateWait` (10 s), answer and all: it is asked every few seconds

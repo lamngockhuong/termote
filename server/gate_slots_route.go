@@ -97,18 +97,16 @@ func registerGateSlotsRoute(mux *http.ServeMux, c *cli, boards *gateBoards, allo
 }
 
 // readGateSlots reads {"slots": 3}, or {"slots": null}, which is no value.
-// Nothing else is taken: a body without the key must not remove the setting.
+// Nothing else is taken: a body without the key must not remove the setting. It
+// is read by token, as a map keeps only the last of two values for one key.
 func readGateSlots(body io.Reader) (json.RawMessage, bool) {
-	var in map[string]json.RawMessage
 	d := json.NewDecoder(body)
-	if d.Decode(&in) != nil {
+	is := func(want json.Token) bool { t, err := d.Token(); return err == nil && t == want }
+	var raw json.RawMessage
+	if !is(json.Delim('{')) || !is("slots") || d.Decode(&raw) != nil || !is(json.Delim('}')) {
 		return nil, false
 	}
 	if _, err := d.Token(); !errors.Is(err, io.EOF) {
-		return nil, false
-	}
-	raw, ok := in["slots"]
-	if !ok || len(in) != 1 {
 		return nil, false
 	}
 	if string(raw) == "null" {

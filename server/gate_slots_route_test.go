@@ -97,7 +97,7 @@ func TestGateSlotsBadBody(t *testing.T) {
 	home.config(`{"slots": 4}`)
 	for _, body := range []string{"", "{}", "null", "[]", "3", `"3"`, `{"slots": "3"}`, `{"slots": 2.5}`, `{"slots": 3.0}`, `{"slots": 3e0}`, `{"slots": 0}`,
 		`{"slots": -1}`, `{"slots": 17}`, `{"slots": 99999999999999999999}`, `{"slots": true}`, `{"slots": [3]}`, `{"slots": {}}`, `{"Slots": 3}`,
-		`{"slots": 3, "maxWait": "0"}`, `{"slots": 3} {}`, `{"slots": 3}]`, `{"slots": 3`, `{"slots": ` + strings.Repeat(" ", gateSlotsBody) + `3}`} {
+		`{"slots": 3, "maxWait": "0"}`, `{"slots": false, "slots": 3}`, `{"slots": 3, "slots": null}`, `{"slots": 3, "slots": 3}`, `{"slots": 3} {}`, `{"slots": 3}]`, `{"slots": 3`, `{"slots": ` + strings.Repeat(" ", gateSlotsBody) + `3}`} {
 		if code, text := slotsAsk(h, slotsUser, "PUT", body); code != http.StatusBadRequest || !strings.Contains(text, `"gate_slots_invalid"`) {
 			t.Errorf("%.40q = %d %s", body, code, text)
 		}

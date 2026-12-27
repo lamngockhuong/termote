@@ -296,9 +296,10 @@ goes through the gate (`server/gate_routes.go#registerGateRoute`).
 
 `GET /api/mux/gate/slots` gives the number of slots, the default of the machine, whether the user set it, the most, whether
 this client may change it and the [advice](#advice-on-the-slots), null when the history cannot be read
-(`server/gate_slots_route.go#cli.gateSlotsAnswer`). `PUT` sets it, or goes back to the default with `null`, and
+(`server/gate_slots_route.go#cli.gateSlotsAnswer`). `PUT` sets it, or goes back to the default with `{"slots": null}`, and
 answers the same. It writes the same file as `termote gate config set slots`, one key under a lock both take, and every
-waiting gate follows at its next try. A file that cannot be read is left as it is, with `gate_settings_unreadable`.
+waiting gate follows at its next try. Where the file system cannot lock, two changes at the same moment can undo one
+another, as in the other files of Termote. A file that cannot be read is left as it is, with `gate_settings_unreadable`.
 
 In the PWA the Host sheet has two sections for it. **Heavy commands** is about the open machine: verdict and
 reasons, slots in use, each command with its worktree, agent, state and time, why one waits, and the programs that
