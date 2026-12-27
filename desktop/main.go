@@ -492,7 +492,7 @@ func (d *desktop) run(files fs.FS) {
 		Icon:        appIcon,
 		Assets: application.AssetOptions{
 			Handler:    application.AssetFileServerFS(files),
-			Middleware: d.proxy.Middleware,
+			Middleware: driven(d, d.proxy.Middleware),
 		},
 		// Off: a hidden main window must not make macOS quit the app when
 		// the last window on screen closes. windowClosing quits instead when

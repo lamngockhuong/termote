@@ -3,6 +3,9 @@
 package main
 
 import (
+	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -30,5 +33,20 @@ func TestReleaseBuildIgnoresDevtoolsPort(t *testing.T) {
 		if strings.HasPrefix(arg, "--remote-debugging") {
 			t.Fatalf("a production build passes %q", arg)
 		}
+	}
+}
+
+// A release build has no drive (drive_dev.go): with the variable a
+// development build reads, no socket opens and the middleware is the app's.
+func TestReleaseBuildHasNoDrive(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "d.sock")
+	t.Setenv("TERMOTE_DESKTOP_DRIVE_SOCKET", path)
+	called := false
+	driven(&desktop{}, func(next http.Handler) http.Handler { called = true; return next })(nil)
+	if !called {
+		t.Fatal("the app's middleware was not used")
+	}
+	if _, err := os.Lstat(path); err == nil {
+		t.Fatal("a production build opened the drive's socket")
 	}
 }

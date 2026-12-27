@@ -1409,7 +1409,15 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   nothing, and `TestReleaseBuildIgnoresDevtoolsPort` checks it with the variable set. Chromium listens on
   `127.0.0.1` only, and no `--remote-allow-origins` is passed, so a WebSocket a web page opens (it sends an
   Origin) is refused with 403; any local program of any user can still drive the window, its token and session
-  included, which is why only a development build, and only on request, opens it. Apart from that port, every
+  included, which is why only a development build, and only on request, opens it. On macOS and Linux a
+  development build started with `TERMOTE_DESKTOP_DRIVE_SOCKET` opens the drive instead (`drive_dev.go`,
+  `desktop/internal/core/drive_dev.go`): a Unix socket (0600) that runs any JavaScript in the main window, token and
+  session included, minimizes it, and hands over the URLs, sizes and times of the page's requests, never a body.
+  `ListenDrive` takes only an absolute path that does not exist yet, in a folder that is no link, the user's own and
+  closed to everyone else (0700), or the app ends: only the same user reaches it, who can already debug the app. The
+  variable is removed from the environment once read. The `production` tag compiles `drive_off.go` instead and none
+  of the drive's code; `TestReleaseBuildHasNoDrive` checks it with the variable set. Never give the drive a TCP
+  port, nor compile it into a release. Apart from these, every
   build on Windows, a release one too, keeps Wails' own in-process DevTools protocol session on each window
   (`CallDevToolsProtocolMethod`, no port), which cancels a request the page aborts: it enables the Network,
   Fetch, Runtime, Page and Target domains on the page and on each worker it attaches to. With the Network
