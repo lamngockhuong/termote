@@ -30,8 +30,8 @@ const (
 	gateHistoryKeep  = 30 * 24 * time.Hour
 	gateHistorySweep = gateHistoryKeep + 24*time.Hour
 	// Past gateHistoryFull the file is cut to its newest gateHistoryLeft.
-	// Where it cannot be replaced (Windows, while it is read) it grows to
-	// gateHistoryMost and no further.
+	// Where it cannot be replaced (Windows, while another program holds it) it
+	// grows to gateHistoryMost and no further. No more than that is read.
 	gateHistoryFull = 1 << 20
 	gateHistoryLeft = 512 << 10
 	gateHistoryMost = 2 << 20
@@ -396,14 +396,20 @@ func (d gateDir) openHistory() (f *os.File, size int64, err error) {
 	if err == nil {
 		defer closeGateLock(lock)
 	}
-	fi, err := os.Lstat(d.historyFile())
+	// Through a root: opened so, Windows lets the file be replaced meanwhile.
+	root, err := os.OpenRoot(string(d))
+	if err != nil {
+		return nil, 0, err
+	}
+	defer root.Close()
+	fi, err := root.Lstat(gateHistoryName)
 	if err != nil {
 		return nil, 0, err
 	}
 	if !fi.Mode().IsRegular() {
 		return nil, 0, errors.New("the history is not a regular file")
 	}
-	f, err = os.Open(d.historyFile())
+	f, err = root.Open(gateHistoryName)
 	return f, fi.Size(), err
 }
 
@@ -418,7 +424,10 @@ func (d gateDir) history(now time.Time) ([]gateHistoryRow, error) {
 		return nil, err
 	}
 	defer f.Close()
-	b, err := io.ReadAll(io.LimitReader(f, size))
+	// The newest lines of one that something else made larger. A first line cut
+	// in two is no line.
+	from := max(size-gateHistoryMost, 0)
+	b, err := io.ReadAll(io.NewSectionReader(f, from, size-from))
 	if err != nil {
 		return nil, err
 	}

@@ -507,7 +507,7 @@ func TestGateHistoryReadClean(t *testing.T) {
 		line(`"name":"go","outcome":"evil"`) + line(`"name":"go","outcome":"not_started","blocked":"evil"`) +
 		line(`"name":"go","outcome":"ran","slotWaitMs":-1`) + line(`"name":"go","outcome":"ran","slotWaitMs":9223372036854775807`) +
 		line(`"name":"go","outcome":"ran","runMs":-1`) +
-		line(`"name":"go","outcome":"ran","waiting":{"n":4611686018427387904,"go":4611686018427387904,"memoryMax":1},"running":{"n":4611686018427387904,"full":4611686018427387904,"fullMemoryHold":0,"memoryMax":1}`)
+		line(`"name":"go","outcome":"ran","waiting":{"n":2147483647,"go":2147483647,"memoryMax":1},"running":{"n":2147483647,"full":2147483647,"fullMemoryHold":0,"memoryMax":1}`)
 	if err := os.WriteFile(d.historyFile(), []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -545,6 +545,44 @@ func TestGateHistoryReadLeavesTheLock(t *testing.T) {
 	}
 	if rows := historyOf(t, d); len(rows) != 2 {
 		t.Errorf("read %d", len(rows))
+	}
+}
+
+// Nor does it keep a full file from being cut, on Windows either.
+func TestGateHistoryCutWhileRead(t *testing.T) {
+	d := testGateDir(t)
+	one := rawRow(time.Now(), 1)
+	text := strings.Repeat(one, gateHistoryMost/len(one))
+	if err := os.WriteFile(d.historyFile(), []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f, size, err := d.openHistory()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := d.appendHistory(testRow("go")); err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Stat(d.historyFile()); err != nil || fi.Size() > gateHistoryLeft+gateHistoryLine {
+		t.Errorf("not cut: %v, %v", fi, err)
+	}
+	if b, err := io.ReadAll(f); err != nil || int64(len(b)) != size {
+		t.Errorf("the reader got %d of %d bytes, %v", len(b), size, err)
+	}
+}
+
+// A file something else made larger than a writer would is read from its end.
+func TestGateHistoryReadsTheNewest(t *testing.T) {
+	d := testGateDir(t)
+	one := rawRow(time.Now(), 1)
+	last := strings.Replace(one, "go test", "go vet", 1)
+	if err := os.WriteFile(d.historyFile(), []byte(strings.Repeat(one, 2*gateHistoryMost/len(one))+last), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rows := historyOf(t, d)
+	if n := len(rows); n == 0 || n > gateHistoryMost/len(one)+1 || rows[n-1].Name != "go vet" {
+		t.Errorf("read %d lines", n)
 	}
 }
 

@@ -473,7 +473,8 @@ happened on this machine ([Advice on the slots](#advice-on-the-slots)). They nev
   (`server/gate_history.go#gateDir.openHistory`).
 - Lines are read for 30 days. The next command to write one removes the old ones once the first is over 31 days old or the
   file over 1 MB, and leaves 512 KB at most (`server/gate_history.go#gateDir.cutHistory`). Where the file cannot be
-  replaced, as on Windows while it is read, it grows to 2 MB and then takes no more lines.
+  replaced, as on Windows while a program other than Termote holds it, it grows to 2 MB and then takes no more lines. No
+  more than its newest 2 MB are read.
 
 ## Data touched
 
