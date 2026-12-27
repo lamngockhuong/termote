@@ -374,8 +374,9 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
 - **Orchestrator skill** (`termote skills install|uninstall|refresh|status`, `server/cli_skills.go`,
   `server/skills/orchestrator/` embedded in the binary: `SKILL.md` and `references/*.md`): installed only when
   the user runs `skills install`. An update refreshes one that is installed (`refreshSkills`): `termote update` runs
-  `skills refresh` with the binary it installed, by its path under `versions/`, once that version is healthy and never
-  after a rollback (30 s at most), and `start` and `restart` do the same once the server answers, for Homebrew; never a
+  `skills refresh` with the binary it installed, by its path under `versions/`, once that version is healthy, or
+  at once when no service is registered (nothing is started or checked then, and nothing rolls `current` back), and
+  never after a rollback (30 s at most), and `start` and `restart` do the same once the server answers, for Homebrew; never a
   checkout's build, nor when the service runs another install. It rewrites only a skill whose marker lists the
   SHA-256 of every file and whose every file matches it, so none that was not installed, that the user changed or that
   Termote did not write; one of Termote's left that way is named with `skills install` instead, also when the marker has this
@@ -387,8 +388,9 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   removal of files the old marker listed and this version no longer has, and the final marker last, each file through a
   temporary file renamed over it, so a run cut short leaves a directory Termote still knows. A name from the marker is
   used only when it is `SKILL.md` or `references/<a-z0-9->.md` (`skillFileRe`), and no link is followed:
-  `references/` that is a link or no directory refuses the install, and a link in place of a file is not read. A path of
-  the skill's name without the marker (the user's directory, a file, a symlink) is never written to or removed, an empty
+  `references/` that is a link or no directory refuses the install, as does anything there that cannot be looked at
+  (only a file known to be absent counts as absent, before the marker is written), and a link in place of a file is not
+  read. A path of the skill's name without the marker (the user's directory, a file, a symlink) is never written to or removed, an empty
   directory excepted, nor is a file where a new reference goes that the marker does not list; `uninstall` removes the
   directory only when it holds nothing but `SKILL.md`, the references the marker lists, the marker and Termote's
   temporary files, else nothing at all, the marker last (a Termote from before references refuses one with

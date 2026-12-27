@@ -9,6 +9,7 @@ termote agents start --workspace <id> --kind <kind> --worktree <new branch, or o
 termote agents start ... --title '<short title>'   # every start records a job; the title is what the user sees
 termote agents start --workspace <id> --kind <kind> --job <id>   # take up a job the user added in the PWA
 termote agents start ... --mode plan   # Claude Code plans first; read-only for Codex; default: Claude Code asks first
+termote agents jobs --ready                   # the jobs to do that wait on nothing: the next one to start
 termote agents job add --title '<title>' [--pane <pane>] [--priority high|normal|low] [--after <job>]... [--workspace <id>]
 termote agents job set <id> --priority <p> | --after <job> | --no-after <job> | --workspace <id> | --no-workspace
 ```

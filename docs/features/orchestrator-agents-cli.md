@@ -198,8 +198,8 @@ page that shows all of it in [agent-overview.md](agent-overview.md).
   `#skillMarker`, `#cli.installSkill`). An install removes the files the marker lists and this
   version no longer has.
 - An update refreshes it: `termote update` runs `skills refresh` with the binary it installed, once
-  the server is healthy, and `start` and `restart` do the same, which covers Homebrew
-  (`server/cli_skills.go#cli.refreshSkillsAfterUpdate`, `#cli.refreshSkillsOnStart`). Only a skill
+  the server is healthy (at once when no service is registered), and `start` and `restart`
+  do the same, which covers Homebrew (`server/cli_skills.go#cli.refreshSkillsAfterUpdate`, `#cli.refreshSkillsOnStart`). Only a skill
   whose every file matches its SHA-256 is rewritten; one the user changed, or installed before the
   marker had hashes, is named with `termote skills install`, and so is one marked with this version
   whose files are not this version's (an install cut short, or an edit by hand: the marker cannot

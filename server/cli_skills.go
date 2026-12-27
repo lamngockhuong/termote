@@ -221,7 +221,9 @@ func (c *cli) installSkill(a skillAgent) error {
 		return fmt.Errorf("%s exists and Termote did not write it; it is left as it is (rename or remove it to install)", dir)
 	}
 	old := m.known()
-	if name := skillCollision(dir, old); name != "" {
+	if name, err := skillCollision(dir, old); err != nil {
+		return err
+	} else if name != "" {
 		return fmt.Errorf("%s was not written by Termote; the skill is left as it is (rename or remove that to install)", filepath.Join(dir, filepath.FromSlash(name)))
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -280,24 +282,33 @@ func writeSkillMarker(dir string, m skillMarker) error {
 // skillCollision names what stands in dir where a reference goes and is not
 // Termote's: references/ itself when it is a link or no directory, else a
 // file known, the files Termote wrote, does not list. "" when there is none.
-func skillCollision(dir string, known map[string]string) string {
+// What cannot be looked at is an error, never taken for absent: the marker
+// would claim a file of the user's.
+func skillCollision(dir string, known map[string]string) (string, error) {
 	refs := filepath.Join(dir, skillRefsDir)
 	st, err := os.Lstat(refs)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
 	if err != nil {
-		return ""
+		return "", err
 	}
 	if !st.IsDir() {
-		return skillRefsDir
+		return skillRefsDir, nil
 	}
 	for _, name := range slices.Sorted(maps.Keys(skillFiles)) {
 		if _, ok := known[name]; ok || name == skillMainFile {
 			continue
 		}
-		if _, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(name))); err == nil {
-			return name
+		_, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(name)))
+		if err == nil {
+			return name, nil
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return "", err
 		}
 	}
-	return ""
+	return "", nil
 }
 
 // emptyDir reports whether dir is a directory (not a link) with nothing in
@@ -507,7 +518,8 @@ func skillUnchanged(a skillAgent, m skillMarker) bool {
 			return false
 		}
 	}
-	return skillCollision(a.skillDir(), m.Files) == ""
+	name, err := skillCollision(a.skillDir(), m.Files)
+	return name == "" && err == nil
 }
 
 // skillsRefreshTimeout bounds the new binary's skills refresh.

@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -101,6 +102,48 @@ func TestSkillsInstallRefusesWhatStandsInItsPlace(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "SKILL.md"), orchestratorSkill)
 	if skillCurrent(a) {
 		t.Error("read through the link")
+	}
+}
+
+// A references/ whose files cannot be looked at is an error before the marker
+// is written: taken for empty, the marker would list the user's file there
+// and the next install would write over it.
+func TestSkillsInstallCannotLook(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("needs a directory this user cannot search")
+	}
+	tc := skillsCLI(t, "claude")
+	a := tc.skillAgents()[0]
+	dir := a.skillDir()
+	refs := filepath.Join(dir, "references")
+	mine := filepath.Join(refs, "errors.md")
+	marker := filepath.Join(dir, skillMarkerName)
+	writeFile(t, filepath.Join(dir, "SKILL.md"), "earlier")
+	writeFile(t, marker, `{"version":"0.9.0"}`)
+	writeFile(t, mine, "mine")
+	t.Cleanup(func() { os.Chmod(dir, 0o755); os.Chmod(refs, 0o755) })
+
+	os.Chmod(refs, 0)
+	if err := tc.installSkill(a); !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("install: %v", err)
+	}
+	if got := string(mustRead(t, marker)); got != `{"version":"0.9.0"}` {
+		t.Errorf("the marker was written: %s", got)
+	}
+	os.Chmod(refs, 0o755)
+	if err := tc.installSkill(a); err == nil || !strings.Contains(err.Error(), "errors.md was not written by Termote") || string(mustRead(t, mine)) != "mine" {
+		t.Errorf("the next install: %v", err)
+	}
+
+	// references/ itself cannot be looked at.
+	os.Chmod(dir, 0)
+	if name, err := skillCollision(dir, nil); name != "" || !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("references: %q %v", name, err)
+	}
+	os.Chmod(dir, 0o755)
+	os.RemoveAll(refs)
+	if name, err := skillCollision(dir, nil); name != "" || err != nil {
+		t.Errorf("absent: %q %v", name, err)
 	}
 }
 
