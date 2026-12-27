@@ -608,9 +608,9 @@ orchestrator.
       `skills uninstall` gỡ nó. Nếu cài từ marketplace termote-plugins thay vào đó (Claude Code:
       `/plugin marketplace add lamngockhuong/termote-plugins`, `/plugin install termote@termote`;
       Codex: `codex plugin marketplace add ...`, `codex plugin add termote@termote`) thì skill cũng được nạp
-- [ ] Sau `termote update` (hoặc `brew upgrade termote && termote restart`) lên phiên bản có skill khác,
-      `skills status` báo skill đã cài khớp; skill bạn đã sửa thì được giữ nguyên, và lần cập nhật nhắc
-      chạy `termote skills install`
+- [ ] Sau `termote update` (hoặc `brew upgrade termote && termote restart`) lên phiên bản đi kèm skill khác,
+      `skills status` báo skill đã cài khớp với phiên bản đó; skill bạn đã sửa thì được giữ nguyên, và lệnh
+      cập nhật nhắc bạn chạy `termote skills install`
 - [ ] Gợi ý trên tab Kế hoạch trống, và nút **?** của nó, hiện các dòng lệnh cài đặt, mỗi dòng có nút sao chép riêng
 - [ ] Khi được nhờ giao nhiệm vụ cho một agent trong worktree mới, orchestrator chạy `agents start
       --worktree ... --job`: việc đó hiện trong Kế hoạch, thẻ của nó ghi agent, pane và nhánh
@@ -664,9 +664,9 @@ orchestrator.
       nhánh vẫn còn nguyên
 - [ ] **Kết thúc và dọn** trong chi tiết của một việc mà tab của agent chưa ai đặt tên: hộp thoại gọi tab theo tiêu đề cuộc
       trò chuyện, giống thanh tab, kể cả khi đang mở một máy khác trong mục Máy
-- [ ] **Kết thúc và dọn** trong chi tiết của một việc đang chờ xem lại đã mở worktree do một việc khác tạo, dù việc kia đã
-      kết thúc hay chưa: hộp thoại nêu worktree được giữ lại, tab đóng, còn thư mục, các file chưa commit và nhánh vẫn
-      còn nguyên
+- [ ] Một việc đang chờ xem lại dùng worktree do việc khác tạo (việc kia đã kết thúc hay chưa đều phải thử): bấm
+      **Kết thúc và dọn** trong chi tiết của nó thì hộp thoại nêu worktree được giữ lại và tab đóng, còn thư mục, các
+      file chưa commit và nhánh vẫn nguyên vẹn
 - [ ] Workspace của worktree có tab thứ hai, một shell đang ở dấu nhắc: `job finish` bị từ chối, ghi
       tên tab đó và khóa của nó; chạy lại với `--close-tabs <key>` thì đóng cả hai tab và xóa worktree.
       Thay cho `--close-tabs`, **Xem các tab** trong chi tiết của việc xác nhận đúng các tab đó. Khi tab đó

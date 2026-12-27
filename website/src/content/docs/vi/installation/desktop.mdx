@@ -230,23 +230,23 @@ thao tác khác phải chờ (Cài đặt sẽ báo). `termote start`, `stop` v�
 ## Đổi tùy chọn khởi động
 
 **Cài đặt → Termote trên máy này** còn liệt kê các tùy chọn server đang chạy, đúng như `termote start` đã
-lưu: truy cập (cổng, cổng web, LAN, Tailscale, Cloudflare, header IP client của proxy, đăng nhập), backend
+lưu: truy cập (cổng, cổng web, LAN, Tailscale, Cloudflare, header chứa địa chỉ client, đăng nhập), backend
 terminal, các Place trong File, các host được phép, người dùng cục bộ và tài khoản, mỗi nhóm một thẻ. Tùy chọn
 đã sửa có một dấu chấm và một nút để trả lại riêng nó; thanh ở đáy đếm số thay đổi và áp dụng tất cả trong một lần
-khởi động lại. Công tắc nào Termote sẽ từ chối khi đi cùng các tùy chọn khác thì bị khóa, kèm lý do bên dưới: ví dụ
-đăng nhập phải bật khi dùng Cloudflare Tunnel.
+khởi động lại. Nếu Termote không chấp nhận một công tắc đi cùng các tùy chọn khác, công tắc đó bị khóa và lý do
+hiện ngay bên dưới; ví dụ, không tắt được đăng nhập khi đang dùng Cloudflare Tunnel.
 
-Tailscale, Cloudflare Tunnel và header chứa địa chỉ client đều có công tắc riêng cạnh ô tên. Khi công tắc tắt, tên (tên gần
-nhất ứng dụng đã áp dụng) chỉ được giữ ở đó và không có gì được mở; khi công tắc bật, bạn phải điền tên. Tắt truy cập web
-sẽ tắt luôn các công tắc này và LAN; nếu bạn bật lại trước khi áp dụng, chúng trở về như cũ. Khi đã áp dụng, chúng vẫn tắt
-cho tới khi bạn bật những cái mình cần.
+Tailscale, Cloudflare Tunnel và header chứa địa chỉ client đều có công tắc riêng cạnh ô tên. Khi công tắc tắt, ô
+chỉ giữ lại tên (tên gần nhất ứng dụng đã áp dụng) chứ không mở gì; khi công tắc bật, bạn phải điền tên. Tắt truy
+cập web thì các công tắc này và LAN cũng tắt theo; bật lại truy cập web trước khi áp dụng thì chúng trở về như cũ.
+Còn nếu đã áp dụng, chúng vẫn tắt cho tới khi bạn tự bật những mục mình cần.
 
 Bấm **Áp dụng và khởi động lại**:
 
 1. Ứng dụng nhờ chính CLI của đích kiểm tra thay đổi trước (`termote restart <options> --dry-run --json`, lệnh
    này không đổi gì), và hiện điều nó từ chối.
 2. Một hộp thoại liệt kê những gì thay đổi sẽ làm. Nút mặc định là Hủy khi thay đổi cho thêm người vào (tắt
-   đăng nhập, LAN, Tailscale, Cloudflare, thêm host hay người dùng cục bộ, header IP client của proxy) hoặc đăng
+   đăng nhập, LAN, Tailscale, Cloudflare, thêm host hay người dùng cục bộ, header chứa địa chỉ client) hoặc đăng
    xuất các thiết bị.
 3. Ứng dụng chạy `termote restart <options>` (hoặc `termote start <options>` khi service chưa được thiết lập).
    `restart` lưu tùy chọn rồi khởi động lại server mà không đăng ký lại service, nên service vẫn giữ `PATH` của
@@ -652,22 +652,23 @@ trong terminal vẫn được tìm thấy. Với Termote cũ hơn bản này, h�
 - Termote không mở cổng TCP nào; chỉ CLI và ứng dụng desktop tới được server;
 - trình duyệt và điện thoại không vào được, còn các link đăng nhập báo cổng web đang tắt; `termote url` thì in một
   link `termote://` cho phiên, mở trong ứng dụng này (xem [Mở pane từ link](#mở-pane-từ-một-link));
-- CLI từ chối `--web=false` khi cấu hình đã lưu còn LAN, Tailscale, Cloudflare hay header IP client của proxy. Khi
+- CLI từ chối `--web=false` khi cấu hình đã lưu còn LAN, Tailscale, Cloudflare hay header chứa địa chỉ client. Khi
   còn một trong số đó, ứng dụng hỏi trước, liệt kê từng cái kèm địa chỉ mà thiết bị khác đang dùng (ví dụ các địa
   chỉ LAN), và nút **Tắt tất cả** tắt chúng cùng lúc với truy cập web (`termote restart --web=false --lan=false`,
   v.v.); thiết bị nào vào Termote qua đó sẽ mất quyền truy cập. Nút mặc định là Hủy, và Hủy không đổi gì. Với
-  Cloudflare hoặc header IP client của proxy, câu hỏi còn nhắc bạn dừng tunnel hoặc proxy đang trỏ vào cổng đó.
+  Cloudflare hoặc header chứa địa chỉ client, câu hỏi còn nhắc bạn dừng tunnel hoặc proxy đang trỏ vào cổng đó.
 
-Ứng dụng ghi nhớ, riêng cho từng đích, những gì đang bật vào lúc ứng dụng tắt truy cập web, dù tắt ở đây hay trong
-[Cài đặt](#đổi-tùy-chọn-khởi-động). Lần sau khi bạn bật truy cập web từ menu này, ứng dụng liệt kê chúng và hỏi:
+Khi ứng dụng tắt truy cập web, từ đây hay từ [Cài đặt](#đổi-tùy-chọn-khởi-động), nó ghi nhớ những gì đang bật lúc
+đó, riêng cho từng đích. Lần sau bạn bật truy cập web từ menu này, ứng dụng liệt kê chúng và hỏi:
 
-- **Như trước** mở lại tất cả. Ứng dụng không tự tin cậy mạng mà máy này đang kết nối: nếu bạn chưa tin cậy mạng đó,
-  Termote sẽ cảnh báo, hoặc từ chối thiết bị khác khi bạn đã chặn chúng trên những mạng như vậy (`termote network`).
-  Với Cloudflare hoặc header IP client của proxy, hãy chạy lại cả tunnel hoặc proxy của bạn.
-- **Chỉ máy này** để chúng vẫn tắt. Cài đặt vẫn hiện các tên đã dùng để bạn bật từng cái.
-- **Hủy**, nút mặc định, không đổi gì.
+- **Như trước**: mở lại tất cả. Ứng dụng không tự thêm mạng máy này đang kết nối vào danh sách mạng tin cậy: nếu bạn
+  chưa tin cậy mạng đó, Termote sẽ cảnh báo, hoặc từ chối thiết bị khác nếu bạn đã bật chặn ở mạng chưa tin cậy
+  (`termote network`). Nếu dùng Cloudflare hoặc header chứa địa chỉ client, bạn cũng cần chạy lại tunnel hoặc proxy
+  của mình.
+- **Chỉ máy này**: không mở lại những gì đã tắt. Các tên đã nhập vẫn hiện trong Cài đặt để bạn bật lại từng mục.
+- **Hủy** (nút mặc định): không đổi gì.
 
-Nếu Termote từ chối mở lại, ứng dụng cho biết lý do và đề nghị bật truy cập web chỉ cho máy này.
+Nếu Termote từ chối mở lại, ứng dụng cho biết lý do và hỏi bạn có muốn chỉ bật truy cập web cho máy này không.
 
 Trong lúc ứng dụng kiểm tra server trước khi hỏi, và trong lúc server khởi động lại sau đó, cửa sổ hiện một thông báo
 cho biết ứng dụng đang làm gì.
