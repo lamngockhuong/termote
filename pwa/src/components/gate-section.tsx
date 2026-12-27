@@ -75,7 +75,11 @@ function OpenMachine({ base }: { base: string }) {
   // The status a save came after: it still tells the number from before
   const [before, setBefore] = useState<GateState | null>(null)
   const id = useId()
-  const { slots } = control
+  const { slots, refresh } = control
+  // Whether the user set the number may have changed while it stayed the same
+  useEffect(() => {
+    if (open) refresh()
+  }, [open, refresh])
   // A status may come while a save goes on
   const latest = useRef(state)
   useEffect(() => {

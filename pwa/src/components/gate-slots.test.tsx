@@ -115,11 +115,21 @@ describe('the number of slots', () => {
     await settle()
     expect(button('2 of 3 slots in use')).toBeTruthy()
     expect(asked.filter((a) => a === 'GET /api/mux/gate')).toHaveLength(2)
-    expect(asked.filter((a) => a === 'GET /api/mux/gate/slots')).toHaveLength(1)
+    // With the first status, and when the block opened
+    expect(asked.filter((a) => a === 'GET /api/mux/gate/slots')).toHaveLength(2)
     status = answer
     await press('More slots')
     expect(screen.queryByText(/^Saved\./)).toBeNull()
+    // Only picked, as a number is; a second press takes it back
     await press('Use the default')
+    expect(button('Use the default').getAttribute('aria-pressed')).toBe('true')
+    expect(number()).toBe('2')
+    await press('Use the default')
+    expect(number()).toBe('3')
+    expect(disabled('Save')).toBe(true)
+    await press('Use the default')
+    expect(sent).toEqual([3])
+    await press('Save')
     expect(sent).toEqual([3, null])
     expect(number()).toBe('2')
     expect(button('2 of 2 slots in use')).toBeTruthy()
@@ -280,7 +290,20 @@ describe('the number of slots', () => {
     expect(disabled('Save')).toBe(false)
     await again()
     expect(number()).toBe('3')
-    expect(asked.filter((a) => a === 'GET /api/mux/gate/slots')).toHaveLength(2)
+    expect(asked.filter((a) => a === 'GET /api/mux/gate/slots')).toHaveLength(3)
+  })
+
+  it('offers the default also when somebody else set that same number', async () => {
+    render(<GateSection />)
+    await settle()
+    slots.custom = true
+    await press('2 of 2 slots in use')
+    await press('Use the default')
+    expect(number()).toBe('2')
+    expect(disabled('Save')).toBe(false)
+    await press('Save')
+    expect(sent).toEqual([null])
+    expect(screen.queryByRole('button', { name: 'Use the default' })).toBeNull()
   })
 
   it('shows the saved number also when a status came meanwhile', async () => {

@@ -79,6 +79,7 @@ describe('useGateSlots', () => {
     const old = open()
     await settle()
     old.rerender(status())
+    old.result.current.refresh()
     await settle()
     expect(old.result.current.slots).toBeNull()
     expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -150,6 +151,50 @@ describe('useGateSlots', () => {
       expect(result.current.save).toEqual(end)
       expect(result.current.slots?.slots).toBe(slots)
     }
+  })
+
+  it('reads anew when asked, and after that failed with the next status', async () => {
+    fetchMock.mockImplementationOnce(async () => answer(now(2)))
+    const { result, rerender } = open()
+    await settle()
+    fetchMock.mockImplementationOnce(async () => answer({}, 500))
+    act(() => {
+      result.current.refresh()
+      // One read at a time
+      result.current.refresh()
+    })
+    await settle()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(result.current.slots).toEqual(now(2))
+    fetchMock.mockImplementationOnce(async () =>
+      answer({ ...now(2), custom: true }),
+    )
+    rerender(status())
+    await settle()
+    expect(result.current.slots?.custom).toBe(true)
+  })
+
+  it('lets only the read after a failed save count as going on', async () => {
+    fetchMock.mockImplementationOnce(async () => answer(now(2)))
+    const { result, rerender } = open()
+    await settle()
+    const done: ((r: Response) => void)[] = []
+    fetchMock.mockImplementation(() => new Promise((r) => done.push(r)))
+    rerender(status(3))
+    act(() => {
+      void result.current.set(4)
+    })
+    done[1](answer({}, 502))
+    await settle()
+    // The read from before the save ends, in either way: the one after it goes on
+    done[0](answer({}, 500))
+    await settle()
+    rerender(status(5))
+    await settle()
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+    done[2](answer(now(5)))
+    await settle()
+    expect(result.current.slots?.slots).toBe(5)
   })
 
   it('keeps nothing of a read that began before a save, nor after unmount', async () => {

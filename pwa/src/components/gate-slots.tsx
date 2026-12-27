@@ -35,21 +35,25 @@ export function GateSlotsPanel({
   const { t } = useT()
   const { save, set } = control
   // What the user picked and did not save yet; null follows the machine
-  const [draft, setDraft] = useState<number | null>(null)
+  const [draft, setDraft] = useState<number | 'default' | null>(null)
   const [told, setTold] = useState(false)
   const note = useRef<HTMLParagraphElement>(null)
   const panel = useRef<HTMLDivElement>(null)
-  const value = Math.min(draft ?? slots.slots, slots.max)
+  const byDefault = draft === 'default'
+  const value = Math.min(
+    byDefault ? slots.default : (draft ?? slots.slots),
+    slots.max,
+  )
   const saving = save.is === 'saving'
   const suggested = slots.canChange ? slots.advice?.suggested : undefined
 
-  const pick = (n: number) => {
+  const pick = (n: typeof draft) => {
     setDraft(n)
     setTold(false)
   }
-  const send = async (n: number | null) => {
+  const send = async () => {
     setTold(true)
-    if (await set(n)) setDraft(null)
+    if (await set(byDefault ? null : value)) setDraft(null)
     onSaved()
   }
   // The button pressed is disabled now, so the focus goes to how it ended,
@@ -121,15 +125,23 @@ export function GateSlotsPanel({
                   </div>
                   <Button
                     variant="primary"
-                    disabled={saving || value === slots.slots}
-                    onClick={() => void send(value)}
+                    disabled={
+                      saving ||
+                      (byDefault ? !slots.custom : value === slots.slots)
+                    }
+                    onClick={() => void send()}
                   >
                     {t(
                       saving ? 'shell.gate.set.saving' : 'shell.gate.set.save',
                     )}
                   </Button>
                   {slots.custom && (
-                    <Button disabled={saving} onClick={() => void send(null)}>
+                    <Button
+                      disabled={saving}
+                      aria-pressed={byDefault}
+                      className="aria-pressed:border-accent aria-pressed:text-accent"
+                      onClick={() => pick(byDefault ? null : 'default')}
+                    >
                       {t('shell.gate.set.reset')}
                     </Button>
                   )}

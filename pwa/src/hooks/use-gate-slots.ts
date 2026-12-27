@@ -14,6 +14,8 @@ export interface GateSlotsControl {
   save: GateSaveState
   // Sets the number, or the machine's default (null); true once it is saved
   set: (slots: number | null) => Promise<boolean>
+  // Reads them anew: a status does not tell who set the number
+  refresh: () => void
 }
 
 function saveStateOf(err: unknown): GateSaveState {
@@ -25,7 +27,8 @@ function saveStateOf(err: unknown): GateSaveState {
 
 // How many heavy commands run at once on the machine behind base. It is not
 // polled: gate, the latest status, says when to ask: at the first one, until
-// an answer came, and once its limit is another one, which somebody else set.
+// an answer came, after a read that failed, and once its limit is another one,
+// which somebody else set.
 // A view-only device gets no commands in it, and must not ask. The caller
 // mounts it anew for another machine.
 export function useGateSlots(
@@ -41,7 +44,7 @@ export function useGateSlots(
   const reading = useRef(false)
   const saving = useRef(false)
   // Counts the starts and ends of saves: a read that began before one may
-  // hold the old number
+  // hold the old number, and no longer counts as the one going on
   const turn = useRef(0)
 
   const take = useCallback((next: GateSlots) => {
@@ -59,9 +62,14 @@ export function useGateSlots(
     } catch (err) {
       if (err instanceof RequestError && err.status === 404 && !err.code)
         old.current = true
+      if (at === turn.current) known.current = null
     }
-    reading.current = false
+    if (at === turn.current) reading.current = false
   }, [base, take])
+
+  const refresh = useCallback(() => {
+    if (!old.current && !reading.current && !saving.current) void read()
+  }, [read])
 
   useEffect(() => {
     alive.current = true
@@ -71,12 +79,11 @@ export function useGateSlots(
   }, [])
 
   useEffect(() => {
-    if (!gate?.commands || old.current || reading.current || saving.current)
-      return
+    if (!gate?.commands) return
     // Settings that cannot be read: the limit is a stand-in
     if (gate.missing.some((m) => m.what === 'settings')) return
-    if (gate.slots.limit !== known.current) void read()
-  }, [gate, read])
+    if (gate.slots.limit !== known.current) refresh()
+  }, [gate, refresh])
 
   const set = useCallback(
     async (value: number | null) => {
@@ -92,6 +99,7 @@ export function useGateSlots(
         end = saveStateOf(err)
       }
       saving.current = false
+      reading.current = false
       turn.current++
       if (next) take(next)
       if (alive.current) {
@@ -102,5 +110,5 @@ export function useGateSlots(
     },
     [base, read, take],
   )
-  return { slots, save, set }
+  return { slots, save, set, refresh }
 }
