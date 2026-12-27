@@ -305,38 +305,9 @@ func (c *cli) changeGateConfig(root string, asJSON bool, s gateSetting, value *s
 		}
 		raw = rawGateValue(v)
 	}
-	if err := os.MkdirAll(c.configDir(), 0o700); err != nil {
-		return err
-	}
-	unlock, err := lockStateFile(filepath.Join(c.configDir(), "gate.lock"), 5*time.Second)
+	where, _, err := c.saveGateSetting(root, s, raw)
 	if err != nil {
 		return err
-	}
-	defer unlock()
-	where, read, write := c.gateConfigFile(), c.readUserGate, c.writeUserGate
-	if root != "" {
-		where = filepath.Join(root, filepath.FromSlash(gateProjectConfig))
-		read = func() (gateFile, error) { return readProjectGate(root) }
-		write = func(f gateFile) error { return writeProjectGate(root, f) }
-	}
-	file, err := read()
-	if err != nil {
-		return fmt.Errorf("%s: %w", where, err)
-	}
-	if file == nil {
-		file = gateFile{}
-	}
-	if raw == nil {
-		delete(file, s.name)
-	} else {
-		file[s.name] = raw
-	}
-	// A larger one would be refused, whole, at every read.
-	if len(encodeGateFile(file)) > gateMaxFile {
-		return fmt.Errorf("%s: not changed, as it would be larger than 64 KB", where)
-	}
-	if err := write(file); err != nil {
-		return fmt.Errorf("%s: %w", where, err)
 	}
 	if asJSON {
 		return c.printGateJSON(map[string]any{"key": s.name, "value": raw, "file": where})
@@ -352,4 +323,55 @@ func (c *cli) changeGateConfig(root string, asJSON bool, s gateSetting, value *s
 		}
 	}
 	return nil
+}
+
+// gateFileError is a settings file that could not be read; it was left as it is.
+type gateFileError struct {
+	where string
+	err   error
+}
+
+func (e *gateFileError) Error() string { return e.where + ": " + e.err.Error() }
+func (e *gateFileError) Unwrap() error { return e.err }
+
+// saveGateSetting writes the checked value raw of s, or removes it when nil,
+// into the project's file (root) or the user's, and leaves every other key as
+// it is. The lock keeps two writers, the CLI and the server too, from losing
+// each other's change. where is the file, was what it held of s before.
+func (c *cli) saveGateSetting(root string, s gateSetting, raw json.RawMessage) (where string, was json.RawMessage, err error) {
+	where, read, write := c.gateConfigFile(), c.readUserGate, c.writeUserGate
+	if root != "" {
+		where = filepath.Join(root, filepath.FromSlash(gateProjectConfig))
+		read = func() (gateFile, error) { return readProjectGate(root) }
+		write = func(f gateFile) error { return writeProjectGate(root, f) }
+	}
+	if err := os.MkdirAll(c.configDir(), 0o700); err != nil {
+		return where, nil, err
+	}
+	unlock, err := lockStateFile(filepath.Join(c.configDir(), "gate.lock"), 5*time.Second)
+	if err != nil {
+		return where, nil, err
+	}
+	defer unlock()
+	file, err := read()
+	if err != nil {
+		return where, nil, &gateFileError{where, err}
+	}
+	if file == nil {
+		file = gateFile{}
+	}
+	was = file[s.name]
+	if raw == nil {
+		delete(file, s.name)
+	} else {
+		file[s.name] = raw
+	}
+	// A larger one would be refused, whole, at every read.
+	if len(encodeGateFile(file)) > gateMaxFile {
+		return where, was, fmt.Errorf("%s: not changed, as it would be larger than 64 KB", where)
+	}
+	if err := write(file); err != nil {
+		return where, was, fmt.Errorf("%s: %w", where, err)
+	}
+	return where, was, nil
 }

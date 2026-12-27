@@ -660,6 +660,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/gate_status.go`                           | `termote gate status`                                               |
 | `server/cli_gate_machine.go`                      | `gate status --machine`, `--all-machines`, through the proxy        |
 | `server/gate_routes.go`                           | `GET /api/mux/gate`: one type per role, one look for all            |
+| `server/gate_slots_route.go`                      | `/api/mux/gate/slots`: the number, its default, advice, a change    |
 | `server/gate_caches.go`                           | Caches of build tools: place, size, the tool's environment          |
 | `server/gate_cache_program.go`                    | What runs a cache's tool: its interpreter, a launcher's programs    |
 | `server/gate_watch_caches.go`                     | `termote gate watch --caches`: the caches when a disk fills up      |

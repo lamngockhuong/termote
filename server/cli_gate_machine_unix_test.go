@@ -52,6 +52,36 @@ func TestMachineGateRoles(t *testing.T) {
 	}
 }
 
+// A machine's number is changed from a browser signed in here, not from the CLI
+// here or a view-only device.
+func TestMachineGateSlots(t *testing.T) {
+	home := adviceHome(t, nil)
+	c, _, _ := home.cli()
+	tc, dir := socketCLI(t)
+	startAgentsServerWith(t, tc, dir, &fakeMux{snap: oneTabSnapshot()}, func(cfg *serveConfig) { cfg.GateWatch = c.serverGateWatch })
+	port, _ := tc.nativePort()
+	h, main := mainReaching(t, port, dir)
+	path := "/api/machines/" + main.machines.all()[0].rec.ID + "/mux/gate/slots"
+	full, view := pairDevice(t, h, "full"), pairDevice(t, h, "view")
+	if rec := serve(h, asDevice("PUT", path, `{"slots": 5}`, full)); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"slots":5,"default":3,"custom":true,"max":16,"canChange":true`) {
+		t.Errorf("a full device: %d %s", rec.Code, rec.Body)
+	}
+	for _, method := range []string{"GET", "PUT"} {
+		if rec := serve(h, asDevice(method, path, `{"slots": 6}`, view)); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "view_only") {
+			t.Errorf("%s of a view-only device: %d %s", method, rec.Code, rec.Body)
+		}
+	}
+	if rec := serve(h, onLocalSocket(apiRequest("PUT", path, `{"slots": 6}`))); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "run_user_only") {
+		t.Errorf("the CLI: %d %s", rec.Code, rec.Body)
+	}
+	if rec := serve(h, apiRequest("PUT", path, `{"slots": 6}`)); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "run_user_only") {
+		t.Errorf("the password alone: %d %s", rec.Code, rec.Body)
+	}
+	if s := gateUserFile(t, home); s != `{"slots":5}` {
+		t.Errorf("settings = %s", s)
+	}
+}
+
 func gateMachineRun(t *testing.T, tc *testCLI, args ...string) (int, string) {
 	t.Helper()
 	tc.stdout.Reset()

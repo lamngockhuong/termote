@@ -531,6 +531,9 @@ export default {
   'errors.unknown_network': 'Mạng này không còn được tin cậy',
   'errors.network_changed':
     'Máy đã sang mạng khác, hoặc mạng này đã được tin cậy',
+  'errors.gate_slots_invalid': 'Số suất phải là số nguyên từ 1 đến 16',
+  'errors.gate_settings_unreadable':
+    'Không đọc được file cài đặt của gate trên máy này nên chưa đổi gì. Hãy sửa hoặc xóa gate.json trong thư mục cấu hình của Termote',
   'errors.network_unidentified':
     'Không nhận ra được mạng này (router không trả lời) nên không thể tin cậy',
   'errors.network_local_only':

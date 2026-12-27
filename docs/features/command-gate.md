@@ -22,21 +22,22 @@ Related: [host-stats.md](host-stats.md), [tasks.md](tasks.md), [worktrees.md](wo
 
 ## Where it is reached
 
-| Entry point                                                                 | Who                                                                     | Source                                                              |
-| --------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `termote gate [options] -- <cmd>`                                           | The machine's user, their agent                                         | `server/cli_gate.go#cli.cmdGate`                                    |
-| `termote gate config list, get, set, unset`                                 | The same                                                                | `server/cli_gate.go#cli.cmdGateConfig`                              |
-| `termote gate status [--fresh] [--caches] [--json]`                         | The same                                                                | `server/gate_status.go#cli.cmdGateStatus`                           |
-| `termote gate caches [--json]`                                              | The same                                                                | `server/cli_gate_caches.go#cli.cmdGateCaches`                       |
-| `termote gate caches clean [<name>...]`                                     | The machine's user, in a terminal                                       | `server/cli_gate_caches.go#cli.cleanCaches`                         |
-| `termote gate advise [--json]`                                              | The machine's user, an agent or a script                                | `server/cli_gate_advise.go#cli.cmdGateAdvise`                       |
-| `termote gate watch [--detach] [--notify] [--caches] [--stop]`              | The same                                                                | `server/cli_gate_watch.go#cli.cmdGateWatch`                         |
-| The running server, while a gate runs or waits                              | Nobody asks for it                                                      | `server/gate_watch.go#cli.serverGateWatch`                          |
-| `termote gate guard` and `gate held`, started by the gate and never by hand | The gate, a job's check                                                 | `server/gate_guard_unix.go#runGateGuard`                            |
-| A job's check, a slot over all of its commands                              | The running server                                                      | `server/job_check_slot.go#checkGate.wait`                           |
-| `termote gate status --machine <label or id>`, `--all-machines`             | The same, for the machines this server reaches                          | `server/cli_gate_machine.go#cli.gateStatusMachines`                 |
-| `GET /api/mux/gate`                                                         | A signed-in browser, a paired device, the CLI, another Termote's bridge | `server/gate_routes.go#registerGateRoute`                           |
-| Host sheet, **Heavy commands** and **Other machines**                       | A signed-in browser or a paired device                                  | `pwa/src/components/gate-section.tsx#GateSection`, `#OtherMachines` |
+| Entry point                                                                 | Who                                                                                   | Source                                                              |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `termote gate [options] -- <cmd>`                                           | The machine's user, their agent                                                       | `server/cli_gate.go#cli.cmdGate`                                    |
+| `termote gate config list, get, set, unset`                                 | The same                                                                              | `server/cli_gate.go#cli.cmdGateConfig`                              |
+| `termote gate status [--fresh] [--caches] [--json]`                         | The same                                                                              | `server/gate_status.go#cli.cmdGateStatus`                           |
+| `termote gate caches [--json]`                                              | The same                                                                              | `server/cli_gate_caches.go#cli.cmdGateCaches`                       |
+| `termote gate caches clean [<name>...]`                                     | The machine's user, in a terminal                                                     | `server/cli_gate_caches.go#cli.cleanCaches`                         |
+| `termote gate advise [--json]`                                              | The machine's user, an agent or a script                                              | `server/cli_gate_advise.go#cli.cmdGateAdvise`                       |
+| `termote gate watch [--detach] [--notify] [--caches] [--stop]`              | The same                                                                              | `server/cli_gate_watch.go#cli.cmdGateWatch`                         |
+| The running server, while a gate runs or waits                              | Nobody asks for it                                                                    | `server/gate_watch.go#cli.serverGateWatch`                          |
+| `termote gate guard` and `gate held`, started by the gate and never by hand | The gate, a job's check                                                               | `server/gate_guard_unix.go#runGateGuard`                            |
+| A job's check, a slot over all of its commands                              | The running server                                                                    | `server/job_check_slot.go#checkGate.wait`                           |
+| `termote gate status --machine <label or id>`, `--all-machines`             | The same, for the machines this server reaches                                        | `server/cli_gate_machine.go#cli.gateStatusMachines`                 |
+| `GET`, `PUT /api/mux/gate/slots`                                            | A browser or device with full access; a change: signed in with the password or paired | `server/gate_slots_route.go#registerGateSlotsRoute`                 |
+| `GET /api/mux/gate`                                                         | A signed-in browser, a paired device, the CLI, another Termote's bridge               | `server/gate_routes.go#registerGateRoute`                           |
+| Host sheet, **Heavy commands** and **Other machines**                       | A signed-in browser or a paired device                                                | `pwa/src/components/gate-section.tsx#GateSection`, `#OtherMachines` |
 
 ## Behaviour
 
@@ -293,6 +294,13 @@ goes through the gate (`server/gate_routes.go#registerGateRoute`).
    looked at may be that and is left out
    (`server/gate_routes.go#gateWatch.places`).
 
+`GET /api/mux/gate/slots` gives the number of slots, the default of the machine, whether the user set it, the most, whether
+this client may change it and the [advice](#advice-on-the-slots), null when the history cannot be read
+(`server/gate_slots_route.go#cli.gateSlotsAnswer`). `PUT` sets it, or goes back to the default with `{"slots": null}`, and
+answers the same. It writes the same file as `termote gate config set slots`, one key under a lock both take, and every
+waiting gate follows at its next try. Where the file system cannot lock, two changes at the same moment can undo one
+another, as in the other files of Termote. A file that cannot be read is left as it is, with `gate_settings_unreadable`.
+
 In the PWA the Host sheet has two sections for it. **Heavy commands** is about the open machine: verdict and
 reasons, slots in use, each command with its worktree, agent, state and time, why one waits, and the programs that
 use the disk most; with nothing in the queue it says how to use the gate. What is not known is named with why, never
@@ -412,12 +420,12 @@ The state of a record (`server/gate_entry.go#gateWaitLoad`):
 
 ## Permissions
 
-| Who                                                                   | May                                                                                                                                     | May not                                                                                                                                                         |
-| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The machine's user                                                    | Run commands, change their settings and a project's                                                                                     | -                                                                                                                                                               |
-| A repository's settings file                                          | Make its own commands wait more carefully, within limits                                                                                | Set `slots` or `runAnyway`, or loosen a value (`server/gate_config.go#gateLevel`); its `maxWait` does not count while `runAnyway` is on                         |
-| A browser or device with full access, here or through another Termote | Read the load, the slots, the commands with their label, worktree name and agent, and the top programs                                  | Start, stop or change anything; see a path or a PID                                                                                                             |
-| A view-only device                                                    | Read the verdict, the reasons' kinds, the numbers, the slots and how many commands run and wait (`server/gate_routes.go#gateBoardView`) | See any name: of a command, label, worktree, agent, program or disk, or the size of a volume the user added (one short of space still gives the reason `space`) |
+| Who                                                                   | May                                                                                                                                                                                                                                                                                           | May not                                                                                                                                                         |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The machine's user                                                    | Run commands, change their settings and a project's                                                                                                                                                                                                                                           | -                                                                                                                                                               |
+| A repository's settings file                                          | Make its own commands wait more carefully, within limits                                                                                                                                                                                                                                      | Set `slots` or `runAnyway`, or loosen a value (`server/gate_config.go#gateLevel`); its `maxWait` does not count while `runAnyway` is on                         |
+| A browser or device with full access, here or through another Termote | Read the load, the slots, the commands with their label, worktree name and agent, the top programs, and the advice on the slots; change the number of slots when signed in with the password or paired (`server/job_grants.go#canGrant`): not the CLI, Basic auth or a server without sign-in | Start or stop anything, or change a setting but the number of slots; see a path or a PID                                                                        |
+| A view-only device                                                    | Read the verdict, the reasons' kinds, the numbers, the slots and how many commands run and wait (`server/gate_routes.go#gateBoardView`)                                                                                                                                                       | See any name: of a command, label, worktree, agent, program or disk, or the size of a volume the user added (one short of space still gives the reason `space`) |
 
 ## Validation and messages
 
@@ -513,6 +521,8 @@ only: with a number of its own, each command would follow another limit.
 - A job's check waits for a slot only: it runs on an overloaded machine too, and is never paused.
 - On Linux and macOS a process that the user may not end, such as one started with `sudo`, keeps the slot until it ends by itself, also
   after its check has ended or its gate was killed (`server/gate_guard_unix.go#endOwnGroup`, `#endTree`).
+- In a container the settings are part of the container: a number of slots set there is gone once `termote container up`
+  makes a new one, an update too.
 - The gate protects from commands that go through it. An agent that does not use it, and any other program,
   runs as before.
 - A coding agent's permission rule for `pnpm test`, or a grant for it given in Termote, does not cover

@@ -41,8 +41,8 @@ func closeGateLock(f *os.File) {
 }
 
 // renameEntry puts from in the place of to, trying again for a moment: Windows
-// refuses while another gate reads to. A root replaces it even then, when the
-// reader opened it through one too.
+// refuses while another process, or this one, reads to. A root replaces it even
+// then, when the reader opened it through one too.
 func renameEntry(from, to string) error {
 	for range 20 {
 		err := os.Rename(from, to)

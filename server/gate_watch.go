@@ -165,6 +165,7 @@ type gateWatch struct {
 	version  string
 	sampler  gateSampler
 	settings func() (gateConfig, error)
+	own      *cli                                          // whose settings gate/slots shows and changes; nil has no such route
 	volumes  func(context.Context, gateConfig) volumeLooks // of the user's settings
 	home     string                                        // for board: never told by its name
 	now      func() time.Time
@@ -213,7 +214,7 @@ func (c *cli) watcher(kind string, sampler gateSampler) *gateWatch {
 		set, _ := c.resolveGate("", nil)
 		return set.cfg, set.userErr
 	}
-	w.home = c.home
+	w.home, w.own = c.home, c
 	w.volumes = func(ctx context.Context, cfg gateConfig) volumeLooks {
 		return lookAtVolumes(ctx, "", c.home, os.TempDir(), cfg.Volumes)
 	}

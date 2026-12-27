@@ -53,7 +53,8 @@ func machineRest(p string) string {
 // signed in here only (canGrant), a proposal from this server's CLI.
 // Of the orchestrator's questions the list, a review's files, an answer and a
 // dismissal: adding, closing and reporting one are the machine's local
-// socket's. The gate's load and queue are read (gate_routes.go). The terminal backend's update is read here and run as a task; the
+// socket's. The gate's load and queue are read (gate_routes.go); the machine takes
+// a new number of slots from a browser signed in here only (canGrant). The terminal backend's update is read here and run as a task; the
 // extra flags are read, and changed on the machine's desktop socket only. The
 // mode of its CLI starts: the machine takes one that loosens from a browser
 // signed in here only (canGrant). Of
@@ -64,7 +65,7 @@ func machineRest(p string) string {
 // an agent's proposal of one (made over the machine's local socket only), herdr-core's
 // restore_screen and its layout source: the machine takes a change of any
 // from a browser signed in here only (canGrant, planMayChange).
-var machineRouteRe = regexp.MustCompile(`^(?:snapshot|overview|activity|system|gate|stream-token|stream|health|uploads|files/places|usage|` +
+var machineRouteRe = regexp.MustCompile(`^(?:snapshot|overview|activity|system|gate(?:/slots)?|stream-token|stream|health|uploads|files/places|usage|` +
 	`jobs/runs/approve|jobs(?:/[^/]+(?:/(?:ci|event|finish(?:/(?:env|user))?|grants(?:/[^/]+)?|run/(?:approve|retry)))?)?|dispatch|` +
 	`schedules(?:/[^/]+(?:/missed)?)?|schedule-preview|schedule-proposals(?:/[^/]+)?|pr-triggers(?:/[^/]+(?:/reviewers)?)?|pr-trigger-(?:proposals(?:/[^/]+)?|authors|matches)|asks(?:/[^/]+/(?:answer|dismiss|files/(?:content|raw)))?|` +
 	`mux-update|agent-start-flags|cli-start-mode|` +
@@ -86,7 +87,8 @@ var (
 // machineGateWait bounds a question for a machine's load, answer and all: it is
 // asked every few seconds, also of a machine that is stuck, and would else hold
 // the connections its terminals and jobs need. Its clients wait less
-// (gateMachineWait). A variable for tests.
+// (gateMachineWait). The number of slots is asked the same way, but a change of
+// it is a write like any other. A variable for tests.
 var machineGateWait = 2 * gateMachineWait
 
 // idleBody restarts idle each time a read returns bytes.
@@ -312,7 +314,7 @@ func registerMachineProxy(mux *http.ServeMux, agent *agentAPI, fwd *streamHub, a
 		// connection (and its ssh), which frees the slot.
 		ctx, cancel := context.WithCancel(r.Context())
 		defer cancel()
-		if rest == "gate" {
+		if rest == "gate" || rest == "gate/slots" && !isWriteMethod(r.Method) {
 			var stop context.CancelFunc
 			ctx, stop = context.WithTimeout(ctx, machineGateWait)
 			defer stop()
@@ -632,7 +634,7 @@ func machineAuditPath(rest string) string {
 		return "jobs/*/run/" + m[1]
 	}
 	switch rest {
-	case "jobs/runs/approve", "pr-triggers/legacy", "pr-trigger-proposals/reviewers", "worktree-setup/proposal", "worktree-setup/proposal/apply":
+	case "gate/slots", "jobs/runs/approve", "pr-triggers/legacy", "pr-trigger-proposals/reviewers", "worktree-setup/proposal", "worktree-setup/proposal/apply":
 		return rest
 	}
 	if m := machineScheduleRe.FindStringSubmatch(rest); m != nil {

@@ -243,7 +243,8 @@ Part of the [security invariants](README.md): other Termote servers reached over
   behind `basicAuth`, `writeGuard`, `securityHeaders` and `hostGuard`; `writeGuard`'s raw-body cases
   (`uploads`, `files/upload`, `files/image`) match on the path with the prefix removed
   (`machineRest`). The id is 16 hex of a stored machine (else 404 `machine_unknown`); `rest` must
-  match the allowlist (`snapshot`, `overview`, `activity`, `system`, `gate`, `stream-token`, `stream`,
+  match the allowlist (`snapshot`, `overview`, `activity`, `system`, `gate`, `gate/slots` (its `PUT` from a browser signed in
+  here only, Command gate in mux.md), `stream-token`, `stream`,
   `health`, `uploads`, `files/places`, `tabs*`, `panes*`, `groups*`, `worktrees*`, `tasks*`,
   `templates*`, `recent-groups*`, `usage` (every session's token totals), of the job ledger `jobs`,
   `jobs/{id}`, `jobs/{id}/ci`, `jobs/{id}/event`, `jobs/{id}/finish`, `jobs/{id}/finish/env`, `jobs/{id}/finish/user` and

@@ -1644,6 +1644,9 @@ is wanted: until 15 s after the last request, for all clients together, and unti
 `termote gate` ran or waited. A view-only client gets the numbers and counts in a type of its own.
 The Host sheet asks it for this machine and, through `/api/machines/{id}/mux/gate`, for every other one, each 5 s
 after its last answer while the sheet is open.
+`GET /api/mux/gate/slots` (`server/gate_slots_route.go`) gives a client with full access the number of slots, the machine's
+default, whether the user set it and what the history advises; `PUT` with `{"slots": 3}`, or `{"slots": null}` for the default,
+changes it for a browser signed in here or on a Termote that forwards it. Waiting gates read the file again at each try.
 
 The gate itself is no part of the server: each `termote gate -- <cmd>` is a process of its own that takes a slot, a
 locked file in `<state dir>/gate`, and runs the command under a guard process (a Job Object on Windows) that ends

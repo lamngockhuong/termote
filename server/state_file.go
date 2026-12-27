@@ -52,7 +52,7 @@ func writeStateFile(store, dir, prefix, path string, data []byte, strict bool) e
 		err = cerr
 	}
 	if err == nil {
-		err = os.Rename(part, path)
+		err = renameEntry(part, path)
 	}
 	if err != nil {
 		os.Remove(part)
