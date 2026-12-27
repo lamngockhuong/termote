@@ -35,7 +35,7 @@ const agentsUsage = `usage: termote agents list [--json]
        termote agents stop <pane> --cursor <cursor>
        termote agents diff <pane> [--stat] [--base <branch>]
        termote agents start --workspace <id | name> --kind <claude | codex | opencode> [--name <tab name>]
-                            [--worktree <new branch> [--base <branch>]] [--title <title> | --job <id>]
+                            [--worktree <new branch, or one with a worktree> [--base <branch>]] [--title <title> | --job <id>]
                             [--mode default | plan | read-only] [<prompt> | -]
        termote agents start --job <id> [--name <tab name>] (a job whose run the user approved: as approved, in that mode)
        termote agents jobs [--workspace <id | name>] [--mine] [--ready] [--auto] [--all] [--json]

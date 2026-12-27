@@ -35,9 +35,12 @@ type jobFinishReply struct {
 	Closed          bool    `json:"closed"`
 	AlreadyClosed   bool    `json:"alreadyClosed"`
 	WorktreeRemoved bool    `json:"worktreeRemoved"`
-	Branch          string  `json:"branch"`
-	BranchReason    string  `json:"branchReason"`
-	JobUpdated      bool    `json:"jobUpdated"`
+	// WorktreeLeft: its workspace closed with its last tab, and the
+	// worktree, which the job did not make, is still on disk.
+	WorktreeLeft bool   `json:"worktreeLeft"`
+	Branch       string `json:"branch"`
+	BranchReason string `json:"branchReason"`
+	JobUpdated   bool   `json:"jobUpdated"`
 	// TabsClosed: the other tabs of the worktree's workspace it closed.
 	TabsClosed []finishTab `json:"tabsClosed"`
 }
@@ -114,7 +117,8 @@ func (c *cli) agentsJobFinish(args []string) error {
 	case removeTree && j.Worktree == nil:
 		return fmt.Errorf("job %s has no worktree; finish it with --close alone", id)
 	case removeTree && !j.Worktree.Made:
-		return fmt.Errorf("the worktree of job %s was not made by it (or was made before Termote kept track, or a finish removed it already); the user decides about it in the PWA", id)
+		return fmt.Errorf("the worktree of job %s was not made by it (or was made before Termote kept track, or a finish removed it already), so it is not removed here: "+
+			"after the user's yes, --close alone closes its tab and leaves the worktree, its branch and its files; the user removes it in the PWA", id)
 	}
 	body := map[string]any{"updated": j.Updated.Format(time.RFC3339Nano), "by": self, "close": closeTab, "removeWorktree": removeTree}
 	if len(closeTabs) > 0 {
@@ -184,6 +188,10 @@ func finishedLine(out jobFinishReply, j jobView) string {
 			}
 			parts = append(parts, fmt.Sprintf("branch %s kept (%s: %s)", b, plainText(out.BranchReason), why))
 		}
+	}
+	if out.WorktreeLeft && j.Worktree != nil {
+		parts = append(parts, fmt.Sprintf("worktree %s (branch %s) stays, as this job did not make it",
+			plainText(j.Worktree.Dir), plainText(j.Worktree.Branch)))
 	}
 	state := plainText(j.State)
 	if out.JobUpdated {
@@ -305,7 +313,9 @@ func finishRefusal(r agentsReply, j jobView) error {
 		hint = "; run it with both: termote agents job finish " + id + " --close --remove-worktree"
 	case "finish_not_mine", "finish_self_unknown":
 		hint = "; the user finishes it in the PWA (Finish and clean up, in the job's details)"
-	case "finish_worktree_not_made", "tab_confirm_required":
+	case "finish_worktree_not_made":
+		hint = "; after the user's yes, close its tab alone: termote agents job finish " + id + " --close"
+	case "tab_confirm_required":
 		hint = "; the user finishes it in the PWA"
 	case "finish_from_job_agent":
 		hint = "; this pane runs the agent of a job a schedule or a trigger made: the orchestrator or the user finishes it"

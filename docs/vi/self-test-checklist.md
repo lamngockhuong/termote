@@ -646,6 +646,10 @@ orchestrator.
       kèm nội dung hay tên người review
 - [ ] `job finish <id> --close --remove-worktree` bị từ chối khi worktree còn thay đổi chưa commit
       hoặc commit chưa push; push xong thì lệnh đóng tab, xóa worktree và việc chuyển sang xong
+- [ ] Tạo worktree bằng `git worktree add` và để một file chưa commit trong đó: `agents start --worktree <nhánh đó>
+      --base main` báo ra stderr rằng `--base` không được dùng rồi vẫn mở agent ở đó; `job finish <id> --close
+      --remove-worktree` bị từ chối, còn `job finish <id> --close` đóng tab cùng workspace, và thư mục, file cùng
+      nhánh vẫn còn nguyên
 - [ ] Workspace của worktree có tab thứ hai, một shell đang ở dấu nhắc: `job finish` bị từ chối, ghi
       tên tab đó và khóa của nó; chạy lại với `--close-tabs <key>` thì đóng cả hai tab và xóa worktree.
       Thay cho `--close-tabs`, **Xem các tab** trong chi tiết của việc xác nhận đúng các tab đó. Khi tab đó

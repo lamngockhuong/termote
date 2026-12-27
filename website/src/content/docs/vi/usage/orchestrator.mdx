@@ -654,7 +654,7 @@ là không đóng gì:
   nó đã được đọc; agent đã thoát thì còn lại shell, shell đó cũng được đóng;
 - trong tab không còn gì khác đang chạy, và không có workspace nào khác làm việc trong worktree (các
   tab khác trong chính workspace của worktree được nói ở dưới);
-- lần mở agent của việc đã tạo worktree đó (worktree bạn có từ trước thì để bạn tự quyết);
+- lần mở agent của việc đã tạo worktree đó (worktree có từ trước thì để bạn tự quyết, xem bên dưới);
 - worktree không có thay đổi chưa commit hay file chưa theo dõi (symlink do worktree setup tạo không
   tính), các commit đã có trên remote (nhánh
   đã push hoặc bất kỳ nhánh nào khác của remote đó, nên nhánh chưa có commit riêng vẫn qua) hoặc là
@@ -683,6 +683,17 @@ sách: bấm **Xem các file** để xác nhận xóa chúng, và việc đượ
 (khi có cả tab đang chờ thì nút là **Xem các tab và file**, một lần xác nhận cho cả hai); **Bỏ qua**
 hủy yêu cầu. Chỉ trình duyệt đã đăng nhập bằng mật khẩu hoặc thiết bị đã ghép cặp mới xác nhận
 được; lệnh của orchestrator không có cách nào bỏ qua bước kiểm tra này.
+
+Worktree không do việc đó tạo, chẳng hạn worktree bạn tạo bằng `git worktree add` rồi `start --worktree`
+mở ra, không bao giờ bị xóa: `--remove-worktree` bị từ chối. Khi đó chỉ đóng tab của việc:
+
+```bash
+termote agents job finish <id> --close   # worktree được giữ lại
+```
+
+Termote vẫn kiểm tra agent và tab như trên. Nếu đó là tab cuối, workspace đóng theo; thư mục worktree,
+các file chưa commit và nhánh vẫn còn nguyên, và lệnh in ra worktree nào còn lại. Nếu worktree đó do một
+việc trước tạo, dọn việc ấy bằng `--close --remove-worktree` vẫn xóa được nó; nếu không thì giữ hay xóa là do bạn.
 
 Các file git bỏ qua trong worktree (cơ sở dữ liệu cục bộ, `node_modules`, kết quả build) bị xóa theo.
 Nhánh chỉ bị xóa khi một pull request đã merge của việc có head trùng với head của worktree; nếu
@@ -732,7 +743,7 @@ agent ở đó, prompt là tin nhắn đầu tiên của nó.
 mở ở một thư mục khác thư mục đó (tab tmux mở ở thư mục mà phiên của nó được tạo), `start` đóng tab và không
 chạy gì; lệnh in ra thư mục mà agent được mở.
 
-Với `--worktree <branch mới>`, `start` tạo một git worktree của repo trong workspace trên một nhánh
+Với `--worktree <branch>`, `start` tạo một git worktree của repo trong workspace trên một nhánh
 mới (từ `--base`, nếu không có thì từ commit hiện tại), rồi chạy agent trong pane đầu tiên của một
 workspace mới dành riêng cho nó, nên các agent làm song song không bao giờ dùng chung một checkout.
 Workspace bạn nêu chỉ cho biết repo nào: agent không chạy ở đó, và `--name` đặt tên cho workspace
@@ -745,7 +756,13 @@ khi cài phụ thuộc trong đó; khi repo có file khóa phụ thuộc như `p
 lệnh cần chạy. Chạy lại đúng lệnh đó sau một lần thất
 bại thì lệnh làm tiếp trong worktree đã tạo, cùng với việc của worktree đó: nếu agent của worktree
 vẫn còn chạy ở đó và đang rảnh, nó nhận prompt; nếu agent đang làm hoặc đang chờ hộp thoại, `start`
-nêu pane và việc của nó. Nhánh đã có mà chưa có worktree thì bị từ chối, để agent không bao giờ làm việc trên một nhánh bạn còn làm dở. Termote không bao
+nêu pane và việc của nó.
+
+`--worktree` cũng nhận một nhánh đang checkout ở một worktree phụ có sẵn, dù công cụ nào đã tạo ra nó
+(kể cả `git worktree add`): `start` mở đúng worktree đó và giữ nguyên hiện trạng. Khi đó `--base` không
+được dùng, và lệnh in một dòng ra `stderr` để báo. Nhánh đã có mà chưa có worktree thì bị từ chối, để
+agent không bao giờ làm việc trên một nhánh bạn còn làm dở. Với việc tiếp theo trong cùng worktree, hãy
+nêu workspace của chính worktree đó (`--workspace <id>`, lấy từ `list`) thay vì lặp lại `--worktree`. Termote không bao
 giờ xóa worktree nó đã tạo: hãy xóa từ menu của workspace (Xóa worktree) hoặc bằng git.
 
 Claude Code, Codex và OpenCode đều nhận prompt ngay khi khởi chạy, nên agent mới có việc để làm

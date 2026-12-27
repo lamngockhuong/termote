@@ -764,12 +764,14 @@ Options of agents (a <pane> is its id or a name only one pane has):
                              Open a tab in the workspace (refused when it would open in another
                              directory than list shows) and start the agent there, the prompt
                              as its first message (refused in a pwsh pane and on Windows)
-    --worktree <new branch> [--base <branch>]  Instead, make a git worktree of the workspace's
+    --worktree <branch> [--base <branch>]  Instead, make a git worktree of the workspace's
                              repository on a new branch (from --base, default its HEAD) and start
-                             the agent in its new workspace (--name labels it); run again, it goes
-                             on in the worktree it made: an idle agent there gets the prompt and
-                             its job goes on (refused while it works or waits on a dialog); a
-                             branch with no worktree is refused
+                             the agent in its new workspace (--name labels it). A branch checked
+                             out in a linked worktree already (made by an earlier run, or by git
+                             worktree add) is opened there, --base not used: an idle agent there
+                             gets the prompt and its job goes on (refused while it works or waits
+                             on a dialog); a branch with no worktree is refused. For the next task
+                             there, name the worktree's own workspace, without --worktree
     --title <title>          The job's title (default: "<kind> in <branch or workspace>", never
                              the prompt); every start records a job: termote agents jobs
     --mode <mode>            The agent's permission mode: default (Claude Code asks first),
@@ -793,7 +795,9 @@ Options of agents (a <pane> is its id or a name only one pane has):
   job finish <id> [--close] [--remove-worktree] [--close-tabs <key>[,<key>...]]  After the user's
                              yes: close the tab of a job you started, remove the worktree it made
                              (clean, pushed or merged) and its branch once a merged pull request has
-                             its head; review becomes done. --close-tabs (with --close
+                             its head; review becomes done. A worktree the job did not make is
+                             never removed: --close alone closes the tab, the workspace's last one
+                             too, and leaves its folder, files and branch. --close-tabs (with --close
                              --remove-worktree): the other tabs of the worktree's workspace, idle
                              shells, that a refusal named and the user agreed to close
   jobs prune [--older-than <duration>] [--dry-run] [--json]  Remove every finished job, or those

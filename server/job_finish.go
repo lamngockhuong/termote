@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"os"
 	"reflect"
 	"slices"
 	"strconv"
@@ -23,7 +24,8 @@ import (
 // else in its tab or the worktree (but other tabs of the worktree's
 // workspace that are idle shells the user agreed to close,
 // job_finish_tabs.go), the worktree made by the job, clean, its work pushed
-// or merged. A job in review becomes done. Directories come from
+// or merged. A worktree the job did not make is never removed: close alone
+// closes its tab, the workspace's last one too. A job in review becomes done. Directories come from
 // the ledger and the server's own worktree list and snapshot, never from the
 // request; git runs only through gitRunner.
 
@@ -130,6 +132,9 @@ type finishPlan struct {
 	tree finishTree
 	// tabs are removeGroup's other tabs, idle shells, which close first.
 	tabs []finishTab
+	// lastInTree: pane's tab is the last of a workspace in the job's
+	// worktree, which stays when the tab closes alone.
+	lastInTree bool
 }
 
 // closesTab: the finish closes the job's tab itself, not with the
@@ -560,7 +565,14 @@ func (a *agentAPI) finishCheck(ctx context.Context, j job, in jobFinishInput) (f
 	}
 	if p := plan.pane; p != nil && in.Close && !in.RemoveWorktree && j.Worktree != nil && len(p.group.Tabs) == 1 &&
 		(dirInTree(j.Worktree.Dir, p.cwd()) || dirInTree(j.Worktree.Dir, groupFolder(p.group))) {
-		return finishPlan{}, errFinishNeedsRemove
+		// The last tab closes its workspace too, so a worktree the job made
+		// goes with it. One it did not make (or a finish removed already) is
+		// not this finish's to remove: its tab closes alone, and no
+		// backend's CloseTab touches the checkout (worktreeRoundTrip).
+		if j.Worktree.Made {
+			return finishPlan{}, errFinishNeedsRemove
+		}
+		plan.lastInTree = true
 	}
 	if p := plan.pane; p != nil && (plan.closesTab(in) || plan.removeGroup != "") {
 		if err := a.finishTabIdle(ctx, *p, plan.agent); err != nil {
@@ -884,6 +896,13 @@ func (a *agentAPI) finishAct(ctx context.Context, j job, in jobFinishInput, plan
 			}
 		}
 	}
+	// No workspace shows the worktree this job did not make any more: the
+	// answer says it is still there, so it is not forgotten.
+	left := false
+	if closed && plan.lastInTree {
+		fi, err := os.Stat(j.Worktree.Dir)
+		left = err == nil && fi.IsDir()
+	}
 	gone := ""
 	if removed {
 		gone = j.Worktree.Dir
@@ -892,7 +911,7 @@ func (a *agentAPI) finishAct(ctx context.Context, j job, in jobFinishInput, plan
 	if !updated {
 		saved = j
 	}
-	return map[string]any{"job": a.viewJob(saved), "closed": closed, "alreadyClosed": already, "worktreeRemoved": removed,
+	return map[string]any{"job": a.viewJob(saved), "closed": closed, "alreadyClosed": already, "worktreeRemoved": removed, "worktreeLeft": left,
 		"branch": branch, "branchReason": branchReason, "jobUpdated": updated, "tabsClosed": tabsOrEmpty(tabs)}, closed, nil
 }
 

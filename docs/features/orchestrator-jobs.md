@@ -155,6 +155,11 @@ jobs too (made by `schedule:<id>`, titled with their run's date and time).
 - Before anything closes, and again under the locks: the agent at rest, its last turn read, no open
   question about the job, nothing else in its tab or worktree, the worktree made by this job, clean,
   and pushed or merged (`server/job_finish.go#errFinishAgentChanged`).
+- `--close` alone on the last tab of the worktree's workspace is refused when the job made the worktree
+  (`finish_needs_remove`). One it did not make (from `git worktree add`, or an earlier job's) is never
+  removed by it: the tab and its workspace close, the folder, its files and the branch stay, and the CLI
+  names the worktree left (`server/job_finish.go#agentAPI.finishCheck`,
+  `server/cli_agents_finish.go#finishedLine`).
 - A remove of the worktree this server's own binary is in is refused with `worktree_runs_termote`
   (`server/job_finish.go#agentAPI.finishCheck`).
 - Other tabs of the worktree's workspace that are idle shells are refused with `finish_tabs_open`,

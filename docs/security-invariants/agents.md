@@ -1076,7 +1076,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   --worktree` checks `agentStart`, `agentStartCodex` for Codex and `worktrees` before any request
   that makes something, and refuses a prompt on Windows there (every shell is refused one,
   `startShellOK`; the local socket puts the server on the CLI's OS), before a worktree or a tab is
-  made; a pane's shell (pwsh) is known only once its pane is open; a branch with a worktree is opened again (`worktrees/open`), one that
+  made; a pane's shell (pwsh) is known only once its pane is open; a branch with a linked worktree, whoever made it, is opened as it is (`worktrees/open`; a `--base` given
+  is not used, which one line on stderr says, never an error: the same command run again after a failure
+  still names it, `TestAgentsStartWorktreeBaseNotUsed`), one that
   exists without one is refused, and so are the main worktree's branch and a worktree the server
   says cannot be opened, all before any request that makes something; `busy` is retried for 90 s at most, a create that answered
   `unknown` or not at all is followed in the list for 60 s and never sent again; run again while that first
@@ -1973,8 +1975,15 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   that pane's repository must be the job's folder) is 409 `finish_worktree_shared`; `by`'s pane in one, or
   in the worktree's folder, is 409 `finish_self`; the worktree holding the binary this server runs
   (`runsFromTree`, as the worktree remove in mux.md) is 409 `worktree_runs_termote`; the job's tab in the worktree without `close` is
-  400 `finish_needs_close`, and `close` alone on the last tab of a workspace in the job's worktree
-  400 `finish_needs_remove` (the workspace would go with it). The other tabs of the job tab's group, when a
+  400 `finish_needs_close`, and `close` alone on the last tab of a workspace in the worktree the job made
+  400 `finish_needs_remove` (the workspace would go with it). In a worktree without `made` (one the start
+  opened, a job from before the flag, one a finish removed already) `close` alone closes that last tab, its
+  workspace with it, through `Mux.CloseTab` only: every other check holds, nothing of the worktree is
+  removed (folder, uncommitted files, branch), the answer's `worktreeLeft` says it is still on disk (the CLI
+  names its folder and branch), and `removeWorktree` stays refused; the job that made it, if one did, still
+  removes it with its own finish
+  (`TestJobFinishWorktreeOfAnotherJob`, `TestJobFinishOpenedWorktree*`, `TestJobFinishUserOpenedWorktree`; a real tmux, Zellij and herdr-core
+  keep the checkout when the last tab closes, `worktreeRoundTrip`, as Herdr 0.9.5 does, tried by hand). The other tabs of the job tab's group, when a
   remove runs on it (`job_finish_tabs.go`), are closed only when the user confirmed them, and every pane of
   each must be a shell at an empty prompt (a pane gone since the snapshot counts as one): an agent in one,
   a program (`IdleShell`), a backend without it, a tab listing more processes than panes, or a pane whose
@@ -2070,7 +2079,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   stays (`branch_moved`). A worktree safe only because HEAD is on a remote ref (a branch with no
   commit of its own) keeps its branch too: no merged pull request names it, and the branch is the
   user's to drop. Herdr's `confirmation_required` for `tab.close` (the last tab of a
-  workspace with `ui.confirm_close` on) is 409 `tab_confirm_required`, never passed through; for one
+  workspace with `ui.confirm_close` on, its default; Herdr 0.9.5 asks only for the repository's main
+  workspace while workspaces of its worktrees are open, not for a linked worktree's own) is 409
+  `tab_confirm_required`, never passed through; for one
   of the other tabs it stops the finish before the remove. A remove
   that fails once the job's tab closed (with its workspace, or on its own before) answers its code
   with `closed: true`, logs the tab's close and adds a `finish_partial` event; one that fails after

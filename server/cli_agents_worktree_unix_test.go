@@ -146,6 +146,9 @@ func TestAgentsStartWorktree(t *testing.T) {
 	if err := start("--worktree", "feat", "--base", "main", "--name", "feat-agent", "fix it"); err != nil {
 		t.Fatalf("%v (%s)", err, tc.stdout)
 	}
+	if strings.Contains(tc.stderr.String(), "--base") {
+		t.Errorf("a base used is warned about: %s", tc.stderr)
+	}
 	if out := tc.stdout.String(); !strings.Contains(out, "Started claude in pane %7 (workspace repo-feat, branch feat, in /wt/feat) with the prompt") {
 		t.Errorf("out: %s", out)
 	}
@@ -265,6 +268,39 @@ func TestAgentsStartWorktree(t *testing.T) {
 	ws.mu.Unlock()
 	if err := start("--worktree", "feat"); err == nil || !strings.Contains(err.Error(), "did not show its pane and directory in time") {
 		t.Errorf("no dir: %v", err)
+	}
+}
+
+// A worktree that is there already, from a run before or git worktree add,
+// is opened as it is: --base is said not to be used, on stderr only, and the
+// agent starts all the same.
+func TestAgentsStartWorktreeBaseNotUsed(t *testing.T) {
+	shortWorktreeWaits(t)
+	tc, s := scriptedCLI(t)
+	newWorktreeScript(t, s, worktreeCaps).make()
+	s.set("POST /api/mux/worktrees/open", answer(http.StatusOK, `{"ok":true,"id":"w2","alreadyOpen":false}`))
+	start := func(args ...string) {
+		t.Helper()
+		tc.stdout.Reset()
+		tc.stderr.Reset()
+		if err := tc.dispatch("agents", append([]string{"start", "--workspace", "repo", "--kind", "claude", "--worktree", "feat"}, args...)); err != nil {
+			t.Fatalf("%v (%s)", err, tc.stderr)
+		}
+		if out := tc.stdout.String(); !strings.Contains(out, "Started claude in pane %7") || strings.Contains(out, "--base") {
+			t.Errorf("out: %s", out)
+		}
+	}
+	start("--base", "main", "go")
+	const want = "[WARN] --base main is not used: branch feat has a worktree already (/wt/feat), which is opened as it is\n"
+	if got := tc.stderr.String(); !strings.HasPrefix(got, want) || strings.Count(got, "--base") != 1 {
+		t.Errorf("stderr %q, want %q", got, want)
+	}
+	start("go")
+	if got := tc.stderr.String(); strings.Contains(got, "--base") {
+		t.Errorf("without --base: %q", got)
+	}
+	if n := countPosts(s, "/api/mux/worktrees "); n != 0 {
+		t.Errorf("made %d worktrees", n)
 	}
 }
 

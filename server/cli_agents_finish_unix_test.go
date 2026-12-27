@@ -74,6 +74,13 @@ func TestAgentsJobFinish(t *testing.T) {
 		}
 	}
 
+	// The last tab of a worktree the job did not make: what stays is named.
+	s.set("POST /api/mux/jobs/j1/finish", jsonAnswer(jobFinishReply{Job: done, Closed: true, WorktreeLeft: true, JobUpdated: true}))
+	if err := finishRun(tc, "j1", "--close"); err != nil ||
+		!strings.Contains(tc.stdout.String(), "tab closed; worktree /wt/feat (branch feat) stays, as this job did not make it; the job is done") {
+		t.Errorf("left: %v %s", err, tc.stdout)
+	}
+
 	// A tab closed already, --json: the answer only on stdout, without a
 	// reviewer's login.
 	done.CI = &jobCI{PRs: []jobPR{{Number: 12, State: prMerged, Reviews: []jobReview{{ID: "R1", State: reviewCommented, Author: "alice"}}}}}
@@ -125,6 +132,7 @@ func TestAgentsJobFinishRefusedHere(t *testing.T) {
 			"after the user's yes: termote agents job set j1 --state review, which ends the wait of its check for a free slot"},
 		{"no worktree", func(j *jobView) { j.Worktree = nil }, []string{"--remove-worktree"}, "has no worktree"},
 		{"not made", func(j *jobView) { j.Worktree.Made = false }, []string{"--close", "--remove-worktree"}, "was not made by it"},
+		{"not made, remove alone", func(j *jobView) { j.Worktree.Made = false }, []string{"--remove-worktree"}, "--close alone closes its tab and leaves the worktree"},
 	}
 	for _, c := range cases {
 		saved := *j
@@ -168,7 +176,8 @@ func TestAgentsJobFinishRefusedByServer(t *testing.T) {
 		"finish_worktree_shared":   "another workspace works in the worktree",
 		"finish_tab_busy":          "another pane of the job's tab runs a program",
 		"finish_needs_remove":      "termote agents job finish j1 --close --remove-worktree",
-		"finish_worktree_not_made": "the user finishes it in the PWA",
+		"finish_worktree_not_made": "close its tab alone: termote agents job finish j1 --close",
+		"tab_confirm_required":     "the user finishes it in the PWA",
 		"finish_git_timeout":       "wait half a minute, then run the same command once more",
 		"input_busy":               "",
 	} {
