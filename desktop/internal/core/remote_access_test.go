@@ -11,88 +11,114 @@ import (
 	"testing"
 )
 
-var allRemote = RemoteAccess{LAN: true, Tailscale: "box.ts.net:8443", Cloudflare: "term.example.com", ProxyClientHeader: "X-Real-IP"}
+var allRemote = RemoteAccess{LAN: true, RemoteNames: RemoteNames{Tailscale: "box.ts.net:8443", Cloudflare: "term.example.com", ProxyClientHeader: "X-Real-IP"}}
 
-// What turning web access off cleared is kept per target, replaced by the
-// next one, dropped alone, and survives the app's other settings changing.
+// webOff is a change that turned web access off with r on.
+func webOff(r RemoteAccess) StartPreview {
+	return StartPreview{Current: StartOptionsInfo{Web: true, LAN: r.LAN, Tailscale: r.Tailscale, Cloudflare: r.Cloudflare, ProxyClientHeader: r.ProxyClientHeader}}
+}
+
+// What was on when web access went off and the last names are kept per
+// target, apart, and survive the app's other settings changing.
 func TestRemoteAccessStore(t *testing.T) {
 	dir := t.TempDir()
 	s := NewSettingsStore(dir)
 	local, wsl := NativeTarget("/opt/termote"), WSLTarget("Ubuntu")
-	if _, ok := s.RemoteAccess(local); ok {
+	if _, ok := s.WebOffAccess(local); ok || s.LastNames(local) != (RemoteNames{}) {
 		t.Fatal("remembered out of nothing")
 	}
-	if err := s.KeepRemoteAccess(local, allRemote); err != nil {
-		t.Fatal(err)
+	keep := func(tg Target, p StartPreview) {
+		t.Helper()
+		if err := s.KeepRemoteAccess(tg, p); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err := s.KeepRemoteAccess(wsl, RemoteAccess{Tailscale: "wsl.ts.net"}); err != nil {
-		t.Fatal(err)
+	check := func(what string, tg Target, off RemoteAccess, names RemoteNames) {
+		t.Helper()
+		if r, ok := s.WebOffAccess(tg); r != off || ok != (off != RemoteAccess{}) || s.LastNames(tg) != names {
+			t.Fatalf("%s: %+v %v, names %+v", what, r, ok, s.LastNames(tg))
+		}
 	}
+	keep(local, webOff(allRemote))
+	ubuntu := RemoteAccess{RemoteNames: RemoteNames{Tailscale: "wsl.ts.net"}}
+	keep(wsl, webOff(ubuntu))
 	if err := s.SetZoom(1.25); err != nil {
 		t.Fatal(err)
 	}
 	// Another start of the app reads the same.
 	s = NewSettingsStore(dir)
-	if r, ok := s.RemoteAccess(local); !ok || r != allRemote {
-		t.Fatalf("local: %+v %v", r, ok)
-	}
-	if r, ok := s.RemoteAccess(wsl); !ok || r != (RemoteAccess{Tailscale: "wsl.ts.net"}) {
-		t.Fatalf("wsl: %+v %v", r, ok)
-	}
-	if err := s.KeepRemoteAccess(local, RemoteAccess{LAN: true}); err != nil {
+	check("off", local, allRemote, allRemote.RemoteNames)
+	check("wsl", wsl, ubuntu, ubuntu.RemoteNames)
+	// Another option changed with web access off: nothing else does.
+	keep(local, StartPreview{})
+	check("still off", local, allRemote, allRemote.RemoteNames)
+	// On again with one other name: the names not used stay.
+	names := allRemote.RemoteNames
+	names.Tailscale = "new.ts.net"
+	keep(local, StartPreview{Next: StartOptionsInfo{Web: true, Tailscale: names.Tailscale}})
+	check("on", local, RemoteAccess{}, names)
+	// One switch off alone, then web access with LAN only.
+	keep(local, StartPreview{Current: StartOptionsInfo{Web: true, Tailscale: names.Tailscale}, Next: StartOptionsInfo{Web: true}})
+	check("one off", local, RemoteAccess{}, names)
+	keep(local, webOff(RemoteAccess{LAN: true}))
+	check("off with LAN", local, RemoteAccess{LAN: true}, names)
+	if err := s.ForgetWebOff(local); err != nil {
 		t.Fatal(err)
 	}
-	if r, _ := s.RemoteAccess(local); r != (RemoteAccess{LAN: true}) {
-		t.Fatalf("not replaced: %+v", r)
-	}
-	if err := s.ForgetRemoteAccess(local); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := s.RemoteAccess(local); ok {
-		t.Fatal("not dropped")
-	}
-	if _, ok := s.RemoteAccess(wsl); !ok {
-		t.Fatal("dropped another target's")
-	}
+	check("forgotten", local, RemoteAccess{}, names)
+	check("wsl kept", wsl, ubuntu, ubuntu.RemoteNames)
 }
 
-// A hand-edited file gives nothing the app would not send, and does not
-// lose the other settings.
+// A hand-edited file, or one of a build before this shape, gives nothing the
+// app would not send, and does not lose the other settings; a bad name does
+// not take the good ones with it.
 func TestRemoteAccessValidated(t *testing.T) {
-	for name, v := range map[string]string{
-		"flag as host":    `{"local":{"lan":true,"tailscale":"--no-auth"}}`,
-		"url":             `{"local":{"cloudflare":"https://x.example.com"}}`,
-		"new line":        `{"local":{"tailscale":"box.ts.net\nTurn on"}}`,
-		"port":            `{"local":{"tailscale":"box.ts.net:99999"}}`,
-		"header":          `{"local":{"proxyClientHeader":"X Real"}}`,
-		"empty":           `{"local":{}}`,
-		"null":            `{"local":null}`,
-		"not an object":   `"x"`,
-		"entry of a list": `{"local":["lan"]}`,
+	for name, c := range map[string]struct {
+		file  string
+		names RemoteNames
+	}{
+		"flag as host":  {`{"local":{"webOff":{"lan":true,"tailscale":"--no-auth"},"lastNames":{"tailscale":"--no-auth","cloudflare":"t.example.com"}}}`, RemoteNames{Cloudflare: "t.example.com"}},
+		"url":           {`{"local":{"webOff":{"cloudflare":"https://x.example.com"},"lastNames":{"cloudflare":"https://x.example.com"}}}`, RemoteNames{}},
+		"new line":      {`{"local":{"webOff":{"tailscale":"box.ts.net\nTurn on"},"lastNames":{"tailscale":"box.ts.net\nx"}}}`, RemoteNames{}},
+		"port":          {`{"local":{"webOff":{"tailscale":"box.ts.net:99999"},"lastNames":{"tailscale":"box.ts.net:99999"}}}`, RemoteNames{}},
+		"header":        {`{"local":{"webOff":{"proxyClientHeader":"X Real"},"lastNames":{"proxyClientHeader":"X Real","tailscale":"a.net"}}}`, RemoteNames{Tailscale: "a.net"}},
+		"earlier shape": {`{"local":{"lan":true,"tailscale":"box.ts.net"}}`, RemoteNames{}},
+		"empty":         {`{"local":{}}`, RemoteNames{}},
+		"null":          {`{"local":null}`, RemoteNames{}},
+		"wrong types":   {`{"local":{"webOff":["lan"],"lastNames":7}}`, RemoteNames{}},
+		"not an object": {`"x"`, RemoteNames{}},
+		"a list":        {`{"local":["lan"]}`, RemoteNames{}},
 	} {
 		dir := t.TempDir()
-		b := `{"remoteAccess":` + v + `,"target":"local","locale":"vi"}`
+		b := `{"remoteAccess":` + c.file + `,"target":"local","locale":"vi"}`
 		if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(b), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if r, ok := NewSettingsStore(dir).RemoteAccess(optTarget); ok || r != (RemoteAccess{}) {
-			t.Errorf("%s: %+v", name, r)
+		s := NewSettingsStore(dir)
+		if r, ok := s.WebOffAccess(optTarget); ok || s.LastNames(optTarget) != c.names {
+			t.Errorf("%s: %+v, names %+v", name, r, s.LastNames(optTarget))
 		}
 		if SavedLocale(dir) != "vi" {
 			t.Errorf("%s: the other settings were lost", name)
 		}
+		// The next change writes over it.
+		if err := s.KeepRemoteAccess(optTarget, webOff(allRemote)); err != nil {
+			t.Fatal(err)
+		}
+		if r, _ := s.WebOffAccess(optTarget); r != allRemote || SavedLocale(dir) != "vi" {
+			t.Errorf("%s: then %+v", name, r)
+		}
 	}
 }
 
-// The app's settings route neither sets nor shows them to the page.
-func TestRemoteAccessNotThePages(t *testing.T) {
+// The app's settings route neither sets nor shows it to the page.
+func TestRemoteAccessNotTheAppSettings(t *testing.T) {
 	store, _, call := appSettingsProxy(t, "linux", true)
-	body := `{"closeToBackground":true,"remoteAccess":{"local":{"lan":true}}}`
-	call(http.MethodPost, body, withToken())
-	if _, ok := store.RemoteAccess(optTarget); ok {
+	call(http.MethodPost, `{"closeToBackground":true,"remoteAccess":{"local":{"webOff":{"lan":true},"lastNames":{"tailscale":"a.net"}}}}`, withToken())
+	if _, ok := store.WebOffAccess(optTarget); ok || store.LastNames(optTarget) != (RemoteNames{}) {
 		t.Fatal("the page set it")
 	}
-	if err := store.KeepRemoteAccess(optTarget, allRemote); err != nil {
+	if err := store.KeepRemoteAccess(optTarget, webOff(allRemote)); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, out := call(http.MethodGet, "", withToken()); out["remoteAccess"] != nil {
@@ -111,7 +137,7 @@ func TestRemoteAccessChange(t *testing.T) {
 	}{
 		{allRemote, []string{"--web=true", "--lan=true", "--tailscale=box.ts.net:8443", "--cloudflare=term.example.com", "--proxy-client-header=X-Real-IP"}},
 		{RemoteAccess{LAN: true}, []string{"--web=true", "--lan=true"}},
-		{RemoteAccess{Tailscale: "box.ts.net"}, []string{"--web=true", "--tailscale=box.ts.net"}},
+		{RemoteAccess{RemoteNames: RemoteNames{Tailscale: "box.ts.net"}}, []string{"--web=true", "--tailscale=box.ts.net"}},
 	} {
 		if got := c.r.Change().Flags(cur); !slices.Equal(got, c.want) {
 			t.Errorf("%+v: %q", c.r, got)
@@ -188,49 +214,6 @@ func TestRemoteAccessRestoreFlow(t *testing.T) {
 		}
 		if strings.Contains(strings.Join(f.calls, "|"), "trust-network") {
 			t.Fatalf("trusted: %q", f.calls)
-		}
-	}
-}
-
-// The question in Settings says what only opening as before does apart from
-// what the user's change does either way, each once, in both languages.
-func TestStartRestoreText(t *testing.T) {
-	cur := StartOptionsInfo{Port: 7680, Mux: "tmux", NoAuth: true, HasService: true, SupportsTrustNetwork: true}
-	next := cur
-	next.Web, next.Port, next.PreviousPort, next.PortMoved, next.Warnings = true, 17680, 7680, true, []string{"both"}
-	as := next
-	as.LAN, as.Tailscale, as.Cloudflare, as.ProxyClientHeader = true, "box.ts.net", "t.example.com", "X-Real-IP"
-	as.Warnings = []string{"both", "only then"}
-	p := StartPreview{Current: cur, Next: next, Fresh: true}
-	before := StartPreview{Current: cur, Next: as, Fresh: true}
-	for lang, c := range map[string]struct {
-		either       string
-		only, always []string
-	}{
-		"en": {"\n\nEither way:\n\n",
-			[]string{"⚠ Every device on your network", "https://box.ts.net", "https://t.example.com", "address from X-Real-IP", "Termote says: only then", "does not trust the network", "start the tunnel"},
-			[]string{"⚠ The web port opens without sign-in", "Port 7680 is in use", "A new password is set", "Termote says: both", "Termote on Local restarts"}},
-		"vi": {"\n\nDù chọn cách nào:\n\n",
-			[]string{"⚠ Mọi thiết bị trong mạng", "https://box.ts.net", "https://t.example.com", "từ X-Real-IP", "Termote báo: only then", "không tự tin cậy mạng", "chạy lại cả tunnel"},
-			[]string{"⚠ Cổng web mở mà không cần đăng nhập", "đang dùng cổng 7680", "mật khẩu ngẫu nhiên mới", "Termote báo: both", "Termote trên Local sẽ khởi động lại"}},
-	} {
-		text := StartRestoreText(lang, "Local", p, before, false)
-		first, second, ok := strings.Cut(text, c.either)
-		if !ok || strings.Contains(text, "%!") || strings.Contains(text, "Yes") {
-			t.Fatalf("%s:\n%s", lang, text)
-		}
-		for _, want := range c.only {
-			if !strings.Contains(first, want) || strings.Contains(second, want) {
-				t.Errorf("%s: %q is not said of as before alone:\n%s", lang, want, text)
-			}
-		}
-		for _, want := range c.always {
-			if strings.Contains(first, want) || strings.Count(second, want) != 1 {
-				t.Errorf("%s: %q is not said once of either way:\n%s", lang, want, text)
-			}
-		}
-		if !strings.Contains(StartRestoreText(lang, "Local", p, before, true), "Yes") {
-			t.Errorf("%s: no yes or no", lang)
 		}
 	}
 }

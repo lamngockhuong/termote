@@ -8,39 +8,49 @@ import (
 
 // Turning web access off, from the menu (WebOffChange) or in Settings, clears
 // what opens Termote beyond this computer: the CLI refuses --web=false with
-// it. The app remembers, per target, what it cleared in settings.json, and
-// offers to open it again when web access is turned on in either place. No
-// route of the page reads or sets these values: they come from the target's
-// CLI (StartOptions.Read), and are checked again when read back, since the
-// file is the user's to edit.
+// it. The app keeps two things about it per target, in settings.json: what
+// was on when web access went off, which the menu offers to open again
+// (web_restore.go), and the last name each option used, which Settings shows
+// beside the option's switch while it is off. The page reads those names (GET
+// /desktop/start-options) and nothing it sends writes either: both come from
+// the target's CLI, after a change the app applied, and are checked again
+// when read back, since the file is the user's to edit.
 
-// RemoteAccess is what turning web access off cleared on a target. None of
-// it is a secret.
+// RemoteAccess is what opens Termote beyond this computer. None of it is a
+// secret.
 type RemoteAccess struct {
-	LAN               bool   `json:"lan,omitempty"`
+	LAN bool `json:"lan,omitempty"`
+	RemoteNames
+}
+
+// RemoteNames are its options that take a name.
+type RemoteNames struct {
 	Tailscale         string `json:"tailscale,omitempty"`
 	Cloudflare        string `json:"cloudflare,omitempty"`
 	ProxyClientHeader string `json:"proxyClientHeader,omitempty"`
 }
 
+// RemoteMemory is what the app remembers of a target's remote access.
+type RemoteMemory struct {
+	// WebOff is what was on when web access went off; empty once it is on.
+	WebOff RemoteAccess `json:"webOff,omitzero"`
+	// LastNames are the names each option ran with last.
+	LastNames RemoteNames `json:"lastNames,omitzero"`
+}
+
 // RemoteAccessOf is what opens Termote beyond this computer with info.
 func RemoteAccessOf(info StartOptionsInfo) RemoteAccess {
-	return RemoteAccess{LAN: info.LAN, Tailscale: info.Tailscale, Cloudflare: info.Cloudflare, ProxyClientHeader: info.ProxyClientHeader}
+	return RemoteAccess{LAN: info.LAN, RemoteNames: RemoteNames{
+		Tailscale: info.Tailscale, Cloudflare: info.Cloudflare, ProxyClientHeader: info.ProxyClientHeader,
+	}}
 }
 
-// Change turns web access on with r.
+// Change turns web access on with r. It never trusts the network this
+// computer is on now, which may not be the one it was on then: only the user
+// trusts a network.
 func (r RemoteAccess) Change() StartChange {
 	on := true
-	return r.AddTo(StartChange{Web: &on})
-}
-
-// AddTo is c, a change that turns web access on and opens nothing else
-// (StartPreview.WebOnAlone), with r opened too. It never trusts the network
-// this computer is on now, which may not be the one it was on then: only the
-// user trusts a network.
-func (r RemoteAccess) AddTo(c StartChange) StartChange {
-	on := true
-	c.LeaveTrust = true
+	c := StartChange{Web: &on, LeaveTrust: true}
 	if r.LAN {
 		c.LAN = &on
 	}
@@ -56,55 +66,74 @@ func (r RemoteAccess) AddTo(c StartChange) StartChange {
 	return c
 }
 
-// KeepRemoteAccess remembers what turning web access off cleared on t, in
-// place of what it cleared before.
-func (s *SettingsStore) KeepRemoteAccess(t Target, r RemoteAccess) error {
-	return s.change(func(st *Settings) {
-		if st.RemoteAccess == nil {
-			st.RemoteAccess = map[string]RemoteAccess{}
+// KeepRemoteAccess updates what is remembered of t after p was applied, and
+// succeeded: the names in use now, else those p turned off, and, when web
+// access went off, what went off with it.
+func (s *SettingsStore) KeepRemoteAccess(t Target, p StartPreview) error {
+	was, now := RemoteAccessOf(p.Current), RemoteAccessOf(p.Next)
+	return s.changeRemote(t, func(m *RemoteMemory) {
+		m.LastNames = RemoteNames{
+			Tailscale:         cmpOr(now.Tailscale, was.Tailscale, m.LastNames.Tailscale),
+			Cloudflare:        cmpOr(now.Cloudflare, was.Cloudflare, m.LastNames.Cloudflare),
+			ProxyClientHeader: cmpOr(now.ProxyClientHeader, was.ProxyClientHeader, m.LastNames.ProxyClientHeader),
 		}
-		st.RemoteAccess[t.ID] = r
+		switch {
+		case p.Next.Web:
+			m.WebOff = RemoteAccess{}
+		case p.Current.Web:
+			m.WebOff = was
+		}
 	})
 }
 
-// KeepWebChange updates what is remembered for t after p was applied, and
-// succeeded. Web access that went off leaves what went off with it, if
-// anything did; web access that is on with LAN, Tailscale, Cloudflare or a
-// proxy header, opened again or set by the user, drops the record: those are
-// the ones to remember next.
-func (s *SettingsStore) KeepWebChange(t Target, p StartPreview) error {
-	switch cleared := RemoteAccessOf(p.Current); {
-	case p.Current.Web && !p.Next.Web && cleared != (RemoteAccess{}):
-		return s.KeepRemoteAccess(t, cleared)
-	case p.Next.Web && RemoteAccessOf(p.Next) != (RemoteAccess{}):
-		return s.ForgetRemoteAccess(t)
-	}
-	return nil
+// ForgetWebOff drops what was on when web access went off on t: it is on
+// again, or went off with nothing else on. The last names stay.
+func (s *SettingsStore) ForgetWebOff(t Target) error {
+	return s.changeRemote(t, func(m *RemoteMemory) { m.WebOff = RemoteAccess{} })
 }
 
-// WebOnAlone reports a change that turns web access on and leaves LAN,
-// Tailscale, Cloudflare and the proxy header off: what is remembered is on
-// offer then. A change that sets one of them is the user's own choice.
-func (p StartPreview) WebOnAlone() bool {
-	return !p.Current.Web && p.Next.Web && RemoteAccessOf(p.Next) == RemoteAccess{}
-}
-
-// ForgetRemoteAccess drops what is remembered for t.
-func (s *SettingsStore) ForgetRemoteAccess(t Target) error {
-	if _, ok := s.Load().RemoteAccess[t.ID]; !ok {
+// changeRemote runs fn on what is remembered of t, and saves it when it
+// differs.
+func (s *SettingsStore) changeRemote(t Target, fn func(*RemoteMemory)) error {
+	m := s.Load().RemoteAccess[t.ID]
+	before := m
+	if fn(&m); m == before {
 		return nil
 	}
-	return s.change(func(st *Settings) { delete(st.RemoteAccess, t.ID) })
+	return s.change(func(st *Settings) {
+		if st.RemoteAccess == nil {
+			st.RemoteAccess = map[string]RemoteMemory{}
+		}
+		m := st.RemoteAccess[t.ID]
+		fn(&m)
+		st.RemoteAccess[t.ID] = m
+	})
 }
 
-// RemoteAccess is what turning web access off cleared on t last; false when
-// nothing is remembered, or a value is not one the app would send.
-func (s *SettingsStore) RemoteAccess(t Target) (RemoteAccess, bool) {
-	r := s.Load().RemoteAccess[t.ID]
+// WebOffAccess is what was on when web access went off on t; false when
+// nothing was, or a value is not one the app would send.
+func (s *SettingsStore) WebOffAccess(t Target) (RemoteAccess, bool) {
+	r := s.Load().RemoteAccess[t.ID].WebOff
 	if r == (RemoteAccess{}) || r.Change().Validate(TargetGOOS(t)) != nil {
 		return RemoteAccess{}, false
 	}
 	return r, true
+}
+
+// LastNames are the names t's options ran with last, "" for none and for one
+// the app would not send.
+func (s *SettingsStore) LastNames(t Target) RemoteNames {
+	n, goos := s.Load().RemoteAccess[t.ID].LastNames, TargetGOOS(t)
+	if (StartChange{Tailscale: &n.Tailscale}).Validate(goos) != nil {
+		n.Tailscale = ""
+	}
+	if (StartChange{Cloudflare: &n.Cloudflare}).Validate(goos) != nil {
+		n.Cloudflare = ""
+	}
+	if (StartChange{ProxyClientHeader: &n.ProxyClientHeader}).Validate(goos) != nil {
+		n.ProxyClientHeader = ""
+	}
+	return n
 }
 
 // remoteAccessLines names, in lang, each way r opens Termote beyond this
@@ -152,7 +181,12 @@ func WebRestoreText(lang string, s ServerStatus, p StartPreview, yesNo bool) str
 	if next.DevicesWillSignOut {
 		warn("options.signOut")
 	}
-	parts = append(parts, restoreNotes(lang, next)...)
+	if next.LAN && next.SupportsTrustNetwork {
+		add("web.restore.trust")
+	}
+	if next.Cloudflare != "" || next.ProxyClientHeader != "" {
+		add("web.restore.tunnel", next.Port)
+	}
 	for _, w := range next.Warnings {
 		add("options.warning", w)
 	}
@@ -160,51 +194,6 @@ func WebRestoreText(lang string, s ServerStatus, p StartPreview, yesNo bool) str
 		add("web.restore.yesNo")
 	}
 	return strings.Join(parts, "\n\n")
-}
-
-// restoreNotes are, in lang, what the user has to know or do once next opens
-// Termote as before: the network the app does not trust, the tunnel or proxy
-// to start again.
-func restoreNotes(lang string, next StartOptionsInfo) []string {
-	var notes []string
-	if next.LAN && next.SupportsTrustNetwork {
-		notes = append(notes, NativeText(lang, "web.restore.trust"))
-	}
-	if next.Cloudflare != "" || next.ProxyClientHeader != "" {
-		notes = append(notes, NativeText(lang, "web.restore.tunnel", next.Port))
-	}
-	return notes
-}
-
-// StartRestoreText is the question, in lang, before p, a change in Settings
-// that turns web access on, when before (p with what is remembered) would open
-// Termote as before: first what only before does, each way in with its
-// warning, then all that StartConfirmText says of p, which happens either way.
-// yesNo as for WebRestoreText.
-func StartRestoreText(lang, target string, p, before StartPreview, yesNo bool) string {
-	lines := func(p StartPreview) []string {
-		risky, plain := startConfirmLines(lang, target, p)
-		if p.Next.PortMoved {
-			plain = append([]string{NativeText(lang, "web.restore.moved", p.Next.PreviousPort, p.Next.Port)}, plain...)
-		}
-		return append(risky, plain...)
-	}
-	either := lines(p)
-	parts := []string{NativeText(lang, "options.confirm", target), NativeText(lang, "options.restore")}
-	parts = append(parts, added(either, lines(before))...)
-	parts = append(parts, restoreNotes(lang, before.Next)...)
-	parts = append(parts, NativeText(lang, "options.either"))
-	parts = append(parts, either...)
-	if yesNo {
-		parts = append(parts, NativeText(lang, "web.restore.yesNo"))
-	}
-	return strings.Join(parts, "\n\n")
-}
-
-// StartRestoreRefusedText is the question, in lang, after opening Termote as
-// before with p was refused with err: why, then the one about p alone.
-func StartRestoreRefusedText(lang, target string, err error, p StartPreview) string {
-	return NativeText(lang, "web.restore.refused", err.Error()) + "\n\n" + StartConfirmText(lang, target, p).Message
 }
 
 // WebRestoreRefusedText is the question, in lang, after opening Termote as

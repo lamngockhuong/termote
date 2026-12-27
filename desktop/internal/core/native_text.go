@@ -134,7 +134,7 @@ var nativeTexts = map[string]map[string]string{
 		"web.open.proxy":      "Behind a proxy, client address from the header",
 		"web.offExposed.tunnel": "Then stop the tunnel or reverse proxy you run that points at port %d (cloudflared, " +
 			"ngrok, a web server): nothing holds that port any more.",
-		"web.offExposed.remembered": "The app remembers them, and offers to open them again when you turn web access on.",
+		"web.offExposed.remembered": "The app remembers them, and offers to open them again when you turn web access on from the menu. Settings keeps their names.",
 		// Turning it on again with what turning it off cleared.
 		"web.yes.asBefore": "As before",
 		"web.yes.here":     "This computer only",
@@ -148,7 +148,7 @@ var nativeTexts = map[string]map[string]string{
 			"Termote warns you, or refuses other devices if you block them on such networks (termote network).",
 		"web.restore.tunnel":  "As before, also start the tunnel or reverse proxy you run again, pointing at port %d (cloudflared, ngrok, a web server).",
 		"web.restore.yesNo":   "Yes opens them again. No asks about turning web access on for this computer only.",
-		"web.restore.refused": "Web access cannot be turned on as before: %s\n\nYou can turn it on for this computer only; the app keeps remembering the rest.",
+		"web.restore.refused": "Web access cannot be turned on as before: %s\n\nYou can turn it on for this computer only, and the rest in Settings later.",
 		"web.confirm.off": "Turn web access off?\n\ntermote restarts without a TCP port (%d): no browser, on this computer or " +
 			"another, can reach it any more. This app and the Termote command keep working. Open terminals reconnect; " +
 			"anyone signed in with the password, this app too, has to sign in again (a paired device stays signed in).",
@@ -175,12 +175,9 @@ var nativeTexts = map[string]map[string]string{
 		"update.selfAfter":    "The app then downloads it in the background and asks you to restart when it is ready, or installs it when you quit; close its other windows before that. Your settings and sign-ins stay.",
 
 		// Start options.
-		"options.title":   "Termote options",
-		"options.yes":     "Apply",
-		"options.confirm": "Change the options of Termote on %s?",
-		"options.restore": "Web access turns on. When you turned it off, LAN, Tailscale, Cloudflare or a proxy header went " +
-			"off too. \"As before\" opens them again; with \"This computer only\" they stay off. As before:",
-		"options.either":       "Either way:",
+		"options.title":        "Termote options",
+		"options.yes":          "Apply",
+		"options.confirm":      "Change the options of Termote on %s?",
 		"options.noAuth":       "Sign-in turns off: anyone who can reach port %d controls your terminals without a password.",
 		"options.webNoAuth":    "The web port opens without sign-in: anyone who can reach port %d controls your terminals without a password.",
 		"options.lan":          "Every device on your network can open Termote at this computer's address, port %d.",
@@ -386,7 +383,7 @@ var nativeTexts = map[string]map[string]string{
 		"web.open.proxy":      "Sau proxy, địa chỉ client lấy từ header",
 		"web.offExposed.tunnel": "Sau đó hãy dừng tunnel hoặc reverse proxy mà bạn chạy để trỏ vào cổng %d (cloudflared, " +
 			"ngrok, web server): cổng đó không còn chương trình nào lắng nghe nữa.",
-		"web.offExposed.remembered": "Ứng dụng ghi nhớ những cách này và sẽ hỏi bạn có mở lại không khi bạn bật truy cập web.",
+		"web.offExposed.remembered": "Ứng dụng ghi nhớ những cách này và sẽ hỏi bạn có mở lại không khi bạn bật truy cập web từ menu. Cài đặt vẫn giữ các tên đã dùng.",
 		"web.yes.asBefore":          "Như trước",
 		"web.yes.here":              "Chỉ máy này",
 		"web.confirm.restore": "Bật truy cập web như trước?\n\nKhi bạn tắt truy cập web, những cách dưới đây cũng tắt theo. Nếu bật " +
@@ -399,7 +396,7 @@ var nativeTexts = map[string]map[string]string{
 			"sẽ cảnh báo bạn, hoặc từ chối thiết bị khác nếu bạn đã chặn chúng trên những mạng như vậy (termote network).",
 		"web.restore.tunnel":  "Nếu bật như trước, hãy chạy lại cả tunnel hoặc reverse proxy của bạn và trỏ nó vào cổng %d (cloudflared, ngrok, web server).",
 		"web.restore.yesNo":   "Chọn Yes (Có) để mở lại. Chọn No (Không) thì ứng dụng hỏi tiếp về việc chỉ bật cho máy này.",
-		"web.restore.refused": "Không bật lại truy cập web như trước được: %s\n\nBạn có thể bật chỉ cho máy này; ứng dụng vẫn ghi nhớ phần còn lại.",
+		"web.restore.refused": "Không bật lại truy cập web như trước được: %s\n\nBạn có thể bật chỉ cho máy này, rồi bật phần còn lại trong Cài đặt sau.",
 		"web.confirm.off": "Tắt truy cập web?\n\nTermote khởi động lại mà không mở cổng TCP (%d): không trình duyệt nào, trên máy này hay " +
 			"máy khác, vào được nữa. Ứng dụng này và lệnh termote vẫn hoạt động. Các terminal đang mở sẽ kết nối lại; " +
 			"ai đăng nhập bằng mật khẩu, kể cả ứng dụng này, phải đăng nhập lại (thiết bị đã ghép vẫn giữ đăng nhập).",
@@ -424,12 +421,9 @@ var nativeTexts = map[string]map[string]string{
 		"update.selfAlsoPast": "Chọn “%s” để chỉ cập nhật ứng dụng này lên v%s; khi đó Termote trên %s vẫn ở phiên bản hiện tại và có thể cần cập nhật để dùng một vài tính năng mới.",
 		"update.selfAfter":    "Sau đó ứng dụng tải bản mới ở chế độ nền, tải xong sẽ hỏi bạn khởi động lại, hoặc tự cài khi bạn thoát; trước lúc đó hãy đóng các cửa sổ khác của ứng dụng. Cài đặt và thông tin đăng nhập vẫn được giữ.",
 
-		"options.title":   "Tùy chọn Termote",
-		"options.yes":     "Áp dụng",
-		"options.confirm": "Đổi tùy chọn của Termote trên %s?",
-		"options.restore": "Truy cập web sẽ bật. Khi bạn tắt truy cập web, LAN, Tailscale, Cloudflare hoặc header của proxy " +
-			"cũng tắt theo. \"Như trước\" sẽ mở lại chúng; \"Chỉ máy này\" thì chúng vẫn tắt. Nếu chọn Như trước:",
-		"options.either":       "Dù chọn cách nào:",
+		"options.title":        "Tùy chọn Termote",
+		"options.yes":          "Áp dụng",
+		"options.confirm":      "Đổi tùy chọn của Termote trên %s?",
 		"options.noAuth":       "Đăng nhập sẽ tắt: ai vào được cổng %d đều điều khiển terminal của bạn mà không cần mật khẩu.",
 		"options.webNoAuth":    "Cổng web mở mà không cần đăng nhập: ai vào được cổng %d đều điều khiển terminal của bạn mà không cần mật khẩu.",
 		"options.lan":          "Mọi thiết bị trong mạng của bạn đều mở được Termote qua địa chỉ của máy này, cổng %d.",

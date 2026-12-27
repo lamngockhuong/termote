@@ -25,7 +25,7 @@ func TestProxyStartOptions(t *testing.T) {
 	var got []StartChange
 	p.StartOptions = &StartOptionsAPI{
 		Read: func(context.Context) (StartOptionsState, error) {
-			return StartOptionsState{Options: StartOptionsInfo{Port: 7680, Mux: "tmux"}, GOOS: "linux", Busy: OpWeb}, fail
+			return StartOptionsState{Options: StartOptionsInfo{Port: 7680, Mux: "tmux"}, GOOS: "linux", Busy: OpWeb, LastNames: RemoteNames{Tailscale: "last.ts.net"}}, fail
 		},
 		Preview: func(_ context.Context, c StartChange) (StartPreview, error) {
 			got = append(got, c)
@@ -46,9 +46,9 @@ func TestProxyStartOptions(t *testing.T) {
 	if len(got) != 0 {
 		t.Fatalf("ran without the token: %v", got)
 	}
-	// What is remembered of web access, and leaving the network untrusted, are
-	// not the page's to say.
-	for _, b := range []string{`{"web":true,"remoteAccess":{"lan":true}}`, `{"web":true,"LeaveTrust":true}`, `{"web":true,"asBefore":true}`} {
+	// What is remembered, and leaving the network untrusted, are not the
+	// page's to say, though it reads the last names.
+	for _, b := range []string{`{"web":true,"remoteAccess":{"local":{}}}`, `{"web":true,"LeaveTrust":true}`, `{"port":7700,"lastNames":{"tailscale":"x.ts.net"}}`, `{"web":true,"webOff":{"lan":true}}`} {
 		for _, path := range []string{"/desktop/start-options", "/desktop/start-options/preview"} {
 			if w := do(h, http.MethodPost, path, body(b), withToken()); w.Code != 400 {
 				t.Fatalf("%s %s: %d", path, b, w.Code)
@@ -59,7 +59,8 @@ func TestProxyStartOptions(t *testing.T) {
 		t.Fatalf("ran: %v", got)
 	}
 	w := do(h, http.MethodGet, "/desktop/start-options", nil, withToken())
-	if w.Code != 200 || !strings.Contains(w.Body.String(), `"goos":"linux"`) || !strings.Contains(w.Body.String(), `"busy":"web"`) || !strings.Contains(w.Body.String(), `"port":7680`) {
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"goos":"linux"`) || !strings.Contains(w.Body.String(), `"busy":"web"`) || !strings.Contains(w.Body.String(), `"port":7680`) ||
+		!strings.Contains(w.Body.String(), `"lastNames":{"tailscale":"last.ts.net"}`) {
 		t.Fatalf("get: %d %s", w.Code, w.Body)
 	}
 	if w := do(h, http.MethodGet, "/desktop/start-options/preview", nil, withToken()); w.Code != 405 || w.Header().Get("Allow") != "POST" {

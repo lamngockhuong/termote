@@ -104,21 +104,24 @@ Everything it changes on the server, it changes by running the server's own CLI.
   `desktop/internal/core/webtoggle.go`). The page gets that address too, and its **Copy link** (More
   menu) joins it with the pane on screen (`desktop/main.go#webAddressScript`, see
   [deep-links.md](deep-links.md)).
-- **Web access on, as before:** what turning web access off cleared, from the menu or in the same change in
-  Settings, is remembered per target in the app's
-  `settings.json` (`desktop/internal/core/remote_access.go#RemoteAccess`). The next time web access is turned
-  on, in either place, a dialog lists it and offers **This computer only**, **As before** and **Cancel** (the
-  default); with nothing remembered the question is the plain one
-  (`desktop/web_restore.go#desktop.askWebRestore`). In Settings that dialog takes the place of the usual one: it
-  says what only As before does, then what the change does either way, and the rest of the change (port, backend,
-  password) runs with both (`desktop/internal/core/remote_access.go#StartRestoreText`). A change that sets one of
-  the values itself gets no offer (`desktop/internal/core/remote_access.go#StartPreview.WebOnAlone`). As before is checked with a dry run first and never trusts
-  the network the computer is on; for Cloudflare or a proxy header the dialog reminds the user to start their
-  tunnel or proxy (`desktop/internal/core/remote_access.go#WebRestoreText`). When the CLI refuses it, the app
-  shows why and offers this computer only (`desktop/web_restore.go#desktop.webOnRemembered`). The values are
-  dropped once the app applied a change that leaves web access on with any of them set, opened again or by the
-  user, and replaced the next time turning web access off clears some; This computer only keeps them
-  (`desktop/internal/core/remote_access.go#SettingsStore.KeepWebChange`).
+- **Remote access remembered:** per target, the app's `settings.json` keeps what was on when web access went off,
+  and apart from it the last name Tailscale, Cloudflare and the proxy header each ran with
+  (`desktop/internal/core/remote_access.go#RemoteMemory`). Both come from the CLI's answer once a change the app
+  applied succeeded (`desktop/internal/core/remote_access.go#SettingsStore.KeepRemoteAccess`). What was on is
+  dropped once the app turned web access on, and replaced each time it turns it off; the names stay.
+- **Web access on from the menu, as before:** with something on when web access went off, a dialog lists it and
+  offers **This computer only**, **As before** and **Cancel** (the default); else the question is the plain one
+  (`desktop/web_restore.go#desktop.askWebRestore`). A name whose option was off by then is not in it. As before is
+  checked with a dry run first and never trusts the network the computer is on; for Cloudflare or a proxy header
+  the dialog reminds the user to start their tunnel or proxy
+  (`desktop/internal/core/remote_access.go#WebRestoreText`). When the CLI refuses it, the app shows why and offers
+  this computer only (`desktop/web_restore.go#desktop.webOnRemembered`).
+- **Remote access in Settings:** Tailscale, Cloudflare and the client address header each have a switch beside their
+  name. Off, the name is only shown, the last one used, and never sent; on without a valid name, the row says so and
+  Apply is blocked (`pwa/src/components/start-options-section.tsx#nameProblem`). Turning web access off turns them
+  and the LAN off in the same draft, and turning it on again in that draft brings them back
+  (`pwa/src/components/start-options-section.tsx#withWeb`); after an applied web off they stay off until the user
+  turns one on. The app asks only the usual question, about exactly what the switches say.
 - **Start, Stop, Restart** (offline page, Settings): stop and restart after a native dialog; start
   runs `restart` when a service is registered, else `start` with the saved options, else
   `start --web=false [--mux=<chosen>]`

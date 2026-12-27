@@ -229,9 +229,15 @@ terminal or from the app.
 them: access (port, web port, LAN, Tailscale, Cloudflare, proxy client header, sign-in), the terminal backend,
 Places in Files, allowed hosts, local users and the account, in one card per group. A changed option gets a dot
 and a button that puts that one back; a bar at the bottom counts the changes and applies them all with one
-restart. A switch Termote would refuse with the others is held, with the reason under it: web access stays on
-while the LAN, Tailscale, Cloudflare or a proxy client header is set, and sign-in stays on behind a Cloudflare
-Tunnel. Press **Apply and restart**:
+restart. A switch Termote would refuse with the others is held, with the reason under it: sign-in stays on behind
+a Cloudflare Tunnel, for example.
+
+Tailscale, the Cloudflare Tunnel and the client address header each have a switch beside their name. While it is off,
+the name is only kept there (the last one the app applied) and nothing opens; while it is on, the name must be
+filled in. Turning web access off turns these switches and the LAN off too; turn it on again before you apply, and they
+come back as they were. Once applied, they stay off until you turn on the ones you want.
+
+Press **Apply and restart**:
 
 1. The app has the target's own CLI check the change first (`termote restart <options> --dry-run --json`, which
    changes nothing), and shows what it refused.
@@ -650,19 +656,16 @@ port off:
   the devices that reached Termote through them lose access. Cancel is the default and changes nothing. With
   Cloudflare or a proxy client header, the question also asks you to stop the tunnel or proxy that points at the port.
 
-The app remembers what **Turn all off** turned off, for each target. So does a change in **Settings → Termote on this
-computer** that turns web access off and clears any of them at once. The next time you turn web access on, in either
-place, it lists them and asks:
+The app remembers, for each target, what was on when it turned web access off, here or in
+[Settings](#changing-the-start-options). The next time you turn web access on from this menu, it lists them and asks:
 
 - **As before** opens them again. The app does not trust the network this computer is on now: if you have not, Termote
   warns you, or refuses other devices when you block them on such networks (`termote network`). With Cloudflare or a
   proxy client header, start your tunnel or proxy again too.
-- **This computer only** leaves them off. The app keeps remembering them and offers them again next time.
+- **This computer only** leaves them off. Settings still shows their names, to turn on one by one.
 - **Cancel**, the default, changes nothing.
 
 If Termote refuses to open them again, the app says why and offers to turn web access on for this computer only.
-In Settings, the other options you changed at the same time are applied with either answer, and the app does not ask when
-you set the LAN, Tailscale, Cloudflare or a proxy client header yourself. It forgets the old ones once Termote runs with yours.
 
 While the app checks the server before its question, and while the server restarts after it, the window shows a
 notice saying so.

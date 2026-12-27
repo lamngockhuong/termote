@@ -51,7 +51,8 @@ export default {
   'settings.keywords.usage': 'plan limits, cost, tokens, context',
   'settings.keywords.devices':
     'pair, signed-in browsers, log out, sign out, pair again, another user, clear this device',
-  'settings.keywords.server': 'logs, start options, service',
+  'settings.keywords.server':
+    'logs, start options, service, port, web access, LAN, Tailscale, Cloudflare Tunnel, proxy header, password',
   'settings.keywords.lan':
     'wifi, wi-fi, trusted networks, block, other devices, unknown network',
   'settings.cluster.agents': 'Agents',
@@ -107,14 +108,17 @@ export default {
   'settings.options.web': 'Web access (a TCP port)',
   'settings.options.lan': 'Reachable from your network (LAN)',
   'settings.options.tailscale': 'Tailscale name',
+  'settings.options.tailscaleOn': 'Open over Tailscale',
   'settings.options.tailscaleHint':
-    'Publish over Tailscale HTTPS, such as box.tailnet.ts.net; empty stops it.',
+    'Publish over Tailscale HTTPS, such as box.tailnet.ts.net. The name stays here while the switch is off.',
   'settings.options.cloudflare': 'Cloudflare Tunnel hostname',
+  'settings.options.cloudflareOn': 'Use the Cloudflare Tunnel',
   'settings.options.cloudflareHint':
-    'The public name of a tunnel you run, such as term.example.com; empty forgets it.',
+    'The public name of a tunnel you run, such as term.example.com. The name stays here while the switch is off.',
   'settings.options.proxyHeader': 'Client address header',
+  'settings.options.proxyHeaderOn': 'Read the client address from the header',
   'settings.options.proxyHeaderHint':
-    'Only behind a proxy that sets it, such as X-Forwarded-For; empty stops reading it.',
+    'Only behind a proxy that sets it, such as X-Forwarded-For. The name stays here while the switch is off.',
   'settings.options.noAuth': 'Turn sign-in off',
   'settings.options.noAuthWarn':
     'Anyone who can reach this port controls your terminals without a password.',
@@ -146,18 +150,19 @@ export default {
   'settings.options.pending_one': '{count} change not applied yet',
   'settings.options.pending_other': '{count} changes not applied yet',
   'settings.options.revert': 'Put back: {label}',
-  'settings.options.webHeld':
-    'First clear the LAN, Tailscale, Cloudflare and the client address header. Cleared in the same Apply, they are offered again when you turn web access back on.',
   'settings.options.webOff':
     'Off: only this computer reaches Termote, so the LAN, Tailscale and Cloudflare cannot be turned on.',
   'settings.options.cloudflareHeld': 'Not available while sign-in is off.',
-  'settings.options.noAuthHeld': 'Remove the Cloudflare Tunnel hostname first.',
+  'settings.options.noAuthHeld': 'Turn the Cloudflare Tunnel off first.',
   'settings.options.herdrNoAuthNeeded':
     'Turn this on to run herdr with sign-in off.',
   'settings.options.hcNoAuthNeeded':
     'Turn this on to run herdr-core with sign-in off.',
   'settings.options.reset': 'Reset',
   'settings.options.badPort': 'The port must be a number from 1 to 65535.',
+  'settings.options.nameEmpty': 'Type a name, or turn the switch off.',
+  'settings.options.badHost': 'This is not a host name.',
+  'settings.options.badHeader': 'This is not a header name.',
   'settings.options.applied': 'Termote runs with the new options.',
   'settings.options.appliedPaired':
     'Termote runs with the new options. Paired devices have to pair again; this app paired itself again.',

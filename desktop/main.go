@@ -1990,10 +1990,10 @@ func (d *desktop) toggleWeb() {
 	var next core.StartOptionsInfo
 	if on {
 		next = <-webOn
-		if r, ok := d.settings.RemoteAccess(b.Target); ok {
+		if r, ok := d.settings.WebOffAccess(b.Target); ok {
 			plan := d.planWebRestore(ctx, b.Target, <-exposed, r)
 			d.pageProgress(progressNone)
-			d.menuWebOnRemembered(hold, toggle, plan, next, s)
+			d.webOnRemembered(hold, toggle, plan, next, s)
 			return
 		}
 	} else {
@@ -2055,6 +2055,10 @@ func (d *desktop) setWeb(toggle *core.WebToggle, on bool, s core.ServerStatus) {
 	if err := toggle.Set(ctx, on); err != nil {
 		d.webFailed(err.Error())
 		return
+	}
+	// Nothing else went off or on with it.
+	if err := d.settings.ForgetWebOff(toggle.Target); err != nil {
+		log.Printf("remote access: cannot drop what was on: %v", core.ErrKind(err))
 	}
 	d.refreshWeb(context.Background())
 	if on {

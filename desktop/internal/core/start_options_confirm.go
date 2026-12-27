@@ -27,17 +27,8 @@ func added(cur, next []string) []string {
 
 // StartConfirmText says, in lang, what applying p does on target.
 func StartConfirmText(lang, target string, p StartPreview) StartConfirm {
-	risky, plain := startConfirmLines(lang, target, p)
-	return StartConfirm{
-		Message: NativeText(lang, "options.confirm", target) + "\n\n" + strings.Join(append(risky, plain...), "\n\n"),
-		Risky:   len(risky) > 0,
-	}
-}
-
-// startConfirmLines are the lines of StartConfirmText: the ⚠ ones, and the
-// others.
-func startConfirmLines(lang, target string, p StartPreview) (risky, plain []string) {
 	cur, next := p.Current, p.Next
+	var risky, plain []string
 	warn := func(key string, a ...any) { risky = append(risky, "⚠ "+NativeText(lang, "options."+key, a...)) }
 	note := func(key string, a ...any) { plain = append(plain, NativeText(lang, "options."+key, a...)) }
 
@@ -97,5 +88,8 @@ func startConfirmLines(lang, target string, p StartPreview) (risky, plain []stri
 	} else {
 		note("starts", target)
 	}
-	return risky, plain
+	return StartConfirm{
+		Message: NativeText(lang, "options.confirm", target) + "\n\n" + strings.Join(append(risky, plain...), "\n\n"),
+		Risky:   len(risky) > 0,
+	}
 }
