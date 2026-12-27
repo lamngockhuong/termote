@@ -58,9 +58,9 @@ jobs:
               - 'server/testdata/known-shells.json'
               # Claude Code screens the demo's terminal replays (pwa/src/demo/screens.ts)
               - 'server/testdata/claude/screens/**'
-              # The website's theme library, which a PWA test reads with the app's parser
+              # The website's theme library, which PWA tests read with the app's parser
               - 'website/public/themes/**'
-              - 'website/src/theme-library.json'
+              - 'website/src/theme-library.*'
             api:
               - *ci
               - 'server/**'
