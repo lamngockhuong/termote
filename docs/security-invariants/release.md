@@ -259,6 +259,10 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   runs `start`, which registers the binary that runs it. A start or restart that does not become healthy
   names what the supervisor reports (`failureReporter`; systemd's result and exit status, 203 with the
   registered binary) and only the log lines written after it started the service (`startFailure`).
+  `restart` never registers the service again, so it waits for its own version only when the registration
+  runs the binary `start` would register; when it runs another one (`registeredOtherExe`, such as a
+  checkout's dev shim) it takes any version that answers (`restartVersion`): the trusted-listener checks of
+  `fetchHealth` still apply, and the old wait rolled a change back that the server had applied.
   Before the lock, `update` refuses when the registered service runs another binary than this install's
   `current` one (`exeRegistrar`): systemd's `ExecStart`, launchd's `ProgramArguments`, and on Windows the
   binary named in the launcher the `Termote` task's action runs (`taskSupervisor.RegisteredExe`,

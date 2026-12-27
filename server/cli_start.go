@@ -884,7 +884,7 @@ func (c *cli) restartWithOptions(o startOptions, set map[string]bool) error {
 	if err := sup.Start(); err != nil {
 		return err
 	}
-	if err := c.waitForServer(p.o.port, c.version, serverStartWait, c.detachedExited); err != nil {
+	if err := c.waitForServer(p.o.port, c.restartVersion(), serverStartWait, c.detachedExited); err != nil {
 		return c.startFailure(err, sup, mark)
 	}
 	c.infof("Termote restarted (%s, backend: %s)", sup.Name(), p.o.mux)
@@ -1053,6 +1053,17 @@ func (c *cli) registerService() (supervisor, error) {
 		c.warnf("The service ran %s, another install; it runs this install (%s) from now on", previous, exe)
 	}
 	return sup, nil
+}
+
+// restartVersion is the version a restart waits for: this binary's, or any
+// when the registered service runs another binary (a checkout's dev shim
+// registered it, or another install did). restart never registers the
+// service again, so that binary answers with its own version.
+func (c *cli) restartVersion() string {
+	if c.registeredOtherExe(c.stableExe()) != "" {
+		return ""
+	}
+	return c.version
 }
 
 // registeredOtherExe is the binary the current registration runs when it is
@@ -1756,7 +1767,7 @@ func (c *cli) cmdRestart(args []string) error {
 	if err := sup.Start(); err != nil {
 		return err
 	}
-	if err := c.waitForServer(port, c.version, serverStartWait, c.detachedExited); err != nil {
+	if err := c.waitForServer(port, c.restartVersion(), serverStartWait, c.detachedExited); err != nil {
 		return c.startFailure(err, sup, mark)
 	}
 	c.infof("Termote restarted (%s)", sup.Name())
