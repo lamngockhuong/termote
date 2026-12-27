@@ -178,8 +178,11 @@ describe('Settings in Vietnamese', () => {
       'connections',
     )
     expect(screen.getByRole('radio', { name: 'Trung tính' })).toBeTruthy()
-    expect(screen.getByRole('radiogroup', { name: 'Màu nhấn' })).toBeTruthy()
-    expect(screen.getByRole('radio', { name: 'Theo style' })).toBeTruthy()
+    // The theme pickers have a choice of this name too
+    const accent = screen.getByRole('radiogroup', { name: 'Màu nhấn' })
+    expect(
+      within(accent).getByRole('radio', { name: 'Theo kiểu giao diện' }),
+    ).toBeTruthy()
     expect(screen.getByRole('radio', { name: 'Xanh ngọc' })).toBeTruthy()
     expect(screen.getByRole('radio', { name: 'Chỉ gửi chữ' })).toBeTruthy()
     // The paste buffer's name without one from the backend

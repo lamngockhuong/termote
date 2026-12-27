@@ -272,7 +272,7 @@ export default {
   'jobs.cleanup.unsaved':
     'Đã dọn xong nhưng không lưu được trạng thái. Hãy tự đánh dấu việc này là đã xong',
   'jobs.cleanup.unsavedFinished':
-    'Đã dọn xong nhưng không cập nhật được hồ sơ của việc này. Nếu sau này có worktree mới ở cùng thư mục, việc này vẫn có thể bị coi là chủ của nó',
+    'Đã dọn xong nhưng không cập nhật được thông tin của việc này. Nếu sau này có worktree mới ở cùng thư mục, worktree đó vẫn có thể bị tính là của việc này',
   'jobs.envConfirm.review': 'Xem các file',
   'jobs.envConfirm.dismiss': 'Bỏ qua',
   'jobs.envConfirm.title': 'Xóa các file này cùng worktree?',
