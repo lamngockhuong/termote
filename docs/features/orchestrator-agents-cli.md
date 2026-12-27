@@ -26,6 +26,7 @@ page that shows all of it in [agent-overview.md](agent-overview.md).
 | `termote agents <command>`                         | An agent or the user, same OS user | Full usage text at `server/cli_agents.go#agentsUsage`                                                                                                           |
 | `termote agents --machine <label \| id> <command>` | Same                               | Runs the command on one of the user's machines, see [machines.md](machines.md)                                                                                  |
 | `termote skills install \| uninstall \| status`    | The user                           | Writes or removes the embedded orchestrator skill (`server/cli_skills.go#skillsUsage`)                                                                          |
+| `termote skills refresh`                           | An update, `start`, `restart`      | Rewrites an installed skill nobody changed (`server/cli_skills.go#cli.refreshSkills`)                                                                           |
 | Settings > Skills in the desktop app               | The user                           | Same install, run through the target's own CLI (`desktop/internal/core/skills.go`)                                                                              |
 | `termote uninstall`                                | The user                           | Removes the skill Termote wrote (`server/install_layout.go#cli.removeInstalledSkills`), unless another install remains (`server/cli_start.go#cli.cmdUninstall`) |
 | `termote help agent`                               | An agent                           | The guide that names these commands (`server/agent-guide.md#coordinate-the-agents-in-other-panes-optional`)                                                     |
@@ -187,17 +188,36 @@ page that shows all of it in [agent-overview.md](agent-overview.md).
 
 ### The orchestrator skill
 
-- The skill text is embedded in the binary and written only on `termote skills install`, to
-  `<agent config dir>/skills/termote-orchestrator` with a marker file
-  (`server/cli_skills.go#orchestratorSkill`, `#skillDirName`, `#skillMarkerName`,
-  `#cli.installSkill`).
+- The skill is `SKILL.md`, which an agent loads whole, and `references/*.md`, each read only before
+  the task it is about; `SKILL.md` names each one and keeps every rule that holds for any task. A
+  test keeps `SKILL.md` at 24 KB (`server/skills/orchestrator/`,
+  `server/cli_skills_test.go#skillMaxBytes`).
+- It is embedded in the binary and installed only on `termote skills install`, to
+  `<agent config dir>/skills/termote-orchestrator` with a marker file that lists each file Termote
+  wrote and its SHA-256 (`server/cli_skills.go#skillFiles`, `#skillDirName`, `#skillMarkerName`,
+  `#skillMarker`, `#cli.installSkill`). An install removes the files the marker lists and this
+  version no longer has.
+- An update refreshes it: `termote update` runs `skills refresh` with the binary it installed, once
+  the server is healthy (at once when no service is registered), and `start` and `restart`
+  do the same, which covers Homebrew (`server/cli_skills.go#cli.refreshSkillsAfterUpdate`, `#cli.refreshSkillsOnStart`). Only a skill
+  whose every file matches its SHA-256 is rewritten; one the user changed, or installed before the
+  marker had hashes, is named with `termote skills install`, and so is one marked with this version
+  whose files are not this version's (an install cut short, or an edit by hand: the marker cannot
+  tell which); none is installed that was not there (`#cli.refreshSkills`, `#skillUnchanged`).
+  A failure is a warning. A checkout's build never does it.
 - `--agent claude|codex|all`; `all` (the default) means every agent whose config directory exists;
   neither set up is an error (`server/cli_skills.go#cli.skillTargets`).
-- A directory of that name Termote did not write is never written to or removed
-  (`server/cli_skills.go#cli.installSkill`, `#cli.skillsUninstall`, `#removeSkill`).
+- A directory of that name Termote did not write is never written to or removed, nor a file in it
+  that Termote did not write, and no link is followed
+  (`server/cli_skills.go#cli.installSkill`, `#skillCollision`, `#cli.skillsUninstall`,
+  `#removeSkill`).
 - Install warns when the same skill is also installed as the termote-plugins plugin
   (`server/cli_skills.go#cli.skillsInstall`). `status` reports configured, installed, foreign,
-  version, whether the text is current, and the plugin (`server/cli_skills.go#cli.skillsStatus`).
+  version, whether every file is current, and the plugin (`server/cli_skills.go#cli.skillsStatus`).
+- Claude Code asks the user before it reads a reference in the `default` and `acceptEdits` permission
+  modes, not in `auto` or `plan` (measured with 2.1.358). The rule
+  `Read(~/.claude/skills/termote-orchestrator/**)` avoids it; Termote never writes it to the user's
+  settings. `SKILL.md` tells the agent to say so when it cannot read one.
 
 ## States
 

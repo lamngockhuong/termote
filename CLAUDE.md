@@ -241,7 +241,9 @@ agents <cmd>         The agents in the panes, for an orchestrator agent (native 
                      server/ask_store.go; recorded first, then typed in, server/ask_deliver.go);
                      --machine <label|id> <cmd>: any but ask and automation on one of the machines, through this server
                      (server/cli_agents_machine.go; its jobs' owners here: server/remote_jobs.go)
-skills <cmd>         The embedded orchestrator skill for Claude Code and Codex: install, uninstall [--agent], status [--json]
+skills <cmd>         The embedded orchestrator skill for Claude Code and Codex: install, uninstall [--agent], status [--json],
+                     refresh (what an update runs with the new binary, and start and restart do: rewrites an installed one nobody
+                     changed, by the SHA-256 of each file in its marker; never from a checkout)
                      (the same skill ships as the termote-plugins marketplace, scripts/termote-plugins.sh)
 gate [options] -- <cmd> A heavy command run once the machine has room: slots shared by every process of the user (2 to 6, by its CPUs and memory), a wait
                      while it is overloaded, then the command unchanged, with its own status (75: it did not run);

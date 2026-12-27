@@ -1,27 +1,70 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
-	_ "embed"
+	"embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
+	"time"
 )
 
-// termote skills: the orchestrator skill embedded in the binary, written for
-// Claude Code and Codex only when the user runs skills install. Nothing else
-// in Termote writes to an agent's directory: start, update and the server
-// never do. The skill goes in a directory of its own, with a marker file
-// that says Termote wrote it; a directory of that name without the marker
-// is the user's and is never written to or removed.
+// termote skills: the orchestrator skill embedded in the binary, SKILL.md and
+// the references/*.md it sends the agent to, installed for Claude Code and
+// Codex only when the user runs skills install. After an update the new
+// binary rewrites a skill Termote installed and nobody changed (skills
+// refresh); nothing else in Termote writes to an agent's directory, and the
+// server never does. The skill goes in a directory of its own, with a marker
+// file that lists what Termote wrote there; a directory of that name without
+// the marker is the user's and is never written to or removed.
 
-//go:embed skills/orchestrator/SKILL.md
-var orchestratorSkill string
+//go:embed skills/orchestrator/SKILL.md skills/orchestrator/references/*.md
+var skillFS embed.FS
+
+const skillFSRoot = "skills/orchestrator/"
+
+// skillMainFile is the file an agent loads; skillRefsDir holds the others.
+const (
+	skillMainFile = "SKILL.md"
+	skillRefsDir  = "references"
+)
+
+// skillFileRe is every name a file of the skill may have, relative to its
+// directory: what a marker lists is trusted with nothing else.
+var skillFileRe = regexp.MustCompile(`^(?:SKILL\.md|references/[a-z0-9][a-z0-9-]*\.md)$`)
+
+// orchestratorSkill is the embedded SKILL.md, skillFiles every embedded file
+// by name.
+var (
+	skillFiles        = embeddedSkillFiles()
+	orchestratorSkill = skillFiles[skillMainFile]
+)
+
+func embeddedSkillFiles() map[string]string {
+	files := map[string]string{}
+	err := fs.WalkDir(skillFS, strings.TrimSuffix(skillFSRoot, "/"), func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := skillFS.ReadFile(p)
+		files[strings.TrimPrefix(p, skillFSRoot)] = string(b)
+		return err
+	})
+	if err != nil {
+		panic(err) // the embedded tree is fixed at build time
+	}
+	return files
+}
 
 const (
 	// skillDirName is the skill's directory under an agent's skills dir.
@@ -33,6 +76,7 @@ const (
 
 const skillsUsage = `usage: termote skills install [--agent claude|codex|all]
        termote skills uninstall [--agent claude|codex|all]
+       termote skills refresh
        termote skills status [--json]`
 
 // skillAgent is an agent a skill can be installed for.
@@ -60,6 +104,16 @@ func (c *cli) skillAgents() []skillAgent {
 // skillMarker is what the marker file holds.
 type skillMarker struct {
 	Version string `json:"version"`
+	// Files are the files Termote wrote, by name, with their hex SHA-256.
+	// None in a marker from before the skill had references.
+	Files map[string]string `json:"files,omitempty"`
+}
+
+// known are the files the marker lists under a name a skill file may have.
+func (m skillMarker) known() map[string]string {
+	files := maps.Clone(m.Files)
+	maps.DeleteFunc(files, func(name, _ string) bool { return !skillFileRe.MatchString(name) })
+	return files
 }
 
 // installedSkill reads the marker of a's skill: ok when Termote wrote the
@@ -73,11 +127,16 @@ func installedSkill(a skillAgent) (m skillMarker, ok, exists bool) {
 	if !st.IsDir() {
 		return m, false, true
 	}
-	b, err := os.ReadFile(filepath.Join(dir, skillMarkerName))
-	if err != nil || json.Unmarshal(b, &m) != nil {
-		return skillMarker{}, false, true
+	m, ok = readSkillMarker(dir)
+	return m, ok, true
+}
+
+func readSkillMarker(dir string) (m skillMarker, ok bool) {
+	b := readRegular(filepath.Join(dir, skillMarkerName))
+	if b == nil || json.Unmarshal(b, &m) != nil {
+		return skillMarker{}, false
 	}
-	return m, true, true
+	return m, true
 }
 
 func (c *cli) cmdSkills(args []string) error {
@@ -89,6 +148,8 @@ func (c *cli) cmdSkills(args []string) error {
 		return c.skillsInstall(args[1:])
 	case "uninstall":
 		return c.skillsUninstall(args[1:])
+	case "refresh":
+		return c.skillsRefresh(args[1:])
 	case "status":
 		return c.skillsStatus(args[1:])
 	}
@@ -151,22 +212,103 @@ func (c *cli) skillsInstall(args []string) error {
 	return nil
 }
 
-// installSkill writes a's skill, refusing a directory Termote did not write.
+// installSkill writes a's skill, refusing a directory Termote did not write,
+// and a file in it that Termote did not write where one of its own goes.
 func (c *cli) installSkill(a skillAgent) error {
 	dir := a.skillDir()
-	if _, ok, exists := installedSkill(a); exists && !ok && !emptyDir(dir) {
+	m, ok, exists := installedSkill(a)
+	if exists && !ok && !emptyDir(dir) {
 		return fmt.Errorf("%s exists and Termote did not write it; it is left as it is (rename or remove it to install)", dir)
+	}
+	old := m.known()
+	if name, err := skillCollision(dir, old); err != nil {
+		return err
+	} else if name != "" {
+		return fmt.Errorf("%s was not written by Termote; the skill is left as it is (rename or remove that to install)", filepath.Join(dir, filepath.FromSlash(name)))
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	// The marker first: an install cut short leaves a directory Termote
-	// still knows as its own, which the next install or uninstall finishes.
-	marker, _ := json.Marshal(skillMarker{Version: c.version})
-	if err := writeFileReplace(filepath.Join(dir, skillMarkerName), append(marker, '\n')); err != nil {
+	// The marker first, naming the old files and the new: an install cut
+	// short leaves a directory whose every file Termote still knows as its
+	// own, which the next install or uninstall finishes.
+	files := map[string]string{}
+	for name, text := range skillFiles {
+		files[name] = skillSHA256([]byte(text))
+	}
+	both := maps.Clone(files)
+	for name, sum := range old {
+		if _, ok := files[name]; !ok {
+			both[name] = sum
+		}
+	}
+	if err := writeSkillMarker(dir, skillMarker{Version: c.version, Files: both}); err != nil {
 		return err
 	}
-	return writeFileReplace(filepath.Join(dir, "SKILL.md"), []byte(orchestratorSkill))
+	if err := os.MkdirAll(filepath.Join(dir, skillRefsDir), 0o755); err != nil {
+		return err
+	}
+	// SKILL.md last: it never names a reference that is not there yet.
+	for _, name := range slices.Sorted(maps.Keys(skillFiles)) {
+		if name == skillMainFile {
+			continue
+		}
+		if err := writeFileReplace(filepath.Join(dir, filepath.FromSlash(name)), []byte(skillFiles[name])); err != nil {
+			return err
+		}
+	}
+	if err := writeFileReplace(filepath.Join(dir, skillMainFile), []byte(orchestratorSkill)); err != nil {
+		return err
+	}
+	for name := range old {
+		if _, ok := files[name]; ok {
+			continue
+		}
+		if err := os.Remove(filepath.Join(dir, filepath.FromSlash(name))); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	return writeSkillMarker(dir, skillMarker{Version: c.version, Files: files})
+}
+
+func writeSkillMarker(dir string, m skillMarker) error {
+	b, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	return writeFileReplace(filepath.Join(dir, skillMarkerName), append(b, '\n'))
+}
+
+// skillCollision names what stands in dir where a reference goes and is not
+// Termote's: references/ itself when it is a link or no directory, else a
+// file known, the files Termote wrote, does not list. "" when there is none.
+// What cannot be looked at is an error, never taken for absent: the marker
+// would claim a file of the user's.
+func skillCollision(dir string, known map[string]string) (string, error) {
+	refs := filepath.Join(dir, skillRefsDir)
+	st, err := os.Lstat(refs)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if !st.IsDir() {
+		return skillRefsDir, nil
+	}
+	for _, name := range slices.Sorted(maps.Keys(skillFiles)) {
+		if _, ok := known[name]; ok || name == skillMainFile {
+			continue
+		}
+		_, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(name)))
+		if err == nil {
+			return name, nil
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return "", err
+		}
+	}
+	return "", nil
 }
 
 // emptyDir reports whether dir is a directory (not a link) with nothing in
@@ -259,23 +401,168 @@ func removeSkill(dir string) error {
 	if err != nil {
 		return err
 	}
-	for _, e := range entries {
-		if n := e.Name(); n != "SKILL.md" && n != skillMarkerName && !strings.HasPrefix(n, skillTempPrefix) {
-			return fmt.Errorf("%s holds files Termote did not write (%s); it is left as it is", dir, n)
-		}
+	m, _ := readSkillMarker(dir)
+	known := m.known()
+	foreign := func(name string) error {
+		return fmt.Errorf("%s holds files Termote did not write (%s); it is left as it is", dir, name)
 	}
-	// The marker last, so a removal cut short is still Termote's to finish.
+	var files []string // relative to dir, removed in this order
+	refs := false
 	for _, e := range entries {
-		if n := e.Name(); n != skillMarkerName {
-			if err := os.Remove(filepath.Join(dir, n)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		n := e.Name()
+		switch {
+		case n == skillMarkerName:
+		case n == skillMainFile || strings.HasPrefix(n, skillTempPrefix):
+			files = append(files, n)
+		case n == skillRefsDir && e.IsDir():
+			refs = true
+			inside, err := os.ReadDir(filepath.Join(dir, n))
+			if err != nil {
 				return err
 			}
+			for _, r := range inside {
+				name := skillRefsDir + "/" + r.Name()
+				if _, ok := known[name]; !ok && !strings.HasPrefix(r.Name(), skillTempPrefix) {
+					return foreign(name)
+				}
+				files = append(files, filepath.FromSlash(name))
+			}
+		default:
+			return foreign(n)
 		}
 	}
-	if err := os.Remove(filepath.Join(dir, skillMarkerName)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
+	if refs {
+		files = append(files, skillRefsDir)
+	}
+	// The marker last, so a removal cut short is still Termote's to finish.
+	for _, n := range append(files, skillMarkerName) {
+		if err := os.Remove(filepath.Join(dir, n)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
 	}
 	return os.Remove(dir)
+}
+
+// skillsRefresh is skills refresh: what an update runs with the binary it
+// installed, whose skill the old one does not carry.
+func (c *cli) skillsRefresh(args []string) error {
+	if pos, err := parseArgs(c.newFlagSet("skills refresh"), args); err != nil {
+		return flagErr(err)
+	} else if len(pos) > 0 {
+		return usageError(skillsUsage)
+	}
+	if !c.isInstalledRelease() && !c.isHomebrew() {
+		return errors.New("only an installed release refreshes the skill; to install the one this binary carries: termote skills install")
+	}
+	if !c.refreshSkills() {
+		return &exitError{code: 1}
+	}
+	return nil
+}
+
+// refreshSkills rewrites each agent's skill that Termote installed, that
+// nobody changed since and that is not the one this binary carries. It
+// installs none that was not there, and leaves a directory Termote did not
+// write alone, saying nothing of either. One that was changed, or whose marker
+// has no hashes to tell, is named with the command that replaces it. So is one
+// whose marker already has this binary's version while its files are others: an
+// install cut short and an edit by hand leave the same marker, so what is said
+// is true of both. A failure is a warning; false when there was one.
+func (c *cli) refreshSkills() bool {
+	done := true
+	for _, a := range c.skillAgents() {
+		m, ok, _ := installedSkill(a)
+		if !ok || m.Version == c.version && skillCurrent(a) {
+			continue
+		}
+		if !skillUnchanged(a, m) {
+			switch {
+			case m.Version == c.version:
+				c.infof("The termote-orchestrator skill for %s is v%s, but its files are not the ones this Termote carries, so it is left as it is; to replace it: termote skills install --agent %s", a.label, m.Version, a.id)
+			case len(m.Files) > 0:
+				c.infof("The termote-orchestrator skill for %s is v%s and was changed since, so it is left as it is; to replace it: termote skills install --agent %s", a.label, m.Version, a.id)
+			default:
+				c.skillInstallHint(a, m)
+			}
+			continue
+		}
+		if err := c.installSkill(a); err != nil {
+			c.warnf("Could not refresh the termote-orchestrator skill for %s (%v); update it: termote skills install --agent %s", a.label, err, a.id)
+			done = false
+			continue
+		}
+		c.infof("Refreshed the termote-orchestrator skill for %s: v%s; a session already open keeps the one it loaded", a.label, c.version)
+	}
+	return done
+}
+
+// refreshSkillsOnStart is what start and restart do once the server answers:
+// an update that did not go through termote update (Homebrew, install.sh run
+// again) reaches the skill here. Never from a checkout's build, nor when the
+// service runs another install.
+func (c *cli) refreshSkillsOnStart() {
+	if (c.isInstalledRelease() || c.isHomebrew()) && c.registeredOtherExe(c.stableExe()) == "" {
+		c.refreshSkills()
+	}
+}
+
+// skillUnchanged reports that every file m lists is as Termote wrote it. A
+// marker with no hashes, or with a name a skill file cannot have, tells
+// nothing, so it is not.
+func skillUnchanged(a skillAgent, m skillMarker) bool {
+	if m.Files[skillMainFile] == "" || len(m.known()) != len(m.Files) {
+		return false
+	}
+	for name, sum := range m.Files {
+		if b := installedSkillFile(a, name); b == nil || skillSHA256(b) != sum {
+			return false
+		}
+	}
+	name, err := skillCollision(a.skillDir(), m.Files)
+	return name == "" && err == nil
+}
+
+// skillsRefreshTimeout bounds the new binary's skills refresh.
+const skillsRefreshTimeout = 30 * time.Second
+
+// runSkillsRefresh runs skills refresh of the binary bin and returns what it
+// printed. A variable for tests.
+var runSkillsRefresh = func(bin string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), skillsRefreshTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bin, "skills", "refresh")
+	cmd.WaitDelay = time.Second
+	return cmd.CombinedOutput()
+}
+
+// refreshSkillsAfterUpdate has the version an update just installed refresh
+// the skill: the text is embedded in that binary, not in this one. The update
+// is done by then, so a failure is only a warning. A version from before
+// skills refresh is named instead, with the command to run.
+func (c *cli) refreshSkillsAfterUpdate(version string) {
+	if !slices.ContainsFunc(c.skillAgents(), func(a skillAgent) bool { _, ok, _ := installedSkill(a); return ok }) {
+		return
+	}
+	out, err := runSkillsRefresh(c.versionBinary(version))
+	var ee *exec.ExitError
+	if err == nil || errors.As(err, &ee) && ee.ExitCode() == 1 {
+		c.out.Write(out) // its own lines, a warning for what failed
+		return
+	}
+	if ee == nil || ee.ExitCode() != 2 { // 2: it has no such command
+		c.warnf("Could not refresh the termote-orchestrator skill with v%s: %v", version, err)
+	}
+	for _, a := range c.skillAgents() {
+		if m, ok, _ := installedSkill(a); ok && m.Version != version {
+			c.skillInstallHint(a, m)
+		}
+	}
+}
+
+// skillInstallHint names a skill Termote wrote for another version, which
+// only the user replaces.
+func (c *cli) skillInstallHint(a skillAgent, m skillMarker) {
+	c.infof("The termote-orchestrator skill for %s is v%s; update it: termote skills install --agent %s", a.label, m.Version, a.id)
 }
 
 // skillStatus is one agent's line of skills status.
@@ -287,11 +574,11 @@ type skillStatus struct {
 	Foreign bool   `json:"foreign,omitempty"`
 	Path    string `json:"path"`
 	Version string `json:"version,omitempty"`
-	// Current: the installed SKILL.md is this Termote's, the same version
+	// Current: every installed file is this Termote's, the same version
 	// and the same text (a checkout's build keeps the version of its last
 	// release while the skill changes).
 	Current bool `json:"current"`
-	// Differs: the version is this Termote's but the text is not.
+	// Differs: the version is this Termote's but a file is not.
 	Differs bool `json:"differs,omitempty"`
 	Plugin  bool `json:"plugin"`
 	// SHA256: the hex SHA-256 of the installed SKILL.md (a regular file
@@ -315,9 +602,9 @@ func (c *cli) skillsStatus(args []string) error {
 		sameVersion := ok && m.Version == c.version
 		var text []byte
 		if ok {
-			text = installedSkillText(a)
+			text = installedSkillFile(a, skillMainFile)
 		}
-		sameText := text != nil && string(text) == orchestratorSkill
+		sameText := ok && skillCurrent(a)
 		sum := ""
 		if text != nil {
 			sum = skillSHA256(text)
@@ -341,7 +628,7 @@ func (c *cli) skillsStatus(args []string) error {
 		case r.Current:
 			fmt.Fprintf(c.out, "%s: v%s installed, matches this Termote (%s)\n", label, r.Version, r.Path)
 		case r.Differs:
-			fmt.Fprintf(c.out, "%s: v%s installed, but its SKILL.md is not the one this Termote carries; update it: termote skills install --agent %s\n", label, r.Version, r.Agent)
+			fmt.Fprintf(c.out, "%s: v%s installed, but its files are not the ones this Termote carries; update it: termote skills install --agent %s\n", label, r.Version, r.Agent)
 		default:
 			fmt.Fprintf(c.out, "%s: v%s installed, this Termote is v%s; update it: termote skills install --agent %s\n", label, r.Version, c.version, r.Agent)
 		}
@@ -352,14 +639,13 @@ func (c *cli) skillsStatus(args []string) error {
 	return nil
 }
 
-// skillTextMax bounds the installed SKILL.md status reads: far above the
-// embedded one, so a larger file is not Termote's and is not read whole.
+// skillTextMax bounds an installed file that is read: far above the embedded
+// ones, so a larger file is not Termote's and is not read whole.
 const skillTextMax = 1 << 20
 
-// installedSkillText is a's installed SKILL.md: a regular file only, never
-// through a link, up to skillTextMax; nil otherwise.
-func installedSkillText(a skillAgent) []byte {
-	path := filepath.Join(a.skillDir(), "SKILL.md")
+// readRegular reads path: a regular file only, never through a link, up to
+// skillTextMax; nil otherwise.
+func readRegular(path string) []byte {
 	st, err := os.Lstat(path)
 	if err != nil || !st.Mode().IsRegular() || st.Size() > skillTextMax {
 		return nil
@@ -371,25 +657,32 @@ func installedSkillText(a skillAgent) []byte {
 	return b
 }
 
-// skillTextCurrent: a's installed SKILL.md is the one embedded in this
-// binary.
-func skillTextCurrent(a skillAgent) bool {
-	b := installedSkillText(a)
-	return b != nil && string(b) == orchestratorSkill
+// installedSkillFile is one file of a's installed skill, by its name in the
+// marker; nil when it is not a regular file, or references/ is a link.
+func installedSkillFile(a skillAgent, name string) []byte {
+	if !skillFileRe.MatchString(name) {
+		return nil
+	}
+	if name != skillMainFile {
+		if st, err := os.Lstat(filepath.Join(a.skillDir(), skillRefsDir)); err != nil || !st.IsDir() {
+			return nil
+		}
+	}
+	return readRegular(filepath.Join(a.skillDir(), filepath.FromSlash(name)))
+}
+
+// skillCurrent: each file embedded in this binary is installed for a as it
+// is.
+func skillCurrent(a skillAgent) bool {
+	for name, text := range skillFiles {
+		if b := installedSkillFile(a, name); b == nil || string(b) != text {
+			return false
+		}
+	}
+	return true
 }
 
 func skillSHA256(b []byte) string {
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
-}
-
-// skillUpdateHint, after an update to version, names each agent whose
-// installed skill Termote wrote for another version. It prints nothing when
-// no skill was installed.
-func (c *cli) skillUpdateHint(version string) {
-	for _, a := range c.skillAgents() {
-		if m, ok, _ := installedSkill(a); ok && m.Version != version {
-			c.infof("The termote-orchestrator skill for %s is v%s; update it: termote skills install --agent %s", a.label, m.Version, a.id)
-		}
-	}
 }

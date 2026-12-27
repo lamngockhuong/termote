@@ -132,7 +132,7 @@ func TestAgentsAreToldHowToUseTheGate(t *testing.T) {
 			t.Errorf("the preamble lacks %q", want)
 		}
 	}
-	skill := strings.Join(strings.Fields(orchestratorSkill), " ")
+	skill := wholeSkill()
 	if !strings.Contains(skill, "what `termote gate` prints") {
 		t.Error("the skill lost the rule about the gate's output")
 	}

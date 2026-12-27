@@ -6,7 +6,7 @@
 TEST_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$TEST_DIR")"
 SCRIPT="$PROJECT_DIR/scripts/termote-plugins.sh"
-SKILL="$PROJECT_DIR/server/skills/orchestrator/SKILL.md"
+SKILL="$PROJECT_DIR/server/skills/orchestrator"
 PASSED=0
 FAILED=0
 
@@ -50,11 +50,16 @@ check "Codex plugin version" "1.2.3" "$(json "$OUT/plugins/termote/.codex-plugin
 check "Codex plugin skills" "./skills/" "$(json "$OUT/plugins/termote/.codex-plugin/plugin.json" 'd["skills"]')"
 check "Claude marketplace source" "./plugins/termote" "$(json "$OUT/.claude-plugin/marketplace.json" 'd["plugins"][0]["source"]')"
 check "Codex marketplace path" "./plugins/termote" "$(json "$OUT/.agents/plugins/marketplace.json" 'd["plugins"][0]["source"]["path"]')"
-if cmp -s "$SKILL" "$OUT/plugins/termote/skills/termote-orchestrator/SKILL.md"; then pass "skill copied as it is"; else fail "skill copied as it is" "same file" "different"; fi
+COPY="$OUT/plugins/termote/skills/termote-orchestrator"
+check "skill and references copied as they are" "" "$(diff -r "$SKILL" "$COPY" 2>&1)"
+check "the references are there" "yes" "$([[ -f "$COPY/references/starting.md" ]] && echo yes)"
 check "files it does not write stay" "kept" "$(cat "$OUT/LICENSE")"
 
+echo "earlier" >"$COPY/references/no-longer-shipped.md"
 sh "$SCRIPT" 1.2.4 "$SKILL" "$OUT" 2>"$TMP/err"
 check "a second run" "0" "$?"
+check "a reference no longer shipped is removed" "" "$(diff -r "$SKILL" "$COPY" 2>&1)"
+check "files it does not write still stay" "kept" "$(cat "$OUT/LICENSE")"
 check "the version moves" "1.2.4" "$(json "$OUT/plugins/termote/.claude-plugin/plugin.json" 'd["version"]')"
 
 # refuses passes when the script exits non-zero and says why.
@@ -70,13 +75,16 @@ refuses() {
     fi
 }
 
-printf -- '---\nname: something-else\n---\n' >"$TMP/other.md"
+mkdir -p "$TMP/other" "$TMP/alone"
+printf -- '---\nname: something-else\n---\n' >"$TMP/other/SKILL.md"
+cp "$SKILL/SKILL.md" "$TMP/alone/SKILL.md"
 refuses "pre-release version" "no pre-release" "1.2.3-rc.1" "$SKILL" "$OUT"
 refuses "two-line version" "no pre-release" "1.2.3
 x" "$SKILL" "$OUT"
 refuses "two-part version" "no pre-release" "1.2" "$SKILL" "$OUT"
-refuses "missing skill" "cannot read" 1.2.3 "$TMP/nope.md" "$OUT"
-refuses "another skill" "does not name the termote-orchestrator skill" 1.2.3 "$TMP/other.md" "$OUT"
+refuses "missing skill" "cannot read" 1.2.3 "$TMP/nope" "$OUT"
+refuses "another skill" "does not name the termote-orchestrator skill" 1.2.3 "$TMP/other" "$OUT"
+refuses "no references" "cannot read" 1.2.3 "$TMP/alone" "$OUT"
 refuses "missing directory" "no directory" 1.2.3 "$SKILL" "$TMP/nope"
 refuses "no arguments" "usage"
 

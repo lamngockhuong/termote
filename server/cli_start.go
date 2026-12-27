@@ -857,6 +857,7 @@ func (c *cli) cmdStart(args []string) error {
 		return c.startFailure(err, sup, mark)
 	}
 	c.infof("Server running under %s (backend: %s)", sup.Name(), p.o.mux)
+	c.refreshSkillsOnStart()
 	c.reportStarted(p, sup)
 	return nil
 }
@@ -888,6 +889,7 @@ func (c *cli) restartWithOptions(o startOptions, set map[string]bool) error {
 		return c.startFailure(err, sup, mark)
 	}
 	c.infof("Termote restarted (%s, backend: %s)", sup.Name(), p.o.mux)
+	c.refreshSkillsOnStart()
 	c.reportStarted(p, sup)
 	return nil
 }
@@ -1771,6 +1773,7 @@ func (c *cli) cmdRestart(args []string) error {
 		return c.startFailure(err, sup, mark)
 	}
 	c.infof("Termote restarted (%s)", sup.Name())
+	c.refreshSkillsOnStart()
 	c.warnSharedPassword(saved)
 	if setWeb {
 		if saved.webOff() {

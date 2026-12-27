@@ -600,6 +600,9 @@ orchestrator.
       `skills uninstall` removes it. From the termote-plugins marketplace instead (Claude Code
       `/plugin marketplace add lamngockhuong/termote-plugins`, `/plugin install termote@termote`;
       Codex `codex plugin marketplace add ...`, `codex plugin add termote@termote`) the skill loads too
+- [ ] After `termote update` (or `brew upgrade termote && termote restart`) to a version with another
+      skill, `skills status` says that the installed one matches; one you edited is left as it is, and
+      the update names `termote skills install`
 - [ ] An empty Plan tab's hint, and its **?** button, show the install lines, each copied by its button
 - [ ] Asked to give a task to an agent in a new worktree, the orchestrator runs `agents start
       --worktree ... --job`: the job shows in the Plan, its card names the agent, pane and branch

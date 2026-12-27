@@ -585,7 +585,9 @@ Commands:
                        --machine <label|id>: the same on one of your machines, but for ask
                        and automation
   skills <cmd>         The orchestrator skill for Claude Code and Codex, embedded here:
-                       install, uninstall [--agent claude|codex|all], status [--json]
+                       install, uninstall [--agent claude|codex|all], status [--json],
+                       refresh (what an update runs: rewrites one installed before that
+                       nobody changed)
   gate [options] -- <cmd>  Run a heavy command (a build, a test run) once the machine has room:
                        it waits for a slot (2 to 6 by the machine's CPUs and memory; gate
                        config set slots) and while the machine is overloaded, then runs it
