@@ -79,7 +79,7 @@ What it starts, and removes at the end (also on Ctrl+C):
   WSL 2's, every Windows user; [security model](security-model.md));
 - on macOS and Linux, in that same dir: a copy of the app named `termote-perf-<id>` and Chrome's profile, each started
   with a HOME of its own there (on Linux its XDG dirs too), so its config, instance lock, cookies and WebKit's data are
-  its own;
+  its own (on macOS, also empty folders with that name in your temporary and cache folders);
 - on Windows, `termote-perf-*` in your Windows temporary folder (`%TEMP%`, which other users cannot read): a copy of the app
   named `termote-perf-<id>.exe` (a name of its own, so it never shares another copy's WebView2), with `%LOCALAPPDATA%` and `%APPDATA%` pointed inside it, so its config, instance
   lock, cookies and WebView2 folder are its own, and Chrome's profile. Your own copy of the app can stay open;

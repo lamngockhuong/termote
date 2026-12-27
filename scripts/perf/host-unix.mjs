@@ -11,6 +11,7 @@ import { round } from './numbers.mjs'
 import { drivePage } from './page-drive.mjs'
 import { isTermoteServe, listProcesses, procSample } from './proc-linux.mjs'
 import { kindOf, treeOf } from './proc-tree.mjs'
+import { removeDir } from './remove-dir.mjs'
 
 const mac = process.platform === 'darwin'
 const python = '/usr/bin/python3'
@@ -28,10 +29,15 @@ const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 
 export function unixHost({ root, opt, id, runDir, log, fail }) {
   const helper = path.join(root, 'scripts/perf/macos-proc.py')
   const list = async () => (mac ? JSON.parse((await execFileAsync(python, [helper, 'list'], { maxBuffer: 1 << 26 })).stdout) : listProcesses())
-  const listNow = () => (mac ? JSON.parse(output(python, [helper, 'list']) || '[]') : listProcesses())
-  // The tree last seen under each root launched: what stop looks for once
-  // that root has ended
+  // Throws when the listing fails: read as empty, it would say that every
+  // process has ended
+  const listNow = () => (mac ? JSON.parse(execFileSync(python, [helper, 'list'], { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 }).toString()) : listProcesses())
+  // The processes seen so far under each root launched (pid -> start): what
+  // stop looks for once that root has ended
   const trees = new Map()
+  const remember = (pid, tree) => trees.set(pid, new Map([...(trees.get(pid) ?? []), ...[...tree.values()].map((p) => [p.pid, p.start])]))
+  // The roots launched, by scenario
+  const roots = new Map()
   // The roots launched that have ended
   const exited = new Set()
   const app = path.join(runDir, `termote-perf-${id}`)
@@ -41,7 +47,11 @@ export function unixHost({ root, opt, id, runDir, log, fail }) {
   // needs to reach the desktop; nothing else of this shell
   function environment(dataDir) {
     const vars = { HOME: dataDir, PATH: '/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin', LANG: process.env.LANG || 'en_US.UTF-8' }
-    if (mac) return Object.assign(vars, { CFFIXED_USER_HOME: dataDir, TMPDIR: os.tmpdir() })
+    if (mac) {
+      const tmp = path.join(dataDir, 'tmp')
+      fs.mkdirSync(tmp, { recursive: true, mode: 0o700 })
+      return Object.assign(vars, { CFFIXED_USER_HOME: dataDir, TMPDIR: `${tmp}/` })
+    }
     for (const k of ['DISPLAY', 'WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR', 'XDG_SESSION_TYPE', 'XDG_CURRENT_DESKTOP', 'XDG_DATA_DIRS', 'DBUS_SESSION_BUS_ADDRESS', 'GDK_BACKEND']) {
       if (process.env[k]) vars[k] = process.env[k]
     }
@@ -49,7 +59,7 @@ export function unixHost({ root, opt, id, runDir, log, fail }) {
     for (const k of ['CONFIG', 'DATA', 'CACHE', 'STATE']) vars[`XDG_${k}_HOME`] = path.join(dataDir, k.toLowerCase())
     return vars
   }
-  async function launch(exe, args, vars) {
+  async function launch(name, exe, args, vars) {
     const [cmd, argv] = mac ? [python, [helper, 'exec', exe, ...args]] : [exe, args]
     // A session of its own: Ctrl+C reaches this script only, which stops it
     const child = spawn(cmd, argv, { env: vars, detached: true, stdio: 'ignore', cwd: runDir })
@@ -60,15 +70,27 @@ export function unixHost({ root, opt, id, runDir, log, fail }) {
       exited.add(child.pid)
     })
     child.unref()
-    const name = path.basename(exe)
     for (let i = 0; i < 40 && !gone; i++) {
-      const p = (await list()).find((x) => x.pid === child.pid)
+      let all
+      try {
+        all = await list()
+      } catch (e) {
+        // Nobody knows this process yet: it would outlive the run
+        child.kill('SIGKILL')
+        throw e
+      }
+      const p = all.find((x) => x.pid === child.pid)
       // On macOS once the helper has become the program
-      if (p && (!mac || !/^python/i.test(p.name))) return { pid: p.pid, start: p.start }
+      if (p && (!mac || !/^python/i.test(p.name))) {
+        const root = { pid: p.pid, start: p.start }
+        roots.set(name, root)
+        remember(root.pid, treeOf(all, root))
+        return root
+      }
       await new Promise((r) => setTimeout(r, 250))
     }
     if (!gone) child.kill('SIGKILL')
-    throw new Error(`${name} did not start`)
+    throw new Error(`${path.basename(exe)} did not start`)
   }
   function chromePath() {
     if (opt.chrome) return opt.chrome
@@ -112,8 +134,12 @@ export function unixHost({ root, opt, id, runDir, log, fail }) {
           return ''
         }
       }
-      const mains = (fs.existsSync(dir) ? fs.readdirSync(dir) : []).filter((d) => read(d, 'type') === 'Mains')
-      return mains.length && mains.every((d) => read(d, 'online') === '0') ? 'the computer runs on its battery' : ''
+      const supplies = fs.existsSync(dir) ? fs.readdirSync(dir) : []
+      const mains = supplies.filter((d) => read(d, 'type') === 'Mains')
+      // Charging over USB-C may show no Mains supply. A mouse's or a headset's
+      // battery (scope Device) says nothing of the computer
+      const draining = supplies.some((d) => read(d, 'type') === 'Battery' && read(d, 'scope') !== 'Device' && read(d, 'status') === 'Discharging')
+      return draining || (mains.length && mains.every((d) => read(d, 'online') === '0')) ? 'the computer runs on its battery' : ''
     },
     check({ desktopRuns, chromeRuns }) {
       if (desktopRuns && opt.deep) fail('--deep reads Chromium only: with it, run --scenarios S4')
@@ -152,7 +178,7 @@ exec "$c" "$@"
       const config = path.join(mac ? path.join(dataDir, 'Library/Application Support') : vars.XDG_CONFIG_HOME, 'termote-desktop')
       fs.mkdirSync(config, { recursive: true, mode: 0o700 })
       fs.writeFileSync(path.join(config, 'settings.json'), '{"target":"local"}', { mode: 0o600 })
-      return launch(app, [], Object.assign(vars, { TERMOTE_DESKTOP_TERMOTE: cliScript, TERMOTE_DESKTOP_DRIVE_SOCKET: socketOf(name) }))
+      return launch(name, app, [], Object.assign(vars, { TERMOTE_DESKTOP_TERMOTE: cliScript, TERMOTE_DESKTOP_DRIVE_SOCKET: socketOf(name) }))
     },
     launchChrome(name, { port, url }) {
       const dataDir = path.join(runDir, name)
@@ -175,10 +201,12 @@ exec "$c" "$@"
         '--new-window',
         url,
       ]
-      return launch(chromePath(), args, environment(dataDir))
+      return launch(name, chromePath(), args, environment(dataDir))
     },
     hasEnded: (pid) => exited.has(pid),
     async openApp(name) {
+      const root = roots.get(name)
+      remember(root.pid, treeOf(await list(), root))
       const page = await drivePage(socketOf(name))
       return { page, browserVersion: await page.version() }
     },
@@ -186,6 +214,7 @@ exec "$c" "$@"
       const found = mac ? output('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t']).split('\n') : [...output('ss', ['-Hltnp', `sport = :${port}`]).matchAll(/pid=(\d+)/g)].map((m) => m[1])
       const pids = found.filter(Boolean).map(Number)
       const tree = treeOf(await list(), launched)
+      remember(launched.pid, tree)
       return pids.length > 0 && pids.every((p) => tree.has(p))
     },
     minimise: (_launched, page) => page.minimise(),
@@ -211,7 +240,7 @@ exec "$c" "$@"
         const all = await list()
         const tree = treeOf(all, launched)
         if (!tree.has(launched.pid)) throw new Error('the program it launched has ended')
-        trees.set(launched.pid, new Map([...tree.values()].map((p) => [p.pid, p.start])))
+        remember(launched.pid, tree)
         const members = [...tree.values()].map((p) => [kindOf(p, launched), p])
         const server = all.find((p) => p.pid === serverPid && p.args.includes('serve'))
         if (server) members.push(['server', server])
@@ -294,7 +323,19 @@ exec "$c" "$@"
       trees.delete(pid)
       return stay.map((p) => ({ pid: p.pid, start: p.start }))
     },
-    // Everything is in the run's own folder, which measure.mjs removes
-    async removeFiles() {},
+    // The run's own folder, which measure.mjs removes, holds everything but
+    // the empty folders macOS keeps for the app's copy in your temporary and
+    // cache folders, named after it
+    async removeFiles() {
+      if (!mac) return
+      const own = path.basename(app)
+      for (const key of ['DARWIN_USER_TEMP_DIR', 'DARWIN_USER_CACHE_DIR']) {
+        const dir = output('getconf', [key]).trim()
+        if (!dir) continue
+        for (const f of fs.readdirSync(dir)) {
+          if ((f === own || f.endsWith(`+${own}`)) && !(await removeDir(path.join(dir, f)))) log(`could not remove ${path.join(dir, f)}`)
+        }
+      }
+    },
   }
 }

@@ -101,7 +101,7 @@ build-desktop-windows: build-desktop-pwa
 # RAM and CPU before a release (docs/performance-measurement.md): on macOS, on
 # Linux, and from WSL on Windows (the Windows app then), against the fixed demo
 # server unless PERF_ARGS has --real
-PERF_DESKTOP := $(if $(shell grep -i microsoft /proc/version 2>/dev/null),build-desktop-windows,build-desktop)
+PERF_DESKTOP := $(if $(or $(WSL_DISTRO_NAME),$(wildcard /proc/sys/fs/binfmt_misc/WSLInterop),$(shell grep -i microsoft /proc/version 2>/dev/null)),build-desktop-windows,build-desktop)
 perf: build $(PERF_DESKTOP)
 	node scripts/perf/measure.mjs $(PERF_ARGS)
 

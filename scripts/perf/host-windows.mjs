@@ -6,10 +6,11 @@ import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { isTermoteServe, linkPids, WslSampler } from './proc-linux.mjs'
+import { removeDir } from './remove-dir.mjs'
 
-const powershell = '/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe'
-
-export function windowsHost({ root, opt, id, log, fail, sleep, stopped }) {
+// windowsDir is another one in the tests only
+export function windowsHost({ root, opt, id, log, fail, sleep, stopped, windowsDir = '/mnt/c/Windows' }) {
+  const powershell = path.join(windowsDir, 'System32/WindowsPowerShell/v1.0/powershell.exe')
   if (!fs.existsSync(powershell)) fail('powershell.exe was not found: on Windows, run this from WSL')
   const ps1 = execFileSync('wslpath', ['-w', path.join(root, 'scripts/perf/sample.ps1')]).toString().trim()
   function psArgs(action, args) {
@@ -19,7 +20,7 @@ export function windowsHost({ root, opt, id, log, fail, sleep, stopped }) {
   }
   // powershell.exe runs from a Windows folder: from a WSL one, cmd and
   // PowerShell warn about the UNC path
-  const winCwd = '/mnt/c/Windows'
+  const winCwd = windowsDir
   function ps(action, args = {}) {
     const out = execFileSync(powershell, psArgs(action, args), { cwd: winCwd, stdio: ['ignore', 'pipe', 'inherit'] })
     return JSON.parse(out.toString().trim().split('\n').pop())
@@ -154,14 +155,7 @@ exec "$c" "$@"' termote "$@"
     stop: (pid, start) => ps('stop', { RootPid: pid, RootStart: start, TreeFile: treeFile(pid) }).left,
     async removeFiles() {
       // WebView2 lets go of its folder a moment after its process ends
-      for (let i = 0; i < 15 && fs.existsSync(winDirWsl); i++) {
-        try {
-          fs.rmSync(winDirWsl, { recursive: true, force: true })
-        } catch {
-          await sleep(1000)
-        }
-      }
-      if (fs.existsSync(winDirWsl)) log(`could not remove ${winDir}: remove it once nothing uses it`)
+      if (!(await removeDir(winDirWsl))) log(`could not remove ${winDir}: remove it once nothing uses it`)
     },
   }
 }

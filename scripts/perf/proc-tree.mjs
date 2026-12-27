@@ -35,7 +35,7 @@ export function kindOf(p, root) {
   if (p.args[1] === 'desktop-link') return 'desktop-link'
   const webkit = WEBKIT.find(([re]) => re.test(p.name))
   if (webkit) return webkit[1]
-  if (/^(google )?chrom/i.test(p.name)) {
+  if (/^(google[ -])?chrom/i.test(p.name)) {
     if (/crashpad/i.test(p.name)) return 'chrome crashpad-handler'
     const flag = (f) => p.args.find((a) => a.startsWith(`${f}=`))?.slice(f.length + 1)
     const type = flag('--type')

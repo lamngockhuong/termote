@@ -26,6 +26,7 @@ import { unixHost } from './host-unix.mjs'
 import { windowsHost } from './host-windows.mjs'
 import { round, summarize } from './numbers.mjs'
 import { cdp, cdpPage, getJSON, memoryDump, portFree } from './page-cdp.mjs'
+import { removeDir } from './remove-dir.mjs'
 import { maxProfileSeconds, ofServer, takeProfile } from './server-profile.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
@@ -225,21 +226,25 @@ async function serverInfo(page) {
 // --- Setup ---
 
 const id = randomBytes(4).toString('hex')
-const runDir = fs.mkdtempSync('/tmp/termote-perf-')
-// Until the run starts something, giving up only has that folder to remove
-function giveUp(msg) {
-  fs.rmSync(runDir, { recursive: true, force: true })
-  fail(msg)
-}
+// Until the run starts something, however it ends it only has its folder to
+// remove: ready before that folder is there
+let runDir
+const dropRunDir = () => runDir && fs.rmSync(runDir, { recursive: true, force: true })
+const endEarly = () => process.exit(130)
+process.on('exit', dropRunDir)
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, endEarly)
+runDir = fs.mkdtempSync('/tmp/termote-perf-')
 let stopping = false
-const wsl = process.platform === 'linux' && /microsoft/i.test(os.release())
-const host = (wsl ? windowsHost : unixHost)({ root, opt, id, runDir, log, fail: giveUp, sleep, stopped: () => stopping })
+// WSL by its kernel's name, or by what WSL adds to any kernel (the Makefile
+// tells it the same way)
+const wsl = process.platform === 'linux' && (/microsoft/i.test(os.release()) || !!process.env.WSL_DISTRO_NAME || fs.existsSync('/proc/sys/fs/binfmt_misc/WSLInterop'))
+const host = (wsl ? windowsHost : unixHost)({ root, opt, id, runDir, log, fail, sleep, stopped: () => stopping })
 const desktopRuns = scenarios.some((s) => s !== 'S4')
 const desktopExe = path.resolve(opt['desktop-exe'] ?? host.desktopExe)
-if (desktopRuns && !fs.existsSync(desktopExe)) giveUp(`no desktop build at ${desktopExe}: make perf builds it`)
-if (!opt.real && !fs.existsSync(path.join(root, 'server/termote'))) giveUp('no server/termote: make build first')
+if (desktopRuns && !fs.existsSync(desktopExe)) fail(`no desktop build at ${desktopExe}: make perf builds it`)
+if (!opt.real && !fs.existsSync(path.join(root, 'server/termote'))) fail('no server/termote: make build first')
 host.check({ desktopRuns, chromeRuns: scenarios.includes('S4') })
-for (const p of [cdpPort, cdpPort + 1]) if (!(await portFree(p))) giveUp(`port ${p} already serves DevTools: choose --cdp-port`)
+for (const p of [cdpPort, cdpPort + 1]) if (!(await portFree(p))) fail(`port ${p} already serves DevTools: choose --cdp-port`)
 // On battery the system slows the CPU down and draws fewer frames: numbers
 // to look at, not to record
 function checkPower() {
@@ -251,7 +256,7 @@ try {
   const why = checkPower()
   if (why) log(`${why}: these numbers do not compare with a record`)
 } catch (e) {
-  giveUp(e.message)
+  fail(e.message)
 }
 
 // Read before anything is measured: a damaged line stops the run now, not
@@ -264,7 +269,7 @@ try {
   history = h.records
   if (h.cut) log(`${path.relative(root, jsonl)} ends with a record cut short: it is left out, and removed when this run records`)
 } catch (e) {
-  giveUp(e.message)
+  fail(e.message)
 }
 
 const info = host.info()
@@ -307,10 +312,16 @@ async function cleanup() {
       if (keep) log(`the demo server did not stop: run scripts/perf/demo-server.sh stop ${demoDir}`)
     }
   }
-  await host.removeFiles()
-  if (!keep) fs.rmSync(runDir, { recursive: true, force: true })
+  // Never throws: the results of a finished run come after it
+  try {
+    await host.removeFiles()
+  } catch (e) {
+    log(`could not remove every file of this run: ${e.message}`)
+  }
+  if (!keep && !(await removeDir(runDir))) log(`could not remove ${runDir}: remove it once nothing uses it`)
 }
 for (const sig of ['SIGINT', 'SIGTERM']) {
+  process.off(sig, endEarly)
   process.on(sig, async () => {
     if (stopping) return
     stopping = true
@@ -373,6 +384,9 @@ const run = {
 }
 
 function setup() {
+  // From here on cleanup removes the run's folder, or keeps it for a demo
+  // server that did not stop
+  process.off('exit', dropRunDir)
   // The Termote the app runs (TERMOTE_DESKTOP_TERMOTE): the demo's, or with
   // --real your own. A script of its own, so a checkout path with a space
   // stays one argument (Windows' termote.cmd passes the path to wsl.exe

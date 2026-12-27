@@ -536,6 +536,8 @@ if [ "$mux" = herdr ]; then
   # its service.json into the demo's XDG_STATE_HOME
   mkdir -p "$home/mobile" "$work/opencode"
   cp "$(command -v bash)" "$work/opencode/opencode"
+  # macOS kills a copy of its own bash until it is signed again
+  if [ "$(uname -s)" = Darwin ]; then codesign -f -s - "$work/opencode/opencode" 2>/dev/null; fi
   mobile=$(h workspace create --cwd "$home/mobile" --label mobile --no-focus | jq -r .result.workspace.workspace_id)
   mobile_pane=$(h pane list | jq -r --arg w "$mobile" '.result.panes[] | select(.workspace_id == $w) | .pane_id')
   h tab rename "$mobile:t1" opencode >/dev/null

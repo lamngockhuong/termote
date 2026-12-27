@@ -11,9 +11,12 @@ import { test } from 'node:test'
 import vm from 'node:vm'
 import { ApiLog, fetchCounter, percentile, summarizeApis } from '../scripts/perf/api-cost.mjs'
 import { apiComparison, apiRows, comparable, latestValid, mdTable, parseHistory, profileComparison, textTable } from '../scripts/perf/history.mjs'
+import { unixHost } from '../scripts/perf/host-unix.mjs'
+import { windowsHost } from '../scripts/perf/host-windows.mjs'
 import { round, slopePerMin, summarize } from '../scripts/perf/numbers.mjs'
 import { drivePage } from '../scripts/perf/page-drive.mjs'
 import { kindOf, treeOf } from '../scripts/perf/proc-tree.mjs'
+import { removeDir } from '../scripts/perf/remove-dir.mjs'
 import { ofServer, parseTop, skipReason, summarizeProfile, takeProfile } from '../scripts/perf/server-profile.mjs'
 
 // --- Per API ---
@@ -327,6 +330,7 @@ test('the kind of each process', () => {
   assert.equal(kind('chrome', ['--type=utility', '--utility-sub-type=network.mojom.NetworkService']), 'chrome network')
   assert.equal(kind('chrome', ['--type=gpu-process']), 'chrome gpu')
   assert.equal(kind('Google Chrome'), 'chrome browser')
+  assert.equal(kind('google-chrome-stable'), 'chrome browser')
   assert.equal(kind('chrome_crashpad_handler'), 'chrome crashpad-handler')
   assert.equal(kind('bwrap', ['--args', '42']), 'other (bwrap)')
 })
@@ -374,4 +378,162 @@ test("the app's page over its socket", async () => {
     server.close()
     fs.rmSync(dir, { recursive: true, force: true })
   }
+})
+
+// --- What a run launches, stops and removes ---
+
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+const until = async (what, fn) => {
+  for (let i = 0; i < 100; i++) {
+    if (fn()) return
+    await new Promise((r) => setTimeout(r, 100))
+  }
+  assert.fail(`timed out waiting for ${what}`)
+}
+// A stand-in for Chrome that starts a child, says both PIDs and its
+// environment, and ends when told to, as Chrome does
+function unixRun(t, root) {
+  const runDir = fs.mkdtempSync('/tmp/termote-perf-test-')
+  t.after(() => fs.rmSync(runDir, { recursive: true, force: true }))
+  const chrome = path.join(runDir, 'chrome-stand-in')
+  fs.writeFileSync(chrome, `#!/bin/bash\nsleep 300 &\necho "$$ $!" > '${runDir}/pids'\nenv > '${runDir}/env'\nwait\n`, { mode: 0o755 })
+  const logs = []
+  const host = unixHost({ root: root ?? path.join(import.meta.dirname, '..'), opt: { chrome }, id: 'test', runDir, log: (m) => logs.push(m), fail: (m) => assert.fail(m) })
+  const pids = () => (fs.existsSync(`${runDir}/pids`) ? fs.readFileSync(`${runDir}/pids`, 'utf8').trim().split(' ').filter(Boolean).map(Number) : [])
+  t.after(() => {
+    for (const p of pids()) if (alive(p)) process.kill(p, 'SIGKILL')
+  })
+  return { host, runDir, pids }
+}
+
+test('a copy starts with a HOME of its own, and stops with its children', async (t) => {
+  const { host, runDir, pids } = unixRun(t)
+  const root = await host.launchChrome('S4', { port: 1, url: 'about:blank' })
+  await until('its PIDs', () => pids().length === 2 && fs.existsSync(`${runDir}/env`))
+  assert.equal(root.pid, pids()[0])
+  assert.equal(host.hasEnded(root.pid), false)
+  const env = fs.readFileSync(`${runDir}/env`, 'utf8')
+  assert.match(env, new RegExp(`^HOME=${runDir}/S4$`, 'm'))
+  assert.doesNotMatch(env, /^SSH_AUTH_SOCK=/m)
+  assert.deepEqual(host.stop(root.pid, root.start), [])
+  // A moment later: Node takes note of its child's end only once it is idle
+  await until('both to end', () => !pids().some(alive))
+  await until('its end to be seen', () => host.hasEnded(root.pid))
+})
+
+test('macOS: a process listing that fails never reads as "all have ended"', { skip: process.platform !== 'darwin' }, async (t) => {
+  // The real helper, until the file "broken" is there
+  const root = fs.mkdtempSync('/tmp/termote-perf-test-')
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  fs.mkdirSync(path.join(root, 'scripts/perf'), { recursive: true })
+  const real = path.join(import.meta.dirname, '../scripts/perf/macos-proc.py')
+  fs.writeFileSync(path.join(root, 'scripts/perf/macos-proc.py'), `import os, sys\nif sys.argv[1] == "list" and os.path.exists("${root}/broken"): sys.exit(1)\nos.execv("/usr/bin/python3", ["/usr/bin/python3", "${real}"] + sys.argv[1:])\n`)
+  const a = unixRun(t, root)
+  const launched = await a.host.launchChrome('S4', { port: 1, url: 'about:blank' })
+  await until('its PIDs', () => a.pids().length === 2)
+  fs.writeFileSync(path.join(root, 'broken'), '')
+  assert.throws(() => a.host.stop(launched.pid, launched.start))
+  // Nor does one that started meanwhile stay
+  const b = unixRun(t, root)
+  await assert.rejects(b.host.launchChrome('S4', { port: 1, url: 'about:blank' }))
+  await new Promise((r) => setTimeout(r, 500))
+  assert.equal(b.pids()[0] !== undefined && alive(b.pids()[0]), false)
+  fs.rmSync(path.join(root, 'broken'))
+  assert.deepEqual(a.host.stop(launched.pid, launched.start), [])
+  await until('both to end', () => !a.pids().some(alive))
+})
+
+test('a folder that cannot be removed is told, not thrown', async (t) => {
+  const dir = fs.mkdtempSync('/tmp/termote-perf-test-')
+  const real = fs.rmSync
+  t.after(() => real(dir, { recursive: true, force: true }))
+  t.mock.method(fs, 'rmSync', () => {
+    throw new Error('ENOTEMPTY')
+  })
+  assert.equal(await removeDir(dir, 2, 1), false)
+  t.mock.restoreAll()
+  assert.equal(await removeDir(dir), true)
+  assert.equal(fs.existsSync(dir), false)
+})
+
+test('Windows: what sample.ps1 is asked, and how its sampler ends', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'termote-perf-win-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const bin = path.join(dir, 'bin')
+  const windowsDir = path.join(dir, 'windows')
+  const psDir = path.join(windowsDir, 'System32/WindowsPowerShell/v1.0')
+  fs.mkdirSync(bin)
+  fs.mkdirSync(psDir, { recursive: true })
+  const calls = path.join(dir, 'calls')
+  const script = (file, body) => fs.writeFileSync(file, `#!/bin/bash\n${body}`, { mode: 0o755 })
+  // C:\T is the folder "temp" here
+  script(path.join(bin, 'wslinfo'), 'echo mirrored\n')
+  script(path.join(bin, 'wslpath'), `case "$1 $2" in
+  "-w /") echo '\\\\wsl.localhost\\Ubuntu\\' ;;
+  "-w "*) printf '%s\\n' "$2" ;;
+  *) p=\${2#C:\\\\T}; printf '%s\\n' "${dir}/temp\${p//\\\\//}" ;;
+esac
+`)
+  script(path.join(psDir, 'powershell.exe'), `printf '%s\\n' "\${*:7}" >> '${calls}'
+stop=''
+for ((i = 1; i <= $#; i++)); do n=$((i + 1)); [ "\${!i}" = -StopFile ] && stop=\${!n}; done
+case $7 in
+  info) echo '{"os":"W","cpu":"C","logicalCpus":8,"memoryGB":16,"temp":"C:\\\\T\\\\"}' ;;
+  port-owner) echo '{"ours":true}' ;;
+  minimize) echo '{"windows":1}' ;;
+  stop) echo '{"left":[]}' ;;
+  sample)
+    echo '{"kinds":{"app":{"count":1,"privateMB":1,"commitMB":2,"cpuPct":3}}}'
+    p=\${stop#C:\\\\T}
+    while [ ! -e "${dir}/temp\${p//\\\\//}" ]; do sleep 0.1; done ;;
+  *) echo '{"pid":5,"start":"77"}' ;;
+esac
+`)
+  const oldPath = process.env.PATH
+  process.env.PATH = `${bin}:${oldPath}`
+  t.after(() => (process.env.PATH = oldPath))
+  const host = windowsHost({ root: '/repo', opt: {}, id: 'ab12', log: () => {}, fail: (m) => assert.fail(m), sleep: (ms) => new Promise((r) => setTimeout(r, ms)), stopped: () => false, windowsDir })
+  assert.equal(host.info().os, 'W')
+  host.check()
+  const exe = path.join(dir, 'app.exe')
+  fs.writeFileSync(exe, 'app')
+  host.prepare({ desktopRuns: true, desktopExe: exe, cliScript: '/r/cli.sh' })
+  const own = path.join(dir, 'temp/termote-perf-ab12')
+  assert.equal(fs.readFileSync(path.join(own, 'termote-perf-ab12.exe'), 'utf8'), 'app')
+  assert.equal(fs.readFileSync(path.join(own, 'termote.cmd'), 'utf8'), '@"%SystemRoot%\\System32\\wsl.exe" -d Ubuntu --exec /r/cli.sh %*\r\n')
+  const launched = await host.launchApp('S1', { port: 9 })
+  assert.equal(await host.portOurs(launched, 9), true)
+  assert.equal(await host.minimise(launched), true)
+  await host.launchChrome('S4', { port: 10, url: 'http://127.0.0.1:1/login' })
+  const samples = []
+  const sampler = host.startSampler({ launched, chrome: false, serverPid: 0, before: new Set(), intervalSec: 1, durationSec: 60, name: 'S1', onSample: (s) => samples.push(s) })
+  await until('a sample', () => samples.length)
+  assert.equal(samples[0].kinds.app.privateMB, 1)
+  assert.equal(sampler.exit(), undefined)
+  await sampler.stop()
+  assert.equal(sampler.exit(), 0)
+  assert.deepEqual(host.stop(5, '77'), [])
+  const w = 'C:\\T\\termote-perf-ab12'
+  const lines = fs.readFileSync(calls, 'utf8').trim().split('\n')
+  assert.deepEqual(lines, [
+    'info',
+    `launch-app -Exe ${w}\\termote-perf-ab12.exe -DataDir ${w}\\S1 -Termote ${w}\\termote.cmd -Port 9`,
+    'port-owner -RootPid 5 -RootStart 77 -Port 9',
+    'minimize -RootPid 5 -RootStart 77',
+    `launch-chrome -Exe C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe -DataDir ${w}\\S4 -Port 10 -Url http://127.0.0.1:1/login`,
+    `sample -RootPid 5 -RootStart 77 -Kind desktop -IntervalSec 1 -DurationSec 60 -StopFile ${w}\\S1.stop -TreeFile ${w}\\tree-5.json`,
+    `stop -RootPid 5 -RootStart 77 -TreeFile ${w}\\tree-5.json`,
+  ])
+  // Each is a parameter sample.ps1 has
+  const ps1 = fs.readFileSync(path.join(import.meta.dirname, '../scripts/perf/sample.ps1'), 'utf8')
+  for (const l of lines) for (const [, p] of l.matchAll(/ -([A-Z]\w+) /g)) assert.match(ps1, new RegExp(`\\$${p}\\b`), p)
+  await host.removeFiles()
+  assert.equal(fs.existsSync(own), false)
 })
