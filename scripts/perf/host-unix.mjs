@@ -1,0 +1,294 @@
+// macOS and Linux for measure.mjs (host-windows.mjs has the same calls): the
+// copies it launches run natively, with a HOME of their own, the app's page is
+// driven over a socket (page-drive.mjs), and every process, the server too, is
+// sampled here: from /proc on Linux, through macos-proc.py on macOS.
+import { execFile, execFileSync, spawn } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { promisify } from 'node:util'
+import { round } from './numbers.mjs'
+import { drivePage } from './page-drive.mjs'
+import { isTermoteServe, listProcesses, procSample } from './proc-linux.mjs'
+import { kindOf, treeOf } from './proc-tree.mjs'
+
+const mac = process.platform === 'darwin'
+const python = '/usr/bin/python3'
+const quote = (v) => `'${v.replaceAll("'", `'\\''`)}'`
+const execFileAsync = promisify(execFile)
+function output(cmd, args) {
+  try {
+    return execFileSync(cmd, args, { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 }).toString()
+  } catch {
+    return ''
+  }
+}
+const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+
+export function unixHost({ root, opt, id, runDir, log, fail }) {
+  const helper = path.join(root, 'scripts/perf/macos-proc.py')
+  const list = async () => (mac ? JSON.parse((await execFileAsync(python, [helper, 'list'], { maxBuffer: 1 << 26 })).stdout) : listProcesses())
+  const listNow = () => (mac ? JSON.parse(output(python, [helper, 'list']) || '[]') : listProcesses())
+  // The tree last seen under each root launched: what stop looks for once
+  // that root has ended
+  const trees = new Map()
+  const app = path.join(runDir, `termote-perf-${id}`)
+  const socketOf = (name) => path.join(runDir, `${name}.sock`)
+
+  // What a copy starts with: a HOME of its own and, on Linux, what a program
+  // needs to reach the desktop; nothing else of this shell
+  function environment(dataDir) {
+    const vars = { HOME: dataDir, PATH: '/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin', LANG: process.env.LANG || 'en_US.UTF-8' }
+    if (mac) return Object.assign(vars, { CFFIXED_USER_HOME: dataDir, TMPDIR: os.tmpdir() })
+    for (const k of ['DISPLAY', 'WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR', 'XDG_SESSION_TYPE', 'XDG_CURRENT_DESKTOP', 'XDG_DATA_DIRS', 'DBUS_SESSION_BUS_ADDRESS', 'GDK_BACKEND']) {
+      if (process.env[k]) vars[k] = process.env[k]
+    }
+    vars.XAUTHORITY = process.env.XAUTHORITY || path.join(os.homedir(), '.Xauthority')
+    for (const k of ['CONFIG', 'DATA', 'CACHE', 'STATE']) vars[`XDG_${k}_HOME`] = path.join(dataDir, k.toLowerCase())
+    return vars
+  }
+  async function launch(exe, args, vars) {
+    const [cmd, argv] = mac ? [python, [helper, 'exec', exe, ...args]] : [exe, args]
+    // A session of its own: Ctrl+C reaches this script only, which stops it
+    const child = spawn(cmd, argv, { env: vars, detached: true, stdio: 'ignore', cwd: runDir })
+    let gone = false
+    child.on('error', () => (gone = true))
+    child.on('exit', () => (gone = true))
+    child.unref()
+    const name = path.basename(exe)
+    for (let i = 0; i < 40 && !gone; i++) {
+      const p = (await list()).find((x) => x.pid === child.pid)
+      // On macOS once the helper has become the program
+      if (p && (!mac || p.name === name)) return { pid: p.pid, start: p.start }
+      await new Promise((r) => setTimeout(r, 250))
+    }
+    if (!gone) child.kill('SIGKILL')
+    throw new Error(`${name} did not start`)
+  }
+  function chromePath() {
+    if (opt.chrome) return opt.chrome
+    if (mac) return '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+    for (const n of ['google-chrome-stable', 'google-chrome', 'chromium', 'chromium-browser']) {
+      for (const d of (process.env.PATH || '').split(':')) if (fs.existsSync(path.join(d, n))) return path.join(d, n)
+    }
+    return ''
+  }
+
+  return {
+    platform: mac ? 'macos' : 'linux',
+    title: mac ? 'macOS' : 'Linux',
+    client: 'webkit',
+    desktopExe: path.join(root, 'desktop/termote-desktop'),
+    // What the two memory columns of a record are here
+    memoryNote: mac ? "Private is the physical footprint (Activity Monitor's Memory column) and Commit the resident size" : 'Private is Private_Clean + Private_Dirty and Commit the Rss',
+    // Where the user stops a process that would not stop
+    taskManager: mac ? 'Activity Monitor' : 'the system monitor',
+    isTermoteServe: (pid) => (mac ? listNow().some((p) => p.pid === pid && p.name.startsWith('termote') && p.args.includes('serve')) : isTermoteServe(pid)),
+
+    info() {
+      const cpus = os.cpus()
+      // Linux on ARM names no model
+      const model = cpus[0]?.model.trim()
+      const cpu = !model || model === 'unknown' ? os.arch() : model
+      const osName = mac ? `macOS ${output('sw_vers', ['-productVersion']).trim()}` : fs.readFileSync('/etc/os-release', 'utf8').match(/^PRETTY_NAME="?([^"\n]*)/m)?.[1] || 'Linux'
+      return { os: osName, cpu, logicalCpus: cpus.length, memoryGB: round(os.totalmem() / 2 ** 30) }
+    },
+    // Why this computer's numbers would not compare now, '' when they would
+    power() {
+      if (mac) {
+        if (/^\s*lowpowermode\s+1/m.test(output('pmset', ['-g']))) return 'Low Power Mode is on'
+        return /Battery Power/.test(output('pmset', ['-g', 'batt'])) ? 'the computer runs on its battery' : ''
+      }
+      const dir = '/sys/class/power_supply'
+      const read = (d, f) => {
+        try {
+          return fs.readFileSync(path.join(dir, d, f), 'utf8').trim()
+        } catch {
+          return ''
+        }
+      }
+      const mains = (fs.existsSync(dir) ? fs.readdirSync(dir) : []).filter((d) => read(d, 'type') === 'Mains')
+      return mains.length && mains.every((d) => read(d, 'online') === '0') ? 'the computer runs on its battery' : ''
+    },
+    check({ desktopRuns, chromeRuns }) {
+      if (desktopRuns && opt.deep) fail('--deep reads Chromium only: with it, run --scenarios S4')
+      if (chromeRuns && !fs.existsSync(chromePath())) fail('no Chrome or Chromium found: name one with --chrome')
+      if (!mac && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) fail('no desktop session here (DISPLAY and WAYLAND_DISPLAY are unset)')
+    },
+    prepare({ desktopRuns, desktopExe }) {
+      // A file name of this run's own: WebKit keeps its data under it
+      if (desktopRuns) fs.copyFileSync(desktopExe, app)
+      // The display stays on while this script runs: a locked screen shows
+      // no window
+      if (mac) {
+        const awake = spawn('caffeinate', ['-di', '-w', String(process.pid)], { stdio: 'ignore' })
+        awake.on('error', () => {})
+        awake.unref()
+      }
+    },
+    // Your own Termote, for --real: the copy that runs this has another HOME,
+    // so yours comes back first
+    realCli() {
+      const xdg = ['XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME', 'XDG_CACHE_HOME', 'XDG_RUNTIME_DIR'].map((k) => (process.env[k] ? `export ${k}=${quote(process.env[k])}` : `unset ${k}`))
+      return `unset CFFIXED_USER_HOME
+export HOME=${quote(os.homedir())} PATH=${quote(process.env.PATH || '/usr/bin:/bin')}
+${xdg.join('\n')}
+c=termote
+if ! command -v termote >/dev/null 2>&1; then
+  f=\${XDG_DATA_HOME:-$HOME/.local/share}/termote/current/bin/termote
+  [ -x "$f" ] && c=$f
+fi
+exec "$c" "$@"
+`
+    },
+    launchApp(name, { cliScript }) {
+      const dataDir = path.join(runDir, name)
+      const vars = environment(dataDir)
+      const config = path.join(mac ? path.join(dataDir, 'Library/Application Support') : vars.XDG_CONFIG_HOME, 'termote-desktop')
+      fs.mkdirSync(config, { recursive: true, mode: 0o700 })
+      fs.writeFileSync(path.join(config, 'settings.json'), '{"target":"local"}', { mode: 0o600 })
+      return launch(app, [], Object.assign(vars, { TERMOTE_DESKTOP_TERMOTE: cliScript, TERMOTE_DESKTOP_DRIVE_SOCKET: socketOf(name) }))
+    },
+    launchChrome(name, { port, url }) {
+      const dataDir = path.join(runDir, name)
+      const profile = path.join(dataDir, 'profile')
+      fs.mkdirSync(profile, { recursive: true, mode: 0o700 })
+      const args = [
+        `--user-data-dir=${profile}`,
+        `--remote-debugging-port=${port}`,
+        '--remote-debugging-address=127.0.0.1',
+        '--no-first-run',
+        '--no-default-browser-check',
+        '--disable-sync',
+        '--disable-extensions',
+        '--disable-background-networking',
+        // Nothing of this profile goes in the login keychain or keyring
+        '--use-mock-keychain',
+        '--password-store=basic',
+        // A window other windows cover is still drawn, as on Windows
+        '--disable-backgrounding-occluded-windows',
+        '--new-window',
+        url,
+      ]
+      return launch(chromePath(), args, environment(dataDir))
+    },
+    async openApp(name) {
+      const page = await drivePage(socketOf(name))
+      return { page, browserVersion: await page.version() }
+    },
+    async portOurs(launched, port) {
+      const found = mac ? output('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t']).split('\n') : [...output('ss', ['-Hltnp', `sport = :${port}`]).matchAll(/pid=(\d+)/g)].map((m) => m[1])
+      const pids = found.filter(Boolean).map(Number)
+      const tree = treeOf(await list(), launched)
+      return pids.length > 0 && pids.every((p) => tree.has(p))
+    },
+    minimise: (_launched, page) => page.minimise(),
+    linksBefore: () => undefined,
+
+    // Samples every interval until stopped; exit() is undefined while it runs
+    startSampler({ launched, chrome, serverPid, intervalSec, onSample }) {
+      const pageKind = chrome ? 'chrome renderer' : 'webkit web'
+      let exit
+      let stopping = false
+      let wake
+      const wait = (ms) =>
+        new Promise((r) => {
+          const timer = setTimeout(r, ms)
+          wake = () => {
+            clearTimeout(timer)
+            r()
+          }
+        })
+      let last = new Map()
+      let lastAt = 0
+      async function sample() {
+        const all = await list()
+        const tree = treeOf(all, launched)
+        if (!tree.has(launched.pid)) throw new Error('the program it launched has ended')
+        trees.set(launched.pid, new Map([...tree.values()].map((p) => [p.pid, p.start])))
+        const members = [...tree.values()].map((p) => [kindOf(p, launched), p])
+        const server = all.find((p) => p.pid === serverPid && p.args.includes('serve'))
+        if (server) members.push(['server', server])
+        const now = Date.now()
+        const secs = (now - lastAt) / 1000
+        const kinds = {}
+        const next = new Map()
+        for (const [kind, p] of members) {
+          // null: it ended since the listing, or it cannot be read
+          const s = mac ? { cpu: p.cpu, privateMB: p.private / 2 ** 20, rssMB: p.rss / 2 ** 20 } : procSample(p.pid)
+          if (!s) continue
+          const row = (kinds[kind] ??= { count: 0, privateMB: 0, commitMB: 0, cpuPct: 0 })
+          row.count++
+          row.privateMB += s.privateMB
+          row.commitMB += s.rssMB
+          const key = `${p.pid}:${p.start}`
+          if (last.has(key)) row.cpuPct += Math.max(0, ((s.cpu - last.get(key)) / secs) * 100)
+          next.set(key, s.cpu)
+        }
+        // A record without the page's own process would be a wrong one
+        if (!kinds[pageKind]) throw new Error("the page's process was not found, or cannot be read")
+        for (const r of Object.values(kinds)) {
+          r.privateMB = round(r.privateMB)
+          r.commitMB = round(r.commitMB)
+          r.cpuPct = round(r.cpuPct, 2)
+        }
+        if (lastAt) onSample({ t: now, kinds })
+        last = next
+        lastAt = now
+      }
+      const run = async () => {
+        try {
+          while (!stopping) {
+            const tick = Date.now()
+            await sample()
+            await wait(Math.max(100, intervalSec * 1000 - (Date.now() - tick)))
+          }
+          exit = 0
+        } catch (e) {
+          log(`sampler: ${e.message}`)
+          exit = 1
+        }
+      }
+      const done = run()
+      return {
+        exit: () => exit,
+        async stop() {
+          stopping = true
+          wake?.()
+          await done
+        },
+      }
+    },
+    // Asks the root to end, then ends what is left of its tree; those that
+    // stay are returned, each as a root of its own
+    stop(pid, start) {
+      let known = trees.get(pid) ?? new Map()
+      const left = () => {
+        const tree = [...treeOf(listNow(), { pid, start }, known).values()]
+        known = new Map([...known, ...tree.map((p) => [p.pid, p.start])])
+        return tree
+      }
+      const waitGone = () => {
+        let tree = left()
+        for (let i = 0; i < 20 && tree.length; i++) {
+          pause(250)
+          tree = left()
+        }
+        return tree
+      }
+      const signal = (p, sig) => {
+        try {
+          process.kill(p.pid, sig)
+        } catch {}
+      }
+      const self = left().find((p) => p.pid === pid)
+      if (self) signal(self, 'SIGTERM')
+      for (const p of waitGone()) signal(p, 'SIGKILL')
+      const stay = waitGone()
+      trees.delete(pid)
+      return stay.map((p) => ({ pid: p.pid, start: p.start }))
+    },
+    // Everything is in the run's own folder, which measure.mjs removes
+    async removeFiles() {},
+  }
+}

@@ -50,9 +50,12 @@ export function parseHistory(text, name) {
   return out
 }
 
-// Only runs of the same kind on the same machine compare
+// Only runs of the same kind on the same machine and system compare (one
+// machine may start more than one); a record that names no system is from
+// before macOS and Linux were measured
 const KIND = ['machine', 'server', 'deep', 'idleMinutes', 'intervalSeconds', 'rounds']
-export const comparable = (history, run) => history.filter((r) => KIND.every((k) => r[k] === run[k]))
+export const comparable = (history, run) => history.filter((r) => KIND.every((k) => r[k] === run[k]) && systemOf(r) === systemOf(run))
+const systemOf = (r) => r.platform ?? 'windows'
 // The latest of them that measured the scenario validly: not marked invalid
 // in results.jsonl, and on a server known to have stayed up through it
 export const latestValid = (runs, name) => runs.findLast((r) => r.scenarios?.[name] && !r.scenarios[name].invalid && r.scenarios[name].serverRestarted === false)

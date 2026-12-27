@@ -1,36 +1,38 @@
 #!/usr/bin/env node
-// Measures the RAM and CPU of the Termote desktop app on Windows (Wails v3 +
-// WebView2) and of the PWA in Chrome, before a release: `make perf`, or
-// `node scripts/perf/measure.mjs [options]` from WSL. See
-// docs/performance-measurement.md for what it does, the options and how to
-// read the results.
+// Measures the RAM and CPU of the Termote desktop app (Wails v3, on the
+// system's webview) and of the PWA in Chrome, before a release: `make perf`,
+// or `node scripts/perf/measure.mjs [options]`, on macOS, on Linux and, for
+// Windows, from WSL. See docs/performance-measurement.md for what it does, the
+// options and how to read the results.
 //
-// It drives the page only through Runtime.evaluate on the DevTools port of
-// the copy it launched, on 127.0.0.1 (refusing any other address), and never
-// enables the Network domain: a CDP client with Network on makes the renderer
-// keep every response body, which is the growth this kit is there to catch.
-// Windows processes are sampled by sample.ps1, the server (in WSL) from /proc.
+// It drives the page only by evaluating JavaScript in the copy it launched:
+// over that copy's DevTools port on 127.0.0.1 (page-cdp.mjs), or, for the app
+// on macOS and Linux, over a socket of a development build (page-drive.mjs).
+// What differs between systems is in host-windows.mjs and host-unix.mjs.
 //
 // The record carries process kinds, API names (api-name.mjs), the server's
 // function names and numbers only: never a path, user, host, workspace, pane
 // or job name.
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { ApiLog, fetchCounter, summarizeApis } from './api-cost.mjs'
+import { ApiLog, summarizeApis } from './api-cost.mjs'
 import { apiComparison, apiRows, comparable, fmt, latestValid, mdTable, parseHistory, profileComparison, profileRows, textTable } from './history.mjs'
+import { unixHost } from './host-unix.mjs'
+import { windowsHost } from './host-windows.mjs'
+import { round, summarize } from './numbers.mjs'
+import { cdp, cdpPage, getJSON, memoryDump, portFree } from './page-cdp.mjs'
 import { maxProfileSeconds, ofServer, takeProfile } from './server-profile.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
-const powershell = '/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe'
 const usage = `usage: node scripts/perf/measure.mjs [options]
 
-  --real                 measure your own Termote (the WSL distro's, as the desktop app reaches
-                         it) instead of the fixed demo server; never the default
+  --real                 measure your own Termote (on Windows the WSL distro's, as the
+                         desktop app reaches it) instead of the fixed demo server; never the default
   --port <n>             with --real: the port your server's PWA is on; it must be the one
                          \`termote status\` names, where \`termote pair\` makes the code (default: that one)
   --scenarios <list>     which of S1,S2,S3,S4 to run (default all)
@@ -40,11 +42,13 @@ const usage = `usage: node scripts/perf/measure.mjs [options]
   --profile-seconds <n>  how long the server's CPU is profiled after each idle window, 0 for not at
                          all (default 30, at most 300)
   --deep                 also a memory-infra dump at the end of each scenario (it inflates the
-                         renderer: compare deep runs only with deep runs)
+                         renderer: compare deep runs only with deep runs); S4 only on macOS and Linux
   --snapshot-dir <dir>   with --deep: write a heap snapshot of each scenario there
-  --desktop-exe <path>   the Windows build of the app (default desktop/termote-desktop.exe)
-  --chrome <path>        chrome.exe (default C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe)
-  --cdp-port <n>         the DevTools port of the app; Chrome uses the next one (default 9339)
+  --desktop-exe <path>   the development build of the app (default desktop/termote-desktop, on Windows
+                         desktop/termote-desktop.exe)
+  --chrome <path>        Chrome's program (default: where its installer puts it, or the first
+                         Chrome or Chromium of the PATH on Linux)
+  --cdp-port <n>         the DevTools port of the app on Windows; Chrome uses the next one (default 9339)
   --no-record            print the results, write nothing under docs/records/perf
 `
 const { values: opt } = parseArgs({
@@ -58,8 +62,8 @@ const { values: opt } = parseArgs({
     'profile-seconds': { type: 'string', default: '30' },
     deep: { type: 'boolean', default: false },
     'snapshot-dir': { type: 'string' },
-    'desktop-exe': { type: 'string', default: path.join(root, 'desktop/termote-desktop.exe') },
-    chrome: { type: 'string', default: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' },
+    'desktop-exe': { type: 'string' },
+    chrome: { type: 'string' },
     'cdp-port': { type: 'string', default: '9339' },
     'no-record': { type: 'boolean', default: false },
     help: { type: 'boolean', default: false },
@@ -112,91 +116,8 @@ const sleep = (ms) =>
     sleepers.add(done)
   })
 
-// --- Windows, through powershell.exe ---
-
-const ps1 = execFileSync('wslpath', ['-w', path.join(root, 'scripts/perf/sample.ps1')]).toString().trim()
-function psArgs(action, args) {
-  const out = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ps1, '-Action', action]
-  for (const [k, v] of Object.entries(args)) out.push(`-${k}`, String(v))
-  return out
-}
-// powershell.exe runs from a Windows folder: from a WSL one, cmd and
-// PowerShell warn about the UNC path
-const winCwd = '/mnt/c/Windows'
-function ps(action, args = {}) {
-  const out = execFileSync(powershell, psArgs(action, args), { cwd: winCwd, stdio: ['ignore', 'pipe', 'inherit'] })
-  return JSON.parse(out.toString().trim().split('\n').pop())
-}
-
-// --- DevTools, on loopback only ---
-
-async function getJSON(port, p) {
-  const res = await fetch(`http://127.0.0.1:${port}${p}`, { signal: AbortSignal.timeout(3000) })
-  return res.json()
-}
-function loopbackOnly(wsUrl) {
-  const u = new URL(wsUrl)
-  if (u.hostname !== '127.0.0.1' && u.hostname !== 'localhost') throw new Error('DevTools offered a non-loopback address')
-  return wsUrl
-}
-function cdp(wsUrl) {
-  const ws = new WebSocket(loopbackOnly(wsUrl))
-  let id = 0
-  const pending = new Map()
-  const handlers = []
-  ws.onmessage = (m) => {
-    const d = JSON.parse(m.data)
-    if (d.id && pending.has(d.id)) {
-      pending.get(d.id)(d)
-      pending.delete(d.id)
-    } else for (const h of handlers) h(d)
-  }
-  // A closed target (the renderer crashed, the window went) fails every
-  // call still waiting, instead of leaving the run waiting for ever
-  ws.onclose = () => {
-    for (const done of pending.values()) done({ error: { message: 'DevTools connection closed' } })
-    pending.clear()
-  }
-  return new Promise((ok, ko) => {
-    ws.onerror = () => ko(new Error('DevTools connection failed'))
-    ws.onopen = () =>
-      ok({
-        on: (h) => handlers.push(h),
-        off: (h) => handlers.splice(handlers.indexOf(h) >>> 0, 1),
-        closed: new Promise((r) => ws.addEventListener('close', r)),
-        close: () => ws.close(),
-        send: (method, params = {}, timeoutMs = 120_000) =>
-          new Promise((r, j) => {
-            if (method.startsWith('Network.')) return j(new Error('the Network domain is never used'))
-            const i = ++id
-            const timer = setTimeout(() => {
-              pending.delete(i)
-              j(new Error(`${method}: no answer in ${timeoutMs / 1000} s`))
-            }, timeoutMs)
-            pending.set(i, (d) => {
-              clearTimeout(timer)
-              d.error ? j(new Error(`${method}: ${d.error.message}`)) : r(d.result)
-            })
-            ws.send(JSON.stringify({ id: i, method, params }))
-          }),
-      })
-  })
-}
-async function evaluate(page, expression, timeoutMs) {
-  const r = await page.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, timeoutMs)
-  if (r.exceptionDetails) throw new Error(`page: ${r.exceptionDetails.text}`)
-  return r.result?.value
-}
-async function portFree(port) {
-  try {
-    await getJSON(port, '/json/version')
-    return false
-  } catch {
-    return true
-  }
-}
-// Generous: on a busy machine the app's first window and its link to WSL
-// take minutes. A signal ends it: before each try, and after one, so a
+// Generous: on a busy machine the app's first window and its link to the
+// server take minutes. A signal ends it: before each try, and after one, so a
 // ready page never starts the next action of a stopped run
 async function waitFor(what, fn, timeoutMs = 240_000) {
   const end = Date.now() + timeoutMs
@@ -242,8 +163,8 @@ const agentRows = (labels) => `((labels) => {
 const panesShown = `fetch('/api/mux/snapshot').then((r) => r.ok && r.json()).then((snap) => !!snap && (snap.groups || []).some((g) => (g.tabs || []).some((t) => (t.panes || []).length)) && !!document.querySelector('[role=tab]'))`
 // The labels whose rows the page shows (none yet: an empty list)
 async function findAgents(page) {
-  const labels = await evaluate(page, agentLabels)
-  const rows = await evaluate(page, agentRows(labels))
+  const labels = await page.evaluate(agentLabels)
+  const rows = await page.evaluate(agentRows(labels))
   return rows.every((r) => r >= 0) ? labels : []
 }
 // Read again until true, for up to 5 s: the page's own state, so no request
@@ -253,7 +174,7 @@ async function pageTrue(page, expr) {
     checkStop()
     // The probe itself within what is left of the 5 s: a page that stopped
     // answering counts as false
-    if (await evaluate(page, expr, Math.max(250, end - Date.now())).catch(() => false)) return true
+    if (await page.evaluate(expr, Math.max(250, end - Date.now())).catch(() => false)) return true
     checkStop()
     if (Date.now() > end) return false
     await sleep(250)
@@ -263,17 +184,17 @@ async function pageTrue(page, expr) {
 // did not open, would record a workload that never ran
 async function selectAgent(page, labels, i, view) {
   const row = `[...document.querySelectorAll('li > button[title]')][(${agentRows(labels)})[${i}]]`
-  if (!(await evaluate(page, `(() => { const b = ${row}; b?.click(); return !!b })()`))) throw new Error(`agent ${i + 1} of ${labels.length} has no row any more: nothing recorded`)
+  if (!(await page.evaluate(`(() => { const b = ${row}; b?.click(); return !!b })()`))) throw new Error(`agent ${i + 1} of ${labels.length} has no row any more: nothing recorded`)
   await sleep(900)
   if (!(await pageTrue(page, `${row}?.getAttribute('aria-current') === 'true'`))) throw new Error(`agent ${i + 1} of ${labels.length} did not become the current pane: nothing recorded`)
-  if (view) await evaluate(page, `document.querySelector('[role=tab][title=${view}]')?.click()`)
+  if (view) await page.evaluate(`document.querySelector('[role=tab][title=${view}]')?.click()`)
   await sleep(2500)
   if (view && !(await pageTrue(page, `document.querySelector('[role=tab][title=${view}]')?.getAttribute('aria-selected') === 'true'`))) throw new Error(`agent ${i + 1} of ${labels.length}: the ${view} view did not open: nothing recorded`)
 }
-// Reads and clears the page's resource timing entries (api-cost.mjs) into
-// apis, and returns its totals so far
+// Reads the requests the page made since the last call (api-cost.mjs) into
+// apis, and returns their totals so far
 async function readFetches(page, apis, until) {
-  const f = await evaluate(page, fetchCounter(apis.seen, until))
+  const f = await page.fetches(apis.seen, until)
   apis.add(f)
   return f
 }
@@ -288,296 +209,50 @@ const visibilityProbe = `new Promise((done) => {
   setTimeout(() => done({ state: document.visibilityState, focus: document.hasFocus(), fps: frames }), 1100)
 })`
 async function pageMetrics(page, apis, gc = false) {
-  if (gc) await page.send('HeapProfiler.collectGarbage')
-  const heap = await page.send('Runtime.getHeapUsage')
-  const dom = await page.send('Memory.getDOMCounters')
+  if (gc) await page.collectGarbage()
+  const counters = await page.counters()
   const f = await readFetches(page, apis)
   return {
-    heapMB: round(heap.usedSize / 1048576),
-    nodes: dom.nodes,
-    listeners: dom.jsEventListeners,
+    ...counters,
     fetchBytes: f.bytes,
     requests: f.requests,
   }
 }
 async function serverInfo(page) {
-  return evaluate(page, `fetch('/api/mux/health').then((r) => r.json()).then((h) => ({ pid: h.pid, version: h.version }))`)
+  return page.evaluate(`fetch('/api/mux/health').then((r) => r.json()).then((h) => ({ pid: h.pid, version: h.version }))`)
 }
-// --deep: memory-infra numbers of the renderers, from the browser target
-async function memoryDump(browser) {
-  const events = []
-  let done
-  const finished = new Promise((r) => (done = r))
-  const listen = (d) => {
-    if (d.method === 'Tracing.dataCollected') events.push(...d.params.value)
-    if (d.method === 'Tracing.tracingComplete') done()
-  }
-  browser.on(listen)
-  let timer
-  try {
-    await browser.send('Tracing.start', {
-      traceConfig: { includedCategories: ['disabled-by-default-memory-infra'], memoryDumpConfig: { triggers: [] } },
-      transferMode: 'ReportEvents',
-    })
-    await browser.send('Tracing.requestMemoryDump', { levelOfDetail: 'detailed' })
-    await browser.send('Tracing.end')
-    // The trace's end is an event, not an answer: bounded on its own, and
-    // failed when the browser goes first
-    await Promise.race([
-      finished,
-      browser.closed.then(() => Promise.reject(new Error('the browser closed during the memory dump'))),
-      new Promise((_, j) => (timer = setTimeout(() => j(new Error('the memory dump did not end in 2 minutes')), 120_000))),
-    ])
-  } finally {
-    clearTimeout(timer)
-    browser.off(listen)
-  }
-  const names = {}
-  for (const e of events) if (e.name === 'process_name') names[e.pid] = e.args.name
-  const out = { bufferMB: 0, blinkGcMB: 0, v8MB: 0, mallocMB: 0 }
-  for (const e of events) {
-    const a = e.args?.dumps?.allocators
-    if (!a || names[e.pid] !== 'Renderer') continue
-    const size = (k) => parseInt(a[k]?.attrs?.size?.value || '0', 16) / 1048576
-    out.bufferMB += size('partition_alloc/partitions/buffer')
-    out.blinkGcMB += size('blink_gc')
-    out.v8MB += size('v8')
-    out.mallocMB += size('malloc')
-  }
-  for (const k of Object.keys(out)) out[k] = round(out[k])
-  return out
-}
-// Written to a staging file of this capture's own, then published by a hard
-// link, which never replaces a file: an earlier snapshot, or another run's
-// of the same name, stays (the name takes -2, -3...). The staging file goes
-// whatever happens, and no half snapshot is published
-async function heapSnapshot(page, dir, base) {
-  const part = path.join(dir, `.${base}-${randomBytes(4).toString('hex')}.heapsnapshot.part`)
-  // Owner-only: with --real it holds terminal and chat text. A folder whose
-  // files cannot be kept private (a Windows drive under /mnt) is refused
-  const fd = fs.openSync(part, 'wx', 0o600)
-  let open = true
-  try {
-    if (fs.fstatSync(fd).mode & 0o077) throw new Error(`--snapshot-dir ${dir} cannot keep a file private to you: choose a folder in WSL's own file system`)
-    await takeSnapshot(page, fd)
-    fs.closeSync(fd)
-    open = false
-    for (let i = 1; ; i++) {
-      const file = path.join(dir, `${base}${i > 1 ? `-${i}` : ''}.heapsnapshot`)
-      try {
-        fs.linkSync(part, file)
-        return
-      } catch (e) {
-        if (e.code !== 'EEXIST') throw e
-      }
-    }
-  } finally {
-    if (open) fs.closeSync(fd)
-    fs.rmSync(part, { force: true })
-  }
-}
-async function takeSnapshot(page, fd) {
-  let failed
-  const chunk = (d) => {
-    if (d.method !== 'HeapProfiler.addHeapSnapshotChunk' || failed) return
-    try {
-      const b = Buffer.from(d.params.chunk)
-      for (let off = 0; off < b.length; ) off += fs.writeSync(fd, b, off, b.length - off)
-    } catch (e) {
-      failed = e
-    }
-  }
-  page.on(chunk)
-  try {
-    await page.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false })
-    if (failed) throw failed
-  } finally {
-    page.off(chunk)
-  }
-}
-
-// --- The server and its desktop-link, in WSL, from /proc ---
-
-const clockTicks = 100
-function procSample(pid) {
-  try {
-    const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8')
-    const f = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
-    const cpu = (Number(f[11]) + Number(f[12])) / clockTicks
-    // Its start (clock ticks since boot): a PID given to a new process has
-    // another, so its CPU never counts against the old one's
-    const start = f[19]
-    const roll = fs.readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8')
-    const kb = (k) => Number(roll.match(new RegExp(`^${k}:\\s+(\\d+)`, 'm'))?.[1] || 0)
-    return { cpu, start, rssMB: kb('Rss') / 1024, privateMB: (kb('Private_Clean') + kb('Private_Dirty')) / 1024 }
-  } catch {
-    return null
-  }
-}
-// A termote serve process of this machine: what --real accepts as your
-// native server and what the WSL sampler measures as the server (a
-// container's PID is from its own namespace, so it is not one)
-function isTermoteServe(pid) {
-  try {
-    return path.basename(fs.readlinkSync(`/proc/${pid}/exe`)).startsWith('termote') && fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0').includes('serve')
-  } catch {
-    return false
-  }
-}
-function exeOf(pid) {
-  try {
-    return fs.readlinkSync(`/proc/${pid}/exe`)
-  } catch {
-    return ''
-  }
-}
-// The desktop-link processes running here, of the binary exe when given
-// With marker, only those started through this run's cli.sh (it exports
-// PERF_RUN=<id>): with --real your own app's link runs the same binary,
-// and a new one of it (a reconnect) is not this run's
-function linkPids(exe, marker) {
-  const out = []
-  for (const d of fs.readdirSync('/proc')) {
-    if (!/^\d+$/.test(d)) continue
-    try {
-      const argv = fs.readFileSync(`/proc/${d}/cmdline`, 'utf8').split('\0')
-      if (argv[1] !== 'desktop-link' || (exe && exeOf(d) !== exe)) continue
-      if (marker && !fs.readFileSync(`/proc/${d}/environ`, 'utf8').split('\0').includes(marker)) continue
-      out.push(Number(d))
-    } catch {}
-  }
-  return out
-}
-// The server and the desktop-link processes of this run: those that ran
-// before the copy was launched (your own app's, with --real) are left out.
-// A PID that is not a termote here (a server in a container reports its own
-// namespace's) is not sampled.
-class WslSampler {
-  constructor(serverPid, before) {
-    this.serverPid = isTermoteServe(serverPid) ? serverPid : 0
-    this.exe = this.serverPid ? exeOf(serverPid) : ''
-    this.before = before
-    this.last = new Map()
-    this.lastAt = Date.now()
-  }
-  sample() {
-    const now = Date.now()
-    const secs = (now - this.lastAt) / 1000
-    const kinds = {}
-    const add = (kind, pid) => {
-      const s = procSample(pid)
-      if (!s) return
-      const row = (kinds[kind] ??= { count: 0, privateMB: 0, commitMB: 0, cpuPct: 0 })
-      row.count++
-      row.privateMB += s.privateMB
-      row.commitMB += s.rssMB
-      const key = `${pid}:${s.start}`
-      const prev = this.last.get(key)
-      if (prev !== undefined && secs > 0) row.cpuPct += Math.max(0, ((s.cpu - prev) / secs) * 100)
-      this.next.set(key, s.cpu)
-    }
-    this.next = new Map()
-    if (this.serverPid) add('server (WSL)', this.serverPid)
-    if (this.exe) for (const pid of linkPids(this.exe, runMarker)) if (!this.before.has(pid)) add('desktop-link (WSL)', pid)
-    this.last = this.next
-    this.lastAt = now
-    for (const r of Object.values(kinds)) {
-      r.privateMB = round(r.privateMB)
-      r.commitMB = round(r.commitMB)
-      r.cpuPct = round(r.cpuPct, 2)
-    }
-    return { t: now, kinds }
-  }
-}
-
-// --- Numbers ---
-
-function round(v, d = 1) {
-  const m = 10 ** d
-  return Math.round(v * m) / m
-}
-// Least-squares slope of (t ms, v) in units per minute
-function slopePerMin(points) {
-  if (points.length < 2) return 0
-  const n = points.length
-  const xs = points.map((p) => p[0] / 60000)
-  const mx = xs.reduce((a, b) => a + b, 0) / n
-  const my = points.reduce((a, p) => a + p[1], 0) / n
-  let num = 0
-  let den = 0
-  for (let i = 0; i < n; i++) {
-    num += (xs[i] - mx) * (points[i][1] - my)
-    den += (xs[i] - mx) ** 2
-  }
-  return den ? num / den : 0
-}
-// Per process kind over the idle window: private MB at its start and end,
-// growth in MB a minute, commit at its end, CPU average and peak
-function summarize(samples, from, to) {
-  const win = samples.filter((s) => s.t >= from && s.t <= to)
-  // A sample's CPU covers the interval since the previous one: only those
-  // that began inside the window count (not the forced GC just before it)
-  const cpuWin = samples.filter((s, i) => i > 0 && samples[i - 1].t >= from && s.t <= to)
-  const kinds = new Set(win.flatMap((s) => Object.keys(s.kinds)))
-  const total = (s) => Object.values(s.kinds).reduce((a, r) => a + r.privateMB, 0)
-  const rows = {}
-  for (const k of [...kinds].sort()) {
-    // Every sample of the window: a kind a sample does not hold (its last
-    // process ended, or its first has not started) counts as zero there
-    const pts = win
-    const of = (smp) => smp.kinds[k] ?? { count: 0, privateMB: 0, commitMB: 0, cpuPct: 0 }
-    const cpu = cpuWin.map((smp) => of(smp).cpuPct)
-    rows[k] = {
-      count: of(pts.at(-1)).count,
-      startMB: of(pts[0]).privateMB,
-      endMB: of(pts.at(-1)).privateMB,
-      mbPerMin: round(slopePerMin(pts.map((smp) => [smp.t, of(smp).privateMB])), 2),
-      commitMB: of(pts.at(-1)).commitMB,
-      cpuAvg: round(cpu.reduce((a, b) => a + b, 0) / (cpu.length || 1), 1),
-      cpuPeak: round(Math.max(0, ...cpu), 1),
-    }
-  }
-  const tot = win.map((s) => [s.t, total(s)])
-  const cpuTot = cpuWin.map((s) => Object.values(s.kinds).reduce((a, r) => a + r.cpuPct, 0))
-  rows.total = {
-    count: win.length ? Object.values(win.at(-1).kinds).reduce((a, r) => a + r.count, 0) : 0,
-    startMB: round(tot[0]?.[1] ?? 0),
-    endMB: round(tot.at(-1)?.[1] ?? 0),
-    mbPerMin: round(slopePerMin(tot), 2),
-    commitMB: round(win.length ? Object.values(win.at(-1).kinds).reduce((a, r) => a + r.commitMB, 0) : 0),
-    cpuAvg: round(cpuTot.reduce((a, b) => a + b, 0) / (cpuTot.length || 1), 1),
-    cpuPeak: round(Math.max(0, ...cpuTot), 1),
-  }
-  return rows
-}
-
 // --- Setup ---
 
-if (!fs.existsSync(powershell)) fail('run this from WSL on Windows (powershell.exe not found)')
-const desktopRuns = scenarios.some((s) => s !== 'S4')
-const desktopExe = path.resolve(opt['desktop-exe'])
-if (desktopRuns && !fs.existsSync(desktopExe)) fail(`no desktop build at ${desktopExe}: make perf builds it`)
-if (!opt.real && !fs.existsSync(path.join(root, 'server/termote'))) fail('no server/termote: make build first')
-// DevTools listens on Windows' loopback, which WSL reaches as its own
-// 127.0.0.1 only with mirrored networking (NAT, WSL 2's default, does not
-// forward that way)
-{
-  let mode = ''
-  try {
-    mode = execFileSync('wslinfo', ['--networking-mode'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
-  } catch {}
-  if (!mode) log('cannot tell WSL networking mode (wslinfo): DevTools on Windows needs networkingMode=mirrored')
-  else if (mode !== 'mirrored') fail(`WSL networking is ${mode}: set networkingMode=mirrored in %UserProfile%\\.wslconfig, then wsl --shutdown`)
+const id = randomBytes(4).toString('hex')
+const runDir = fs.mkdtempSync('/tmp/termote-perf-')
+// Until the run starts something, giving up only has that folder to remove
+function giveUp(msg) {
+  fs.rmSync(runDir, { recursive: true, force: true })
+  fail(msg)
 }
-for (const p of [cdpPort, cdpPort + 1]) if (!(await portFree(p))) fail(`port ${p} already serves DevTools: choose --cdp-port`)
-const distro = execFileSync('wslpath', ['-w', '/'])
-  .toString()
-  .trim()
-  .match(/^\\\\wsl(?:\.localhost|\$)\\([^\\]+)/i)?.[1]
-if (!distro) fail('cannot tell the WSL distro')
+let stopping = false
+const wsl = process.platform === 'linux' && /microsoft/i.test(os.release())
+const host = (wsl ? windowsHost : unixHost)({ root, opt, id, runDir, log, fail: giveUp, sleep, stopped: () => stopping })
+const desktopRuns = scenarios.some((s) => s !== 'S4')
+const desktopExe = path.resolve(opt['desktop-exe'] ?? host.desktopExe)
+if (desktopRuns && !fs.existsSync(desktopExe)) giveUp(`no desktop build at ${desktopExe}: make perf builds it`)
+if (!opt.real && !fs.existsSync(path.join(root, 'server/termote'))) giveUp('no server/termote: make build first')
+host.check({ desktopRuns, chromeRuns: scenarios.includes('S4') })
+for (const p of [cdpPort, cdpPort + 1]) if (!(await portFree(p))) giveUp(`port ${p} already serves DevTools: choose --cdp-port`)
+// On battery the system slows the CPU down and draws fewer frames: numbers
+// to look at, not to record
+function checkPower() {
+  const why = host.power()
+  if (why && !opt['no-record']) throw new Error(`${why}: its numbers do not compare. Plug it in and turn Low Power Mode off, or look without recording (--no-record)`)
+  return why
+}
+try {
+  const why = checkPower()
+  if (why) log(`${why}: these numbers do not compare with a record`)
+} catch (e) {
+  giveUp(e.message)
+}
 
-// The app's copy, its data and Chrome's profile go in your own temporary
-// folder on Windows, which other users of the machine cannot read
 // Read before anything is measured: a damaged line stops the run now, not
 // after an hour of measuring
 const recordsDir = path.join(root, 'docs/records/perf')
@@ -588,25 +263,15 @@ try {
   history = h.records
   if (h.cut) log(`${path.relative(root, jsonl)} ends with a record cut short: it is left out, and removed when this run records`)
 } catch (e) {
-  fail(e.message)
+  giveUp(e.message)
 }
 
-const info = ps('info')
-const id = randomBytes(4).toString('hex')
-const winDir = `${info.temp.replace(/\\+$/, '')}\\termote-perf-${id}`
-const appExe = `termote-perf-${id}.exe`
-// What this run's cli.sh exports, which its desktop-link inherits: another
-// run's link (the demo's binary is the checkout's, shared) or your own
-// app's has another one or none
-const runMarker = `PERF_RUN=${id}`
-const winDirWsl = execFileSync('wslpath', ['-u', winDir]).toString().trim()
-const linuxDir = fs.mkdtempSync('/tmp/termote-perf-')
-const demoDir = path.join(linuxDir, 'demo')
+const info = host.info()
+const demoDir = path.join(runDir, 'demo')
 const demoServer = path.join(root, 'scripts/perf/demo-server.sh')
 let demoStarted = false
 // The roots this run launched, by PID, with their start time
 const live = new Map()
-let stopping = false
 // Ends a server profile a signal finds running
 const stopProfile = new AbortController()
 let stopped
@@ -615,14 +280,11 @@ const flowDone = new Promise((r) => (flowSettled = r))
 
 // Stops a root this run launched and its children; what survives stays in
 // live, each process as a root of its own, for the next try
-// Where the sampler keeps the tree it last listed under a root: stop finds
-// that root's surviving children there once it has ended
-const treeFile = (pid) => `${winDir}\\tree-${pid}.json`
 function stopOwned(pid, start) {
   live.delete(pid)
   let left
   try {
-    left = ps('stop', { RootPid: pid, RootStart: start, TreeFile: treeFile(pid) }).left
+    left = host.stop(pid, start)
   } catch {
     left = [{ pid, start }]
   }
@@ -632,7 +294,7 @@ function stopOwned(pid, start) {
 async function cleanup() {
   // Twice: a survivor of the first try gets a second one
   for (let i = 0; i < 2 && live.size; i++) for (const [pid, start] of [...live]) stopOwned(pid, start)
-  for (const pid of live.keys()) log(`could not stop pid ${pid}, which this run launched: stop it in Task Manager`)
+  for (const pid of live.keys()) log(`could not stop pid ${pid}, which this run launched: stop it in ${host.taskManager}`)
   live.clear()
   // A demo that did not stop keeps its dir (and this run's), for another stop
   let keep = false
@@ -644,16 +306,8 @@ async function cleanup() {
       if (keep) log(`the demo server did not stop: run scripts/perf/demo-server.sh stop ${demoDir}`)
     }
   }
-  // WebView2 lets go of its folder a moment after its process ends
-  for (let i = 0; i < 15 && fs.existsSync(winDirWsl); i++) {
-    try {
-      fs.rmSync(winDirWsl, { recursive: true, force: true })
-    } catch {
-      await sleep(1000)
-    }
-  }
-  if (fs.existsSync(winDirWsl)) log(`could not remove ${winDir}: remove it once nothing uses it`)
-  if (!keep) fs.rmSync(linuxDir, { recursive: true, force: true })
+  await host.removeFiles()
+  if (!keep) fs.rmSync(runDir, { recursive: true, force: true })
 }
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, async () => {
@@ -686,7 +340,8 @@ const dirty = execFileSync('git', ['status', '--porcelain', '--untracked-files=n
 const machineFile = path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local/state'), 'termote/perf-machine-id')
 // Made whole beside it and linked in, which never replaces one: two first
 // runs at once keep the id the first of them published
-if (!fs.existsSync(machineFile)) {
+// Made for a record only: a run that writes none leaves nothing behind
+if (!fs.existsSync(machineFile) && !opt['no-record']) {
   fs.mkdirSync(path.dirname(machineFile), { recursive: true })
   const tmp = `${machineFile}.${id}`
   fs.writeFileSync(tmp, `${randomBytes(8).toString('hex')}\n`, { mode: 0o600 })
@@ -698,11 +353,12 @@ if (!fs.existsSync(machineFile)) {
     fs.rmSync(tmp, { force: true })
   }
 }
-const machine = fs.readFileSync(machineFile, 'utf8').trim()
+const machine = fs.existsSync(machineFile) ? fs.readFileSync(machineFile, 'utf8').trim() : ''
 const run = {
   date: new Date().toISOString().slice(0, 10),
   commit: commit + (dirty ? '-dirty' : ''),
   server: opt.real ? 'real' : 'demo',
+  platform: host.platform,
   os: info.os,
   cpu: info.cpu,
   logicalCpus: info.logicalCpus,
@@ -716,37 +372,15 @@ const run = {
 }
 
 function setup() {
-  fs.mkdirSync(winDirWsl, { recursive: true })
-  if (desktopRuns) {
-    // A file name of this run's own: a copy of the same name (another run's,
-    // or your own app) would hand its window to the first one's WebView2
-    fs.copyFileSync(desktopExe, path.join(winDirWsl, appExe))
-  }
   // The Termote the app runs (TERMOTE_DESKTOP_TERMOTE): the demo's, or with
-  // --real the distro's own as the app's WSL target runs it (/bin/sh -l)
-  if (opt.real) {
-    cliScript = path.join(linuxDir, 'cli.sh')
-    fs.writeFileSync(
-      cliScript,
-      `#!/bin/sh
-export ${runMarker}
-exec /bin/sh -lc 'c=termote
-if ! command -v termote >/dev/null 2>&1; then
-  f=\${XDG_DATA_HOME:-$HOME/.local/share}/termote/current/bin/termote
-  [ -x "$f" ] && c=$f
-fi
-exec "$c" "$@"' termote "$@"
-`,
-      { mode: 0o700 },
-    )
-  } else {
-    // A script of its own, so a checkout path with a space stays one
-    // argument (termote.cmd passes the path to wsl.exe unquoted)
-    cliScript = path.join(linuxDir, 'cli.sh')
-    const q = (v) => `'${v.replaceAll("'", `'\\''`)}'`
-    fs.writeFileSync(cliScript, `#!/bin/sh\nexport ${runMarker}\nexec ${q(demoServer)} cli ${q(demoDir)} "$@"\n`, { mode: 0o700 })
-  }
-  fs.writeFileSync(path.join(winDirWsl, 'termote.cmd'), `@"%SystemRoot%\\System32\\wsl.exe" -d ${distro} --exec ${cliScript} %*\r\n`)
+  // --real your own. A script of its own, so a checkout path with a space
+  // stays one argument (Windows' termote.cmd passes the path to wsl.exe
+  // unquoted). PERF_RUN marks the desktop-link this run's copy starts
+  cliScript = path.join(runDir, 'cli.sh')
+  const q = (v) => `'${v.replaceAll("'", `'\\''`)}'`
+  const body = opt.real ? host.realCli() : `exec ${q(demoServer)} cli ${q(demoDir)} "$@"\n`
+  fs.writeFileSync(cliScript, `#!/bin/sh\nexport PERF_RUN=${id}\n${body}`, { mode: 0o700 })
+  host.prepare({ desktopRuns, desktopExe, cliScript })
   if (!opt.real) {
     log('starting the demo server (scripts/perf/demo-server.sh)')
     demoStarted = true
@@ -767,21 +401,30 @@ const titles = {
   S4: `PWA in Chrome, Chat through every agent ×${rounds}, then idle`,
 }
 
-async function openTarget(kind, port, rootPid) {
+async function openTarget(kind, port, name, rootPid) {
+  if (kind === 'desktop' && host.openApp) {
+    const opened = await waitFor("the app's page", async () => {
+      const o = await host.openApp(name)
+      // Its first page may still be the app's own (the startup page)
+      if (await o.page.evaluate(`location.protocol === 'wails:'`).catch(() => false)) return o
+      o.page.close()
+    })
+    log(`desktop WebKit ${opened.browserVersion} up (pid ${rootPid})`)
+    return opened
+  }
   const match = kind === 'chrome' ? (u) => u.startsWith('http://127.0.0.1:') : (u) => u.startsWith('http://wails.localhost')
   const target = await waitFor('the page on DevTools', async () => (await getJSON(port, '/json/list')).find((p) => p.type === 'page' && match(p.url)))
   const version = await getJSON(port, '/json/version')
-  const page = await cdp(target.webSocketDebuggerUrl)
+  const page = await cdpPage(target)
   log(`${kind} ${version.Browser} up (pid ${rootPid})`)
   // The browser target only for --deep's memory dump, opened then
-  return { page, browserUrl: version.webSocketDebuggerUrl, browserVersion: version.Browser }
+  return { page, port, browserUrl: version.webSocketDebuggerUrl, browserVersion: version.Browser }
 }
 
 const revokeHint = 'revoke the device this run paired on your server: Settings > Devices'
 async function revokeSelf(page) {
   try {
-    const status = await evaluate(
-      page,
+    const status = await page.evaluate(
       `fetch('/api/mux/devices').then((r) => r.json()).then((d) => { const me = (d.devices || []).find((x) => x.current); return me ? fetch('/api/mux/devices/' + encodeURIComponent(me.id), { method: 'DELETE', headers: { 'Content-Type': 'application/json' } }).then((r) => r.status) : 0 })`,
     )
     if (status < 200 || status > 299) log(`could not ${revokeHint}`)
@@ -793,38 +436,36 @@ async function revokeSelf(page) {
 async function scenario(name) {
   const chrome = name === 'S4'
   const port = chrome ? cdpPort + 1 : cdpPort
-  const dataDir = `${winDir}\\${name}`
   if (!opt.real) {
     // A fresh server for each scenario: from its saved config, sockets only,
     // for the app; on 127.0.0.1 with a password for Chrome
     execFileSync(demoServer, ['serve', demoDir, chrome ? 'web' : 'app'], { stdio: ['ignore', 'ignore', 'inherit'] })
   }
   checkStop()
-  const linksBefore = new Set(linkPids())
+  const linksBefore = host.linksBefore()
   let launched
   if (chrome) {
     const origin = `http://127.0.0.1:${opt.real ? realPort : fs.readFileSync(path.join(demoDir, 'port'), 'utf8').trim()}`
     // Your server with --no-auth has no pairing: Chrome opens the PWA itself
     const signIn = opt.real ? (realAuth ? '/pair' : '/') : '/login'
-    launched = ps('launch-chrome', { Exe: opt.chrome, DataDir: dataDir, Port: port, Url: `${origin}${signIn}` })
+    launched = await host.launchChrome(name, { port, url: `${origin}${signIn}` })
   } else {
-    launched = ps('launch-app', { Exe: `${winDir}\\${appExe}`, DataDir: dataDir, Termote: `${winDir}\\termote.cmd`, Port: port })
+    launched = await host.launchApp(name, { port, cliScript })
   }
-  const owned = { RootPid: launched.pid, RootStart: launched.start }
   live.set(launched.pid, launched.start)
   // With --real the app's copy pairs itself at its first start, so it has a
   // device to revoke; Chrome has one only once its code was typed in
   let paired = opt.real && !chrome
   let page
   let browser
-  // What the failure path stops: the page poller and the Windows sampler
+  // What the failure path stops: the page poller and the sampler
   const finish = []
   try {
-    const target = await openTarget(chrome ? 'chrome' : 'desktop', port, launched.pid)
+    const target = await openTarget(chrome ? 'chrome' : 'desktop', port, name, launched.pid)
     page = target.page
     // The page and the processes sampled are the same browser's: the port's
     // listener is in the tree this run launched (not another run's on it)
-    if (!ps('port-owner', { RootPid: launched.pid, RootStart: launched.start, Port: port }).ours) throw new Error(`DevTools on port ${port} is not this run's ${chrome ? 'Chrome' : 'app'}: is another run using it? Choose --cdp-port`)
+    if (target.port && !(await host.portOurs(launched, port))) throw new Error(`DevTools on port ${port} is not this run's ${chrome ? 'Chrome' : 'app'}: is another run using it? Choose --cdp-port`)
     const browserVersion = target.browserVersion
     if (chrome && (!opt.real || realAuth)) {
       // Your own server: signed in like a phone, with a pairing code typed
@@ -832,7 +473,7 @@ async function scenario(name) {
       // The code is made only once the form is there: a page that never
       // shows it leaves no pending code in the server's few slots
       const first = opt.real ? 'code' : 'username'
-      await waitFor('the sign-in form', () => evaluate(page, `!!document.querySelector('input[name=${first}]')`))
+      await waitFor('the sign-in form', () => page.evaluate(`!!document.querySelector('input[name=${first}]')`))
       let fields
       if (opt.real) {
         const pair = JSON.parse(execFileSync(cliScript, ['pair', '--json', '--role=full', '--name=Termote perf (Chrome)', '--expires=12h']).toString())
@@ -844,8 +485,7 @@ async function scenario(name) {
       // Before the submit: the server may pair the device even when the
       // answer never comes back, and then it is revoked, or its hint printed
       paired = opt.real
-      await evaluate(
-        page,
+      await page.evaluate(
         `(() => { const f = ${JSON.stringify(fields)}; for (const [k, v] of Object.entries(f)) document.querySelector('input[name=' + k + ']').value = v; document.querySelector('form').submit() })()`,
       )
     }
@@ -853,7 +493,7 @@ async function scenario(name) {
     // agent); the others need agents
     const labels =
       name === 'S1'
-        ? (await waitFor('the panes', () => evaluate(page, panesShown)), await findAgents(page))
+        ? (await waitFor('the panes', () => page.evaluate(panesShown)), await findAgents(page))
         : await waitFor('the agents', async () => {
           const l = await findAgents(page)
           return l.length ? l : null
@@ -862,65 +502,21 @@ async function scenario(name) {
     await sleep(5000)
     checkStop()
     const server = await serverInfo(page)
-    const wsl = new WslSampler(server.pid, linksBefore)
     log(`${name}: ${titles[name]} (${agents} agents, server ${server.version})`)
 
-    // Samples: Windows from sample.ps1, WSL from /proc, both stamped when
-    // the Windows line arrives (one clock for the window)
     const samples = []
-    const stopFile = `${winDirWsl}/${name}.stop`
-    const sampler = spawn(
-      powershell,
-      psArgs('sample', { ...owned, Kind: chrome ? 'chrome' : 'desktop', IntervalSec: intervalSec, DurationSec: Math.ceil(idleMin * 60) + 3600, StopFile: `${winDir}\\${name}.stop`, TreeFile: treeFile(launched.pid) }),
-      { cwd: winCwd, stdio: ['ignore', 'pipe', 'inherit'] },
-    )
-    let buf = ''
-    sampler.stdout.on('data', (d) => {
-      buf += d
-      let i
-      while ((i = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, i).trim()
-        buf = buf.slice(i + 1)
-        let s
-        try {
-          s = JSON.parse(line)
-        } catch {
-          continue
-        }
-        if (!s.kinds) continue
-        const w = wsl.sample()
-        samples.push({ t: w.t, kinds: { ...s.kinds, ...w.kinds } })
-      }
+    const sampler = host.startSampler({
+      launched,
+      chrome,
+      name,
+      serverPid: server.pid,
+      before: linksBefore,
+      intervalSec,
+      durationSec: Math.ceil(idleMin * 60) + 3600,
+      onSample: (s) => samples.push(s),
     })
-    // Its exit code; -1 when it could not start (an error event, which
-    // would otherwise end Node without this scenario's cleanup)
-    let samplerExit
-    const samplerDone = new Promise((r) => {
-      sampler.on('close', (code) => r((samplerExit ??= code ?? -1)))
-      sampler.on('error', () => r((samplerExit ??= -1)))
-    })
-    // On a failure too: the stop file ends it at its next sample (it does not
-    // look during its sleep), waited for one interval at most
-    // A signal ends the wait (the device is revoked next); a stop file that
-    // cannot be written, or no exit in time, kills it instead
-    const stopSampler = async () => {
-      if (samplerExit !== undefined) return
-      try {
-        fs.writeFileSync(stopFile, '')
-      } catch {
-        sampler.kill()
-      }
-      const end = Date.now() + intervalSec * 1000 + 5000
-      while (samplerExit === undefined && Date.now() < end && !stopping) await sleep(500)
-      if (samplerExit === undefined) {
-        sampler.kill()
-        await Promise.race([samplerDone, sleep(5000)])
-      }
-    }
-    finish.push(stopSampler)
-    // Resource timing is summed and cleared every 30 s, so its 250-entry
-    // buffer never fills
-    await evaluate(page, 'performance.setResourceTimingBufferSize(5000)')
+    finish.push(sampler.stop)
+    await page.watchFetches()
     const apis = new ApiLog()
     let paging = true
     finish.push(async () => {
@@ -937,7 +533,7 @@ async function scenario(name) {
     // The scenario's actions, then the idle window that is measured
     const n = agents
     if (name === 'S1') {
-      await evaluate(page, `document.querySelector('[role=tab][title=Terminal]')?.click()`)
+      await page.evaluate(`document.querySelector('[role=tab][title=Terminal]')?.click()`)
     } else if (name === 'S2' || name === 'S4') {
       for (let r = 0; r < rounds; r++) for (let i = 0; i < n; i++) {
         checkStop()
@@ -949,15 +545,15 @@ async function scenario(name) {
         checkStop()
         await selectAgent(page, labels, i, 'Chat')
       }
-      if (!(ps('minimize', { RootPid: launched.pid, RootStart: launched.start }).windows > 0)) throw new Error('S3: no window of the app to minimize: nothing recorded')
+      if (!(await host.minimise(launched, page))) throw new Error('S3: no window of the app to minimize: nothing recorded')
     }
     await sleep(intervalSec * 1000 + 2000)
     checkStop()
     // The forced GC goes before the window opens and after it closes, so
     // neither is in its samples
-    if (samplerExit !== undefined) throw new Error(`the Windows sampler ended before the idle window (exit ${samplerExit}): nothing recorded for ${name}`)
+    if (sampler.exit() !== undefined) throw new Error(`the sampler ended before the idle window (exit ${sampler.exit()}): nothing recorded for ${name}`)
     const before = await pageMetrics(page, apis, true)
-    const shownStart = await evaluate(page, visibilityProbe)
+    const shownStart = await page.evaluate(visibilityProbe)
     if (name === 'S3' && shownStart.state !== 'hidden') throw new Error(`S3: the minimized window still counts as ${shownStart.state}: nothing recorded`)
     // Every visibility change inside the window (an event, so it costs no
     // frame): a scenario whose page changed state in between measured
@@ -965,7 +561,7 @@ async function scenario(name) {
     // Timed by the page's own clock from the listener's start, so only those
     // inside the idle window count
     // Requests are placed in the window by the same clock
-    const pageFrom = await evaluate(page, `(() => { const v = (window.__termotePerfVis = { from: Date.now(), at: [] }); document.addEventListener('visibilitychange', () => v.at.push(Date.now() - v.from)); return v.from })()`)
+    const pageFrom = await page.evaluate(`(() => { const v = (window.__termotePerfVis = { from: Date.now(), at: [] }); document.addEventListener('visibilitychange', () => v.at.push(Date.now() - v.from)); return v.from })()`)
     const idleFrom = Date.now()
     const idleEnd = idleFrom + idleMin * 60000
     const pageEnd = pageFrom + idleMin * 60000
@@ -986,8 +582,8 @@ async function scenario(name) {
     await pageLoop
     // What the page fetched while idle, read at the window's end
     const fetchedEnd = await readFetches(page, apis, pageEnd)
-    const visChanges = await evaluate(page, `window.__termotePerfVis.at.filter((t) => t <= ${idleEnd - idleFrom}).length`)
-    const shownEnd = await evaluate(page, visibilityProbe)
+    const visChanges = await page.evaluate(`window.__termotePerfVis.at.filter((t) => t <= ${idleEnd - idleFrom}).length`)
+    const shownEnd = await page.evaluate(visibilityProbe)
     if (visChanges > 0) throw new Error(`${name}: the page changed visibility ${visChanges} times while idle: nothing recorded`)
     // A change between the start probe and the listener is caught here
     if (name === 'S3' && shownEnd.state !== 'hidden') throw new Error(`S3: the minimized window counts as ${shownEnd.state} at the end: nothing recorded`)
@@ -998,10 +594,10 @@ async function scenario(name) {
         if (v.state !== 'visible' || v.fps < 20) throw new Error(`${name}: the window was not drawn (${v.state}, ${v.fps} frames a second): nothing recorded`)
       }
     }
-    await stopSampler()
+    await sampler.stop()
     checkStop()
-    const samplerCode = samplerExit
-    if (samplerCode !== 0) throw new Error(`the Windows sampler failed (exit ${samplerCode}): nothing recorded for ${name}`)
+    checkPower()
+    if (sampler.exit() !== 0) throw new Error(`the sampler failed (exit ${sampler.exit()}): nothing recorded for ${name}`)
     const inWindow = samples.filter((s) => s.t >= idleFrom && s.t <= idleEnd).length
     const expected = Math.floor((idleEnd - idleFrom) / (intervalSec * 1000))
     if (inWindow < Math.max(2, expected * 0.8)) throw new Error(`${name}: ${inWindow} samples in the idle window, ${expected} expected; nothing recorded`)
@@ -1014,7 +610,7 @@ async function scenario(name) {
     else if (chrome && !opt.real) profile = { skipped: 'the demo server Chrome opens runs without a saved config, so it has no local socket to ask' }
     else {
       log(`${name}: profiling the server's CPU for ${profileSeconds} s`)
-      profile = await takeProfile({ cli: cliScript, dir: linuxDir, seconds: profileSeconds, signal: stopProfile.signal })
+      profile = await takeProfile({ cli: cliScript, dir: runDir, seconds: profileSeconds, signal: stopProfile.signal })
       checkStop()
       profile = ofServer(profile, server.pid, (await serverInfo(page).catch(() => ({}))).pid)
     }
@@ -1025,12 +621,12 @@ async function scenario(name) {
       deep = await memoryDump(browser)
       if (opt['snapshot-dir']) {
         fs.mkdirSync(opt['snapshot-dir'], { recursive: true })
-        await heapSnapshot(page, opt['snapshot-dir'], `${run.date}-${name}`)
+        await page.snapshot(opt['snapshot-dir'], `${run.date}-${name}`)
       }
     }
     return {
       title: titles[name],
-      client: chrome ? 'chrome' : 'webview2',
+      client: chrome ? 'chrome' : host.client,
       browserVersion,
       agents,
       serverVersion: server.version,
@@ -1085,7 +681,7 @@ try {
     if (!st?.running) throw new Error('--real measures your native Termote server (termote start), and termote status finds none running; a server only in a container is not supported')
     // A container may answer on the native port: the server's own PID is
     // then not a termote serve process of this machine
-    if (!isTermoteServe(st.pid)) throw new Error(`the server on port ${st.port} is not a native termote serve of this machine (a container?): --real measures only a native one`)
+    if (!host.isTermoteServe(st.pid)) throw new Error(`the server on port ${st.port} is not a native termote serve of this machine (a container?): --real measures only a native one`)
     if (scenarios.includes('S4')) {
       if (!st.web) throw new Error('S4 with --real needs your server\'s web port, and it runs with --web=false')
       // Chrome opens the server `termote pair` makes the code on, never
@@ -1129,6 +725,7 @@ const first = Object.values(run.scenarios)[0]
 // The server's own answer, so only a plain version goes into the file name
 run.termote = /^[0-9A-Za-z.+-]{1,40}$/.test(first?.serverVersion ?? '') ? first.serverVersion : 'unknown'
 run.webview2 = Object.values(run.scenarios).find((s) => s.client === 'webview2')?.browserVersion?.replace(/^Edg\//, '') || ''
+run.webkit = Object.values(run.scenarios).find((s) => s.client === 'webkit')?.browserVersion || ''
 run.chrome = run.scenarios.S4?.browserVersion?.replace(/^Chrome\//, '') || ''
 run.agents = first?.agents ?? 0
 
@@ -1137,7 +734,7 @@ const previousOf = (n) => latestValid(earlier, n)
 
 function scenarioMarkdown(name, s) {
   const lines = [`## ${name}: ${s.title}`, '']
-  lines.push(`${s.agents} agents, ${s.client === 'chrome' ? 'Chrome' : 'WebView2'} ${s.browserVersion.replace(/^\w+\//, '')}${s.serverRestarted ? ', **the server restarted during the run**' : s.serverRestarted === null ? ', **whether the server restarted is unknown**' : ''}.`)
+  lines.push(`${s.agents} agents, ${{ chrome: 'Chrome', webview2: 'WebView2', webkit: 'WebKit' }[s.client]} ${s.browserVersion.replace(/^\w+\//, '')}${s.serverRestarted ? ', **the server restarted during the run**' : s.serverRestarted === null ? ', **whether the server restarted is unknown**' : ''}.`)
   lines.push('')
   lines.push(
     ...mdTable([
@@ -1150,9 +747,9 @@ function scenarioMarkdown(name, s) {
   lines.push(
     ...mdTable([
       ['Page', 'Idle start', 'Idle end'],
-      ['JS heap after GC (MB)', ...p.heapMB],
-      ['DOM nodes', ...p.nodes],
-      ['Event listeners', ...p.listeners],
+      ['JS heap after GC (MB)', ...p.heapMB.map(fmt)],
+      ['DOM nodes', ...p.nodes.map(fmt)],
+      ['Event listeners', ...p.listeners.map(fmt)],
       ...(p.fps ? [['Visibility', ...p.visibility], ['Frames a second (rAF)', ...p.fps]] : []),
     ]),
   )
@@ -1178,11 +775,12 @@ const front = [
   `commit: ${run.commit}`,
   `termote: ${run.termote}`,
   `server: ${run.server}`,
+  `platform: ${run.platform}`,
   `os: ${run.os}`,
   `cpu: ${run.cpu} (${run.logicalCpus} logical)`,
   `memoryGB: ${run.memoryGB}`,
   `machine: ${run.machine}`,
-  `webview2: ${fmt(run.webview2)}`,
+  ...(wsl ? [`webview2: ${fmt(run.webview2)}`] : [`webkit: ${fmt(run.webkit)}`]),
   `chrome: ${fmt(run.chrome)}`,
   `agents: ${run.agents}`,
   `jobs: ${fmt(run.jobs)}`,
@@ -1192,9 +790,9 @@ const front = [
   '---',
 ]
 const body = [
-  `# Termote ${run.termote}: RAM and CPU on Windows, ${run.date}`,
+  `# Termote ${run.termote}: RAM and CPU on ${host.title}, ${run.date}`,
   '',
-  `Measured with \`make perf\` (docs/performance-measurement.md) against the ${run.server === 'demo' ? 'fixed demo server' : "user's own server"}. Private is the private working set (Task Manager's Memory column; Private_Clean + Private_Dirty for processes in WSL, whose Commit is their Rss); CPU is a percentage of one logical core, averaged over the idle window.`,
+  `Measured with \`make perf\` (docs/performance-measurement.md) against the ${run.server === 'demo' ? 'fixed demo server' : "user's own server"}. ${host.memoryNote}; CPU is a percentage of one logical core, averaged over the idle window.`,
   '',
   ...Object.entries(run.scenarios).map(([n, s]) => `${scenarioMarkdown(n, s)}\n`),
 ]
@@ -1213,7 +811,7 @@ function compareTable() {
     const prev = baselineOf(n, s)
     const p = prev?.scenarios[n]
     if (p) baselines.add(`${prev.date} (${prev.termote}, ${prev.commit})`)
-    const cell = (now, before) => (before === undefined ? String(now) : `${now} (was ${before})`)
+    const cell = (now, before) => (before === undefined ? fmt(now) : `${fmt(now)} (was ${fmt(before)})`)
     rows.push([
       s.serverRestarted ? `${n} (server restarted)` : s.serverRestarted === null ? `${n} (server unknown)` : n,
       cell(s.processes.total.endMB, p?.processes?.total?.endMB),
@@ -1245,7 +843,7 @@ if (!opt['no-record']) {
   try {
     fs.writeFileSync(staging, markdown, { flag: 'wx' })
     for (let i = 1; ; i++) {
-      file = path.join(recordsDir, `${run.date}-${run.termote}-windows${i > 1 ? `-${i}` : ''}.md`)
+      file = path.join(recordsDir, `${run.date}-${run.termote}-${host.platform}${i > 1 ? `-${i}` : ''}.md`)
       try {
         fs.linkSync(staging, file)
         break

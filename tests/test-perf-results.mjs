@@ -4,12 +4,16 @@
 // with earlier records, old ones too (history.mjs). Usage: make test-perf
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import vm from 'node:vm'
 import { ApiLog, fetchCounter, percentile, summarizeApis } from '../scripts/perf/api-cost.mjs'
 import { apiComparison, apiRows, comparable, latestValid, mdTable, parseHistory, profileComparison, textTable } from '../scripts/perf/history.mjs'
+import { round, slopePerMin, summarize } from '../scripts/perf/numbers.mjs'
+import { drivePage } from '../scripts/perf/page-drive.mjs'
+import { kindOf, treeOf } from '../scripts/perf/proc-tree.mjs'
 import { ofServer, parseTop, skipReason, summarizeProfile, takeProfile } from '../scripts/perf/server-profile.mjs'
 
 // --- Per API ---
@@ -273,4 +277,101 @@ test('the tables line their columns up', () => {
   const rows = [['API', 'n'], ['snapshot', '12']]
   assert.deepEqual(mdTable(rows), ['| API      |   n |', '| -------- | --: |', '| snapshot |  12 |'])
   assert.equal(textTable(rows), 'API       n\nsnapshot  12')
+})
+
+// --- Systems, processes and the app's page on macOS and Linux ---
+
+test('a run compares with runs of the same system only', () => {
+  const kind = { machine: 'm', server: 'demo', deep: false, idleMinutes: 10, intervalSeconds: 10, rounds: 3 }
+  const runs = [{ ...kind, date: 'old' }, { ...kind, date: 'mac', platform: 'macos' }, { ...kind, date: 'linux', platform: 'linux' }]
+  const dates = (platform) => comparable(runs, { ...kind, platform }).map((r) => r.date)
+  assert.deepEqual(dates('macos'), ['mac'])
+  assert.deepEqual(dates('linux'), ['linux'])
+  // A record from before systems were named is from Windows
+  assert.deepEqual(dates('windows'), ['old'])
+})
+
+const proc = (pid, ppid, start, name, args = [name], responsible = pid) => ({ pid, ppid, start, name, args, responsible })
+
+test("the app's processes, and nobody else's", () => {
+  const root = { pid: 10, start: 100 }
+  const list = [
+    proc(10, 1, 100, 'termote-perf-1'),
+    proc(11, 10, 101, 'termote', ['termote', 'desktop-link'], 10),
+    // launchd's children on macOS: told apart by who is responsible
+    proc(20, 1, 102, 'com.apple.WebKit.WebContent', [], 10),
+    proc(21, 1, 102, 'com.apple.WebKit.WebContent', [], 99),
+    // From before the app: an older process its PID belonged to had it
+    proc(22, 1, 50, 'com.apple.WebKit.GPU', [], 10),
+    proc(23, 10, 50, 'bash'),
+    proc(99, 1, 60, 'termote-desktop'),
+  ]
+  assert.deepEqual([...treeOf(list, root).keys()].sort(), [10, 11, 20])
+  // The PID given to another process
+  assert.equal(treeOf(list, { pid: 10, start: 7 }).size, 0)
+  // Ended: what an earlier listing named, only while it is the same process
+  const known = new Map([[10, 100], [20, 102], [21, 7]])
+  assert.deepEqual([...treeOf(list.slice(1), root, known).keys()], [20])
+})
+
+test('the kind of each process', () => {
+  const root = { pid: 1 }
+  const kind = (name, args) => kindOf(proc(2, 1, 1, name, [name, ...(args ?? [])]), root)
+  assert.equal(kindOf(proc(1, 0, 1, 'termote-perf-1'), root), 'app')
+  assert.equal(kind('termote', ['desktop-link']), 'desktop-link')
+  assert.equal(kind('com.apple.WebKit.WebContent.EnhancedSecurity'), 'webkit web')
+  assert.equal(kind('WebKitWebProcess'), 'webkit web')
+  assert.equal(kind('WebKitNetworkProcess'), 'webkit network')
+  assert.equal(kind('com.apple.WebKit.GPU'), 'webkit gpu')
+  assert.equal(kind('Google Chrome Helper (Renderer)', ['--type=renderer', '--lang=en']), 'chrome renderer')
+  assert.equal(kind('chrome', ['--type=utility', '--utility-sub-type=network.mojom.NetworkService']), 'chrome network')
+  assert.equal(kind('chrome', ['--type=gpu-process']), 'chrome gpu')
+  assert.equal(kind('Google Chrome'), 'chrome browser')
+  assert.equal(kind('chrome_crashpad_handler'), 'chrome crashpad-handler')
+  assert.equal(kind('bwrap', ['--args', '42']), 'other (bwrap)')
+})
+
+test('a window of samples in numbers', () => {
+  const s = (t, mb, cpu) => ({ t, kinds: { app: { count: 1, privateMB: mb, commitMB: 2 * mb, cpuPct: cpu } } })
+  // The first sample's CPU is of the time before the window
+  const rows = summarize([s(0, 1, 90), s(60_000, 10, 50), s(120_000, 12, 2), s(180_000, 14, 4), s(240_000, 99, 99)], 60_000, 180_000)
+  assert.deepEqual(rows.app, { count: 1, startMB: 10, endMB: 14, mbPerMin: 2, commitMB: 28, cpuAvg: 3, cpuPeak: 4 })
+  assert.deepEqual(rows.total, rows.app)
+  assert.equal(slopePerMin([[0, 1]]), 0)
+  assert.equal(round(1.25, 1), 1.3)
+})
+
+test("the app's page over its socket", async () => {
+  const dir = fs.mkdtempSync('/tmp/termote-perf-test-')
+  const socket = path.join(dir, 'd.sock')
+  const server = net.createServer((c) => {
+    c.on('data', (d) => {
+      for (const l of d.toString().trim().split('\n')) {
+        const r = JSON.parse(l)
+        if (r.expression === 'end') c.end()
+        // In two parts, as a long answer comes
+        else if (r.expression === 'bad') c.write(`{"id":${r.id},"error":"it threw"}\n`)
+        else {
+          const a = `${JSON.stringify({ id: r.id, result: r.method === 'eval' ? r.expression : r })}\n`
+          c.write(a.slice(0, 5))
+          setTimeout(() => c.write(a.slice(5)), 5)
+        }
+      }
+    })
+  })
+  await new Promise((r) => server.listen(socket, r))
+  try {
+    const page = await drivePage(socket)
+    assert.equal(await page.evaluate('x'), 'x')
+    await assert.rejects(page.evaluate('bad'), /it threw/)
+    assert.deepEqual(await page.fetches(3), { id: 3, method: 'requests', seen: 3, until: 0 })
+    assert.deepEqual(await page.counters(), { heapMB: null, nodes: null, listeners: null })
+    // The app ended: no call waits for ever
+    await assert.rejects(page.evaluate('end'), /closed its drive/)
+    page.close()
+    await assert.rejects(page.evaluate('x'), /closed its drive/)
+  } finally {
+    server.close()
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
 })

@@ -19,8 +19,8 @@ publishes the release.
 ## Before a Release
 
 - [ ] Go through the [self-test checklist](self-test-checklist.md) for what the release changes.
-- [ ] Measure RAM and CPU: `make perf` from WSL on the Windows machine
-      ([performance-measurement.md](performance-measurement.md)), then commit its record in
+- [ ] Measure RAM and CPU: `make perf` from WSL on the Windows machine, and on a Mac or a Linux desktop when
+      you have one ([performance-measurement.md](performance-measurement.md)), then commit its record in
       `docs/records/perf/` with the release. Look into any scenario whose total memory at the end, growth or
       CPU rose against the previous run it prints.
 

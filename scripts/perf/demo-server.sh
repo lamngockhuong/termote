@@ -2,7 +2,7 @@
 # The fixed demo server the performance measurement runs against
 # (docs/performance-measurement.md): video/capture/demo-env.sh on Herdr, with a
 # fixed number of Claude Code agents and jobs, so that two runs compare.
-# Linux (WSL on Windows) only, like demo-env.sh.
+# Linux (WSL on Windows) and macOS.
 #
 #   scripts/perf/demo-server.sh start <work-dir>            build the demo, start it
 #   scripts/perf/demo-server.sh serve <work-dir> app|web    start its server again, for the app or a browser
@@ -15,10 +15,10 @@
 # this user's own, so no sign-in (a saved password is an argon2id hash only
 # `start` writes) opens nothing to another local user. For a browser (web) it
 # runs from the environment instead, on 127.0.0.1 with the password in
-# <work-dir>/pass: through WSL 2's loopback every Windows user of the machine
-# reaches a port in WSL.
+# <work-dir>/pass: every user of the machine reaches a port on the loopback
+# (through WSL 2's, every Windows user).
 #
-# cli is what the desktop app runs as its Termote (through a .cmd on Windows
+# cli is what the desktop app runs as its Termote (on Windows through a .cmd
 # and wsl.exe): the demo's HOME, XDG dirs and Herdr socket, never the user's.
 # PERF_DEMO_PORT changes the port start uses (default 7688); the other
 # commands take the one the dir's start saved.
@@ -63,10 +63,17 @@ demo_env() {
   if [[ $run =~ ^[0-9a-f]{8}$ ]]; then export PERF_RUN="$run"; fi
 }
 
-# A server's start time (/proc/<pid>/stat, field 22), which a PID the
-# system gives again does not keep
+mac=
+[ "$(uname -s)" = Darwin ] && mac=1
+# A server's start time (/proc/<pid>/stat, field 22; ps' on macOS), which a
+# PID the system gives again does not keep
 pid_start() {
   local stat
+  if [ -n "$mac" ]; then
+    stat=$(LC_ALL=C TZ=UTC ps -o lstart= -p "$1") && [ -n "$stat" ] || return 1
+    printf '%s\n' "$stat"
+    return
+  fi
   stat=$(cat "/proc/$1/stat" 2>/dev/null) || return 1
   stat=${stat##*) }
   # shellcheck disable=SC2086
@@ -79,6 +86,10 @@ record() {
   pid=$(cat "$work/$1.pid" 2>/dev/null) || return 0
   pid_start "$pid" >"$work/$1.start" || rm -f "$work/$1.start"
 }
+# The path of a process's program
+pid_exe() {
+  if [ -n "$mac" ]; then ps -o comm= -p "$1"; else readlink "/proc/$1/exe" 2>/dev/null; fi
+}
 # Whether <name>.pid is still the demo's server: this checkout's binary, and
 # the start time recorded for it (when one was)
 ours() {
@@ -86,7 +97,7 @@ ours() {
   pid=$(cat "$work/$1.pid" 2>/dev/null) || return 1
   # A rebuild replaces the binary under a running server: its exe then
   # reads "<path> (deleted)", and the start time still tells it apart
-  exe=$(readlink "/proc/$pid/exe" 2>/dev/null) || return 1
+  exe=$(pid_exe "$pid") || return 1
   [ "${exe% (deleted)}" = "$root/server/termote" ] || return 1
   [ ! -f "$work/$1.start" ] || [ "$(pid_start "$pid")" = "$(cat "$work/$1.start")" ]
 }
@@ -94,6 +105,10 @@ ours() {
 # 0A), so nothing is sent to another program that took the port
 listens_tcp() {
   local pid=$1 hex inodes fd
+  if [ -n "$mac" ]; then
+    lsof -nP -a -p "$pid" -iTCP:"$2" -sTCP:LISTEN -t >/dev/null 2>&1
+    return
+  fi
   hex=$(printf ':%04X' "$2")
   inodes=$(awk -v p="$hex" '$4 == "0A" && substr($2, length($2) - 4) == p { print $10 }' /proc/net/tcp /proc/net/tcp6 2>/dev/null)
   [ -n "$inodes" ] || return 1
@@ -103,9 +118,16 @@ listens_tcp() {
   return 1
 }
 # The process listening on the demo's Herdr socket (/proc/net/unix: a
-# listening socket's flags are 00010000), by the inode one of its fds holds
+# listening socket's flags are 00010000), by the inode one of its fds holds;
+# on macOS the one lsof finds holding the socket's path
 sock_owner() {
   local inode hit
+  if [ -n "$mac" ]; then
+    hit=$(lsof -nP -t "$sock" 2>/dev/null | head -1 || true)
+    [ -n "$hit" ] || return 1
+    echo "$hit"
+    return
+  fi
   inode=$(awk -v p="$sock" '$NF == p && $4 == "00010000" { print $7; exit }' /proc/net/unix)
   [ -n "$inode" ] || return 1
   # Another user's /proc is unreadable: find then fails, which pipefail

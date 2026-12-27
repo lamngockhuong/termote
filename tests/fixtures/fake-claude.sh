@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Stands in for Claude Code in the chat view E2E (Linux only: it records its
-# start time from /proc, as Claude Code does).
+# Stands in for Claude Code in the chat view E2E (Linux) and in the performance
+# measurement's demo (Linux and macOS, whose bash is 3.2: nothing is typed into
+# it there). It records its start time as Claude Code does on each system.
 #
 # It writes what Termote reads from a real Claude Code: a session file
 # <CLAUDE_CONFIG_DIR>/sessions/<pid>.json (sessionId, status, procStart,
@@ -98,13 +99,18 @@ done
 [ -n "$resume" ] && sid=$resume
 pid=$$
 
-# Field 22 of /proc/<pid>/stat, counted after the command name.
-stat=$(cat /proc/$pid/stat)
-set -- ${stat##*) }
-proc_start=${20}
 domain=""
-if [ -r /etc/machine-id ]; then
-  domain="linux:$(tr -d '\n' </etc/machine-id):$(readlink /proc/$pid/ns/pid)"
+if [ -r "/proc/$pid/stat" ]; then
+  # Field 22 of /proc/<pid>/stat, counted after the command name.
+  stat=$(cat /proc/$pid/stat)
+  set -- ${stat##*) }
+  proc_start=${20}
+  if [ -r /etc/machine-id ]; then
+    domain="linux:$(tr -d '\n' </etc/machine-id):$(readlink /proc/$pid/ns/pid)"
+  fi
+else
+  # macOS: ps' lstart in the C locale and UTC
+  proc_start=$(LC_ALL=C TZ=UTC ps -o lstart= -p "$pid" | sed 's/ *$//')
 fi
 
 project="$dir/projects/$(printf '%s' "$PWD" | tr -c 'A-Za-z0-9' '-')"
@@ -112,7 +118,7 @@ journal="$project/$sid.jsonl"
 mkdir -p "$dir/sessions" "$project"
 if [ -n "$fork" ] && [ -n "$resume" ]; then
   # A new session that starts with the old one's conversation
-  sid=$(cat /proc/sys/kernel/random/uuid)
+  sid=$(cat /proc/sys/kernel/random/uuid 2>/dev/null || uuidgen | tr A-F a-f)
   [ -f "$journal" ] && cp "$journal" "$project/$sid.jsonl"
   journal="$project/$sid.jsonl"
 fi

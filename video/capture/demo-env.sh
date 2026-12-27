@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Starts a throwaway Termote with demo content, for the intro video's captures
-# (pwa/e2e/capture-video.spec.ts). Linux only, like the Claude Code stand-in.
+# (pwa/e2e/capture-video.spec.ts). Linux; on macOS only what the performance
+# measurement starts (DEMO_SAVED_CONFIG=1 on Herdr).
 #
 #   video/capture/demo-env.sh start <work-dir> [herdr|tmux]   build the demo, start the server
 #   video/capture/demo-env.sh stop <work-dir>                  stop it and its Herdr or tmux
@@ -209,11 +210,13 @@ commit() {
     git -c user.name="$1" -c user.email="$2" commit -qm "$4"
 }
 git add -A
-ago() { date -u -d "$1 ago" +%Y-%m-%dT%H:%M:%SZ; }
-commit Dev dev@example.com "$(ago '3 weeks')" "feat: sign-in endpoint"
+# Days ago (python3: date -d is GNU's only)
+ago() { python3 -c 'import sys, time
+print(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - int(sys.argv[1]) * 86400)))' "$1"; }
+commit Dev dev@example.com "$(ago 21)" "feat: sign-in endpoint"
 perl -pi -e 's|"bad request"|"invalid JSON body"|' auth/login.go
 git add -A
-commit "Alex Kim" alex@example.com "$(ago '5 days')" "fix(auth): say what was wrong with a bad sign-in request"
+commit "Alex Kim" alex@example.com "$(ago 5)" "fix(auth): say what was wrong with a bad sign-in request"
 
 # The agent's edits, left uncommitted for the Changes view
 cat >auth/ratelimit.go <<'EOF'

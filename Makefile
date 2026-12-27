@@ -46,7 +46,7 @@ help:
 	@echo "  make llms           Regenerate website/llms-full.txt and llms-small.txt (after a docs change)"
 	@echo ""
 	@echo "Measure:"
-	@echo "  make perf           RAM and CPU of the desktop app on Windows and the PWA in Chrome, from WSL"
+	@echo "  make perf           RAM and CPU of the desktop app and the PWA in Chrome (macOS, Linux; Windows from WSL)"
 	@echo "                      (about 45 min; PERF_ARGS=--real for your own server; docs/performance-measurement.md)"
 	@echo ""
 	@echo "Other:"
@@ -98,9 +98,11 @@ build-desktop-pwa:
 build-desktop-windows: build-desktop-pwa
 	cd desktop && CGO_ENABLED=0 GOOS=windows GOARCH=$$(go env GOARCH) go build -ldflags="-s -w -H windowsgui" -o termote-desktop.exe .
 
-# RAM and CPU before a release (docs/performance-measurement.md): from WSL on
-# Windows, against the fixed demo server unless PERF_ARGS has --real
-perf: build build-desktop-windows
+# RAM and CPU before a release (docs/performance-measurement.md): on macOS, on
+# Linux, and from WSL on Windows (the Windows app then), against the fixed demo
+# server unless PERF_ARGS has --real
+PERF_DESKTOP := $(if $(shell grep -i microsoft /proc/version 2>/dev/null),build-desktop-windows,build-desktop)
+perf: build $(PERF_DESKTOP)
 	node scripts/perf/measure.mjs $(PERF_ARGS)
 
 # The Windows resources linked into the desktop app (icon, manifest, version),
