@@ -62,6 +62,22 @@ go build -o termote-dev .
 ./termote-dev serve  # Runs on :7680 (no saved config: reads TERMOTE_* env vars)
 ```
 
+### Desktop App Development
+
+The desktop app (`desktop/`, Wails v3) needs Xcode command line tools on macOS, GTK 4 with WebKitGTK 6.0 on
+Linux, and WebView2 on Windows ([`desktop/README.md`](desktop/README.md#system-libraries)).
+
+```bash
+make build-desktop           # macOS, Linux: development build, desktop/termote-desktop
+make build-desktop-windows   # Windows, from WSL: development build, desktop/termote-desktop.exe
+make test-desktop            # go test ./... in desktop/
+make desktop-dev-app         # macOS only: that build as "Termote Dev" in ~/Applications, with notifications
+```
+
+Quit the installed app before trying a development build: they share a config folder. Which server CLI the
+build runs (on each OS), and why macOS needs the bundle for notifications:
+[`desktop/README.md`](desktop/README.md#build-and-test).
+
 ## Code Standards
 
 - **File naming**: kebab-case (`keyboard-toolbar.tsx`)
@@ -158,6 +174,7 @@ chore: update dependencies
 termote/
 ├── pwa/           # React PWA frontend
 ├── server/        # Go server + CLI (PWA + terminal stream + API + auth)
+├── desktop/       # Desktop app (Wails v3), reaches the server through `termote desktop-link`
 ├── scripts/       # Shell scripts
 ├── tests/         # Test suite
 └── docs/          # Documentation
