@@ -8,6 +8,7 @@
 import { accentColor, type UiAccent } from '../ui-style'
 import {
   contrast,
+  difference,
   type Extreme,
   fitLightness,
   luminance,
@@ -113,6 +114,9 @@ const AVATAR_CONTRAST = { light: TEXT_CONTRAST, dark: 6.5 }
 const SURFACE_ROOM = 5.5
 // A cursor is no text: WCAG asks 3:1 of it
 const CURSOR_CONTRAST = 3
+// A selection nearer to the background than this does not show. Some palettes
+// give the background itself, for terminals that then swap the text's colour.
+const SELECTION_DIFFERENCE = 0.03
 
 // xterm.js says magenta where Windows Terminal says purple
 export const xtermName = (name: AnsiName) =>
@@ -337,8 +341,11 @@ export function deriveTheme(
     end,
     (c) => contrast(c, bg) >= CURSOR_CONTRAST,
   )
+  const named = chosen ? undefined : side.selectionBackground
   const selection =
-    (!chosen && side.selectionBackground) || mix(accent, bg, SELECTION[mode])
+    named && difference(named, bg) >= SELECTION_DIFFERENCE
+      ? named
+      : mix(accent, bg, SELECTION[mode])
   const term = (color: string) => (mode === 'dark' ? color : fitOn(color, [bg]))
   const terminalFg = term(side.foreground)
   const terminal: TerminalPalette = {

@@ -28,8 +28,8 @@ import { Sheet } from './ui/sheet'
 // give them, and what to know about those colors
 function SidePreview({ side, mode }: { side: ThemeSide; mode: ThemeMode }) {
   const { t } = useT()
-  // An accent the user picked stays over the theme's, and draws the cursor,
-  // once it is saved
+  // An accent the user picked stays over the theme's, and draws the cursor
+  // and the selection, once it is saved
   const { uiAccent } = useSettings().settings
   const theme = useMemo(
     () => deriveTheme(side, mode, uiAccent),
@@ -38,7 +38,8 @@ function SidePreview({ side, mode }: { side: ThemeSide; mode: ThemeMode }) {
   const { tokens, terminal } = theme
   const fitted = fittedColors(side, mode, theme).filter(
     (field) =>
-      uiAccent === 'auto' || (field !== 'accent' && field !== 'cursorColor'),
+      uiAccent === 'auto' ||
+      !['accent', 'cursorColor', 'selectionBackground'].includes(field),
   )
   const faint = mode === 'dark' ? faintColors(side) : []
   return (

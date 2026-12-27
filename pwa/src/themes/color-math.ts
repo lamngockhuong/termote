@@ -81,6 +81,12 @@ export function toLab(hex: string): Vector {
   ]
 }
 
+// How far apart two colours look (OKLab): about 0.02 is the least one notices
+export function difference(a: string, b: string): number {
+  const other = toLab(b)
+  return Math.hypot(...toLab(a).map((v, i) => v - other[i]))
+}
+
 // Linear sRGB, outside 0 to 1 when the screen has no such colour
 function labToLinear([L, a, b]: Vector): Vector {
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3

@@ -24,7 +24,7 @@ export function faintColors(side: ThemeSide): AnsiName[] {
   )
 }
 
-// The fields of a side the app draws in another lightness than the file's
+// The fields of a side the app draws in another color than the file's
 export function fittedColors(
   side: ThemeSide,
   mode: ThemeMode,
@@ -33,6 +33,7 @@ export function fittedColors(
   const drawn: [keyof ThemeSide, string][] = [
     ['foreground', tokens['--tm-fg']],
     ['cursorColor', terminal.cursor],
+    ['selectionBackground', terminal.selectionBackground],
     ['accent', tokens['--tm-accent']],
     ['surface', tokens['--tm-surface']],
     ['surfaceRaised', tokens['--tm-surface-raised']],

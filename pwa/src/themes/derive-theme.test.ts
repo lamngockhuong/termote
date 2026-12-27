@@ -24,6 +24,7 @@ import {
   type ThemeSide,
 } from './derive-theme'
 import { THEMES } from './terminal-palettes'
+import { fittedColors } from './theme-notes'
 
 const HEX = /^#[0-9a-f]{6}$/
 const XTERM_ANSI = ANSI_NAMES.map(
@@ -158,6 +159,35 @@ describe('deriveTheme', () => {
       selectionBackground: '#333344',
     })
   })
+
+  it.each([
+    ['dark', '#101418', '#101418'],
+    ['dark', '#101418', '#12161a'],
+    ['light', '#efebd4', '#eaedc8'],
+  ] as const)(
+    '%s: makes a selection that shows on %s, not %s',
+    (mode, background, selectionBackground) => {
+      const palette = {
+        background,
+        foreground: mode === 'dark' ? '#d0d4d8' : '#5c6a72',
+        accent: '#3388dd',
+        selectionBackground,
+      }
+      const derived = deriveTheme(palette, mode)
+      expect(derived.terminal.selectionBackground).toBe(
+        mix(
+          derived.tokens['--tm-accent'],
+          background,
+          mode === 'dark' ? 0.32 : 0.28,
+        ),
+      )
+      expect(missedInTerminal(derived, mode)).toEqual([])
+      // The import dialog says so
+      expect(fittedColors(palette, mode, derived)).toContain(
+        'selectionBackground',
+      )
+    },
+  )
 
   it('makes what the palette leaves out from the rest of it', () => {
     const { tokens, terminal } = deriveTheme(
