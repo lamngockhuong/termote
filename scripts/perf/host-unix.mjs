@@ -38,6 +38,8 @@ export function unixHost({ root, opt, id, runDir, log, fail }) {
   const remember = (pid, tree) => trees.set(pid, new Map([...(trees.get(pid) ?? []), ...[...tree.values()].map((p) => [p.pid, p.start])]))
   // The roots launched, by scenario
   const roots = new Map()
+  // Launched, and not known by a root yet
+  const starting = new Set()
   // The roots launched that have ended
   const exited = new Set()
   const app = path.join(runDir, `termote-perf-${id}`)
@@ -59,6 +61,12 @@ export function unixHost({ root, opt, id, runDir, log, fail }) {
     for (const k of ['CONFIG', 'DATA', 'CACHE', 'STATE']) vars[`XDG_${k}_HOME`] = path.join(dataDir, k.toLowerCase())
     return vars
   }
+  // Each launched program leads a process group: its children go with it
+  const killGroup = (child) => {
+    try {
+      process.kill(-child.pid, 'SIGKILL')
+    } catch {}
+  }
   async function launch(name, exe, args, vars) {
     const [cmd, argv] = mac ? [python, [helper, 'exec', exe, ...args]] : [exe, args]
     // A session of its own: Ctrl+C reaches this script only, which stops it
@@ -70,17 +78,23 @@ export function unixHost({ root, opt, id, runDir, log, fail }) {
       exited.add(child.pid)
     })
     child.unref()
+    if (!child.pid) throw new Error(`${path.basename(exe)} did not start`)
+    starting.add(child)
+    try {
+      return await started(name, exe, child, () => gone)
+    } catch (e) {
+      // Nobody knows this process yet: it would outlive the run
+      killGroup(child)
+      throw e
+    } finally {
+      starting.delete(child)
+    }
+  }
+  async function started(name, exe, child, gone) {
     // A loaded Mac may take 20 s to let a program it never ran start
     const end = Date.now() + 60_000
-    while (Date.now() < end && !gone) {
-      let all
-      try {
-        all = await list()
-      } catch (e) {
-        // Nobody knows this process yet: it would outlive the run
-        child.kill('SIGKILL')
-        throw e
-      }
+    while (Date.now() < end && !gone()) {
+      const all = await list()
       const p = all.find((x) => x.pid === child.pid)
       // On macOS once the helper has become the program
       if (p && (!mac || !/^python/i.test(p.name))) {
@@ -91,14 +105,14 @@ export function unixHost({ root, opt, id, runDir, log, fail }) {
       }
       await new Promise((r) => setTimeout(r, 250))
     }
-    if (!gone) child.kill('SIGKILL')
     throw new Error(`${path.basename(exe)} did not start`)
   }
+  // Absolute: it starts in the run's folder, not in this one
   function chromePath() {
-    if (opt.chrome) return opt.chrome
+    if (opt.chrome) return path.resolve(opt.chrome)
     if (mac) return '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
     for (const n of ['google-chrome-stable', 'google-chrome', 'chromium', 'chromium-browser']) {
-      for (const d of (process.env.PATH || '').split(':')) if (fs.existsSync(path.join(d, n))) return path.join(d, n)
+      for (const d of (process.env.PATH || '').split(':')) if (fs.existsSync(path.join(d, n))) return path.resolve(d, n)
     }
     return ''
   }
@@ -204,6 +218,11 @@ exec "$c" "$@"
         url,
       ]
       return launch(name, chromePath(), args, environment(dataDir))
+    },
+    // Ends what was launched and is not known by a root yet; how many
+    stopStarting() {
+      for (const child of starting) killGroup(child)
+      return starting.size
     },
     hasEnded: (pid) => exited.has(pid),
     async openApp(name) {

@@ -26,6 +26,7 @@ import { unixHost } from './host-unix.mjs'
 import { windowsHost } from './host-windows.mjs'
 import { round, summarize } from './numbers.mjs'
 import { cdp, cdpPage, getJSON, memoryDump, portFree } from './page-cdp.mjs'
+import { watchPower } from './power-watch.mjs'
 import { removeDir } from './remove-dir.mjs'
 import { maxProfileSeconds, ofServer, takeProfile } from './server-profile.mjs'
 
@@ -298,6 +299,8 @@ function stopOwned(pid, start) {
   return left.length
 }
 async function cleanup() {
+  // A copy still starting when a stop's 30 s ended is in no list yet
+  if (host.stopStarting?.() && opt.real) log(`a copy was stopped while it started: if it paired already, ${revokeHint}`)
   // Twice: a survivor of the first try gets a second one
   for (let i = 0; i < 2 && live.size; i++) for (const [pid, start] of [...live]) stopOwned(pid, start)
   for (const pid of live.keys()) log(`could not stop pid ${pid}, which this run launched: stop it in ${host.taskManager}`)
@@ -579,6 +582,9 @@ async function scenario(name) {
     // inside the idle window count
     // Requests are placed in the window by the same clock
     const pageFrom = await page.evaluate(`(() => { const v = (window.__termotePerfVis = { from: Date.now(), at: [] }); document.addEventListener('visibilitychange', () => v.at.push(Date.now() - v.from)); return v.from })()`)
+    // Until the last number of the record is taken (the server's profile)
+    const powerSeen = watchPower(host.power, Math.min(intervalSec, 5) * 1000)
+    finish.push(async () => void powerSeen())
     const idleFrom = Date.now()
     const idleEnd = idleFrom + idleMin * 60000
     const pageEnd = pageFrom + idleMin * 60000
@@ -613,7 +619,6 @@ async function scenario(name) {
     }
     await sampler.stop()
     checkStop()
-    checkPower()
     if (sampler.exit() !== 0) throw new Error(`the sampler failed (exit ${sampler.exit()}): nothing recorded for ${name}`)
     const inWindow = samples.filter((s) => s.t >= idleFrom && s.t <= idleEnd).length
     const expected = Math.floor((idleEnd - idleFrom) / (intervalSec * 1000))
@@ -631,6 +636,9 @@ async function scenario(name) {
       checkStop()
       profile = ofServer(profile, server.pid, (await serverInfo(page).catch(() => ({}))).pid)
     }
+    const lowPower = powerSeen()
+    if (lowPower && !opt['no-record']) throw new Error(`${name}: ${lowPower}, or was while it was measured: nothing recorded`)
+    if (lowPower) log(`${name}: ${lowPower}, or was while it was measured: these numbers do not compare with a record`)
     if (profile.skipped) log(`${name}: no server CPU profile: ${profile.skipped}`)
     let deep
     if (opt.deep) {

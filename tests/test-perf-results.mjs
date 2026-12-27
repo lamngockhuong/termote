@@ -15,6 +15,7 @@ import { unixHost } from '../scripts/perf/host-unix.mjs'
 import { windowsHost } from '../scripts/perf/host-windows.mjs'
 import { round, slopePerMin, summarize } from '../scripts/perf/numbers.mjs'
 import { drivePage } from '../scripts/perf/page-drive.mjs'
+import { watchPower } from '../scripts/perf/power-watch.mjs'
 import { kindOf, treeOf } from '../scripts/perf/proc-tree.mjs'
 import { removeDir } from '../scripts/perf/remove-dir.mjs'
 import { ofServer, parseTop, skipReason, summarizeProfile, takeProfile } from '../scripts/perf/server-profile.mjs'
@@ -400,12 +401,12 @@ const until = async (what, fn) => {
 }
 // A stand-in for Chrome that starts a child, says both PIDs and its
 // environment, and ends when told to, as Chrome does
-function unixRun(t, root) {
+function unixRun(t, root, named = (p) => p) {
   const runDir = fs.mkdtempSync('/tmp/termote-perf-test-')
   const chrome = path.join(runDir, 'chrome-stand-in')
   fs.writeFileSync(chrome, `#!/bin/bash\nsleep 300 &\necho "$$ $!" > '${runDir}/pids'\nenv > '${runDir}/env'\nwait\n`, { mode: 0o755 })
   const logs = []
-  const host = unixHost({ root: root ?? path.join(import.meta.dirname, '..'), opt: { chrome }, id: 'test', runDir, log: (m) => logs.push(m), fail: (m) => assert.fail(m) })
+  const host = unixHost({ root: root ?? path.join(import.meta.dirname, '..'), opt: { chrome: named(chrome) }, id: 'test', runDir, log: (m) => logs.push(m), fail: (m) => assert.fail(m) })
   const pids = () => (fs.existsSync(`${runDir}/pids`) ? fs.readFileSync(`${runDir}/pids`, 'utf8').trim().split(' ').filter(Boolean).map(Number) : [])
   t.after(() => {
     for (const p of pids()) if (alive(p)) process.kill(p, 'SIGKILL')
@@ -429,26 +430,81 @@ test('a copy starts with a HOME of its own, and stops with its children', async 
   await until('its end to be seen', () => host.hasEnded(root.pid))
 })
 
+test("a relative Chrome path is this folder's, not the run's", async (t) => {
+  const { host, pids } = unixRun(t, undefined, (p) => path.relative(process.cwd(), p))
+  // On Linux it also asks for a desktop session, which CI has none of
+  if (process.platform === 'darwin') host.check({ desktopRuns: false, chromeRuns: true })
+  const root = await host.launchChrome('S4', { port: 1, url: 'about:blank' })
+  await until('its PIDs', () => pids().length === 2)
+  assert.deepEqual(host.stop(root.pid, root.start), [])
+  await until('both to end', () => !pids().some(alive))
+})
+
 test('macOS: a process listing that fails never reads as "all have ended"', { skip: process.platform !== 'darwin' }, async (t) => {
-  // The real helper, until the file "broken" is there
+  // The real helper, until the file "broken" is there: listing then fails,
+  // once the PIDs file it names is written, or with "empty" finds nothing
   const root = fs.mkdtempSync('/tmp/termote-perf-test-')
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
   fs.mkdirSync(path.join(root, 'scripts/perf'), { recursive: true })
   const real = path.join(import.meta.dirname, '../scripts/perf/macos-proc.py')
-  fs.writeFileSync(path.join(root, 'scripts/perf/macos-proc.py'), `import os, sys\nif sys.argv[1] == "list" and os.path.exists("${root}/broken"): sys.exit(1)\nos.execv("/usr/bin/python3", ["/usr/bin/python3", "${real}"] + sys.argv[1:])\n`)
+  fs.writeFileSync(path.join(root, 'scripts/perf/macos-proc.py'), `import os, sys, time
+broken = "${root}/broken"
+if sys.argv[1] == "list" and os.path.exists(broken):
+    says = open(broken).read()
+    if says == "empty":
+        print("[]")
+        sys.exit(0)
+    while says and not (os.path.exists(says) and os.path.getsize(says)): time.sleep(0.05)
+    sys.exit(1)
+os.execv("/usr/bin/python3", ["/usr/bin/python3", "${real}"] + sys.argv[1:])\n`)
   const a = unixRun(t, root)
   const launched = await a.host.launchChrome('S4', { port: 1, url: 'about:blank' })
   await until('its PIDs', () => a.pids().length === 2)
   fs.writeFileSync(path.join(root, 'broken'), '')
   assert.throws(() => a.host.stop(launched.pid, launched.start))
-  // Nor does one that started meanwhile stay
+  // Nor does one that started meanwhile stay, nor its child
   const b = unixRun(t, root)
+  fs.writeFileSync(path.join(root, 'broken'), `${b.runDir}/pids`)
   await assert.rejects(b.host.launchChrome('S4', { port: 1, url: 'about:blank' }))
-  await new Promise((r) => setTimeout(r, 500))
-  assert.equal(b.pids()[0] !== undefined && alive(b.pids()[0]), false)
+  assert.equal(b.pids().length, 2)
+  await until('the one started meanwhile to end', () => !b.pids().some(alive))
+  // Nor one still starting when the run is stopped
+  fs.writeFileSync(path.join(root, 'broken'), 'empty')
+  const c = unixRun(t, root)
+  const pending = assert.rejects(c.host.launchChrome('S4', { port: 1, url: 'about:blank' }), /did not start/)
+  await until('its PIDs', () => c.pids().length === 2)
+  assert.equal(c.host.stopStarting(), 1)
+  await pending
+  await until('the one still starting to end', () => !c.pids().some(alive))
+  assert.equal(c.host.stopStarting(), 0)
   fs.rmSync(path.join(root, 'broken'))
   assert.deepEqual(a.host.stop(launched.pid, launched.start), [])
   await until('both to end', () => !a.pids().some(alive))
+})
+
+test('low power in the middle of a window counts, also when it is over by the end', async () => {
+  let now = ''
+  const during = watchPower(() => now, 5)
+  now = 'the computer runs on its battery'
+  await new Promise((r) => setTimeout(r, 50))
+  now = ''
+  await new Promise((r) => setTimeout(r, 50))
+  assert.equal(during(), 'the computer runs on its battery')
+  assert.equal(watchPower(() => '', 5)(), '')
+})
+
+test('macOS: battery power and Low Power Mode, as pmset says them', { skip: process.platform !== 'darwin' }, (t) => {
+  const { host, runDir } = unixRun(t)
+  const old = process.env.PATH
+  t.after(() => (process.env.PATH = old))
+  process.env.PATH = `${runDir}:${old}`
+  const power = (mode, source) => {
+    fs.writeFileSync(path.join(runDir, 'pmset'), `#!/bin/sh\nif [ "$2" = batt ]; then echo "Now drawing from '${source}'"; else echo ' lowpowermode         ${mode}'; fi\n`, { mode: 0o755 })
+    return host.power()
+  }
+  assert.equal(power(0, 'AC Power'), '')
+  assert.equal(power(1, 'AC Power'), 'Low Power Mode is on')
+  assert.equal(power(0, 'Battery Power'), 'the computer runs on its battery')
 })
 
 test('a folder that cannot be removed is told, not thrown', async (t) => {

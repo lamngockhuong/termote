@@ -44,8 +44,11 @@ In a checkout, on the system to measure:
 - **Windows**: from WSL, see [below](#windows-from-wsl).
 
 On macOS and Linux a run refuses to record on battery power, and on macOS in Low Power Mode: both slow the CPU
-down and draw fewer frames. `--no-record` runs anyway. Keep the screen unlocked: a locked one shows no window, and
-the run then records nothing (on macOS the run keeps the display on).
+down and draw fewer frames. It looks every 5 seconds at least from the start of each idle window to the end of the
+server's profile, and a scenario that saw either once is not recorded, even when the computer was plugged in again
+before the end. `--no-record` runs anyway. Keep the screen unlocked (on macOS the run keeps the display on): a locked
+one shows no window, and S1, S2 and S4 then record nothing. S3 cannot tell: its window is minimized, so hidden either
+way.
 
 ### Windows, from WSL
 
