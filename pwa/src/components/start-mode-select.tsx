@@ -63,7 +63,9 @@ export function StartModeSelect({
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
-        className={`w-full pr-2 ${loosens ? 'pl-8' : 'pl-2'} ${CONTROL} ${FOCUS_RING}`}
+        // The room for the shield is an indent: Safari and the macOS desktop
+        // app (WebKit) ignore the padding of a native select
+        className={`w-full px-2 ${loosens ? 'indent-6' : ''} ${CONTROL} ${FOCUS_RING}`}
       >
         {options.map((m) => (
           <option key={m.mode} value={m.mode} disabled={m.disabled}>
