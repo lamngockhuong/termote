@@ -161,6 +161,7 @@ func TestCLIContract(t *testing.T) {
 	for _, cmd := range []string{"start", "restart"} {
 		check(append([]string{cmd, "--dry-run", "--json"}, every.Flags(cur)...))
 		check(append([]string{cmd}, set.Flags(StartOptionsInfo{})...))
+		check(append([]string{cmd, "--dry-run", "--json"}, allRemote.Change().Flags(StartOptionsInfo{})...))
 		check(append([]string{cmd}, restoreFlags(cur, every.Flags(cur))...))
 	}
 }

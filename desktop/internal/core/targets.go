@@ -183,6 +183,9 @@ type Settings struct {
 	SignedIn []string    `json:"signedIn,omitempty"`
 	App      AppSettings `json:"app"`
 	Locale   string      `json:"locale,omitempty"`
+	// RemoteAccess is, by target id, what turning web access off cleared
+	// (remote_access.go), to offer it again.
+	RemoteAccess map[string]RemoteAccess `json:"remoteAccess,omitempty"`
 }
 
 // SettingsStore reads and writes the settings in dir, one change at a time.

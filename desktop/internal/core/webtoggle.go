@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"net/url"
 	"os/exec"
-	"slices"
 	"strings"
 	"time"
 )
@@ -359,29 +358,11 @@ func WebOffChange(info StartOptionsInfo) (StartChange, bool) {
 
 // WebOffExposedText is the question, in lang, before web access goes off
 // with what opens Termote beyond this computer: each of them, with the
-// addresses other devices use now (from status), and that they lose it.
+// addresses other devices use now (from status), that they lose it, and that
+// the app remembers it.
 func WebOffExposedText(lang string, info StartOptionsInfo, s ServerStatus) string {
-	var open []string
-	add := func(key string, addrs ...string) {
-		line := "• " + NativeText(lang, key)
-		if addrs = slices.DeleteFunc(slices.Clone(addrs), func(a string) bool { return a == "" }); len(addrs) > 0 {
-			line += ": " + strings.Join(addrs, ", ")
-		}
-		open = append(open, line)
-	}
-	if info.LAN {
-		add("web.open.lan", s.URLs.LAN...)
-	}
-	if info.Tailscale != "" {
-		add("web.open.tailscale", cmpOr(s.URLs.Tailscale, info.Tailscale))
-	}
-	if info.Cloudflare != "" {
-		add("web.open.cloudflare", cmpOr(s.URLs.Cloudflare, info.Cloudflare))
-	}
-	if info.ProxyClientHeader != "" {
-		add("web.open.proxy", info.ProxyClientHeader)
-	}
-	text := NativeText(lang, "web.confirm.offExposed", strings.Join(open, "\n"), info.Port)
+	text := NativeText(lang, "web.confirm.offExposed", remoteAccessLines(lang, RemoteAccessOf(info), s.URLs), info.Port) +
+		"\n\n" + NativeText(lang, "web.offExposed.remembered")
 	if info.Cloudflare != "" || info.ProxyClientHeader != "" {
 		// Nothing holds the port afterwards: a tunnel or proxy still
 		// pointing at it would forward to whatever listens there next.

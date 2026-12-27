@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-24
+updated: 2026-12-27
 ---
 
 # Desktop app
@@ -94,14 +94,26 @@ Everything it changes on the server, it changes by running the server's own CLI.
 ### Changing the server: `restart`, `start`, `stop`
 
 - **Web access** (menu): `termote restart --web` or `--web=false`. `restart` is used, not `start`,
-  so the registered service keeps the user's PATH; the CLI's refusal (LAN, Tailscale, Cloudflare or
-  a proxy header saved) is shown as is (`desktop/internal/core/webtoggle.go`). While the port is on,
+  so the registered service keeps the user's PATH (`desktop/internal/core/webtoggle.go`). LAN, Tailscale,
+  Cloudflare or a proxy header, with which the CLI refuses `--web=false`, are turned off with it after a
+  dialog that lists them (`desktop/internal/core/webtoggle.go#WebOffChange`,
+  `desktop/main.go#desktop.webOffWithAccess`). While the port is on,
   **Open in Browser** opens `urls.local` of `status --json` with the system browser, and **Copy
   &lt;address&gt;** copies the address another device most likely reaches (Tailscale, Cloudflare,
   the first LAN address, else local), naming it in the item's label (`WebLinks` in
   `desktop/internal/core/webtoggle.go`). The page gets that address too, and its **Copy link** (More
   menu) joins it with the pane on screen (`desktop/main.go#webAddressScript`, see
   [deep-links.md](deep-links.md)).
+- **Web access on, as before:** what turning web access off cleared is remembered per target in the app's
+  `settings.json` (`desktop/internal/core/remote_access.go#RemoteAccess`). The next time web access is turned
+  on from the menu, a dialog lists it and offers **This computer only**, **As before** and **Cancel** (the
+  default); with nothing remembered the question is the plain one
+  (`desktop/web_restore.go#desktop.askWebRestore`). As before is checked with a dry run first and never trusts
+  the network the computer is on; for Cloudflare or a proxy header the dialog reminds the user to start their
+  tunnel or proxy (`desktop/internal/core/remote_access.go#WebRestoreText`). When the CLI refuses it, the app
+  shows why and offers this computer only (`desktop/web_restore.go#desktop.webOnRemembered`). The values are
+  dropped once they are open again, and replaced the next time turning web access off clears some; This
+  computer only keeps them.
 - **Start, Stop, Restart** (offline page, Settings): stop and restart after a native dialog; start
   runs `restart` when a service is registered, else `start` with the saved options, else
   `start --web=false [--mux=<chosen>]`

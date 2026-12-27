@@ -518,7 +518,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   cannot call its methods (hiding the dock icon among them). Every window's page posts the same count (the
   server's); the last post wins.
 - **Desktop targets and web access** (`desktop/internal/core/targets.go`, `webtoggle.go`,
-  `transport.go`): the app runs only the target's `termote` (found on PATH or where the installer or
+  `remote_access.go`, `transport.go`, `desktop/web_restore.go`): the app runs only the target's `termote` (found on PATH or where the installer or
   Homebrew puts it), and `brew` to update a Homebrew install (Desktop update), through `Target.Tool` (and
   the installer it carries, through `Target.Installer`: Desktop install): the
   name must be `termote` or `brew`, bare or a clean absolute path ending in one, else nothing runs; inside
@@ -547,7 +547,21 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   the start options (`restart --dry-run --json`, then `restart --web=false --lan=false ...`; `start` when
   no service is registered; restored when the server does not come back), only after a native dialog that
   lists each way in with its current addresses, with Cancel the default, and for Cloudflare or a proxy
-  header asks to stop the tunnel or proxy that points at the port. While it checks and restarts, the app tells its own page (origin checked
+  header asks to stop the tunnel or proxy that points at the port. Once that succeeded (never after a refusal or a
+  rollback) the app keeps what it cleared, as the CLI's dry run named it, per target in `settings.json` (`remoteAccess`:
+  LAN, the Tailscale and Cloudflare names, the proxy header; no secret; `remote_access.go`). No route of the page
+  reads or sets it, and it is checked with the rules of the start options (`StartChange.Validate`) each time it is
+  read: a record with a value that fails counts as none. Turning web access on never opens it again by itself:
+  with a record, a native dialog lists what would open again and offers this computer only, as before, and Cancel, the
+  default; "as before" is never the default, nor the first button where Wails may fall back to a Yes/No MessageBox
+  (whose Yes is the first button). With room for two buttons only (`maxButtons`) a yes or no about opening again, No
+  the default, comes before the question about this computer only. As before runs as a change of the start options
+  (dry run before the question, then `restart --web=true --lan=true ...`, restored when the server does not come
+  back), and never with `--trust-network` (`StartChange.LeaveTrust`, which the page cannot send): the computer may be on
+  another network than then, and only the user trusts one. The dialog also names sign-in being off, devices that
+  have to pair again, a port that moved and the tunnel or proxy to start again. A refusal (a Termote without
+  `--dry-run` too) is shown with this computer only on offer. The record is dropped only after it was opened again,
+  and replaced by the next web access off that clears something. While it checks and restarts, the app tells its own page (origin checked
   as for the token) one of two fixed phase names with `ExecJS` (`pageProgress`); the page shows a notice
   only for a phase it knows (`pwa/src/utils/desktop-progress.ts`), never text the app sent.
   Open in Browser and Copy &lt;address&gt; (enabled only while status reports a healthy server with the web port

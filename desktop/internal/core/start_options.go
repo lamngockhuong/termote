@@ -97,6 +97,9 @@ type StartChange struct {
 	AllowLocalUsers   *[]string `json:"allowLocalUsers,omitempty"`
 	Fresh             bool      `json:"fresh,omitempty"`
 	Password          *string   `json:"password,omitempty"`
+	// LeaveTrust: LAN access comes on without trusting the network this
+	// computer is on (RemoteAccess.Change). The page cannot set it.
+	LeaveTrust bool `json:"-"`
 }
 
 // StartPreview is a change checked by the target's CLI: the options it
@@ -312,8 +315,9 @@ func (c StartChange) Flags(cur StartOptionsInfo) []string {
 		f = append(f, boolFlag("lan", *c.LAN))
 		// The user turns LAN access on now, on the network this computer is
 		// on, and the dialog says so: as typing --lan in a
-		// terminal. Never in restoreFlags, which runs on its own.
-		if *c.LAN && cur.SupportsTrustNetwork {
+		// terminal. Never in restoreFlags, which runs on its own, nor with
+		// LeaveTrust.
+		if *c.LAN && cur.SupportsTrustNetwork && !c.LeaveTrust {
 			f = append(f, trustNetworkFlag)
 		}
 	}

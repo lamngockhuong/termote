@@ -573,6 +573,8 @@ with `logs clean --json` after a dialog (`internal/core/logs.go`); Skills runs `
 | `internal/core/screen_lock*.go`     | Whether the screen is locked, on each OS: no answer from a notification then                                    |
 | `internal/core/targets*.go`         | This computer and WSL distros                                                                                   |
 | `internal/core/webtoggle.go`        | Web access on or off through `termote restart --web[=false]`                                                    |
+| `internal/core/remote_access.go`    | What turning web access off cleared, kept per target in settings.json, and the texts that offer it again        |
+| `web_restore.go`                    | The dialog that offers it when web access is turned on, and the change after it                                 |
 | `internal/core/opgate.go`           | One change of a target at a time: web access, updates, server actions, machines, logs, skills                   |
 | `internal/core/server_control.go`   | Start, stop, restart and the status read (`server_page.go`: its routes and pages)                               |
 | `internal/core/userpath.go`         | The user's shell `PATH`, read before the first `termote start`                                                  |

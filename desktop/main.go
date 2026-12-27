@@ -1953,7 +1953,7 @@ func (d *desktop) toggleWeb() {
 	// unanswered lets go after askWait.
 	hold, err := d.gate.Hold(b.Target.ID, core.OpWeb, askWait)
 	if err != nil {
-		d.app.Dialog.Error().SetTitle(d.tr("web.title")).SetMessage(err.Error()).Show()
+		showWebMessage(d, true, err.Error())
 		return
 	}
 	d.pageProgress(progressWebChecking)
@@ -1965,14 +1965,12 @@ func (d *desktop) toggleWeb() {
 		hold.Release()
 		d.pageProgress(progressNone)
 	}
-	fail := func(msg string) {
-		d.pageProgress(progressNone)
-		d.refreshWeb(context.Background())
-		d.app.Dialog.Error().SetTitle(d.tr("web.title")).SetMessage(msg).Show()
-	}
-	toggle := core.NewWebToggle(b.Target)
+	// Also released before the errors of the checks, which show no change.
+	defer release()
+	toggle := newWebToggle(b.Target)
 	// What opens Termote beyond this computer is read beside the status,
-	// not after it: it is needed when web access goes off.
+	// not after it: it is needed when web access goes off, or on again with
+	// what turning it off cleared.
 	exposed := make(chan webOffPlan, 1)
 	go func() { exposed <- d.planWebOff(ctx, b.Target) }()
 	// Likewise what turning it on would run with: the port moves when
@@ -1985,63 +1983,93 @@ func (d *desktop) toggleWeb() {
 	s, err := toggle.Status(ctx)
 	if err != nil || !s.Running {
 		release()
-		fail(d.tr("web.notRunning"))
+		d.webFailed(d.tr("web.notRunning"))
 		return
 	}
 	on := !s.Web
-	if !on {
+	var next core.StartOptionsInfo
+	if on {
+		next = <-webOn
+		if r, ok := d.settings.RemoteAccess(b.Target); ok {
+			plan := d.planWebRestore(ctx, b.Target, <-exposed, r)
+			d.pageProgress(progressNone)
+			d.webOnRemembered(hold, toggle, plan, next, s)
+			return
+		}
+	} else {
 		// LAN, Tailscale, Cloudflare or a proxy header would make the CLI
 		// refuse --web=false: they go off with it, once the user saw what
 		// is open and agreed. A Termote that cannot say (before --dry-run)
 		// gets plain --web=false, and its refusal is shown.
-		if plan := <-exposed; plan.err != nil {
+		plan := <-exposed
+		if plan.err != nil {
 			release()
-			fail(plan.err.Error())
+			d.webFailed(plan.err.Error())
 			return
-		} else if plan.ok {
-			d.webOffWithAccess(hold, release, b.Target, plan, s)
+		}
+		if plan.ok {
+			d.webOffWithAccess(hold, b.Target, plan, s)
 			return
 		}
 	}
-	var next core.StartOptionsInfo
-	if on {
-		next = <-webOn
-	}
 	d.pageProgress(progressNone)
-	dlg := d.app.Dialog.Question().SetTitle(d.tr("web.title")).SetMessage(core.WebConfirmText(d.lang(), s, on, next))
-	yes := dlg.AddButton(d.tr(map[bool]string{true: "web.yes.on", false: "web.yes.off"}[on]))
-	no := dlg.AddButton(d.tr("cancel"))
-	dlg.SetDefaultButton(no).SetCancelButton(no)
-	no.OnClick(func() {
-		release()
+	yes := d.tr(map[bool]string{true: "web.yes.on", false: "web.yes.off"}[on])
+	// The question waits askWait, as the hold does, not the checks' timeout.
+	if !d.ask(context.Background(), d.tr("web.title"), core.WebConfirmText(d.lang(), s, on, next), yes) {
 		d.refreshWeb(context.Background())
-	})
-	yes.OnClick(func() {
-		hold.Keep()
-		d.pageProgress(progressWebRestarting)
-		go func() {
-			defer release()
-			setCtx, stop := context.WithTimeout(context.Background(), 2*time.Minute)
-			defer stop()
-			err := toggle.Set(setCtx, on)
-			if err != nil {
-				fail(err.Error())
-				return
-			}
-			d.refreshWeb(context.Background())
-			if !on {
-				return
-			}
-			// Web access never comes on with LAN, Tailscale or Cloudflare
-			// (web off refuses them), so the new address is this computer's.
-			if now, err := toggle.Status(setCtx); err == nil {
-				if msg := core.WebMovedText(d.lang(), s.Port, now); msg != "" {
-					d.app.Dialog.Info().SetTitle(d.tr("web.title")).SetMessage(msg).Show()
-				}
-			}
-		}()
-	})
-	dlg.Show()
+		return
+	}
+	hold.Keep()
+	d.setWeb(toggle, on, s)
+}
+
+// newWebToggle is the toggle of a target, showWebMessage shows what a change
+// of web access left, refreshTarget connects to the target again, and
+// pairTarget pairs the app with it again; tests replace them.
+var (
+	newWebToggle   = core.NewWebToggle
+	showWebMessage = func(d *desktop, failed bool, msg string) {
+		dlg := d.app.Dialog.Info()
+		if failed {
+			dlg = d.app.Dialog.Error()
+		}
+		dlg.SetTitle(d.tr("web.title")).SetMessage(msg).Show()
+	}
+	refreshTarget = (*desktop).refreshAsync
+	pairTarget    = (*desktop).pairAgain
+)
+
+// webFailed shows msg, why web access did not change.
+func (d *desktop) webFailed(msg string) {
+	d.pageProgress(progressNone)
+	d.refreshWeb(context.Background())
+	showWebMessage(d, true, msg)
+}
+
+// setWeb turns the web port alone on or off, after the user's yes; s is the
+// status before.
+func (d *desktop) setWeb(toggle *core.WebToggle, on bool, s core.ServerStatus) {
+	d.pageProgress(progressWebRestarting)
+	ctx, stop := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer stop()
+	if err := toggle.Set(ctx, on); err != nil {
+		d.webFailed(err.Error())
+		return
+	}
+	d.refreshWeb(context.Background())
+	if on {
+		d.tellWebMoved(ctx, toggle, s)
+	}
+}
+
+// tellWebMoved names the new address when web access came on at another port
+// than before's.
+func (d *desktop) tellWebMoved(ctx context.Context, toggle *core.WebToggle, before core.ServerStatus) {
+	if now, err := toggle.Status(ctx); err == nil {
+		if msg := core.WebMovedText(d.lang(), before.Port, now); msg != "" {
+			showWebMessage(d, false, msg)
+		}
+	}
 }
 
 // webOffPlan is what turning web access off changes besides it: ok when
@@ -2079,9 +2107,9 @@ func (d *desktop) planWebOff(ctx context.Context, t core.Target) webOffPlan {
 // beyond this computer (plan): the user sees each way in with its
 // addresses and agrees (Cancel is the default), then it runs as a change of
 // the start options, which starts the server again as before when it does
-// not come back.
-func (d *desktop) webOffWithAccess(hold *core.OpHold, release func(), t core.Target, plan webOffPlan, s core.ServerStatus) {
-	defer release()
+// not come back. Once it is off, the app remembers what it cleared, to offer
+// it again when web access is turned on.
+func (d *desktop) webOffWithAccess(hold *core.OpHold, t core.Target, plan webOffPlan, s core.ServerStatus) {
 	d.pageProgress(progressNone)
 	// The question waits askWait, as the hold does, not the checks' timeout.
 	if !d.ask(context.Background(), d.tr("web.title"), core.WebOffExposedText(d.lang(), plan.info, s), d.tr("web.yes.offAll")) {
@@ -2092,13 +2120,18 @@ func (d *desktop) webOffWithAccess(hold *core.OpHold, release func(), t core.Tar
 	d.pageProgress(progressWebRestarting)
 	done, err := d.startOpts.Apply(context.Background(), t, plan.p, func(core.StartPreview) bool { return true })
 	d.pageProgress(progressNone)
+	if err == nil && done.Applied {
+		if err := d.settings.KeepRemoteAccess(t, core.RemoteAccessOf(plan.info)); err != nil {
+			log.Printf("web access: cannot keep what was turned off: %v", core.ErrKind(err))
+		}
+	}
 	if done.Applied {
 		d.servers.ClearOp(t)
-		d.refreshAsync()
+		refreshTarget(d)
 	}
 	d.refreshWeb(context.Background())
 	if err != nil {
-		d.app.Dialog.Error().SetTitle(d.tr("web.title")).SetMessage(err.Error()).Show()
+		showWebMessage(d, true, err.Error())
 	}
 }
 
