@@ -37,20 +37,17 @@ func TestSettingsSchemaCommand(t *testing.T) {
 		"KEY", "editorVim", "true, false", `"light", "dark", "system"`, "6-24", "text, up to 200 bytes",
 		"list of folder names, up to 50", "{command: {key, inTerminal} | null}", `["node_modules",".ven...`,
 		"Set on the device only, never proposed: welcomeSeenVersion", "notifyAgents", "notifyDone", "inAppAlerts", "termote settings propose",
+		"{id: {name, dark, light}}, up to 12", "Colors of a side (dark, light) in customThemes: background, foreground, cursorColor",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("schema table lacks %q:\n%s", want, out)
 		}
 	}
-	// Each mode's row lists that mode's themes
+	// Each mode's row lists that mode's themes and the form of the user's own
 	for key, want := range map[string]string{"lightTheme": `"auto", "amber-light"`, "darkTheme": `"auto", "amber"`} {
-		if !regexp.MustCompile(`(?m)^` + key + `\s.*` + regexp.QuoteMeta(want)).MatchString(out) {
-			t.Errorf("row %s lacks %s:\n%s", key, want, out)
+		if !regexp.MustCompile(`(?m)^` + key + `\s.*` + regexp.QuoteMeta(want) + `.*, custom:<id>\s`).MatchString(out) {
+			t.Errorf("row %s lacks %s and custom:<id>:\n%s", key, want, out)
 		}
-	}
-	// Reserved, with nothing in the PWA to apply it
-	if strings.Contains(out, "custom:") {
-		t.Errorf("schema table offers a custom theme:\n%s", out)
 	}
 }
 

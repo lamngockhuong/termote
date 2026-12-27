@@ -115,7 +115,7 @@ const SURFACE_ROOM = 5.5
 const CURSOR_CONTRAST = 3
 
 // xterm.js says magenta where Windows Terminal says purple
-const xtermName = (name: AnsiName) =>
+export const xtermName = (name: AnsiName) =>
   name
     .replace('purple', 'magenta')
     .replace('Purple', 'Magenta') as keyof TerminalPalette

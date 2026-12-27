@@ -81,6 +81,7 @@ func TestSettingsProposalReasons(t *testing.T) {
 		`{"darkTheme":"gruvbox-light"}`:                             `"dracula"`,
 		`{"lightTheme":"custom:A"}`:                                 `must be one of "auto", "amber-light"`,
 		`{"lightTheme":5}`:                                          "a string",
+		`{"lightTheme":"custom:B"}`:                                 "custom:<id> for a theme in customThemes",
 		`{"nope":true}`:                                             "termote settings schema",
 		`{"notifyAgents":true}`:                                     "device only",
 		`{"notifyDone":"long"}`:                                     "device only",
@@ -159,6 +160,7 @@ func TestParseSettingsSchema(t *testing.T) {
 		"string no max":  `{"keys":[{"key":"a","type":"string"}]}`,
 		"names no max":   `{"keys":[{"key":"a","type":"names","maxBytes":1}]}`,
 		"no commands":    `{"keys":[{"key":"a","type":"shortcuts"}]}`,
+		"no fields":      `{"keys":[{"key":"a","type":"themes","maxItems":1,"maxChars":1}]}`,
 	} {
 		if _, err := parseSettingsSchema([]byte(data)); err == nil {
 			t.Errorf("%s: parsed", name)

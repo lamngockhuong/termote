@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-26
 ---
 
 # Settings export, import and agent proposals
@@ -37,7 +37,8 @@ Related: [settings.md](settings.md), [appearance.md](appearance.md),
 ### What travels
 
 - One list names every setting that may be proposed or exported: the colour mode, the terminal font
-  size, every setting in `termote-settings` except the device-only ones, and the keyboard shortcuts
+  size, every setting in `termote-settings` except the device-only ones, the keyboard shortcuts and
+  the user's own colour themes
   (`pwa/src/utils/settings-registry.ts#REGISTRY`). The server reads the same list from
   `server/pwa_settings_schema.json`, and tests check the two match
   (`pwa/src/utils/settings-registry.ts`, `server/pwa_settings.go#pwaSettingsSchemaJSON`).
@@ -52,7 +53,8 @@ Related: [settings.md](settings.md), [appearance.md](appearance.md),
 - **Save to a file** writes `termote-settings.json`; **Copy** puts the same text on the clipboard,
   with a message on success or failure
   (`pwa/src/components/settings-transfer-section.tsx#EXPORT_FILE_NAME`, `#save`, `#copy`).
-- The file is `{"termote": "settings", "v": 1, "values": {…}}` with every setting in the list. The
+- The file is `{"termote": "settings", "v": 1, "values": {…}}` with every setting in the list (the
+  user's own themes only when there are some). The
   shortcuts name every command, `null` for one at its default, so an import reproduces them exactly
   (`pwa/src/utils/settings-registry.ts#EXPORT_VERSION`, `#exportSettings`).
 
@@ -78,14 +80,27 @@ Related: [settings.md](settings.md), [appearance.md](appearance.md),
   - unknown: this version does not know the setting (a newer server or file);
   - invalid: not a value the setting can take, or a font or folder name with a hidden character;
   - device: a shortcut that does not work on this platform;
-  - device-only: set on each device.
+  - device-only: set on each device;
+  - no theme: a chosen theme that would not be there for that mode, once the rows above it applied;
+  - themes full: there is no room for one more of the user's own themes.
+- Each colour theme has a row of its own, with its name and colours before and after, whether it is in
+  use, and the terminal colours hard to read on a dark background; one refused says why
+  (`pwa/src/utils/settings-registry.ts#themeChanges`,
+  `pwa/src/components/settings-diff-dialog.tsx#ThemeDetails`). Themes are added or replaced, never
+  deleted: one the file or proposal does not name stays. A mode whose theme is replaced by
+  one without its colours gets a row of its own, back to "Follow style".
 - Values show as words where they have one (on/off, empty, default), a shortcut as this platform
   writes it, and hidden characters as `⟨U+XXXX⟩`
   (`pwa/src/components/settings-diff-dialog.tsx#formatSettingValue`).
 - **Apply** is off when nothing can apply. It writes each kind of storage once, so every view shows
-  the change at once, and never writes a device-only setting
+  the change at once, and never writes a device-only setting. Where storage refuses the
+  user's themes or `termote-settings`, nothing is changed and the table says so; if the themes
+  already written cannot be put back either, it says that a part went through
   (`pwa/src/components/settings-diff-dialog.tsx#Sheet`,
   `pwa/src/utils/settings-registry.ts#applySettings`).
+- The user's themes are read again on Apply: if another tab changed one the table shows, nothing is
+  applied and the table shows the new rows (`pwa/src/utils/settings-registry.ts#applyReviewed`,
+  `pwa/src/hooks/use-settings-review.ts#useSettingsReview`).
 
 ### Proposing from the CLI
 
@@ -153,23 +168,25 @@ Related: [settings.md](settings.md), [appearance.md](appearance.md),
 
 ## Validation and messages
 
-| Rule                                                                    | Message or code                                                                            | Source                                                                                                       |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| Proposal is one JSON object, not empty, at most 32 KiB                  | CLI problem lines; 400 `invalid_settings`, 413 `too_large`                                 | `server/pwa_settings.go#validateSettingsProposal`, `server/settings_proposal_routes.go#postSettingsProposal` |
-| Key known and not device-only; value within the schema's type and range | `unknown setting (see: termote settings schema)`, `set on the device only, never proposed` | `server/pwa_settings.go#validateSettingsProposal`, `#checkSettingValue`                                      |
-| Font and folder names: no control or hidden characters, byte limits     | Per-key reason                                                                             | `server/pwa_settings.go#unsafeText`, `#checkSettingString`, `#checkFindExcludes`                             |
-| Shortcut chord in normal form, not refused on every platform            | Per-key reason                                                                             | `server/pwa_settings.go#chordModifiers`                                                                      |
-| Import file errors                                                      | `settings.transfer.error.json`, `.format`, `.version`, `.tooLarge`                         | `pwa/src/components/settings-transfer-section.tsx#IMPORT_ERROR`                                              |
-| File unreadable, save failed, copy failed                               | `settings.transfer.readFailed`, `.saveFailed`, `.copyFailed`                               | `pwa/src/components/settings-transfer-section.tsx#save`, `#copy`, `#onFile`                                  |
-| Copied, applied (with count)                                            | `settings.transfer.copied`, `settings.transfer.applied`                                    | `pwa/src/components/settings-transfer-section.tsx#copy`, `#apply`                                            |
-| Nothing can apply                                                       | `settings.diff.nothing`                                                                    | `pwa/src/components/settings-diff-dialog.tsx#Sheet`                                                          |
-| Skipped rows                                                            | `settings.diff.skip.unknown`, `.invalid`, `.device`, `.deviceOnly`                         | `pwa/src/components/settings-diff-dialog.tsx#SKIP_LABEL`                                                     |
-| Stale table                                                             | `settings.diff.stale`, `settings.diff.gone`                                                | `pwa/src/components/settings-diff-dialog.tsx#Sheet`                                                          |
+| Rule                                                                                     | Message or code                                                                               | Source                                                                                                       |
+| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Proposal is one JSON object, not empty, at most 32 KiB                                   | CLI problem lines; 400 `invalid_settings`, 413 `too_large`                                    | `server/pwa_settings.go#validateSettingsProposal`, `server/settings_proposal_routes.go#postSettingsProposal` |
+| Key known and not device-only; value within the schema's type and range                  | `unknown setting (see: termote settings schema)`, `set on the device only, never proposed`    | `server/pwa_settings.go#validateSettingsProposal`, `#checkSettingValue`                                      |
+| Font and folder names: no control or hidden characters, byte limits                      | Per-key reason                                                                                | `server/pwa_settings.go#unsafeText`, `#checkSettingString`, `#checkFindExcludes`                             |
+| Colour themes: the rules of [appearance.md](appearance.md), no unknown field, at most 12 | `customThemes: <id>: <reason>`                                                                | `server/pwa_themes.go#checkColorThemes`                                                                      |
+| Shortcut chord in normal form, not refused on every platform                             | Per-key reason                                                                                | `server/pwa_settings.go#chordModifiers`                                                                      |
+| Import file errors                                                                       | `settings.transfer.error.json`, `.format`, `.version`, `.tooLarge`                            | `pwa/src/components/settings-transfer-section.tsx#IMPORT_ERROR`                                              |
+| File unreadable, save failed, copy failed                                                | `settings.transfer.readFailed`, `.saveFailed`, `.copyFailed`                                  | `pwa/src/components/settings-transfer-section.tsx#save`, `#copy`, `#onFile`                                  |
+| Copied, applied (with count)                                                             | `settings.transfer.copied`, `settings.transfer.applied`                                       | `pwa/src/components/settings-transfer-section.tsx#copy`, `#apply`                                            |
+| Nothing can apply                                                                        | `settings.diff.nothing`                                                                       | `pwa/src/components/settings-diff-dialog.tsx#Sheet`                                                          |
+| Skipped rows                                                                             | `settings.diff.skip.unknown`, `.invalid`, `.device`, `.deviceOnly`, `.noTheme`, `.themesFull` | `pwa/src/components/settings-diff-dialog.tsx#SKIP_LABEL`                                                     |
+| Themes changed in another tab; storage refused                                           | `settings.diff.changed`, `settings.diff.failed`                                               | `pwa/src/hooks/use-settings-review.ts#useSettingsReview`                                                     |
+| Stale table                                                                              | `settings.diff.stale`, `settings.diff.gone`                                                   | `pwa/src/components/settings-diff-dialog.tsx#Sheet`                                                          |
 
 ## Data touched
 
 - Browser `localStorage`: `termote-settings`, `termote-theme`, `terminal-font-size`,
-  `termote-shortcuts` when applying (`pwa/src/utils/settings-registry.ts#applySettings`), and
+  `termote-shortcuts` and `termote-color-themes` when applying (`pwa/src/utils/settings-registry.ts#applySettings`), and
   `termote-settings-proposal-seen` with the last 10 proposal ids applied or dismissed
   (`pwa/src/hooks/use-settings-proposal.ts#PROPOSAL_SEEN_KEY`, `#SEEN_MAX`).
 - Server memory: the newest proposal only (`server/settings_proposal.go#settingsProposals`,
@@ -185,13 +202,9 @@ Related: [settings.md](settings.md), [appearance.md](appearance.md),
   (`server/settings_proposal.go#settingsProposals.put`).
 - A browser with a machine open does not see its own server's proposal until it goes back
   (`pwa/src/App.tsx#proposal`).
-- When storage refuses the write, Apply stops at `termote-settings` with an error in the console:
-  the theme, font size and shortcuts in the same set are not written, and no message or toast shows.
-  For an import the "applied" message does not show; for a proposal it is not marked seen and the
-  bar stays (`pwa/src/utils/settings-registry.ts#applySettings`,
-  `pwa/src/hooks/use-settings.ts#writeSettings`,
-  `pwa/src/components/settings-transfer-section.tsx#apply`, `pwa/src/App.tsx#applyProposal`). Read
-  from the code, not tried on a device.
+- The colour mode, the font size and the shortcuts are written last and swallow a refused write: the
+  count of applied changes includes them all the same (`pwa/src/contexts/theme-context.tsx#setStoredTheme`,
+  `pwa/src/hooks/use-font-size.ts#setStoredFontSize`). Read from the code, not tried on a device.
 
 ## Open questions
 

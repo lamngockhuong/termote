@@ -12,6 +12,7 @@ export const SETTING_LABEL: Record<string, MessageKey> = {
   uiAccent: 'settings.accent',
   lightTheme: 'settings.lightTheme',
   darkTheme: 'settings.darkTheme',
+  customThemes: 'settings.diff.colorTheme',
   markdownStyle: 'settings.markdownStyle',
   chatWidth: 'settings.chatWidth',
   newTabView: 'settings.newTabView',

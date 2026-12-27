@@ -25,8 +25,26 @@ import {
   writeSettingsPatch,
 } from '../hooks/use-settings'
 import { applyShortcutsPatch, readSavedShortcuts } from '../hooks/use-shortcuts'
-import type { ThemeMode } from '../themes/derive-theme'
-import { AUTO_THEME, themeName, validThemeChoice } from '../themes/theme-choice'
+import {
+  CUSTOM_THEMES_MAX,
+  type CustomThemes,
+  customTheme,
+  readCustomThemes,
+  sameTheme,
+  savedEntries,
+  validThemeId,
+  writeCustomThemes,
+} from '../themes/custom-themes'
+import type { ThemeMode, ThemeSide } from '../themes/derive-theme'
+import { type CustomTheme, themeProblem, toTheme } from '../themes/parse-theme'
+import {
+  AUTO_THEME,
+  customChoice,
+  customIdOf,
+  modesWithout,
+  themeName,
+  validThemeChoice,
+} from '../themes/theme-choice'
 import { isApplePlatform } from './platform'
 import { hiddenChars } from './prompt-templates'
 import {
@@ -40,7 +58,8 @@ import {
   SHORTCUTS_VERSION,
 } from './shortcuts'
 
-export type SettingStore = 'settings' | 'theme' | 'font-size' | 'shortcuts'
+export type SettingStore =
+  'settings' | 'theme' | 'font-size' | 'shortcuts' | 'color-themes'
 
 interface Entry {
   store: SettingStore
@@ -59,14 +78,20 @@ function settingsEntry(key: keyof Settings): Entry {
 }
 
 // Each key's store, resolver and reader: the settings of termote-settings
-// but the device-only ones, the colour mode, the terminal font size and the
-// shortcuts. A diff lists them in this order.
+// but the device-only ones, the colour mode, the terminal font size, the
+// user's own color themes and the shortcuts. A diff lists them in this order:
+// the themes come before the settings that choose one.
 export const REGISTRY: Readonly<Record<string, Entry>> = {
   theme: { store: 'theme', resolve: resolveTheme, read: readStoredTheme },
   terminalFontSize: {
     store: 'font-size',
     resolve: resolveFontSize,
     read: readStoredFontSize,
+  },
+  customThemes: {
+    store: 'color-themes',
+    resolve: (v) => v,
+    read: readCustomThemes,
   },
   ...Object.fromEntries(
     (Object.keys(DEFAULTS) as (keyof Settings)[])
@@ -82,13 +107,23 @@ export const REGISTRY: Readonly<Record<string, Entry>> = {
 
 // Why a value is not applied: this version does not know the key (the
 // server is newer), the value is not one it can keep, the chord does not
-// work on this device, or the setting belongs to the device alone
-export type SkipReason = 'unknown' | 'invalid' | 'device' | 'deviceOnly'
+// work on this device, the setting belongs to the device alone, the color
+// theme chosen would not be here, or there is no room for one more
+export type SkipReason =
+  'unknown' | 'invalid' | 'device' | 'deviceOnly' | 'noTheme' | 'themesFull'
 
 export interface SettingChange {
   key: string
   // For shortcuts: the command whose shortcut changes
   command?: string
+  // For customThemes: the theme added or replaced, and whether a setting
+  // names it now
+  themeId?: string
+  inUse?: boolean
+  // For a chosen theme of the user's own: its name once the rows apply
+  chosenName?: string
+  // and its colors, which another tab may change under the same name
+  chosenSide?: ThemeSide
   before: unknown
   // undefined: back to the default (a shortcut)
   after: unknown
@@ -138,11 +173,58 @@ export const THEME_MODE: Readonly<Record<string, ThemeMode | undefined>> = {
   darkTheme: 'dark',
 }
 
-// Whether a choice, valid as such, names a color theme this browser does not
+const chooses = (mode: ThemeMode, id: string) =>
+  readSettings()[`${mode}Theme`] === customChoice(id)
+
+// The rows of the themes in value, adding to planned those that can apply:
+// one row each, and none for a theme value does not name, which stays. named
+// takes those value has that will be here, changed or not.
+function themeChanges(
+  value: Record<string, unknown>,
+  planned: Record<string, CustomTheme>,
+  named: Record<string, CustomTheme>,
+): SettingChange[] {
+  const rows: SettingChange[] = []
+  // One this version cannot read is replaced like any other, and shows
+  const saved = savedEntries(Object.keys(value))
+  for (const [id, entry] of Object.entries(value)) {
+    const known = customTheme(id, planned)
+    const before = known ?? saved[id] ?? undefined
+    const row = { key: 'customThemes', themeId: id, before }
+    if (!validThemeId(id) || themeProblem(entry)) {
+      rows.push({ ...row, after: entry, skip: 'invalid' })
+      continue
+    }
+    const after = toTheme(entry)
+    if (sameTheme(before, after)) {
+      named[id] = after
+      continue
+    }
+    if (!known && Object.keys(planned).length >= CUSTOM_THEMES_MAX) {
+      rows.push({ ...row, after, skip: 'themesFull' })
+      continue
+    }
+    planned[id] = after
+    named[id] = after
+    const inUse = (['light', 'dark'] as const).some(
+      (mode) => chooses(mode, id) && (known?.[mode] || after[mode]),
+    )
+    rows.push({ ...row, after, ...(inUse && { inUse }) })
+  }
+  return rows
+}
+
+// Whether a choice, valid as such, names a color theme this browser would not
 // have: applied, it would show nothing
-function missingTheme(key: string, value: unknown): boolean {
+function missingTheme(
+  key: string,
+  value: unknown,
+  themes: CustomThemes,
+): boolean {
   const mode = THEME_MODE[key]
-  return !!mode && value !== AUTO_THEME && !themeName(value as string, mode)
+  return (
+    !!mode && value !== AUTO_THEME && !themeName(value as string, mode, themes)
+  )
 }
 
 // Why value cannot be key's anywhere, or undefined when it can: the check
@@ -159,6 +241,15 @@ export function checkValue(
     return Object.entries(value).every(
       ([id, e]) => isCommandId(id) && validShortcutEntry(e),
     )
+      ? undefined
+      : 'invalid'
+  }
+  if (key === 'customThemes') {
+    if (!isPlainObject(value)) return 'invalid'
+    const themes = Object.entries(value)
+    return themes.length > 0 &&
+      themes.length <= CUSTOM_THEMES_MAX &&
+      themes.every(([id, theme]) => validThemeId(id) && !themeProblem(theme))
       ? undefined
       : 'invalid'
   }
@@ -200,12 +291,16 @@ function shortcutChange(
 }
 
 // What values would change here: one row per setting (per command for the
-// shortcuts) whose value differs, those that cannot apply marked skip
+// shortcuts, per theme for the color themes) whose value differs, those that
+// cannot apply marked skip
 export function diffSettings(
   values: Record<string, unknown>,
   apple = isApplePlatform(),
 ): SettingChange[] {
   const rows: SettingChange[] = []
+  // The themes there will be once the rows apply
+  const planned = { ...readCustomThemes() }
+  const named: Record<string, CustomTheme> = {}
   const order = Object.keys(REGISTRY)
   const keys = Object.keys(values).sort(
     (a, b) =>
@@ -225,23 +320,61 @@ export function diffSettings(
       }
       continue
     }
+    if (
+      key === 'customThemes' &&
+      isPlainObject(value) &&
+      Object.keys(value).length
+    ) {
+      rows.push(...themeChanges(value, planned, named))
+      continue
+    }
     const skip =
       checkValue(key, value) ??
-      (missingTheme(key, value) ? 'invalid' : undefined)
-    const before =
-      !skip || skip === 'invalid' ? REGISTRY[key]?.read() : undefined
+      (missingTheme(key, value, planned) ? 'noTheme' : undefined)
+    let before =
+      !skip || skip === 'invalid' || skip === 'noTheme'
+        ? REGISTRY[key]?.read()
+        : undefined
+    // Not an object of themes: the names there are, never their colors
+    if (key === 'customThemes')
+      before = Object.values(readCustomThemes()).map((theme) => theme.name)
     if (skip) rows.push({ key, before, after: value, skip })
-    else if (!sameValue(before, value)) rows.push({ key, before, after: value })
+    else if (!sameValue(before, value)) {
+      const mode = THEME_MODE[key]
+      const id = mode && customIdOf(value as string)
+      const chosen = id === undefined ? undefined : customTheme(id, planned)
+      rows.push({
+        key,
+        before,
+        after: value,
+        ...(mode &&
+          chosen && { chosenName: chosen.name, chosenSide: chosen[mode] }),
+      })
+    }
+  }
+  // A mode that chose one of those themes, which has no colors for it, unless
+  // a row that applies chooses another
+  const settings = readSettings()
+  for (const mode of modesWithout(named, settings)) {
+    const key = `${mode}Theme` as const
+    if (!rows.some((r) => r.key === key && !r.skip))
+      rows.push({ key, before: settings[key], after: AUTO_THEME })
   }
   return rows
 }
 
 // Apply the rows that are not skipped, each store written once; every view
-// shows them at once. Returns how many were applied. Never writes a
-// device-only setting.
-export function applySettings(rows: SettingChange[]): number {
+// shows them at once. Returns how many were applied. When the browser's storage
+// refused the color themes or termote-settings: null with nothing changed,
+// 'partial' when the themes written could not be put back.
+// The color mode, the font size and the shortcuts come last and do not say
+// when they are refused. Never writes a device-only setting.
+export function applySettings(
+  rows: SettingChange[],
+): number | 'partial' | null {
   const patch: Record<string, unknown> = {}
   const shortcuts: Partial<Record<CommandId, SavedShortcut | null>> = {}
+  const themes: Record<string, CustomTheme> = {}
   let theme: Theme | undefined
   let fontSize: number | undefined
   let applied = 0
@@ -253,14 +386,49 @@ export function applySettings(rows: SettingChange[]): number {
     else if (store === 'font-size') fontSize = row.after as number
     else if (store === 'shortcuts' && row.command && isCommandId(row.command))
       shortcuts[row.command] = (row.after as SavedShortcut | undefined) ?? null
+    else if (store === 'color-themes' && row.themeId)
+      themes[row.themeId] = row.after as CustomTheme
     else continue
     applied++
   }
-  if (Object.keys(patch).length) writeSettingsPatch(patch as Partial<Settings>)
+  // The themes first: a setting may choose one of them
+  const ids = Object.keys(themes)
+  const undo = savedEntries(ids)
+  if (ids.length && writeCustomThemes(themes) !== 'ok') return null
+  try {
+    if (Object.keys(patch).length)
+      writeSettingsPatch(patch as Partial<Settings>)
+  } catch {
+    return ids.length && writeCustomThemes(undo) !== 'ok' ? 'partial' : null
+  }
   if (theme) setStoredTheme(theme)
   if (fontSize !== undefined) setStoredFontSize(fontSize)
   if (Object.keys(shortcuts).length) applyShortcutsPatch(shortcuts)
   return applied
+}
+
+// The rows whose meaning hangs on the themes there are: another tab may have
+// added, replaced or deleted one while the table was open
+const themeRows = (rows: SettingChange[]) =>
+  rows.filter((r) => r.key === 'customThemes' || THEME_MODE[r.key])
+
+// Apply the rows the user reviewed, made from values. When the color themes
+// here are no longer those the rows were made against, nothing is applied and
+// the rows as they would be now come back, to review again; so do those left
+// after a write that went through in part.
+export function applyReviewed(
+  values: Record<string, unknown>,
+  rows: SettingChange[],
+):
+  | { applied: number }
+  | { changed: SettingChange[] }
+  | { failed: true }
+  | { partial: SettingChange[] } {
+  const now = diffSettings(values)
+  if (!sameValue(themeRows(now), themeRows(rows))) return { changed: now }
+  const applied = applySettings(rows)
+  if (applied === 'partial') return { partial: diffSettings(values) }
+  return applied === null ? { failed: true } : { applied }
 }
 
 export const EXPORT_VERSION = 1
@@ -272,6 +440,8 @@ export function exportSettings(): string {
   const values: Record<string, unknown> = {}
   for (const [key, entry] of Object.entries(REGISTRY))
     values[key] = entry.read()
+  // Nothing to carry: an empty list is no change, which a proposal refuses
+  if (!Object.keys(readCustomThemes()).length) delete values.customThemes
   const saved = readSavedShortcuts()
   values.shortcuts = Object.fromEntries(
     (Object.keys(COMMAND_IDS) as CommandId[]).map((id) => [

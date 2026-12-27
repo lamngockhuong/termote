@@ -209,4 +209,90 @@ describe('settingName and value words', () => {
     expect(formatSettingValue(row('pollInterval'), 120, t, false)).toBe('2m')
     expect(formatSettingValue(row('editorFontSize'), 14, t, false)).toBe('14')
   })
+
+  const dark = { background: '#181613', foreground: '#d8d0c3' }
+  const light = { background: '#747474', foreground: '#000000' }
+
+  it('shows a color theme by name and colors, never as JSON', () => {
+    const table = (rows: SettingChange[], notice?: 'changed' | 'failed') => (
+      <SettingsDiffDialog
+        isOpen
+        title="T"
+        rows={rows}
+        notice={notice}
+        onApply={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    )
+    const { rerender } = render(
+      table([
+        {
+          key: 'customThemes',
+          themeId: 'a',
+          before: { name: 'Old', dark },
+          after: { name: 'New', dark: { ...dark, red: '#402020' } },
+          inUse: true,
+        },
+        {
+          key: 'customThemes',
+          themeId: 'b',
+          before: undefined,
+          after: { name: 'Day', light },
+          skip: 'invalid',
+        },
+        {
+          key: 'customThemes',
+          themeId: 'c',
+          before: undefined,
+          after: 5,
+          skip: 'invalid',
+        },
+        {
+          key: 'customThemes',
+          themeId: 'd',
+          before: { name: 'Newer', sepia: dark },
+          after: { name: 'Thirteenth', dark },
+          skip: 'themesFull',
+        },
+        {
+          key: 'customThemes',
+          themeId: 'Bad id',
+          before: undefined,
+          after: { name: 'Fine', dark },
+          skip: 'invalid',
+        },
+        {
+          key: 'darkTheme',
+          before: 'auto',
+          after: 'custom:a',
+          chosenName: 'New',
+        },
+        {
+          key: 'lightTheme',
+          before: 'auto',
+          after: 'custom:b',
+          skip: 'noTheme',
+        },
+      ]),
+    )
+    const rows = screen.getAllByRole('row').slice(1)
+    expect(rows[0]).toHaveTextContent('Your themeOld (in use)Dark')
+    expect(rows[0]).toHaveTextContent(/New.*Hard to read.*: red/)
+    expect(rows[0].querySelectorAll('[data-theme-swatches]')).toHaveLength(2)
+    expect(rows[1]).toHaveTextContent('Your themenoneDaySkipped')
+    expect(rows[1]).toHaveTextContent("light side's background is too dark")
+    expect(rows[1].querySelector('[data-theme-swatches]')).toBeNull()
+    expect(rows[2]).toHaveTextContent('Your themenonecSkipped')
+    // An entry this version cannot read: its name, no colors
+    expect(rows[3]).toHaveTextContent('Your themeNewerThirteenth')
+    expect(rows[3].querySelectorAll('[data-theme-swatches]')).toHaveLength(1)
+    expect(rows[3]).toHaveTextContent('Skipped: there are already 12 themes')
+    expect(rows[5]).toHaveTextContent('Follow styleNew')
+    expect(rows[6]).toHaveTextContent('no such theme for that mode')
+    expect(screen.getByRole('table').textContent).not.toContain('{')
+    rerender(table([], 'changed'))
+    expect(screen.getByRole('alert')).toHaveTextContent('in another tab')
+    rerender(table([], 'failed'))
+    expect(screen.getByRole('alert')).toHaveTextContent('full or blocked')
+  })
 })

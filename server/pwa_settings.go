@@ -35,7 +35,9 @@ type pwaSettingSpec struct {
 	Max         *int     `json:"max,omitempty"`
 	MaxItems    int      `json:"maxItems,omitempty"`
 	MaxBytes    int      `json:"maxBytes,omitempty"`
+	MaxChars    int      `json:"maxChars,omitempty"`
 	Commands    []string `json:"commands,omitempty"`
+	Fields      []string `json:"fields,omitempty"`
 	Default     any      `json:"default"`
 	Description string   `json:"description"`
 }
@@ -74,13 +76,14 @@ func parseSettingsSchema(data []byte) (pwaSettingsSchema, error) {
 		switch {
 		case k.Key == "" || seen[k.Key]:
 			return s, fmt.Errorf("pwa settings schema: key %q empty or twice", k.Key)
-		case !slices.Contains([]string{"boolean", "enum", "integer", "string", "names", "shortcuts", "themeChoice"}, k.Type):
+		case !slices.Contains([]string{"boolean", "enum", "integer", "string", "names", "shortcuts", "themeChoice", "themes"}, k.Type):
 			return s, fmt.Errorf("pwa settings schema: %s has type %q", k.Key, k.Type)
 		case (k.Type == "enum" || k.Type == "themeChoice") && len(k.Values) == 0,
 			k.Type == "integer" && (k.Min == nil || k.Max == nil),
 			k.Type == "string" && k.MaxBytes == 0,
 			k.Type == "names" && (k.MaxBytes == 0 || k.MaxItems == 0),
-			k.Type == "shortcuts" && len(k.Commands) == 0:
+			k.Type == "shortcuts" && len(k.Commands) == 0,
+			k.Type == "themes" && (k.MaxItems == 0 || k.MaxChars == 0 || len(k.Fields) == 0):
 			return s, fmt.Errorf("pwa settings schema: %s lacks what its type needs", k.Key)
 		}
 		seen[k.Key] = true
@@ -166,7 +169,7 @@ func checkSettingValue(spec pwaSettingSpec, value json.RawMessage) string {
 			return "must be a string"
 		}
 		if !slices.Contains(spec.Values, any(s)) && !customThemeChoice.MatchString(s) {
-			return "must be one of " + formatValues(spec.Values)
+			return "must be one of " + formatValues(spec.Values) + ", or custom:<id> for a theme in customThemes"
 		}
 	case "integer":
 		var f float64
@@ -186,12 +189,13 @@ func checkSettingValue(spec pwaSettingSpec, value json.RawMessage) string {
 		return checkFindExcludes(value, spec)
 	case "shortcuts":
 		return checkShortcuts(value, spec.Commands)
+	case "themes":
+		return checkColorThemes(value, spec)
 	}
 	return ""
 }
 
-// customThemeChoice is a theme of the user's own, in the form the PWA keeps:
-// reserved, and named to nobody while the PWA has no such themes
+// customThemeChoice is a theme of the user's own, in the form the PWA keeps
 // (resolveThemeChoice, pwa/src/themes/theme-choice.ts). The server does not
 // know the browser's themes: one it does not have, the browser skips.
 var customThemeChoice = regexp.MustCompile(`^custom:[a-z0-9-]{1,40}$`)

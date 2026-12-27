@@ -21,14 +21,14 @@ Related: [settings.md](settings.md), [interface-language.md](interface-language.
 
 ## Where it is reached
 
-| Entry point                                                                                         | Who                    | Note                                                                                                                                                                   |
-| --------------------------------------------------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Settings → Appearance: Interface style, Color mode, Light theme, Dark theme, Accent color, Language | Any user               | `pwa/src/components/settings-modal.tsx#StylePreview`, `pwa/src/components/theme-picker.tsx#ThemePicker`; Language is in [interface-language.md](interface-language.md) |
-| Command palette: Color mode light, dark, follow the system; found by "theme" too                    | Keyboard users         | `pwa/src/utils/app-commands.ts#theme`, `#allCommands`                                                                                                                  |
-| Settings → Terminal → Terminal font                                                                 | Any user               | `pwa/src/components/settings-modal.tsx#TerminalFontRow`                                                                                                                |
-| A− / A+ in the header (desktop) or the More menu (phone)                                            | Any user               | Shown only on the Terminal view, not while the pane layout view shows (`pwa/src/App.tsx#App`, `pwa/src/components/app-header.tsx#MobileHeader`, `#DesktopHeader`)      |
-| Pinch on the terminal; palette font larger/smaller                                                  | Phone; keyboard        | `pwa/src/App.tsx#gestureHandlers`, `pwa/src/utils/app-commands.ts#allCommands`; see [gestures.md](gestures.md)                                                         |
-| Agent proposal or settings import                                                                   | Any user, after review | Color mode, themes, style, accent, font and font size can arrive this way; see [settings-export-and-proposals.md](settings-export-and-proposals.md)                    |
+| Entry point                                                                                                      | Who                    | Note                                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Settings → Appearance: Interface style, Color mode, Light theme, Dark theme, Your themes, Accent color, Language | Any user               | `pwa/src/components/settings-modal.tsx#StylePreview`, `pwa/src/components/theme-picker.tsx#ThemePicker`, `pwa/src/components/your-themes.tsx#YourThemes`; Language is in [interface-language.md](interface-language.md) |
+| Command palette: Color mode light, dark, follow the system; found by "theme" too                                 | Keyboard users         | `pwa/src/utils/app-commands.ts#theme`, `#allCommands`                                                                                                                                                                   |
+| Settings → Terminal → Terminal font                                                                              | Any user               | `pwa/src/components/settings-modal.tsx#TerminalFontRow`                                                                                                                                                                 |
+| A− / A+ in the header (desktop) or the More menu (phone)                                                         | Any user               | Shown only on the Terminal view, not while the pane layout view shows (`pwa/src/App.tsx#App`, `pwa/src/components/app-header.tsx#MobileHeader`, `#DesktopHeader`)                                                       |
+| Pinch on the terminal; palette font larger/smaller                                                               | Phone; keyboard        | `pwa/src/App.tsx#gestureHandlers`, `pwa/src/utils/app-commands.ts#allCommands`; see [gestures.md](gestures.md)                                                                                                          |
+| Agent proposal or settings import                                                                                | Any user, after review | Color mode, themes, style, accent, font and font size can arrive this way; see [settings-export-and-proposals.md](settings-export-and-proposals.md)                                                                     |
 
 ## Behaviour
 
@@ -66,6 +66,30 @@ Related: [settings.md](settings.md), [interface-language.md](interface-language.
   desktop app opens them on GitHub (`pwa/src/utils/app-info.ts#APP_INFO`).
 - A saved theme that is not known here, or is of the other mode, shows as "Follow style" and stays
   saved (`pwa/src/themes/theme-choice.ts#resolveThemeChoice`, `#themeName`).
+
+### Themes of the user's own
+
+- **Your themes** lists them, with their colours and "in use", and imports one from a file or pasted
+  JSON (`pwa/src/components/your-themes.tsx#YourThemes`). They come first under Light theme and Dark
+  theme (`pwa/src/themes/theme-choice.ts#themeOptions`).
+- Two formats: Termote's (`termote: "theme"`, version 1, a name, `dark`, `light` or both), and one
+  Windows Terminal colour scheme, whose colours decide which side it is
+  (`pwa/src/themes/parse-theme.ts#parseThemeFile`). A file's unknown keys are ignored.
+- A preview comes before anything is saved: each side in the colours the app would use, the 16
+  terminal colours, those changed to be readable and those hard to read on a dark background
+  (`pwa/src/components/theme-import-dialog.tsx#ThemeImportDialog`,
+  `pwa/src/themes/theme-notes.ts#faintColors`, `#fittedColors`).
+- **Save and use** saves it and chooses it for the modes it has. A theme of the same name, or the same
+  id, is replaced under the id it had, so a mode that uses it keeps it; one the new theme has no
+  colours for goes back to "Follow style". The preview warns of both and the button reads
+  **Replace and use** (`pwa/src/themes/manage-themes.ts#saveAndUse`,
+  `pwa/src/themes/custom-themes.ts#replacedTheme`).
+- Export writes one theme as a file; a sample with every field can be downloaded
+  (`pwa/src/themes/parse-theme.ts#themeFile`, `pwa/src/themes/sample-theme.ts#SAMPLE_THEME`).
+- Where another tab changed what would be replaced or deleted since the question was drawn, nothing is
+  written: the preview shows the new state, the delete question closes.
+- Delete asks first, and puts the modes that used the theme back to "Follow style"
+  (`pwa/src/themes/manage-themes.ts#deleteTheme`).
 
 ### Interface style and accent colour
 
@@ -149,8 +173,15 @@ Related: [settings.md](settings.md), [interface-language.md](interface-language.
 | Color mode                           | Only `light`, `dark`, `system`; anything else reads as `system`   | `pwa/src/contexts/theme-context.tsx#THEME_VALUES`, `#resolveTheme`                                                                                 |
 | Style, accent                        | Only the listed ids; anything else reads as `neutral` / `auto`    | `pwa/src/ui-style.ts#resolveUiStyle`, `#resolveUiAccent`                                                                                           |
 | Light theme, dark theme              | `auto` or the form of a theme's id; anything else reads as `auto` | `pwa/src/themes/theme-choice.ts#resolveThemeChoice`                                                                                                |
+| A theme of the user's own            | The rules below                                                   | `pwa/src/themes/parse-theme.ts#themeProblem`, `server/pwa_themes.go#checkColorThemes`                                                              |
 | Font size                            | Whole number 6–24, else 14                                        | `pwa/src/hooks/use-font-size.ts#resolveFontSize`                                                                                                   |
 | Terminal font (proposed or imported) | No spaces around it, at most 200 bytes, no hidden characters      | `pwa/src/hooks/use-settings.ts#TERMINAL_FONT_MAX`, `#resolveTerminalFont`, `#terminalFontProblem`, `pwa/src/utils/settings-registry.ts#checkValue` |
+
+Rules of a theme, the same in the PWA and the server: a file of at most 64 KiB; colours `#rrggbb`;
+`background` and `foreground` required; a name of 1 to 40 characters, none hidden; the dark side's
+background darker than its text, the light side's lighter; dark text at least 3:1 on its background; a
+light background black text reaches 4.5:1 on; at most 12 themes. Each refusal names the field and the
+reason (`pwa/src/utils/theme-problem-text.ts#themeProblemText`).
 
 Labels: `settings.style`, `settings.style.neutral|terminal|native`, `settings.accent`,
 `shell.menu.theme|light|dark|system`, `settings.lightTheme`, `settings.darkTheme`, `settings.font`, `settings.fontDesc`, `shell.menu.fontSize`
@@ -163,7 +194,9 @@ Labels: `settings.style`, `settings.style.neutral|terminal|native`, `settings.ac
 `uiStyle`, `uiAccent`, `lightTheme`, `darkTheme` and `terminalFont` inside `termote-settings`
 (`pwa/src/contexts/theme-context.tsx#THEME_KEY`, `pwa/src/hooks/use-font-size.ts#FONT_SIZE_KEY`,
 `pwa/src/hooks/use-settings.ts#Settings`); `termote-theme-paint` keeps the chosen themes' colours for
-the first paint (`pwa/src/themes/apply-theme.ts`). Nothing on the server.
+the first paint (`pwa/src/themes/apply-theme.ts`). `termote-color-themes` holds the user's own themes,
+the colours of the file only, never the derived ones (`pwa/src/themes/custom-themes.ts#CUSTOM_THEMES_KEY`).
+Nothing on the server.
 
 ## Known limits
 

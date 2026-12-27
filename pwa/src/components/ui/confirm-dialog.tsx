@@ -1,4 +1,10 @@
-import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react'
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+} from 'react'
 import { useIsMobile } from '../../hooks/use-media-query'
 import { useT } from '../../i18n/i18n-context'
 import { Button } from './button'
@@ -21,6 +27,8 @@ interface Props {
   // content changes
   onConfirm: (() => void) | undefined
   onCancel: () => void
+  // As Sheet's: for a confirm that removes the button that opened the dialog
+  focusFallback?: RefObject<HTMLElement | null>
 }
 
 // Asks before an action that cannot be undone. Escape, the close button, a
@@ -36,6 +44,7 @@ export function ConfirmDialog({
   defaultAction = 'confirm',
   onConfirm,
   onCancel,
+  focusFallback,
 }: Props) {
   const { t } = useT()
   const isMobile = useIsMobile()
@@ -64,6 +73,7 @@ export function ConfirmDialog({
       isOpen={isOpen}
       onClose={onCancel}
       title={title}
+      focusFallback={focusFallback}
       // Not on a phone: focusing a button there draws a focus ring on open
       focusOnOpen={
         isMobile

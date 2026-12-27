@@ -36,6 +36,9 @@ interface Props {
   // Set to true before closing to leave focus where an action put it, not
   // on the control that opened the sheet
   keepFocus?: RefObject<boolean>
+  // Gets the focus on closing when the control that opened the sheet cannot
+  // take it back: an action removed or hid it
+  focusFallback?: RefObject<HTMLElement | null>
 }
 
 // A modal <dialog>: a bottom sheet on phones, a centred dialog on desktop.
@@ -72,6 +75,7 @@ function OpenSheet({
   className = '',
   focusOnOpen,
   keepFocus,
+  focusFallback,
 }: Omit<Props, 'isOpen'> & {
   dialogRef: RefObject<HTMLDialogElement | null>
   closing: boolean
@@ -80,7 +84,7 @@ function OpenSheet({
   const isMobile = useIsMobile()
   const { t } = useT()
 
-  const restoreFocus = useRestoreFocus(undefined, keepFocus)
+  const restoreFocus = useRestoreFocus(focusFallback, keepFocus)
   // A stable callback: callers pass inline functions, and a new one would
   // re-run useDialogModal (showModal on an open dialog, listener churn).
   const onCloseRef = useRef(onClose)

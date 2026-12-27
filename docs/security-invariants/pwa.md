@@ -196,7 +196,14 @@ Part of the [security invariants](README.md): notifications, settings proposals,
   through the setting's resolver: one the resolver would change, or with a hidden character, shows as
   skipped, never replaced by a default. Limits: the container has no local socket, so `settings
   propose` refuses there; a proposal is lost when the server restarts; every browser open on the
-  server sees it, and one Dismiss there is enough
+  server sees it, and one Dismiss there is enough. A color theme (`customThemes`, type `themes`) is
+  checked by `checkColorThemes` (`server/pwa_themes.go`) and the PWA's `themeProblem`
+  (`themes/parse-theme.ts`), which must agree on every case of `testdata/pwa-settings-cases.json`:
+  decoded into maps, never a struct, so a field in another case or an unknown one is refused, never
+  dropped; values are `#rrggbb` whole; the name takes no hidden or control character, tab and newline
+  included; refused reasons quote field names (`%q`), never print them raw. The table shows a theme
+  by name and colors, one row each; applying merges per id and never deletes, reads the storage
+  again first, and stops on the new table when a theme it showed changed in another tab
 - **Color themes** (settings `lightTheme` and `darkTheme`; `pwa/src/themes/apply-theme.ts`,
   `themes/theme-choice.ts`, `hooks/use-active-theme.ts`, the inline script of `pwa/index.html`): the
   colors of the chosen themes go into one `<style id="tm-theme">`, and into `localStorage`
@@ -218,6 +225,16 @@ Part of the [security invariants](README.md): notifications, settings proposals,
   values. The server checks a proposed `themeChoice` against the schema's ids for that mode, or the
   form `custom:[a-z0-9-]{1,40}` (`customThemeChoice`); the PWA reads a saved one by its form alone
   (`resolveThemeChoice`), and one it does not know draws the style's colors.
+  **The user's own themes** (`themes/custom-themes.ts`, `parse-theme.ts`, `manage-themes.ts`,
+  `your-themes.tsx`, `theme-import-dialog.tsx`) come from a file or pasted text of at most 64 KiB and
+  live in `termote-color-themes`, a key of its own that each write reads again first, so an old tab
+  never drops another tab's themes. Every entry goes through `themeProblem` on each read, because
+  anything on the origin can write there: only one with a valid id, a name and `#rrggbb` colors is
+  used, since the terminal and Mermaid take the derived colors without `THEME_COLOR`. One that fails
+  is left out and stays in the storage. Ids are looked up with `Object.hasOwn`; `__proto__` does not
+  match their form. A file holds colors and a name: no CSS, URL or code, and keys it does not know are
+  dropped at import. A name is shown as text; the name of an exported file keeps `a-z`, `0-9` and `-`
+  of it only. Nothing is saved before **Save and use**, and a replaced theme is announced there
 - **UI debug mode** (`POST /api/mux/debug/ui`, `caps.clientDebug`, `server/client_debug.go`, `termote logs client`,
   `pwa/src/hooks/use-ui-debug.ts`, `pwa/src/utils/ui-debug*.ts`, `pwa/src/components/ui-debug-mark.tsx`): a device
   sends its layout measurements, written to `client-debug.log` in the log dir, never to the server's own log. The

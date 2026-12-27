@@ -1,0 +1,98 @@
+---
+title: Color Themes
+description: "Import your own color theme into Termote from a JSON file or a Windows Terminal color scheme, share it, or have a coding agent make one."
+head:
+  - tag: title
+    content: "Custom Color Themes for Your Terminal | Termote"
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Termote comes with 24 color themes, picked in [Settings → Appearance](/usage/settings/#color-themes).
+You can add up to 12 of your own. A theme changes colors only: the app, the terminal, code and
+Mermaid diagrams.
+
+## Import a Theme
+
+1. Open **Settings → Appearance → Your themes**.
+2. Choose **Import a file…**, or **Paste JSON** and then **Preview**.
+3. The preview draws the theme and its 16 terminal colors, and names those that are hard to read.
+4. **Save and use** saves the theme and turns it on for each mode it has colors for.
+
+Nothing is saved before that button. If you already have a theme of the same name, the preview says so
+and the button becomes **Replace and use**. A mode that used the old theme and has no colors in the new
+one goes back to **Follow style**.
+
+Your themes come first under **Light theme** and **Dark theme**. They stay in this browser; to move them
+to another one, export each theme, or all your settings under
+[Settings → Data](/usage/settings/#export-and-import).
+
+## Export or Delete a Theme
+
+Each theme in the list has a button to export it as a file and one to delete it. Deleting asks first. A
+mode that used the deleted theme goes back to **Follow style**.
+
+## File Format
+
+**Download a sample** gives you a file with every field, ready to edit. The shortest theme looks like
+this:
+
+```json
+{
+  "termote": "theme",
+  "v": 1,
+  "name": "Dusk",
+  "dark": {
+    "background": "#181613",
+    "foreground": "#d8d0c3",
+    "accent": "#f0a830",
+    "red": "#ff7b70"
+  }
+}
+```
+
+A theme has a `name` of 1 to 40 characters, and `dark`, `light` or both. Each side takes these fields:
+
+| Field | Colors | Without it |
+| ----- | ------ | ---------- |
+| `background`, `foreground` | The background and the text | Required |
+| `accent` | Buttons, links, the selected item | Made from the other colors |
+| `surface`, `surfaceRaised`, `border` | Bars, panels and lines | Made from the background |
+| `cursorColor`, `selectionBackground` | The terminal's cursor and selected text | Made from the other colors |
+| `black`, `red`, `green`, `yellow`, `blue`, `purple`, `cyan`, `white` | Terminal colors | Termote's own |
+| `brightBlack` … `brightWhite` | The bright terminal colors | Termote's own |
+
+Every color is written `#rrggbb`. Other keys in the file are ignored.
+
+### Windows Terminal Color Schemes
+
+One color scheme from Windows Terminal, a flat object with `name`, `background`, `foreground` and the
+terminal colors, imports as it is. It becomes a dark or a light theme by its background.
+
+## What Is Refused
+
+Termote says which field is wrong and why. It refuses:
+
+- a file over 64 KB, or a color not written `#rrggbb`;
+- a name that is empty, too long or has hidden characters;
+- a `dark` side whose background is lighter than its text, or a `light` side whose background is darker;
+- dark text with a contrast under 3:1 against its background;
+- a light background so dark that black text on it has a contrast under 4.5:1 (darker than about `#757575`).
+
+Terminal colors under 4.5:1 on a dark background are kept, and the preview names them. In a light
+theme they are darkened until they are readable. Text and accents of the app are made lighter or
+darker where needed.
+
+## Have an Agent Make One
+
+A coding agent on the server's machine can propose a theme with `termote settings propose`. Ask for it in
+plain words, such as "make me a Termote theme with the colors of this logo". `termote settings schema`
+tells the agent the fields and the rules.
+
+Each browser then shows the proposal. **Review** lists every theme with its colors before and after, and
+nothing changes until you choose **Apply**. A proposal adds themes or replaces the ones it names; it never
+deletes one. See [Settings an agent proposes](/usage/settings/#settings-an-agent-proposes).
+
+<Aside type="note">
+The container install has no way for an agent to propose. Ask the agent for the JSON instead, and import it.
+</Aside>

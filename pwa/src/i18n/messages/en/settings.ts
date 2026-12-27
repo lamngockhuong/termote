@@ -29,6 +29,8 @@ export default {
     'chat, layout, bubbles, cards, classic, timeline, messages, steps',
   'settings.keywords.theme': 'theme, dark mode, light mode, colour mode, night',
   'settings.keywords.colorTheme': 'color scheme, colour scheme, palette',
+  'settings.keywords.yourThemes':
+    'custom theme, import theme, color scheme, colour scheme, Windows Terminal, JSON',
   'settings.keywords.language': 'locale, translation, Vietnamese, English',
   'settings.keywords.font': 'typeface, Nerd Font',
   'settings.keywords.fontSize': 'text size, zoom',
@@ -229,6 +231,74 @@ export default {
   'settings.colorTheme.whenLight': 'Shows when the app is in light mode',
   'settings.colorTheme.whenDark': 'Shows when the app is in dark mode',
   'settings.colorTheme.licenses': 'Sources and licenses',
+  // Settings > Appearance, the user's own themes (components/your-themes.tsx,
+  // theme-import-dialog.tsx, utils/theme-problem-text.ts)
+  'settings.yourThemes': 'Your themes',
+  'settings.yourThemesDesc':
+    'Import a Termote theme or a Windows Terminal color scheme. Your themes stay in this browser.',
+  'settings.themes.importFile': 'Import a file…',
+  'settings.themes.fileLabel': 'Theme file to import',
+  'settings.themes.paste': 'Paste JSON',
+  'settings.themes.pasteLabel': 'A theme as JSON',
+  'settings.themes.preview': 'Preview',
+  'settings.themes.sample': 'Download a sample',
+  'settings.themes.format': 'File format',
+  'settings.themes.list': 'Your themes in this browser',
+  'settings.themes.export': 'Export {name}',
+  'settings.themes.delete': 'Delete {name}',
+  'settings.themes.deleteTitle': 'Delete {name}?',
+  'settings.themes.deleteBody':
+    'This cannot be undone. Export the theme first to keep a copy.',
+  'settings.themes.deleteInUse':
+    'It is in use: the app goes back to the colors of the interface style.',
+  'settings.themes.deleteConfirm': 'Delete',
+  'settings.themes.deleted': 'Deleted {name}',
+  'settings.themes.saved': 'Saved {name}',
+  'settings.themes.readFailed': 'The file could not be read',
+  'settings.themes.exportFailed': 'The file could not be saved',
+  'settings.themes.storageFailed':
+    "This browser's storage is full or blocked: nothing was changed",
+  'settings.themes.partial':
+    "This browser's storage refused part of the change. Check your themes and the theme of each mode.",
+  'settings.themes.full': 'You already have {max} themes. Delete one first.',
+  'settings.themes.previewTitle': 'Theme preview',
+  'settings.themes.previewText': 'Text',
+  'settings.themes.previewMuted': 'Muted text',
+  'settings.themes.previewButton': 'Button',
+  'settings.themes.fitted':
+    'Made lighter or darker where needed, so that they are readable: {colors}',
+  'settings.themes.faint': 'Hard to read on the dark background: {colors}',
+  'settings.themes.usedDark': 'The app will use it in dark mode.',
+  'settings.themes.usedLight': 'The app will use it in light mode.',
+  'settings.themes.usedBoth': 'The app will use it in light and dark mode.',
+  'settings.themes.replaces':
+    'You already have a theme called {name}. Saving replaces it.',
+  'settings.themes.losesLight':
+    'Light mode uses it, and goes back to the colors of the interface style.',
+  'settings.themes.losesDark':
+    'Dark mode uses it, and goes back to the colors of the interface style.',
+  'settings.themes.saveUse': 'Save and use',
+  'settings.themes.replaceUse': 'Replace and use',
+  'settings.themes.error.tooLarge': 'This is larger than {size} KB',
+  'settings.themes.error.json': 'This is not JSON',
+  'settings.themes.error.format':
+    'This is neither a Termote theme nor a Windows Terminal color scheme',
+  'settings.themes.error.version':
+    'This theme comes from a newer Termote: update this one first',
+  'settings.themes.error.name':
+    '"name" must be 1 to {max} characters, none of them hidden',
+  'settings.themes.error.noSide': 'The theme needs "dark", "light" or both',
+  'settings.themes.error.missing': '"{field}" is missing',
+  'settings.themes.error.color': '"{field}" is not a color such as #1a2b3c',
+  'settings.themes.error.unknown': '"{field}" is not a field of a theme',
+  'settings.themes.error.sideDark':
+    'The "dark" side must have a background darker than its text',
+  'settings.themes.error.sideLight':
+    'The "light" side must have a background lighter than its text',
+  'settings.themes.error.text':
+    "The dark side's text is too close to its background: contrast {ratio}:1, at least {min}:1 needed",
+  'settings.themes.error.ground':
+    "The light side's background is too dark: black text has a contrast of only {ratio}:1 on it, at least {min}:1 needed",
   'settings.accent': 'Accent color',
   'settings.accentDesc':
     "Buttons, links, the selected item and the terminal cursor. Follow style keeps each style's own color.",
@@ -1080,6 +1150,16 @@ export default {
   'settings.diff.skip.invalid': 'Skipped: not a value it can take',
   'settings.diff.skip.device': 'Skipped: not usable on this device',
   'settings.diff.skip.deviceOnly': 'Skipped: set on each device',
+  'settings.diff.skip.noTheme':
+    'Skipped: this browser has no such theme for that mode',
+  'settings.diff.skip.themesFull': 'Skipped: there are already {max} themes',
+  'settings.diff.colorTheme': 'Your theme',
+  'settings.diff.themeNew': 'none',
+  'settings.diff.themeInUse': 'in use',
+  'settings.diff.changed':
+    'Your themes changed in another tab, so nothing was applied. Check the list again.',
+  'settings.diff.failed':
+    "This browser's storage is full or blocked: nothing was applied.",
   // Settings > Machines, Skills and Termote on this computer's logs (components/machines-section.tsx,
   // logs-section.tsx, skills-section.tsx), the desktop app only
   'settings.tools.error.unreachable': 'The app cannot reach this Termote.',

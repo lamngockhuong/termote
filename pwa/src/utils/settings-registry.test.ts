@@ -23,6 +23,18 @@ import {
   setShortcut,
 } from '../hooks/use-shortcuts'
 import {
+  CUSTOM_THEMES_KEY,
+  CUSTOM_THEMES_MAX,
+  readCustomThemes,
+  writeCustomThemes,
+} from '../themes/custom-themes'
+import {
+  type CustomTheme,
+  SIDE_FIELDS,
+  THEME_NAME_MAX,
+} from '../themes/parse-theme'
+import {
+  applyReviewed,
   applySettings,
   checkValue,
   diffSettings,
@@ -48,7 +60,9 @@ interface Spec {
   max?: number
   maxItems?: number
   maxBytes?: number
+  maxChars?: number
   commands?: string[]
+  fields?: string[]
   default: unknown
 }
 const schema = JSON.parse(schemaJson) as {
@@ -92,6 +106,18 @@ describe('schema', () => {
         expect(k.commands).toEqual(Object.keys(COMMAND_IDS))
         // Kept as given: each command's entry is checked on its own
         expect(resolve({ 'tab.new': null })).toEqual({ 'tab.new': null })
+        continue
+      }
+      if (k.type === 'themes') {
+        expect(k.fields).toEqual(SIDE_FIELDS)
+        expect([k.maxItems, k.maxChars]).toEqual([
+          CUSTOM_THEMES_MAX,
+          THEME_NAME_MAX,
+        ])
+        // Kept as given: each theme is checked on its own
+        const themes = { mine: { name: 'Mine' } }
+        expect(resolve(themes)).toBe(themes)
+        expect(REGISTRY[k.key].read()).toEqual(k.default)
         continue
       }
       // The default is what nothing stored reads as
@@ -281,7 +307,7 @@ describe('diffSettings', () => {
         key: 'lightTheme',
         before: 'auto',
         after: 'custom:mine',
-        skip: 'invalid',
+        skip: 'noTheme',
       },
       { key: 'darkTheme', before: 'custom:gone', after: 'nord' },
     ])
@@ -429,5 +455,362 @@ describe('a saved terminal font', () => {
     expect(diffSettings({ terminalFont: `${font}x` })[0].skip).toBe('invalid')
     expect(checkValue('terminalFont', ' Mono')).toBe('invalid')
     expect(checkValue('terminalFont', 'Mo\u200bno')).toBe('invalid')
+  })
+})
+
+const dark = { background: '#181613', foreground: '#d8d0c3' }
+const light = { background: '#faf7f0', foreground: '#3a342a' }
+const theme = (name: string, sides: Partial<CustomTheme> = { dark }) => ({
+  name,
+  ...sides,
+})
+const stored = () => localStorage.getItem(CUSTOM_THEMES_KEY)
+
+describe('color themes of the user', () => {
+  it('lists one row a theme, added or replaced, and none for the others', () => {
+    writeCustomThemes({ a: theme('A'), b: theme('B'), kept: theme('Kept') })
+    writeSettingsPatch({ darkTheme: 'custom:b' })
+    const rows = diffSettings({
+      customThemes: {
+        a: theme('A'),
+        b: theme('B2', { dark: { ...dark, red: '#FF0000' } }),
+        c: theme('C', { light }),
+      },
+    })
+    expect(rows).toEqual([
+      {
+        key: 'customThemes',
+        themeId: 'b',
+        before: theme('B'),
+        after: theme('B2', { dark: { ...dark, red: '#ff0000' } }),
+        inUse: true,
+      },
+      {
+        key: 'customThemes',
+        themeId: 'c',
+        before: undefined,
+        after: theme('C', { light }),
+      },
+    ])
+    expect(applySettings(rows)).toBe(2)
+    expect(Object.values(readCustomThemes()).map((t) => t.name)).toEqual([
+      'A',
+      'B2',
+      'Kept',
+      'C',
+    ])
+  })
+
+  it('says a theme is in use only for a mode it has', () => {
+    writeSettingsPatch({ lightTheme: 'custom:a' })
+    const [row] = diffSettings({ customThemes: { a: theme('A') } })
+    expect(row).not.toHaveProperty('inUse')
+    // Named by a setting and not here yet: adding it changes the screen
+    const [back] = diffSettings({ customThemes: { a: theme('A', { light }) } })
+    expect(back.inUse).toBe(true)
+  })
+
+  it('adds a theme and chooses it at once', () => {
+    const rows = diffSettings({
+      darkTheme: 'custom:new',
+      lightTheme: 'custom:new',
+      customThemes: { new: theme('New') },
+    })
+    expect(rows.map((r) => [r.key, r.skip, r.chosenName])).toEqual([
+      ['customThemes', undefined, undefined],
+      // It has no light side
+      ['lightTheme', 'noTheme', undefined],
+      ['darkTheme', undefined, 'New'],
+    ])
+    expect(applySettings(rows)).toBe(2)
+    expect(readSettings().darkTheme).toBe('custom:new')
+    expect(readSettings().lightTheme).toBe('auto')
+  })
+
+  it('skips a theme that is not one, with the choice of it', () => {
+    const bad = theme('Bad', { dark: { ...dark, red: 'red' } })
+    const rows = diffSettings({
+      customThemes: { bad, Bad: theme('Bad') },
+      darkTheme: 'custom:bad',
+    })
+    expect(rows).toEqual([
+      {
+        key: 'customThemes',
+        themeId: 'bad',
+        before: undefined,
+        after: bad,
+        skip: 'invalid',
+      },
+      {
+        key: 'customThemes',
+        themeId: 'Bad',
+        before: undefined,
+        after: theme('Bad'),
+        skip: 'invalid',
+      },
+      {
+        key: 'darkTheme',
+        before: 'auto',
+        after: 'custom:bad',
+        skip: 'noTheme',
+      },
+    ])
+    expect(applySettings(rows)).toBe(0)
+    expect(stored()).toBeNull()
+  })
+
+  it('has no room for a thirteenth, nor for a choice of it', () => {
+    writeCustomThemes(
+      Object.fromEntries(
+        Array.from({ length: CUSTOM_THEMES_MAX - 1 }, (_, i) => [
+          `t${i}`,
+          theme(`T${i}`),
+        ]),
+      ),
+    )
+    const rows = diffSettings({
+      customThemes: {
+        t0: theme('T0 again'),
+        twelfth: theme('Twelfth'),
+        thirteenth: theme('Thirteenth'),
+      },
+      darkTheme: 'custom:thirteenth',
+    })
+    expect(rows.map((r) => [r.themeId ?? r.key, r.skip])).toEqual([
+      ['t0', undefined],
+      ['twelfth', undefined],
+      ['thirteenth', 'themesFull'],
+      ['darkTheme', 'noTheme'],
+    ])
+    expect(applySettings(rows)).toBe(2)
+    expect(Object.keys(readCustomThemes())).toHaveLength(CUSTOM_THEMES_MAX)
+  })
+
+  it('names the themes there are when the value is no object of themes', () => {
+    writeCustomThemes({ a: theme('A') })
+    for (const value of [[], {}, 'x'])
+      expect(diffSettings({ customThemes: value })).toEqual([
+        { key: 'customThemes', before: ['A'], after: value, skip: 'invalid' },
+      ])
+  })
+
+  it('stops when another tab added the theme while the table was open', () => {
+    const values = {
+      customThemes: { mine: theme('Mine') },
+      editorVim: true,
+    }
+    const rows = diffSettings(values)
+    writeCustomThemes({ mine: theme('Of the other tab') })
+    const result = applyReviewed(values, rows)
+    if (!('changed' in result)) throw new Error('applied')
+    expect(result.changed[0]).toMatchObject({
+      themeId: 'mine',
+      before: theme('Of the other tab'),
+    })
+    // Nothing at all was applied
+    expect(readSettings().editorVim).toBe(false)
+    expect(readCustomThemes().mine.name).toBe('Of the other tab')
+    // Reviewed again, it is
+    expect(applyReviewed(values, result.changed)).toEqual({ applied: 2 })
+    expect(readCustomThemes().mine.name).toBe('Mine')
+  })
+
+  it('changes nothing where the storage refuses the themes or the choice', () => {
+    writeCustomThemes({ mine: theme('Before') })
+    const values = {
+      customThemes: { mine: theme('Mine'), other: theme('Other') },
+      darkTheme: 'custom:mine',
+    }
+    const kept = stored()
+    const setItem = Storage.prototype.setItem
+    for (const refused of [CUSTOM_THEMES_KEY, 'termote-settings']) {
+      const spy = vi
+        .spyOn(Storage.prototype, 'setItem')
+        .mockImplementation(function (this: Storage, key, value) {
+          if (key === refused) throw new DOMException('', 'QuotaExceededError')
+          setItem.call(this, key, value)
+        })
+      expect(applyReviewed(values, diffSettings(values))).toEqual({
+        failed: true,
+      })
+      spy.mockRestore()
+      expect(stored()).toBe(kept)
+      expect(readSettings().darkTheme).toBe('auto')
+    }
+  })
+
+  it('has nothing to undo when only the settings are refused', () => {
+    const spy = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new DOMException('', 'QuotaExceededError')
+      })
+    expect(applySettings(diffSettings({ editorVim: true }))).toBeNull()
+    spy.mockRestore()
+  })
+
+  it('travels with an export, twelve full ones too', () => {
+    expect(JSON.parse(exportSettings()).values).not.toHaveProperty(
+      'customThemes',
+    )
+    const every = (side: typeof dark) => ({
+      ...Object.fromEntries(SIDE_FIELDS.map((f) => [f, '#a1b2c3'])),
+      ...side,
+    })
+    const themes = Object.fromEntries(
+      Array.from({ length: CUSTOM_THEMES_MAX }, (_, i) => [
+        `${i}`.padEnd(40, 'x'),
+        theme('😀'.repeat(THEME_NAME_MAX), {
+          dark: every(dark),
+          light: every(light),
+        }),
+      ]),
+    )
+    expect(writeCustomThemes(themes)).toBe('ok')
+    writeSettingsPatch({ lightTheme: `custom:${'3'.padEnd(40, 'x')}` })
+    const parsed = parseImport(exportSettings())
+    if (!('values' in parsed)) throw new Error(parsed.error)
+    localStorage.clear()
+    const rows = diffSettings(parsed.values)
+    expect(rows.every((r) => !r.skip)).toBe(true)
+    applySettings(rows)
+    expect(readCustomThemes()).toEqual(themes)
+    expect(diffSettings(parsed.values)).toEqual([])
+  })
+
+  it('takes a mode back to the style when its theme loses that side', () => {
+    writeCustomThemes({ a: theme('A', { dark, light }) })
+    writeSettingsPatch({ lightTheme: 'custom:a', darkTheme: 'custom:a' })
+    const rows = diffSettings({ customThemes: { a: theme('A') } })
+    expect(rows.slice(1)).toEqual([
+      { key: 'lightTheme', before: 'custom:a', after: 'auto' },
+    ])
+    expect(applySettings(rows)).toBe(2)
+    expect(readSettings()).toMatchObject({
+      lightTheme: 'auto',
+      darkTheme: 'custom:a',
+    })
+    // A choice that does not apply does not keep the mode from going back
+    writeCustomThemes({ a: theme('A', { dark, light }) })
+    writeSettingsPatch({ lightTheme: 'custom:a' })
+    expect(
+      diffSettings({ customThemes: { a: theme('A') }, lightTheme: 'nope' })
+        .slice(1)
+        .map((r) => [r.key, r.skip]),
+    ).toEqual([
+      ['lightTheme', 'invalid'],
+      ['lightTheme', undefined],
+    ])
+    const kept = diffSettings({
+      customThemes: { a: theme('A') },
+      lightTheme: 'custom:a',
+    })
+    expect(kept.slice(1).map((r) => [r.key, r.skip, r.after])).toEqual([
+      ['lightTheme', 'noTheme', 'custom:a'],
+      ['lightTheme', undefined, 'auto'],
+    ])
+    expect(applySettings(kept)).toBe(2)
+    expect(readSettings().lightTheme).toBe('auto')
+    // The proposal says itself what that mode takes
+    writeCustomThemes({ a: theme('A', { dark, light }) })
+    writeCustomThemes({ b: theme('B', { light }) })
+    writeSettingsPatch({ lightTheme: 'custom:a' })
+    expect(
+      diffSettings({ customThemes: { a: theme('A') }, lightTheme: 'custom:b' })
+        .slice(1)
+        .map((r) => [r.key, r.skip, r.after]),
+    ).toEqual([['lightTheme', undefined, 'custom:b']])
+  })
+
+  it('asks again when a chosen theme got other colors under its name', () => {
+    writeCustomThemes({ a: theme('A') })
+    const values = { darkTheme: 'custom:a' }
+    const rows = diffSettings(values)
+    const red = theme('A', { dark: { ...dark, red: '#ff0000' } })
+    localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify({ a: red }))
+    const result = applyReviewed(values, rows)
+    if (!('changed' in result)) throw new Error('applied')
+    expect(readSettings().darkTheme).toBe('auto')
+    expect(applyReviewed(values, result.changed)).toEqual({ applied: 1 })
+  })
+
+  it('shows an entry it cannot read before replacing it, and puts it back', () => {
+    const newer = { name: 'Newer', sepia: dark }
+    localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify({ a: newer }))
+    const kept = stored()
+    const values = { customThemes: { a: theme('A') }, editorVim: true }
+    const rows = diffSettings(values)
+    expect(rows[0]).toMatchObject({ before: newer, after: theme('A') })
+    const setItem = Storage.prototype.setItem
+    const spy = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(function (this: Storage, key, value) {
+        if (key === 'termote-settings') throw new DOMException('', 'Quota')
+        setItem.call(this, key, value)
+      })
+    expect(applyReviewed(values, rows)).toEqual({ failed: true })
+    spy.mockRestore()
+    expect(stored()).toBe(kept)
+  })
+
+  it('says a part went through when the themes cannot be put back', () => {
+    const values = {
+      customThemes: { a: theme('A') },
+      darkTheme: 'custom:a',
+    }
+    const rows = diffSettings(values)
+    const setItem = Storage.prototype.setItem
+    let writes = 0
+    const spy = vi
+      .spyOn(Storage.prototype, 'removeItem')
+      .mockImplementation(() => {
+        throw new DOMException('', 'QuotaExceededError')
+      })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key,
+      value,
+    ) {
+      if (writes++) throw new DOMException('', 'QuotaExceededError')
+      setItem.call(this, key, value)
+    })
+    const result = applyReviewed(values, rows)
+    spy.mockRestore()
+    vi.restoreAllMocks()
+    // The theme is here now; choosing it is what is left
+    if (!('partial' in result)) throw new Error('not partial')
+    expect(result.partial.map((r) => r.key)).toEqual(['darkTheme'])
+    expect(applyReviewed(values, result.partial)).toEqual({ applied: 1 })
+  })
+  it('keeps the reset of a mode in the table after a change in part', () => {
+    writeCustomThemes({ a: theme('A', { dark, light }) })
+    writeSettingsPatch({ lightTheme: 'custom:a' })
+    const values = { customThemes: { a: theme('A') } }
+    const rows = diffSettings(values)
+    expect(rows.map((r) => r.key)).toEqual(['customThemes', 'lightTheme'])
+    const setItem = Storage.prototype.setItem
+    let writes = 0
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key,
+      value,
+    ) {
+      if (writes++) throw new DOMException('', 'QuotaExceededError')
+      setItem.call(this, key, value)
+    })
+    const result = applyReviewed(values, rows)
+    vi.restoreAllMocks()
+    if (!('partial' in result)) throw new Error('not partial')
+    expect(result.partial).toEqual([
+      { key: 'lightTheme', before: 'custom:a', after: 'auto' },
+    ])
+    expect(applyReviewed(values, result.partial)).toEqual({ applied: 1 })
+    expect(readSettings().lightTheme).toBe('auto')
+  })
+
+  it('leaves the choice of a theme the values do not name', () => {
+    writeCustomThemes({ a: theme('A') })
+    writeSettingsPatch({ lightTheme: 'custom:a' })
+    expect(diffSettings({ customThemes: { b: theme('B') } })).toHaveLength(1)
   })
 })

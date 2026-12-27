@@ -81,6 +81,7 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
 import { MARKDOWN_STYLES, type MarkdownStyle } from '../markdown-style'
+import { useCustomThemes } from '../themes/custom-themes'
 import { themeAccent, themeName } from '../themes/theme-choice'
 import { UI_ACCENTS, UI_STYLES, type UiAccent, type UiStyle } from '../ui-style'
 import {
@@ -165,6 +166,7 @@ import { Sheet } from './ui/sheet'
 import { Switch } from './ui/switch'
 import { UpdatesSection } from './updates-section'
 import { UserTasksSection } from './user-tasks-section'
+import { YourThemes } from './your-themes'
 
 // A sheet of a group open over Settings (a template being edited, a
 // confirmation): content is anything inside Settings
@@ -1441,6 +1443,10 @@ export function SettingsModal({
     }
   }, [searching, activeGroup, isMobile])
 
+  // The user's own themes are rows a search finds, and one of them may be the
+  // theme on screen: another tab may change them or take them away
+  const customThemes = useCustomThemes()
+
   // Whether a search found nothing, read from the rows once drawn: each row
   // decides itself whether it matches
   const [noMatch, setNoMatch] = useState(false)
@@ -1452,7 +1458,7 @@ export function SettingsModal({
           '[data-found], [data-setting]:not([hidden])',
         ),
     )
-  }, [searching, words, startFlagsOn, !!lan.view])
+  }, [searching, words, startFlagsOn, !!lan.view, customThemes])
 
   const openFromResults = (
     id: SettingsGroupId,
@@ -1545,6 +1551,7 @@ export function SettingsModal({
           compact={isMobile}
           searched={isMobile ? words : NO_WORDS}
         />
+        <YourThemes settings={settings} />
         <SettingsRow
           title="settings.accent"
           keywords="settings.keywords.accent"

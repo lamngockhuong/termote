@@ -191,6 +191,68 @@ test.describe('searched for on a phone', () => {
   })
 })
 
+// A theme file of the user's own, as the import takes one
+const OWN = {
+  termote: 'theme',
+  v: 1,
+  name: 'Hổ phách',
+  dark: { background: '#181613', foreground: '#d8d0c3', accent: '#f0a830', red: '#ff7b70' },
+}
+const themeFile = (name: string, content: unknown) => ({
+  name,
+  mimeType: 'application/json',
+  buffer: Buffer.from(JSON.stringify(content)),
+})
+
+test('a theme file is previewed, saved, still there after a reload, and deleted', async ({ page }) => {
+  await page.goto('/')
+  await page.waitForSelector('[data-testid="terminal-view"] .xterm')
+  const before = await ground(page)
+  let settings = await openAppearance(page)
+  const file = settings.getByLabel('Theme file to import')
+
+  await file.setInputFiles(themeFile('bad.json', { ...OWN, dark: { ...OWN.dark, red: 'red' } }))
+  await expect(settings.getByRole('alert')).toHaveText('"dark.red" is not a color such as #1a2b3c')
+  await file.setInputFiles(themeFile('grey.json', { ...OWN, dark: undefined, light: { background: '#707070', foreground: '#000000' } }))
+  await expect(settings.getByRole('alert')).toContainText("The light side's background is too dark")
+
+  await file.setInputFiles(themeFile('own.json', OWN))
+  const preview = page.getByRole('dialog', { name: 'Theme preview' })
+  await expect(preview).toContainText('Hổ phách')
+  // Drawn there, and nowhere else yet
+  await expect(preview.locator('[data-side-preview="dark"]')).toHaveCSS('background-color', rgb('#181613'))
+  expect(await ground(page)).toBe(before)
+  await preview.getByRole('button', { name: 'Save and use' }).click()
+  await expect.poll(() => ground(page)).toBe(rgb('#181613'))
+  const drawn = page.locator('[data-testid="terminal-view"] .xterm-scrollable-element, [data-testid="terminal-view"] .xterm-viewport')
+  await expect(drawn.first()).toHaveCSS('background-color', rgb('#181613'))
+  await expect(settings.getByRole('radiogroup', { name: 'Dark theme' }).getByRole('radio').nth(1)).toHaveText('Hổ phách')
+
+  await reloadWithoutApp(page)
+  expect(await ground(page)).toBe(rgb('#181613'))
+  await page.unrouteAll()
+  await page.reload()
+  await page.waitForSelector('[data-testid="terminal-view"] .xterm')
+  expect(await ground(page)).toBe(rgb('#181613'))
+
+  settings = await openAppearance(page)
+  const saved = page.waitForEvent('download')
+  await settings.getByRole('button', { name: 'Export Hổ phách' }).click()
+  expect((await saved).suggestedFilename()).toBe('termote-theme-ho-phach.json')
+  await settings.getByRole('button', { name: 'Delete Hổ phách' }).click()
+  await page.getByRole('dialog', { name: 'Delete Hổ phách?' }).getByRole('button', { name: 'Delete' }).click()
+  await expect.poll(() => ground(page)).toBe(before)
+  // The buttons that opened the dialogs are gone, and a page behind a modal
+  // dialog takes no focus: it goes on from the import button
+  const importFile = settings.getByRole('button', { name: 'Import a file…' })
+  await expect(importFile).toBeFocused()
+  await settings.getByRole('button', { name: 'Paste JSON' }).click()
+  await settings.getByLabel('A theme as JSON').fill(JSON.stringify(OWN))
+  await settings.getByRole('button', { name: 'Preview', exact: true }).click()
+  await preview.getByRole('button', { name: 'Save and use' }).click()
+  await expect(importFile).toBeFocused()
+})
+
 test.describe('with the service worker', () => {
   test.use({ serviceWorkers: 'allow' })
 
