@@ -2556,8 +2556,21 @@ func (d *desktop) removeNotification(id string) {
 			n.Remove(id)
 		}
 	case "darwin":
-		_ = d.notifier.RemoveNotification(id)
+		if !d.notifierOff() {
+			_ = d.notifier.RemoveNotification(id)
+		}
 	}
+}
+
+// errNotifierOff is notify's error once the notifications did not start.
+var errNotifierOff = errors.New("the notification service did not start")
+
+// notifierOff reports that no call may reach the notifier: on macOS, when
+// the notifications did not start. A binary outside an app bundle has no
+// notification center, and asking for it raises an exception that ends the
+// app. Elsewhere a call only returns an error.
+func (d *desktop) notifierOff() bool {
+	return currentOS == "darwin" && !d.notifyOK.Load()
 }
 
 // notify shows n natively: on Windows on the toast thread (see osThread),
@@ -2566,6 +2579,10 @@ func (d *desktop) removeNotification(id string) {
 // escapes the body itself.
 func (d *desktop) notify(n core.Notification) error {
 	<-d.notifyStarted
+	if d.notifierOff() {
+		// startNotifications told the user already.
+		return errNotifierOff
+	}
 	if dn := d.dbusNotes.Load(); dn != nil && (n.Category != "" || dn.Handles(n.ID)) {
 		err := dn.Send(n)
 		if err != nil {
