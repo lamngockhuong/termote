@@ -166,6 +166,8 @@ describe('GateSection', () => {
     expect(await screen.findByText('3 running · 5 waiting')).toBeTruthy()
     expect(screen.getByText(/Only a device with full access/)).toBeTruthy()
     expect(screen.queryByRole('list')).toBeNull()
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(asked).toEqual(['/api/mux/gate'])
   })
 
   it('says it still measures, or could not', async () => {
@@ -221,7 +223,11 @@ describe('GateSection', () => {
       await screen.findByText('3 lệnh đang chạy · 5 lệnh đang chờ'),
     ).toBeTruthy()
     expect(screen.getByText('và 2 lệnh nữa')).toBeTruthy()
-    expect(asked).toEqual([`/api/machines/${PI}/mux/gate`])
+    // The other machines are never asked for their slots
+    expect(asked).toEqual([
+      `/api/machines/${PI}/mux/gate`,
+      `/api/machines/${PI}/mux/gate/slots`,
+    ])
   })
 })
 
