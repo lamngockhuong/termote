@@ -648,7 +648,7 @@ when one check fails:
   read; an agent that exited leaves a shell, which closes too;
 - nothing else runs in the tab, and no other workspace works in the worktree (other tabs of the
   worktree's own workspace are below);
-- the job's start made the worktree (one you had before is left to you);
+- the job's start made the worktree (one that was there before is left to you, see below);
 - the worktree has no uncommitted or untracked change (a symlink its worktree setup made does not
   count), its commits are on the remote (the pushed
   branch or any other branch of that remote, so a branch with no commit of its own passes) or are
@@ -677,6 +677,18 @@ refused and names the files (never their contents). The job's details in the PWA
 orchestrator asked (**Review tabs and files** when tabs wait too, answering both at once); **Dismiss**
 drops the request. Only a browser signed in with the password or a
 paired device can confirm; the orchestrator's own command has no way to skip the check.
+
+A worktree the job did not make, for example one from `git worktree add` that `start --worktree`
+opened, is never removed: `--remove-worktree` is refused. Close the job's tab alone:
+
+```bash
+termote agents job finish <id> --close   # the worktree stays
+```
+
+The same checks on the agent and the tab apply. When it is the last tab, the workspace closes with it;
+the worktree's folder, its uncommitted files and its branch stay as they are, and the command prints
+which worktree is left. When an earlier job made that worktree, finishing that job with
+`--close --remove-worktree` still removes it; otherwise keeping or removing it is up to you.
 
 Files git ignores in the worktree (local databases, `node_modules`, build output) are removed with
 it. The branch is deleted only when a merged pull request of the job has the worktree's head;
@@ -726,7 +738,7 @@ shows each workspace's folder, or `-` when its panes are in different folders. W
 would open in another folder than that one (a tmux tab opens in the folder its session was
 created in), `start` closes it and starts nothing; it prints the folder the agent started in.
 
-With `--worktree <new branch>`, `start` makes a git worktree of the workspace's repository on a
+With `--worktree <branch>`, `start` makes a git worktree of the workspace's repository on a
 new branch (from `--base`, else its current commit), and starts the agent in the first pane of a
 new workspace of its own, so agents working side by side never share a checkout. The workspace you
 name only says which repository: the agent does not run there, and `--name` names the new
@@ -738,8 +750,13 @@ and `start` prints its state and where its log is. Without setup commands, a new
 `node_modules`, so its git hooks (lefthook, husky) are skipped until its dependencies are installed
 there; when the repository has a lockfile, `start` reminds you with the command to run. Run the same command again after a failure and it goes on in the
 worktree it made, and with its job: when the agent of that worktree still runs there and is idle,
-it gets the prompt; while it works or waits on a dialog, `start` names its pane and job instead. A branch that exists without a worktree is refused, so
-an agent never works in a branch you left half done. Termote never removes a worktree
+it gets the prompt; while it works or waits on a dialog, `start` names its pane and job instead.
+
+`--worktree` also takes a branch checked out in a linked worktree that is there already, whoever
+made it (`git worktree add`, another tool): `start` opens that worktree as it is. `--base` is not used
+then, and a line on stderr says so. A branch that exists without a worktree is refused, so an agent
+never works in a branch you left half done. For the next task in the same worktree, name the
+worktree's own workspace (`--workspace <id>`, from `list`) instead of `--worktree` again. Termote never removes a worktree
 it made: remove it from the workspace menu (Remove worktree) or with git.
 
 Claude Code, Codex and OpenCode all take the prompt as they start, so a new agent gets its task

@@ -645,6 +645,10 @@ orchestrator.
 - [ ] `job finish <id> --close --remove-worktree` is refused while the worktree has uncommitted
       changes or unpushed commits; once pushed it closes the tab, removes the worktree and the job
       is done
+- [ ] A worktree made with `git worktree add`, with an uncommitted file: `agents start --worktree <its branch>
+      --base main` says on stderr that `--base` is not used and starts the agent there; `job finish <id>
+      --close --remove-worktree` is refused, `job finish <id> --close` closes the tab and its workspace, and
+      the folder, the file and the branch stay
 - [ ] **Finish and clean up** in the details of a job whose agent's tab nobody named: the dialog names the tab by
       the conversation's title, as the tab bar does, on a machine open through Machines too
 - [ ] The worktree's workspace has a second tab, a shell at its prompt: `job finish` is refused naming

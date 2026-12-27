@@ -156,8 +156,10 @@ page that shows all of it in [agent-overview.md](agent-overview.md).
 - `start --workspace <id|name> --kind claude|codex|opencode [<prompt>|-]` opens a tab in the
   workspace and starts the agent there, with the prompt handed to it at start
   (`server/cli_agents.go#cli.agentsStart`, `#cli.tabTarget`).
-- `--worktree <branch> [--base <branch>]` makes (or reuses) a git worktree in its own workspace
-  first (`server/cli_agents_worktree.go#cli.worktreeTarget`).
+- `--worktree <branch> [--base <branch>]` makes a git worktree on a new branch in its own workspace
+  first, or opens the linked worktree that has the branch checked out, whoever made it; `--base` is
+  then not used and a line on stderr says so. A branch without a worktree is refused
+  (`server/cli_agents_worktree.go#cli.worktreeTarget`).
 - `--mode` takes only a mode that does not loosen the agent's permissions; a loosening mode is
   refused with "only the user picks" before anything is made (`server/cli_agents.go#cliStartMode`).
 - Without `--mode`, Claude Code starts in the mode the user set in Settings → Permissions, `auto` until

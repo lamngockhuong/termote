@@ -327,7 +327,8 @@ func TestGitWorktreeBackend(t *testing.T) {
 
 // worktreeRoundTrip drives gitWorktreeMux on a real backend: a group in a
 // throwaway repository, a new worktree opened as a group, nested under it
-// once the lookup lands, then removed with its checkout.
+// once the lookup lands, its last tab closed (the checkout stays, whatever it
+// holds), opened again, then removed with its checkout.
 func worktreeRoundTrip(t *testing.T, m Mux, repo string, named bool, wait func(what string, cond func() bool)) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -379,6 +380,43 @@ func worktreeRoundTrip(t *testing.T, m Mux, repo string, named bool, wait func(w
 	if err != nil || len(list.Worktrees) != 2 || list.Worktrees[1].GroupID != id || list.Worktrees[0].GroupID != src {
 		t.Fatalf("list %+v %v", list, err)
 	}
+	// A job finish that closes the last tab of a worktree it did not make
+	// counts on this: the group goes, the checkout and its branch stay.
+	draft := filepath.Join(path, "draft.txt")
+	if err := os.WriteFile(draft, []byte("mine"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	snap, err := peekSnapshot(ctx, m)
+	i := groupIndex(snap.Groups, id)
+	if err != nil || i < 0 || len(snap.Groups[i].Tabs) != 1 {
+		t.Fatalf("the worktree's group before its last tab closes: %+v %v", snap.Groups, err)
+	}
+	last := snap.Groups[i].Tabs[0]
+	if err := m.CloseTab(ctx, last.ID, last.Key); err != nil {
+		t.Fatalf("CloseTab: %v", err)
+	}
+	wait("the worktree's group closed with its last tab", func() bool {
+		snap, err := peekSnapshot(ctx, m)
+		return err == nil && groupIndex(snap.Groups, id) < 0
+	})
+	if b, err := os.ReadFile(draft); err != nil || string(b) != "mine" {
+		t.Fatalf("uncommitted file after the last tab closed: %q %v", b, err)
+	}
+	if info := mustRepoInfo(t, newTestRoots(), path); !info.Linked || info.Branch != "feat/rt" {
+		t.Fatalf("checkout after the last tab closed %+v", info)
+	}
+	if err := os.Remove(draft); err != nil {
+		t.Fatal(err)
+	}
+	id, already, err := gm.OpenWorktree(ctx, src, "feat/rt")
+	if err != nil || already {
+		t.Fatalf("OpenWorktree: %v, already open %v", err, already)
+	}
+	wait("the group opened again in the worktree", func() bool {
+		snap, err := peekSnapshot(ctx, m)
+		i := groupIndex(snap.Groups, id)
+		return err == nil && i >= 0 && groupFolder(snap.Groups[i]) == path
+	})
 	if err := gm.RemoveWorktree(ctx, id, false); err != nil {
 		t.Fatalf("RemoveWorktree: %v", err)
 	}

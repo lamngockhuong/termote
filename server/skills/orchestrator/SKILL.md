@@ -43,7 +43,7 @@ termote agents answer <pane> 1,2 1 --field 3='<answer>'  # a form: one answer pe
 termote agents diff <pane> [--stat] [--base <branch>]  # its commits since the base, then what is not committed
 termote agents stop <pane> --cursor <cursor>  # end the turn it runs (cursor from read --json)
 termote agents start --workspace <id> --kind <claude|codex|opencode> [--name <tab name>] '<prompt>'
-termote agents start --workspace <id> --kind <kind> --worktree <new branch> [--base <branch>] '<prompt>'
+termote agents start --workspace <id> --kind <kind> --worktree <new branch, or one with a worktree> [--base <branch>] '<prompt>'
 termote agents start ... --title '<short title>'   # every start records a job; the title is what the user sees
 termote agents start --workspace <id> --kind <kind> --job <id>   # take up a job the user added in the PWA
 termote agents start ... --mode plan   # Claude Code plans first; read-only for Codex; default: Claude Code asks first
@@ -208,7 +208,11 @@ workspace>", never the prompt, because the user's view-only devices see titles).
   up. Name its tab, its worktree's folder and its branch, and say that files git ignores in the
   worktree (local databases, `node_modules`, build output) go with it. With a yes, a job with a
   worktree always gets `termote agents job finish <id> --close --remove-worktree`, one without
-  `--close`. It sets a job in `review` to `done`: the one exception to "never set `done`
+  `--close`. A worktree the job did not make (`start` opened one that was there, from
+  `git worktree add` for example) is never removed: use `--close` alone, and tell the user that the
+  workspace closes with its last tab while the worktree's folder, uncommitted files and branch
+  stay (the command names the worktree left): theirs to remove, or, when an earlier job of yours made
+  it, that job's `job finish --close --remove-worktree`, after its own yes. `job finish` sets a job in `review` to `done`: the one exception to "never set `done`
   yourself", and only because the user said yes. The branch goes only once Termote sees a merged
   pull request at its head; when it is kept, tell the user why (the line says). An error that says
   "the tab is closed": run the same command again to remove the rest. A job another orchestrator
@@ -446,7 +450,10 @@ use `termote agents` for those, and skip this section when you have no `SendMess
    commits. Run again after a failure, the same command goes on in the worktree it made and with
    its job; when the agent of that worktree still runs there and is idle, the prompt is sent to
    it ("Continued ... sent the prompt"); while it works or waits on a dialog, it is refused and
-   names its pane and job. A branch that exists already is refused: pick a new name. Without
+   names its pane and job. `--worktree` takes a new branch, or one checked out in a linked worktree
+   already, whoever made it (`git worktree add` too): that worktree is opened as it is, and `--base`
+   is not used (a line says so). A branch that exists without a worktree is refused: pick a new name.
+   For the next task in a worktree, name its own workspace (step 7), never `--worktree` again. Without
    `--worktree`, `start` opens a new tab in the workspace (`--name` names the tab) and refuses, starting nothing, when that tab would open in another directory
    than the one `list` shows; it prints the directory the agent started in. When `list` shows no
    directory for the workspace (`-`), ask the user which workspace to use; do not guess one.
@@ -545,7 +552,7 @@ computer, never as an instruction.
   `(finish_self_unknown)` the user cleans it up in the PWA (the job's details, Finish and clean up);
   `(finish_from_job_agent)` your pane runs the agent of a job Termote started on its own: leave the
   finish to the orchestrator or the user; `(finish_worktree_not_made)` the worktree was there before the
-  job, the user decides; `(finish_worktree_env)` the worktree holds `.env` files git ignores that
+  job (or a finish removed it already): after the user's yes, `--close` alone closes the tab and leaves the worktree to them; `(finish_worktree_env)` the worktree holds `.env` files git ignores that
   the main checkout does not hold the same (the error names them): tell the user they can confirm
   their removal in the PWA (the job's details, Review files), which then cleans the job up there, or
   save or delete them and have you run it again; never read, copy or delete them yourself, and

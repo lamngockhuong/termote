@@ -16,9 +16,11 @@ import (
 // termote agents start --worktree <branch>: the agent starts in a new git
 // worktree of the workspace's repository, on a new branch, in the first pane
 // of the workspace the backend opens for it, so agents working side by side
-// never share a checkout. The same command run again after a failure goes on
-// in the worktree it made; a branch that exists without a worktree is
-// refused, so an agent never works in a branch the user has left half done.
+// never share a checkout. A branch checked out in a linked worktree already
+// is opened there, whoever made it: the same command run again after a
+// failure goes on in the worktree it made, and one from git worktree add is
+// taken up. A branch that exists without a worktree is refused, so an agent
+// never works in a branch the user has left half done.
 // Nothing made is ever removed: what stays is named.
 
 var (
@@ -88,13 +90,18 @@ func (c *cli) worktreeTarget(port int, s Snapshot, g Group, kind, branch, base, 
 	case found && !wt.Openable:
 		return startTarget{}, fmt.Errorf("the worktree of branch %s (%s) cannot be opened; pick a new branch name", b, plainText(wt.Path))
 	case found:
-		// A run before this one made it: go on there.
+		// A run before this one made it, or another tool did: go on there.
 		var already bool
 		groupID, already, err = c.openWorktree(port, g.ID, branch)
 		if err != nil {
 			return startTarget{}, worktreeStays(err, b, wt.Path)
 		}
 		fresh = !already
+		if base != "" {
+			// Not an error: a start run again after a failure still names it.
+			fmt.Fprintf(c.errOut, "%s --base %s is not used: branch %s has a worktree already (%s), which is opened as it is\n",
+				c.paint(ansiYellow, "[WARN]"), plainText(base), b, plainText(wt.Path))
+		}
 	case slices.Contains(list.Branches, branch):
 		return startTarget{}, fmt.Errorf("branch %s already exists; pick a new name or open it from the PWA", b)
 	case clashingBranch(list.Branches, branch) != "":
