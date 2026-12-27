@@ -13,20 +13,20 @@ Termote có sẵn 24 theme màu, chọn trong [Cài đặt → Giao diện](/vi/
 Mermaid.
 
 Muốn tìm theme mới, hãy mở [thư viện theme](/vi/themes/): ở đó bạn xem trước, sao chép hoặc tải thêm theme,
-trong đó có những theme do Termote tự làm. Liên kết **Xem thêm theme** ở mục **Theme của bạn** cũng dẫn tới trang này.
+trong đó có những theme do Termote tự làm. Liên kết **Xem thêm theme** ở mục **Theme của bạn** cũng mở thư viện này.
 
 ## Nhập theme
 
 1. Mở **Cài đặt → Giao diện → Theme của bạn**.
 2. Chọn **Nhập từ file…**, hoặc **Dán JSON** rồi **Xem trước**.
-3. Hộp xem trước vẽ theme cùng 16 màu terminal, và nêu tên những màu khó đọc.
+3. Hộp xem trước hiện theme cùng 16 màu terminal, và nêu tên những màu khó đọc.
 4. **Lưu và dùng** lưu theme và bật luôn cho từng chế độ mà theme có màu.
 
 Trước khi bạn bấm nút đó thì chưa có gì được lưu. Nếu bạn đã có theme trùng tên, hộp xem trước sẽ báo và
 nút đổi thành **Thay và dùng**. Nếu chế độ nào đang dùng theme cũ mà theme mới không có màu cho nó, chế độ đó
 trở về **Theo kiểu giao diện**.
 
-Theme của bạn đứng đầu danh sách trong **Theme sáng** và **Theme tối**. Chúng chỉ nằm trong trình duyệt
+Theme của bạn đứng đầu danh sách trong **Theme sáng** và **Theme tối**. Chúng chỉ được lưu trong trình duyệt
 này; muốn mang sang trình duyệt khác, hãy xuất từng theme, hoặc xuất toàn bộ cài đặt trong
 [Cài đặt → Dữ liệu](/vi/usage/settings/#xuất-và-nhập).
 
@@ -53,7 +53,7 @@ Mỗi theme trong danh sách có một nút để xuất ra file và một nút 
 }
 ```
 
-Theme có `name` dài 1 đến 40 ký tự, và có `dark`, `light` hoặc cả hai. Mỗi bên nhận các trường sau:
+Theme có `name` dài 1 đến 40 ký tự, và có `dark`, `light` hoặc cả hai. Mỗi phần nhận các trường sau:
 
 | Trường | Màu của | Nếu bỏ trống |
 | ------ | ------- | ------------ |
@@ -69,7 +69,7 @@ Mọi màu đều viết dạng `#rrggbb`. Các khóa khác trong file bị bỏ
 ### Bảng màu Windows Terminal
 
 Một bảng màu của Windows Terminal, tức một đối tượng phẳng có `name`, `background`, `foreground` và các màu
-terminal, nhập được nguyên như vậy. Màu nền quyết định nó là theme tối hay theme sáng.
+terminal, nhập được nguyên như vậy. Termote dựa vào màu nền để xếp nó thành theme tối hay theme sáng.
 
 ## Những gì bị từ chối
 
@@ -77,9 +77,9 @@ Termote cho biết trường nào sai và vì sao. Các trường hợp bị t�
 
 - file lớn hơn 64 KB, hoặc màu không viết dạng `#rrggbb`;
 - tên bỏ trống, quá dài hoặc có ký tự ẩn;
-- bên `dark` có nền sáng hơn chữ, hoặc bên `light` có nền tối hơn chữ;
-- chữ của bên tối có độ tương phản với nền dưới 3:1;
-- nền của bên sáng tối đến mức chữ đen trên đó có độ tương phản dưới 4,5:1 (tối hơn khoảng `#757575`).
+- phần `dark` có nền sáng hơn chữ, hoặc phần `light` có nền tối hơn chữ;
+- chữ của phần tối có độ tương phản với nền dưới 3:1;
+- nền của phần sáng tối đến mức chữ đen trên đó có độ tương phản dưới 4,5:1 (tối hơn khoảng `#757575`).
 
 Màu terminal dưới 4,5:1 trên nền tối vẫn được giữ, và hộp xem trước nêu tên các màu đó. Với theme sáng, chúng
 được làm đậm hơn cho tới khi đọc được. Chữ và màu nhấn của giao diện được chỉnh sáng hoặc đậm hơn ở chỗ cần.
