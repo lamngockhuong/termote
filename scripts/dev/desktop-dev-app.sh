@@ -99,6 +99,9 @@ if [ ! -x "$src" ]; then
 fi
 if ! pgrep -qf "$dst" && { [ ! -x "$dst" ] || [ "$src" -nt "$dst" ]; }; then
   cp "$src" "$dst.tmp" && mv -f "$dst.tmp" "$dst" && codesign --force -s - "$inner" >/dev/null 2>&1
+  # LaunchServices still knows the replaced binary, and macOS kills the new one
+  # as a launch constraint violation until the bundle is registered again.
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$inner"
 fi
 exec open "$inner"
 EOF
@@ -106,13 +109,18 @@ EOF
 chmod +x "$APP/Contents/MacOS/launcher"
 
 dst="$INNER/Contents/MacOS/termote-desktop"
+running=
 if pgrep -qf "$dst"; then
+  running=1
   echo "desktop-dev-app: Termote Dev is running; quit it and open it again for the new build"
 else
   cp "$REPO/desktop/termote-desktop" "$dst.tmp"
   mv -f "$dst.tmp" "$dst"
 fi
 codesign --force -s - "$INNER" >/dev/null 2>&1 || die "codesign failed on $INNER"
+# Signing dates the binary now, so a build that was not copied would no longer
+# be newer than it, and the launcher would open the old one for good.
+[ -z "$running" ] || touch -t 200001010000 "$dst"
 lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 "$lsregister" -f "$INNER" 2>/dev/null || true
 "$lsregister" -f "$APP" 2>/dev/null || true

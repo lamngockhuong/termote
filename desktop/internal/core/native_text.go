@@ -398,7 +398,7 @@ var nativeTexts = map[string]map[string]string{
 		"options.noAuth":       "Đăng nhập sẽ tắt: ai vào được cổng %d đều điều khiển terminal của bạn mà không cần mật khẩu.",
 		"options.webNoAuth":    "Cổng web mở mà không cần đăng nhập: ai vào được cổng %d đều điều khiển terminal của bạn mà không cần mật khẩu.",
 		"options.lan":          "Mọi thiết bị trong mạng của bạn đều mở được Termote qua địa chỉ của máy này, cổng %d.",
-		"options.trustNetwork": "Các mạng mà máy này đang dùng lúc Termote khởi động lại sẽ được tin cậy, nếu Termote nhận ra được. Ở mạng chưa tin cậy, Termote sẽ cảnh báo khi LAN đang bật.",
+		"options.trustNetwork": "Khi Termote khởi động lại, các mạng máy này đang kết nối sẽ được tin cậy, nếu Termote nhận ra được. Nếu LAN đang bật ở một mạng chưa tin cậy, Termote sẽ cảnh báo bạn.",
 		"options.tailscale":    "Mọi thiết bị trong tailnet của bạn đều mở được Termote tại https://%s.",
 		"options.cloudflare":   "Từ Internet có thể vào Termote qua Cloudflare Tunnel của bạn tại https://%s: hãy đặt Cloudflare Access phía trước.",
 		"options.host":         "Trình duyệt mở Termote bằng tên %s sẽ được chấp nhận.",
