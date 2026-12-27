@@ -273,7 +273,7 @@ docker run -d --name termote -p 7680:7680 \
 
 ### デスクトップアプリ
 
-デスクトップアプリ（Windows、macOS、Linux）は[リリースページ](https://github.com/lamngockhuong/termote/releases)から別途ダウンロードします。インストーラーや`termote update`がインストールや更新をすることはありません。同じコンピューター上のネイティブサーバーが必要で、ネットワークではなく`termote desktop-link`を通じて接続するため、Webポートはオフのままにできます。
+デスクトップアプリ（Windows、macOS、Linux）は[ダウンロードページ](https://termote.ohnice.app/download/)から別途ダウンロードします（すべてのファイルとチェックサムは[リリースページ](https://github.com/lamngockhuong/termote/releases)にあります）。インストーラーや`termote update`がインストールや更新をすることはありません。同じコンピューター上のネイティブサーバーが必要で、ネットワークではなく`termote desktop-link`を通じて接続するため、Webポートはオフのままにできます。
 
 ```bash
 termote start --web=false                                # No TCP port: only the CLI and the desktop app reach the server

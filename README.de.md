@@ -275,7 +275,7 @@ docker run -d --name termote -p 7680:7680 \
 
 ### Desktop-App
 
-Die Desktop-App (Windows, macOS, Linux) wird separat von der [Release-Seite](https://github.com/lamngockhuong/termote/releases) heruntergeladen: Die Installer und `termote update` installieren oder aktualisieren sie nie. Sie braucht den nativen Server auf demselben Rechner und erreicht ihn über `termote desktop-link` statt über das Netzwerk, sodass der Web-Port aus bleiben kann:
+Die Desktop-App (Windows, macOS, Linux) wird separat von der [Download-Seite](https://termote.ohnice.app/download/) heruntergeladen (alle Dateien und ihre Prüfsummen stehen auf der [Release-Seite](https://github.com/lamngockhuong/termote/releases)): Die Installer und `termote update` installieren oder aktualisieren sie nie. Sie braucht den nativen Server auf demselben Rechner und erreicht ihn über `termote desktop-link` statt über das Netzwerk, sodass der Web-Port aus bleiben kann:
 
 ```bash
 termote start --web=false                                # No TCP port: only the CLI and the desktop app reach the server

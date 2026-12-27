@@ -273,7 +273,7 @@ docker run -d --name termote -p 7680:7680 \
 
 ### 데스크톱 앱
 
-데스크톱 앱(Windows, macOS, Linux)은 [릴리스 페이지](https://github.com/lamngockhuong/termote/releases)에서 따로 내려받습니다. 설치 프로그램과 `termote update`는 앱을 설치하거나 업데이트하지 않습니다. 같은 컴퓨터의 네이티브 서버가 필요하며, 네트워크가 아니라 `termote desktop-link`로 서버에 연결하므로 웹 포트를 꺼 둘 수 있습니다.
+데스크톱 앱(Windows, macOS, Linux)은 [다운로드 페이지](https://termote.ohnice.app/download/)에서 따로 내려받습니다(모든 파일과 체크섬은 [릴리스 페이지](https://github.com/lamngockhuong/termote/releases)에 있습니다). 설치 프로그램과 `termote update`는 앱을 설치하거나 업데이트하지 않습니다. 같은 컴퓨터의 네이티브 서버가 필요하며, 네트워크가 아니라 `termote desktop-link`로 서버에 연결하므로 웹 포트를 꺼 둘 수 있습니다.
 
 ```bash
 termote start --web=false                                # No TCP port: only the CLI and the desktop app reach the server
