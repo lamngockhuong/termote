@@ -75,6 +75,7 @@ export function JobCleanupSection({ job, now, sessions = [] }: Props) {
 
   const tab = asked?.cleanup?.tab
   const tree = asked?.cleanup?.worktree ? asked.worktree : undefined
+  const left = asked?.cleanup?.worktreeLeft ? asked.worktree : undefined
   const answered = Date.parse(asked?.live.lastTs ?? '')
   return (
     <div className="flex flex-col items-start gap-2">
@@ -143,6 +144,14 @@ export function JobCleanupSection({ job, now, sessions = [] }: Props) {
                 })}
               </li>
             </>
+          )}
+          {left && (
+            <li className="break-words">
+              {t('jobs.cleanup.worktreeLeft', {
+                dir: visibleUnsafe(left.dir),
+                branch: visibleUnsafe(left.branch),
+              })}
+            </li>
           )}
           {asked?.state === 'review' && <li>{t('jobs.cleanup.review')}</li>}
         </ul>

@@ -252,3 +252,87 @@ func TestJobFinishUserOpenedWorktree(t *testing.T) {
 	}
 	ft.userRefused("close alone", body, http.StatusBadRequest, "finish_needs_remove")
 }
+
+// Job A made the worktree and job B opened it: the user closes B's tab in
+// the PWA, A finished or not, with the worktree left as it was, and A's own
+// finish still removes it.
+func TestJobFinishUserWorktreeOfAnotherJob(t *testing.T) {
+	for _, state := range []string{"done", "active"} {
+		t.Run(state, func(t *testing.T) {
+			ft := openedFinishTest(t)
+			tree := *ft.job().Worktree
+			tree.Made = true
+			made, err := ft.agent.jobs.create(job{Title: "First", State: state, CreatedBy: "w1:self", Worktree: &tree})
+			if err != nil {
+				t.Fatal(err)
+			}
+			c := ft.cleanup("full")
+			if tab, _ := c["tab"].(map[string]any); tab["key"] != "k9" || c["worktree"] != nil || c["worktreeLeft"] != true {
+				t.Fatalf("cleanup %v", c)
+			}
+			only := map[string]any{"close": true, "agent": true, "readTs": shownTS}
+			both := map[string]any{"close": true, "removeWorktree": true, "agent": true, "readTs": shownTS}
+			ft.userRefused("remove", both, http.StatusConflict, "finish_other_job")
+			// One that made it too never has its tab closed alone.
+			ft.set(func(j *job) { j.Worktree.Made = true })
+			if c := ft.cleanup("full"); c != nil {
+				t.Errorf("offered with two makers: %v", c)
+			}
+			ft.userRefused("two makers", only, http.StatusConflict, "finish_other_job")
+			ft.set(func(j *job) { j.Worktree.Made = false })
+
+			if code, out := ft.finishUser("full", only); code != http.StatusOK || out["closed"] != true || out["worktreeLeft"] != true || out["worktreeRemoved"] != false {
+				t.Fatalf("B = %d %v", code, out)
+			}
+			ft.worktreeKept()
+			if j := ft.job(); j.State != "done" {
+				t.Errorf("job B %s", j.State)
+			}
+			// Nothing of B's is left to offer: the worktree is not its own.
+			if c := ft.cleanup("full"); c != nil {
+				t.Errorf("offered again: %v", c)
+			}
+
+			ft.id = made.ID
+			ft.set(func(j *job) { j.State = "review" })
+			gitOut(t, ft.repo.wt, "checkout", "--", ".gitignore")
+			if err := os.Remove(filepath.Join(ft.repo.wt, "new.txt")); err != nil {
+				t.Fatal(err)
+			}
+			ft.push()
+			if c := ft.cleanup("full"); c["worktree"] != true {
+				t.Errorf("A's cleanup %v", c)
+			}
+			if code, out := ft.finishUser("full", map[string]any{"removeWorktree": true}); code != http.StatusOK || out["worktreeRemoved"] != true {
+				t.Fatalf("A = %d %v", code, out)
+			}
+			if _, err := os.Stat(ft.repo.wt); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("worktree still there: %v", err)
+			}
+		})
+	}
+}
+
+// A second task given to B's agent holds its tab, whoever made the worktree;
+// a worktree gone from the disk is not said to stay.
+func TestJobFinishUserOpenedWorktreeSameAgent(t *testing.T) {
+	ft := openedFinishTest(t)
+	o, err := ft.agent.jobs.create(job{Title: "Next", State: "active", CreatedBy: "w1:self", Agent: ft.job().Agent})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := ft.cleanup("full"); c != nil {
+		t.Errorf("offered: %v", c)
+	}
+	ft.userRefused("same agent", map[string]any{"close": true, "agent": true, "readTs": shownTS}, http.StatusConflict, "finish_other_job")
+	ft.worktreeKept()
+	if _, err := ft.agent.jobs.update(o.ID, "", func(j *job) error { j.State = "done"; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(ft.repo.wt); err != nil {
+		t.Fatal(err)
+	}
+	if c := ft.cleanup("full"); c["tab"] == nil || c["worktreeLeft"] != nil {
+		t.Errorf("cleanup without the folder %v", c)
+	}
+}

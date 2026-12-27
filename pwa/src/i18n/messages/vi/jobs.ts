@@ -261,6 +261,8 @@ export default {
     'Xóa hẳn worktree {dir}, kể cả mọi file trong đó mà git bỏ qua (kết quả build, gói đã cài, cấu hình cục bộ)',
   'jobs.cleanup.branch':
     'Xóa nhánh {branch} nếu pull request của nó đã merge, nếu chưa thì giữ lại',
+  'jobs.cleanup.worktreeLeft':
+    'Giữ nguyên worktree {dir} (nhánh {branch}) cùng mọi file trong đó, vì việc này không tạo ra nó',
   'jobs.cleanup.review': 'Đánh dấu việc này là đã xong',
   'jobs.cleanup.unread':
     'Orchestrator chưa đọc câu trả lời cuối của agent ({ago}). Nếu bạn cũng chưa đọc, hãy đọc trước.',

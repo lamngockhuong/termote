@@ -714,7 +714,10 @@ from, and whether the orchestrator has read the last answer (you are only warned
 
 - when the agent answered again after the dialog opened: read that answer, then try again;
 - when the agent left after the dialog opened: look at the job again, then try again;
-- when another job uses the same agent, or may own the worktree.
+- when another job uses the same agent, or may own the worktree to delete.
+
+When the job did not make its worktree, only its tab closes, even if another job made that worktree or
+still works in it: the dialog names the worktree that stays.
 
 If `.env` files or other tabs hold the cleanup back, the job's details list them and ask once more.
 Setting a job to done yourself only changes its state; it closes and deletes nothing.
