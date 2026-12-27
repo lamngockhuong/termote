@@ -12,7 +12,7 @@ help:
 	@echo "  make build-pwa      Build PWA only"
 	@echo "  make build-api      Build server (embeds the PWA)"
 	@echo "  make build-desktop  Build the desktop app (embeds the PWA's desktop build; see desktop/README.md)"
-	@echo "  make desktop-dev-app  macOS: the desktop app's development build as Termote Dev in ~/Applications"
+	@echo "  make desktop-dev-app  macOS only: the desktop app's development build as Termote Dev in ~/Applications"
 	@echo "  make desktop-syso   Regenerate the desktop app's Windows resources (icon, manifest)"
 	@echo ""
 	@echo "Run:"
@@ -81,7 +81,9 @@ build-desktop: build-desktop-pwa
 
 # macOS: the development build as "Termote Dev" in ~/Applications, opened
 # from Spotlight with notifications (scripts/dev/desktop-dev-app.sh)
-desktop-dev-app: build-desktop
+desktop-dev-app:
+	@[ "$$(uname -s)" = Darwin ] || { echo "desktop-dev-app is macOS only: use make build-desktop (Linux) or make build-desktop-windows (Windows, from WSL)" >&2; exit 1; }
+	$(MAKE) build-desktop
 	scripts/dev/desktop-dev-app.sh
 
 build-desktop-pwa:

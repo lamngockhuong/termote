@@ -64,17 +64,19 @@ go build -o termote-dev .
 
 ### Desktop App Development
 
-The desktop app (`desktop/`, Wails v3) needs Xcode command line tools on macOS, and GTK 4 with WebKitGTK 6.0 on
-Linux ([`desktop/README.md`](desktop/README.md#system-libraries)).
+The desktop app (`desktop/`, Wails v3) needs Xcode command line tools on macOS, GTK 4 with WebKitGTK 6.0 on
+Linux, and WebView2 on Windows ([`desktop/README.md`](desktop/README.md#system-libraries)).
 
 ```bash
-make build-desktop     # Development build: desktop/termote-desktop
-make test-desktop      # go test ./... in desktop/
-make desktop-dev-app   # macOS: that build as "Termote Dev" in ~/Applications, with notifications
+make build-desktop           # macOS, Linux: development build, desktop/termote-desktop
+make build-desktop-windows   # Windows, from WSL: development build, desktop/termote-desktop.exe
+make test-desktop            # go test ./... in desktop/
+make desktop-dev-app         # macOS only: that build as "Termote Dev" in ~/Applications, with notifications
 ```
 
 Quit the installed app before trying a development build: they share a config folder. Which server CLI the
-build runs, and why macOS needs the bundle for notifications: [`desktop/README.md`](desktop/README.md#build-and-test).
+build runs (on each OS), and why macOS needs the bundle for notifications:
+[`desktop/README.md`](desktop/README.md#build-and-test).
 
 ## Code Standards
 
