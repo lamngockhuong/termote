@@ -237,7 +237,8 @@ func (d *desktop) readStartOptions(ctx context.Context) (core.StartOptionsState,
 		return core.StartOptionsState{}, errNoTarget
 	}
 	info, err := d.startOpts.Read(ctx, b.Target)
-	return core.StartOptionsState{Options: info, GOOS: d.startOpts.TargetGOOS(b.Target), Busy: d.gate.Busy(b.Target.ID)}, err
+	return core.StartOptionsState{Options: info, GOOS: d.startOpts.TargetGOOS(b.Target), Busy: d.gate.Busy(b.Target.ID),
+		LastNames: d.settings.LastNames(b.Target)}, err
 }
 
 // previewStartOptions checks a change with the current target's CLI.
@@ -270,7 +271,7 @@ func (d *desktop) applyStartOptions(ctx context.Context, c core.StartChange) (co
 	if err != nil {
 		return core.StartOptionsAnswer{}, err
 	}
-	done, err := d.startOpts.Apply(ctx, t, p, func(p core.StartPreview) bool {
+	done, err := d.applyStart(ctx, t, p, func(p core.StartPreview) bool {
 		q := core.StartConfirmText(d.lang(), t.Label, p)
 		if !d.askDefault(ctx, d.tr("options.title"), q.Message, d.tr("options.yes"), !q.Risky) {
 			return false
@@ -281,10 +282,10 @@ func (d *desktop) applyStartOptions(ctx context.Context, c core.StartChange) (co
 	ans := core.StartOptionsAnswer{StartApplied: done}
 	if done.Applied {
 		d.servers.ClearOp(t)
-		d.refreshAsync()
+		refreshTarget(d)
 	}
 	if done.DevicesSignedOut {
-		ans.Paired, ans.PairError = d.pairAgain(context.WithoutCancel(ctx), t)
+		ans.Paired, ans.PairError = pairTarget(d, context.WithoutCancel(ctx), t)
 	}
 	return ans, err
 }

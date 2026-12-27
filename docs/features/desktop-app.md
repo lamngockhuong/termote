@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-24
+updated: 2026-12-27
 ---
 
 # Desktop app
@@ -94,14 +94,34 @@ Everything it changes on the server, it changes by running the server's own CLI.
 ### Changing the server: `restart`, `start`, `stop`
 
 - **Web access** (menu): `termote restart --web` or `--web=false`. `restart` is used, not `start`,
-  so the registered service keeps the user's PATH; the CLI's refusal (LAN, Tailscale, Cloudflare or
-  a proxy header saved) is shown as is (`desktop/internal/core/webtoggle.go`). While the port is on,
+  so the registered service keeps the user's PATH (`desktop/internal/core/webtoggle.go`). LAN, Tailscale,
+  Cloudflare or a proxy header, with which the CLI refuses `--web=false`, are turned off with it after a
+  dialog that lists them (`desktop/internal/core/webtoggle.go#WebOffChange`,
+  `desktop/main.go#desktop.webOffWithAccess`). While the port is on,
   **Open in Browser** opens `urls.local` of `status --json` with the system browser, and **Copy
   &lt;address&gt;** copies the address another device most likely reaches (Tailscale, Cloudflare,
   the first LAN address, else local), naming it in the item's label (`WebLinks` in
   `desktop/internal/core/webtoggle.go`). The page gets that address too, and its **Copy link** (More
   menu) joins it with the pane on screen (`desktop/main.go#webAddressScript`, see
   [deep-links.md](deep-links.md)).
+- **Remote access remembered:** per target, the app's `settings.json` keeps what was on when web access went off,
+  and apart from it the last name Tailscale, Cloudflare and the proxy header each ran with
+  (`desktop/internal/core/remote_access.go#RemoteMemory`). Both come from the CLI's answer once a change the app
+  applied succeeded (`desktop/internal/core/remote_access.go#SettingsStore.KeepRemoteAccess`). What was on is
+  dropped once the app turned web access on, and replaced each time it turns it off; the names stay.
+- **Web access on from the menu, as before:** with something on when web access went off, a dialog lists it and
+  offers **This computer only**, **As before** and **Cancel** (the default); else the question is the plain one
+  (`desktop/web_restore.go#desktop.askWebRestore`). A name whose option was off by then is not in it. As before is
+  checked with a dry run first and never trusts the network the computer is on; for Cloudflare or a proxy header
+  the dialog reminds the user to start their tunnel or proxy
+  (`desktop/internal/core/remote_access.go#WebRestoreText`). When the CLI refuses it, the app shows why and offers
+  this computer only (`desktop/web_restore.go#desktop.webOnRemembered`).
+- **Remote access in Settings:** Tailscale, Cloudflare and the client address header each have a switch beside their
+  name. Off, the name is only shown, the last one used, and never sent; on without a valid name, the row says so and
+  Apply is blocked (`pwa/src/components/start-options-section.tsx#nameProblem`). Turning web access off turns them
+  and the LAN off in the same draft, and turning it on again in that draft brings them back
+  (`pwa/src/components/start-options-section.tsx#withWeb`); after an applied web off they stay off until the user
+  turns one on. The app asks only the usual question, about exactly what the switches say.
 - **Start, Stop, Restart** (offline page, Settings): stop and restart after a native dialog; start
   runs `restart` when a service is registered, else `start` with the saved options, else
   `start --web=false [--mux=<chosen>]`

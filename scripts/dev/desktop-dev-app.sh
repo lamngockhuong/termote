@@ -30,7 +30,7 @@ die() { echo "desktop-dev-app: $1" >&2; exit 1; }
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 [ -x "$REPO/desktop/termote-desktop" ] || die "no development build: run make build-desktop first"
 [ -x "$REPO/server/termote-dev" ] ||
-  echo "desktop-dev-app: server/termote-dev is missing; run make build before opening the app" >&2
+  echo "desktop-dev-app: server/termote-dev is missing; run ./scripts/termote.sh version (it builds it) before opening the app" >&2
 
 APP="$HOME/Applications/Termote Dev.app"
 INNER="$APP/Contents/Resources/Termote Dev.app"

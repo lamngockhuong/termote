@@ -46,7 +46,8 @@ export default {
   'settings.keywords.usage': 'giới hạn gói, chi phí, token, ngữ cảnh',
   'settings.keywords.devices':
     'ghép, trình duyệt đã đăng nhập, đăng xuất, ghép cặp lại, người dùng khác, xóa dữ liệu thiết bị',
-  'settings.keywords.server': 'log, tùy chọn khởi động, dịch vụ',
+  'settings.keywords.server':
+    'log, tùy chọn khởi động, dịch vụ, cổng, truy cập web, LAN, Tailscale, Cloudflare Tunnel, header proxy, mật khẩu',
   'settings.keywords.lan':
     'wifi, wi-fi, mạng tin cậy, chặn, thiết bị khác, mạng lạ',
   'settings.cluster.agents': 'Agent',
@@ -100,14 +101,17 @@ export default {
   'settings.options.web': 'Truy cập web (một cổng TCP)',
   'settings.options.lan': 'Truy cập được từ mạng của bạn (LAN)',
   'settings.options.tailscale': 'Tên Tailscale',
+  'settings.options.tailscaleOn': 'Mở qua Tailscale',
   'settings.options.tailscaleHint':
-    'Mở qua HTTPS của Tailscale, ví dụ box.tailnet.ts.net; để trống để ngừng.',
+    'Mở qua HTTPS của Tailscale, ví dụ box.tailnet.ts.net. Khi tắt công tắc, tên vẫn được giữ ở đây.',
   'settings.options.cloudflare': 'Tên miền của Cloudflare Tunnel',
+  'settings.options.cloudflareOn': 'Dùng Cloudflare Tunnel',
   'settings.options.cloudflareHint':
-    'Tên công khai của tunnel bạn chạy, ví dụ term.example.com; để trống để bỏ.',
+    'Tên công khai của tunnel bạn chạy, ví dụ term.example.com. Khi tắt công tắc, tên vẫn được giữ ở đây.',
   'settings.options.proxyHeader': 'Header chứa địa chỉ client',
+  'settings.options.proxyHeaderOn': 'Đọc địa chỉ client từ header',
   'settings.options.proxyHeaderHint':
-    'Chỉ dùng khi đứng sau proxy có đặt header này, ví dụ X-Forwarded-For; để trống để không đọc header nào.',
+    'Chỉ dùng khi đứng sau proxy có đặt header này, ví dụ X-Forwarded-For. Khi tắt công tắc, tên vẫn được giữ ở đây.',
   'settings.options.noAuth': 'Tắt đăng nhập',
   'settings.options.noAuthWarn':
     'Ai vào được cổng này đều điều khiển terminal của bạn mà không cần mật khẩu.',
@@ -140,18 +144,19 @@ export default {
   'settings.options.pending_one': '{count} thay đổi chưa áp dụng',
   'settings.options.pending_other': '{count} thay đổi chưa áp dụng',
   'settings.options.revert': 'Hoàn tác: {label}',
-  'settings.options.webHeld':
-    'Hãy tắt LAN, Tailscale, Cloudflare và header chứa địa chỉ client trước.',
   'settings.options.webOff':
     'Đang tắt: chỉ máy tính này vào được Termote, nên không bật được LAN, Tailscale hay Cloudflare.',
   'settings.options.cloudflareHeld': 'Không dùng được khi đã tắt đăng nhập.',
-  'settings.options.noAuthHeld': 'Hãy bỏ tên miền Cloudflare Tunnel trước.',
+  'settings.options.noAuthHeld': 'Hãy tắt Cloudflare Tunnel trước.',
   'settings.options.herdrNoAuthNeeded':
     'Bật mục này để chạy herdr khi tắt đăng nhập.',
   'settings.options.hcNoAuthNeeded':
     'Bật mục này để chạy herdr-core khi tắt đăng nhập.',
   'settings.options.reset': 'Hoàn tác',
   'settings.options.badPort': 'Cổng phải là số từ 1 đến 65535.',
+  'settings.options.nameEmpty': 'Hãy nhập tên hoặc tắt công tắc.',
+  'settings.options.badHost': 'Đây không phải là tên miền hợp lệ.',
+  'settings.options.badHeader': 'Đây không phải là tên header hợp lệ.',
   'settings.options.applied': 'Termote đang chạy với tùy chọn mới.',
   'settings.options.appliedPaired':
     'Termote đang chạy với tùy chọn mới. Các thiết bị đã ghép phải ghép lại; ứng dụng này đã tự ghép lại.',

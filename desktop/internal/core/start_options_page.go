@@ -13,8 +13,10 @@ import (
 // and the page's own Origin:
 //
 //   - GET /desktop/start-options: the options the current target's Termote
-//     runs with ({options, goos, busy}); goos is the OS it runs on, whose
-//     backends the page offers.
+//     runs with ({options, goos, busy, lastNames}); goos is the OS it runs
+//     on, whose backends the page offers; lastNames are the names Tailscale,
+//     Cloudflare and the proxy header ran with last (remote_access.go), which
+//     only the app writes.
 //   - POST /desktop/start-options/preview {change}: the target's CLI checks
 //     the change with --dry-run ({current, next, fresh}); nothing changes.
 //   - POST /desktop/start-options {change}: the app checks it the same way,
@@ -35,6 +37,8 @@ type StartOptionsState struct {
 	Options StartOptionsInfo `json:"options"`
 	GOOS    string           `json:"goos"`
 	Busy    string           `json:"busy"`
+	// LastNames are shown beside the switches that are off.
+	LastNames RemoteNames `json:"lastNames"`
 }
 
 // StartOptionsAnswer is how an apply ended, for the page.

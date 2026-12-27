@@ -32,12 +32,37 @@ export interface StartOptions {
   warnings: string[]
 }
 
-// The options, the OS that Termote runs on, and the kind of change holding
-// it ('' for none)
+// The options that take a name, each with a switch of its own in Settings
+export const REMOTE_NAMES = [
+  'tailscale',
+  'cloudflare',
+  'proxyClientHeader',
+] as const
+export type RemoteName = (typeof REMOTE_NAMES)[number]
+
+// What the app takes as a host name, perhaps with a port, and as a header
+// (desktop/internal/core/start_options.go startHostRe, checkHost and
+// startHeaderRe)
+const HOST = /^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?(?::([0-9]{1,5}))?$/
+const HEADER = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/
+
+// Whether the app would take v as the name of k
+export function validName(k: RemoteName, v: string): boolean {
+  if (k === 'proxyClientHeader') return HEADER.test(v)
+  const m = v.length <= 253 ? HOST.exec(v) : null
+  if (!m) return false
+  const port = m[2] === undefined ? 1 : Number(m[2])
+  return port >= 1 && port <= 65535
+}
+
+// The options, the OS that Termote runs on, the kind of change holding it
+// ('' for none), and the names it ran with last ('' for none), which the app
+// remembers: read only
 export interface StartOptionsState {
   options: StartOptions
   goos: string
   busy: string
+  lastNames: Record<RemoteName, string>
 }
 
 // A change: a field left out keeps its value; the lists are the whole list
@@ -127,6 +152,15 @@ export function readOptions(v: unknown): StartOptions {
   }
 }
 
+function readNames(v: unknown): Record<RemoteName, string> {
+  const d = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+  return {
+    tailscale: str(d.tailscale),
+    cloudflare: str(d.cloudflare),
+    proxyClientHeader: str(d.proxyClientHeader),
+  }
+}
+
 // errorOf reads a refusal of the app
 function errorOf(
   status: number,
@@ -184,6 +218,7 @@ export async function fetchStartOptions(): Promise<StartOptionsRead> {
       options: readOptions(r.d.options),
       goos: str(r.d.goos),
       busy: str(r.d.busy),
+      lastNames: readNames(r.d.lastNames),
     },
   }
 }

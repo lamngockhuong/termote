@@ -6,10 +6,13 @@ import {
   applyStartOptions,
   fetchStartOptions,
   previewStartOptions,
+  REMOTE_NAMES,
+  type RemoteName,
   type StartChange,
   type StartOptions,
   type StartOptionsError,
   type StartOptionsState,
+  validName,
 } from '../utils/desktop-start-options'
 import { startOptionsErrorText } from '../utils/start-options-error'
 import { describeFields, RowHint } from './row-hint'
@@ -23,8 +26,12 @@ const FIELD =
 const AREA =
   'min-h-16 w-full min-w-0 rounded-control border border-border bg-bg px-2.5 py-1.5 font-term text-sm text-fg outline-none placeholder:text-fg-subtle focus:border-accent disabled:opacity-60'
 
-// The form's values: the options as text where the user types them
-interface Draft {
+// Whether each option that takes a name is on
+type NamesOn = Record<RemoteName, boolean>
+
+// The form's values: the options as text where the user types them. A name
+// counts only while it is on: off, its field shows the last one used.
+export interface Draft {
   port: string
   web: boolean
   lan: boolean
@@ -33,6 +40,7 @@ interface Draft {
   tailscale: string
   cloudflare: string
   proxyClientHeader: string
+  on: NamesOn
   allowHerdrNoAuth: boolean
   allowHcNoAuth: boolean
   user: string
@@ -42,16 +50,30 @@ interface Draft {
   fresh: boolean
 }
 
-function draftOf(o: StartOptions): Draft {
+const ALL_OFF: NamesOn = {
+  tailscale: false,
+  cloudflare: false,
+  proxyClientHeader: false,
+}
+
+export function draftOf(
+  o: StartOptions,
+  last: Record<RemoteName, string>,
+): Draft {
   return {
     port: String(o.port),
     web: o.web,
     lan: o.lan,
     noAuth: o.noAuth,
     mux: o.mux,
-    tailscale: o.tailscale,
-    cloudflare: o.cloudflare,
-    proxyClientHeader: o.proxyClientHeader,
+    tailscale: o.tailscale || last.tailscale,
+    cloudflare: o.cloudflare || last.cloudflare,
+    proxyClientHeader: o.proxyClientHeader || last.proxyClientHeader,
+    on: {
+      tailscale: o.tailscale !== '',
+      cloudflare: o.cloudflare !== '',
+      proxyClientHeader: o.proxyClientHeader !== '',
+    },
     allowHerdrNoAuth: o.allowHerdrNoAuth,
     allowHcNoAuth: o.allowHcNoAuth,
     user: o.user,
@@ -73,6 +95,40 @@ function lines(s: string): string[] {
 const sameList = (a: string[], b: string[]) =>
   a.length === b.length && a.every((v, i) => v === b[i])
 
+// nameOf is the name the draft runs k with: '' while its switch is off
+const nameOf = (d: Draft, k: RemoteName) => (d.on[k] ? d[k].trim() : '')
+
+// nameProblem says why k cannot go on as the draft has it: no name, or not
+// one the app takes; null when it can, is off, or keeps the name in use
+export function nameProblem(
+  o: StartOptions,
+  d: Draft,
+  k: RemoteName,
+): 'empty' | 'invalid' | null {
+  if (!d.on[k]) return null
+  const v = nameOf(d, k)
+  if (v === '') return 'empty'
+  if (v === o[k]) return null
+  return validName(k, v) ? null : 'invalid'
+}
+
+// What goes off with web access, and comes back with it in the same draft
+type Reach = Pick<Draft, 'lan' | 'on'>
+
+// withWeb is d with web access on or off. Off, everything that reaches the
+// port goes off with it, the names kept; on, what this draft turned off that
+// way (before) comes back, but no tunnel once sign-in is off.
+export function withWeb(d: Draft, web: boolean, before: Reach | null): Draft {
+  if (!web) return { ...d, web, lan: false, on: ALL_OFF }
+  if (!before) return { ...d, web }
+  return {
+    ...d,
+    web,
+    lan: before.lan,
+    on: { ...before.on, cloudflare: before.on.cloudflare && !d.noAuth },
+  }
+}
+
 // changeOf is what the draft changes of o: only the fields that differ;
 // null when the port is not a number
 export function changeOf(o: StartOptions, d: Draft): StartChange | null {
@@ -88,14 +144,9 @@ export function changeOf(o: StartOptions, d: Draft): StartChange | null {
     'allowHcNoAuth',
   ] as const
   for (const k of flags) if (d[k] !== o[k]) c[k] = d[k]
-  const texts = [
-    'mux',
-    'tailscale',
-    'cloudflare',
-    'proxyClientHeader',
-    'user',
-  ] as const
+  const texts = ['mux', 'user'] as const
   for (const k of texts) if (d[k].trim() !== o[k]) c[k] = d[k].trim()
+  for (const k of REMOTE_NAMES) if (nameOf(d, k) !== o[k]) c[k] = nameOf(d, k)
   const lists = ['allowHosts', 'allowPaths', 'allowLocalUsers'] as const
   for (const k of lists) {
     const l = lines(d[k])
@@ -126,11 +177,16 @@ export function muxOptions(
 }
 
 // dirtyFields are the fields of the draft that differ from o, as typed:
-// a port that is not a number yet counts as changed
+// a port that is not a number yet counts as changed. A name counts when it
+// is on and differs, or its switch does: typed beside a switch that is off, it
+// changes nothing.
 export function dirtyFields(o: StartOptions, d: Draft): Set<keyof Draft> {
-  const base = draftOf(o)
+  const base = draftOf(o, o)
   const out = new Set<keyof Draft>()
+  for (const k of REMOTE_NAMES)
+    if (d.on[k] !== base.on[k] || nameOf(d, k) !== o[k]) out.add(k)
   for (const k of Object.keys(base) as (keyof Draft)[]) {
+    if (k === 'on' || NAMES.has(k)) continue
     const a = base[k]
     const b = d[k]
     const same =
@@ -143,6 +199,8 @@ export function dirtyFields(o: StartOptions, d: Draft): Set<keyof Draft> {
   }
   return out
 }
+
+const NAMES = new Set<keyof Draft>(REMOTE_NAMES)
 
 const LISTS = new Set<keyof Draft>([
   'allowHosts',
@@ -219,6 +277,7 @@ function Row({
   wide = false,
   changed,
   revert,
+  revertable = changed,
   disabled,
   children,
 }: {
@@ -233,12 +292,14 @@ function Row({
   changed: boolean
   // Left out for a row that is never a change of its own
   revert?: { onClick: () => void; label: string }
+  // Whether revert has something to put back, when that is not changed
+  revertable?: boolean
   disabled: boolean
   children: ReactNode
 }) {
   const title =
     'text-[15px] text-fg ui-terminal:font-label ui-terminal:text-[13px]'
-  const revertButton = changed && revert && (
+  const revertButton = revertable && revert && (
     <RevertButton
       label={revert.label}
       onClick={revert.onClick}
@@ -324,7 +385,9 @@ function Row({
 // change, shows a refusal in that bar, then the app asks in a native dialog
 // what the change lets in, and restarts Termote with it (back as before when
 // it does not come up). A row Termote would refuse with the others is held,
-// with the reason under it.
+// with the reason under it. Tailscale, Cloudflare and the client address
+// header each have a switch beside their name: off, the name is only kept,
+// never sent. Web access off turns them and the LAN off with it.
 export function StartOptionsSection({
   onOpenUpdates,
   onApplied,
@@ -342,6 +405,8 @@ export function StartOptionsSection({
   const [notice, setNotice] = useState<Notice>(null)
   const [pw, setPw] = useState<PasswordDraft>(NO_PASSWORD)
   const fresh = draft?.fresh ?? false
+  // What this draft turned off with web access, until it is on again
+  const [reach, setReach] = useState<Reach | null>(null)
 
   // Turning "Set a new password" off, by its switch, its revert button,
   // Reset or a reload after Apply, forgets the typed password
@@ -349,17 +414,22 @@ export function StartOptionsSection({
     if (!fresh) setPw(NO_PASSWORD)
   }, [fresh])
 
+  const show = useCallback((s: StartOptionsState) => {
+    setState(s)
+    setDraft(draftOf(s.options, s.lastNames))
+    setReach(null)
+  }, [])
+
   const load = useCallback(async () => {
     const r = await fetchStartOptions()
     if (r.kind === 'ok') {
-      setState(r.state)
-      setDraft(draftOf(r.state.options))
+      show(r.state)
       setError(null)
     } else {
       setState(null)
       setError(r)
     }
-  }, [])
+  }, [show])
 
   useEffect(() => {
     void load()
@@ -436,15 +506,17 @@ export function StartOptionsSection({
         setNotice(say(res))
     }
     const r = await fetchStartOptions()
-    if (r.kind === 'ok') {
-      setState(r.state)
-      setDraft(draftOf(r.state.options))
-    }
+    if (r.kind === 'ok') show(r.state)
   }
 
   const dirty = dirtyFields(o, draft)
-  const base = draftOf(o)
+  const base = draftOf(o, state.lastNames)
   const revertField = (k: keyof Draft) => () => set(k, base[k])
+  const setWeb = (web: boolean) => {
+    setReach(web ? null : { lan: draft.lan, on: draft.on })
+    setDraft(withWeb(draft, web, reach))
+    setNotice(null)
+  }
   const rowProps = (k: keyof Draft, label: string) => ({
     label,
     changed: dirty.has(k),
@@ -455,16 +527,65 @@ export function StartOptionsSection({
     disabled: busy,
   })
   // What Termote refuses together (server/cli_start.go, cloudflare.go):
-  // the port off while anything reaches it from elsewhere, and sign-in off
-  // behind a Cloudflare Tunnel
-  const reached =
-    draft.lan ||
-    draft.tailscale.trim() !== '' ||
-    draft.cloudflare.trim() !== '' ||
-    draft.proxyClientHeader.trim() !== ''
-  const webHeld = draft.web && reached
+  // the port off while anything reaches it from elsewhere (withWeb turns that
+  // off), and sign-in off behind a Cloudflare Tunnel
   const noWeb = !draft.web
-  const noAuthHeld = !draft.noAuth && draft.cloudflare.trim() !== ''
+  const noAuthHeld = !draft.noAuth && draft.on.cloudflare
+  const badName = REMOTE_NAMES.some((k) => nameProblem(o, draft, k) !== null)
+  // The row of an option that takes a name: its field, and its switch
+  const nameRow = (
+    k: RemoteName,
+    text: { label: string; sw: string; hint: string; invalid: string },
+    note?: string,
+  ) => {
+    const held = noWeb || note !== undefined
+    const problem = nameProblem(o, draft, k)
+    const setName = (v: string, on: boolean) => {
+      setDraft({ ...draft, [k]: v, on: { ...draft.on, [k]: on } })
+      setNotice(null)
+    }
+    // While its switch is held, only the name goes back
+    const on = held ? draft.on[k] : base.on[k]
+    const input = `${id}-${k}`
+    return (
+      <Row
+        {...rowProps(k, text.label)}
+        wide
+        htmlFor={input}
+        desc={text.hint}
+        note={note}
+        warn={
+          problem === 'empty'
+            ? t('settings.options.nameEmpty')
+            : problem === 'invalid'
+              ? text.invalid
+              : undefined
+        }
+        revert={{
+          onClick: () => setName(base[k], on),
+          label: t('settings.options.revert', { label: text.label }),
+        }}
+        revertable={draft.on[k] !== on || draft[k].trim() !== base[k]}
+      >
+        <input
+          id={input}
+          value={draft[k]}
+          disabled={busy || held}
+          aria-invalid={problem !== null || undefined}
+          spellCheck={false}
+          autoCapitalize="off"
+          onChange={(e) => setName(e.target.value, draft.on[k])}
+          className={`${FIELD} flex-1 sm:w-64 sm:flex-none`}
+        />
+        <Switch
+          label={text.sw}
+          checked={draft.on[k]}
+          onChange={(v) => setName(draft[k], v)}
+          disabled={busy || held}
+        />
+      </Row>
+    )
+  }
   const badPort = change === null
   // Sign-in off has no password to set: the typed one is not offered
   const ownPassword = draft.fresh && !draft.noAuth && pw.own
@@ -502,85 +623,56 @@ export function StartOptionsSection({
         </Row>
         <Row
           {...rowProps('web', t('settings.options.web'))}
-          note={
-            webHeld
-              ? t('settings.options.webHeld')
-              : noWeb
-                ? t('settings.options.webOff')
-                : undefined
-          }
+          revert={{
+            onClick: () => setWeb(base.web),
+            label: t('settings.options.revert', {
+              label: t('settings.options.web'),
+            }),
+          }}
+          note={noWeb ? t('settings.options.webOff') : undefined}
         >
           <Switch
             label={t('settings.options.web')}
             checked={draft.web}
-            onChange={(v) => set('web', v)}
-            disabled={busy || webHeld}
+            onChange={setWeb}
+            disabled={busy}
           />
         </Row>
-        <Row {...rowProps('lan', t('settings.options.lan'))}>
+        <Row
+          {...rowProps('lan', t('settings.options.lan'))}
+          revertable={dirty.has('lan') && !noWeb}
+        >
           <Switch
             label={t('settings.options.lan')}
             checked={draft.lan}
             onChange={(v) => set('lan', v)}
-            disabled={busy || (noWeb && !draft.lan)}
+            disabled={busy || noWeb}
           />
         </Row>
-        <Row
-          {...rowProps('tailscale', t('settings.options.tailscale'))}
-          wide
-          htmlFor={`${id}-ts`}
-          desc={t('settings.options.tailscaleHint')}
-        >
-          <input
-            id={`${id}-ts`}
-            value={draft.tailscale}
-            disabled={busy || (noWeb && draft.tailscale.trim() === '')}
-            spellCheck={false}
-            autoCapitalize="off"
-            onChange={(e) => set('tailscale', e.target.value)}
-            className={`${FIELD} w-full sm:w-64`}
-          />
-        </Row>
-        <Row
-          {...rowProps('cloudflare', t('settings.options.cloudflare'))}
-          wide
-          htmlFor={`${id}-cf`}
-          desc={t('settings.options.cloudflareHint')}
-          note={
-            draft.noAuth && draft.cloudflare.trim() === ''
-              ? t('settings.options.cloudflareHeld')
-              : undefined
-          }
-        >
-          <input
-            id={`${id}-cf`}
-            value={draft.cloudflare}
-            disabled={
-              busy ||
-              (draft.cloudflare.trim() === '' && (noWeb || draft.noAuth))
-            }
-            spellCheck={false}
-            autoCapitalize="off"
-            onChange={(e) => set('cloudflare', e.target.value)}
-            className={`${FIELD} w-full sm:w-64`}
-          />
-        </Row>
-        <Row
-          {...rowProps('proxyClientHeader', t('settings.options.proxyHeader'))}
-          wide
-          htmlFor={`${id}-ph`}
-          desc={t('settings.options.proxyHeaderHint')}
-        >
-          <input
-            id={`${id}-ph`}
-            value={draft.proxyClientHeader}
-            disabled={busy || (noWeb && draft.proxyClientHeader.trim() === '')}
-            spellCheck={false}
-            autoCapitalize="off"
-            onChange={(e) => set('proxyClientHeader', e.target.value)}
-            className={`${FIELD} w-full sm:w-64`}
-          />
-        </Row>
+        {nameRow('tailscale', {
+          label: t('settings.options.tailscale'),
+          sw: t('settings.options.tailscaleOn'),
+          hint: t('settings.options.tailscaleHint'),
+          invalid: t('settings.options.badHost'),
+        })}
+        {nameRow(
+          'cloudflare',
+          {
+            label: t('settings.options.cloudflare'),
+            sw: t('settings.options.cloudflareOn'),
+            hint: t('settings.options.cloudflareHint'),
+            invalid: t('settings.options.badHost'),
+          },
+          draft.noAuth && !draft.on.cloudflare
+            ? t('settings.options.cloudflareHeld')
+            : undefined,
+        )}
+        {nameRow('proxyClientHeader', {
+          label: t('settings.options.proxyHeader'),
+          sw: t('settings.options.proxyHeaderOn'),
+          hint: t('settings.options.proxyHeaderHint'),
+          invalid: t('settings.options.badHeader'),
+        })}
         <Row
           {...rowProps('noAuth', t('settings.options.noAuth'))}
           note={noAuthHeld ? t('settings.options.noAuthHeld') : undefined}
@@ -837,7 +929,8 @@ export function StartOptionsSection({
                 variant="secondary"
                 disabled={busy}
                 onClick={() => {
-                  setDraft(draftOf(o))
+                  setDraft(base)
+                  setReach(null)
                   setNotice(null)
                 }}
               >
@@ -846,11 +939,14 @@ export function StartOptionsSection({
               <Button
                 size="sm"
                 variant="primary"
-                disabled={busy || badPort || pwProblem !== null}
-                // No change to send while the port is not a number or the
+                disabled={busy || badPort || badName || pwProblem !== null}
+                // No change to send while the port is not a number, a
+                // switch that is on has no name to use, or the
                 // typed password is short or differs from its copy (their
                 // rows say so)
-                onClick={toSend ? () => void apply(toSend) : undefined}
+                onClick={
+                  toSend && !badName ? () => void apply(toSend) : undefined
+                }
               >
                 {working
                   ? t('settings.server.working')
