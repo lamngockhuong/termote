@@ -70,11 +70,30 @@ describe('fetchStartOptions', () => {
 
   it('reads the options, the OS and the busy kind', async () => {
     vi.mocked(fetch).mockResolvedValue(
-      json({ options, goos: 'linux', busy: 'web' }),
+      json({
+        options,
+        goos: 'linux',
+        busy: 'web',
+        lastNames: { tailscale: 'box.ts.net', cloudflare: 3 },
+      }),
     )
     expect(await fetchStartOptions()).toEqual({
       kind: 'ok',
-      state: { options, goos: 'linux', busy: 'web' },
+      state: {
+        options,
+        goos: 'linux',
+        busy: 'web',
+        lastNames: {
+          tailscale: 'box.ts.net',
+          cloudflare: '',
+          proxyClientHeader: '',
+        },
+      },
+    })
+    // An app without them
+    vi.mocked(fetch).mockResolvedValue(json({ options, goos: 'linux' }))
+    expect(await fetchStartOptions()).toMatchObject({
+      state: { lastNames: { tailscale: '', cloudflare: '' } },
     })
     expect(fetch).toHaveBeenCalledWith(START_OPTIONS_PATH, undefined)
   })

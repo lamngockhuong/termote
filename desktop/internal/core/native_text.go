@@ -134,6 +134,21 @@ var nativeTexts = map[string]map[string]string{
 		"web.open.proxy":      "Behind a proxy, client address from the header",
 		"web.offExposed.tunnel": "Then stop the tunnel or reverse proxy you run that points at port %d (cloudflared, " +
 			"ngrok, a web server): nothing holds that port any more.",
+		"web.offExposed.remembered": "The app remembers them, and offers to open them again when you turn web access on from the menu. Settings keeps their names.",
+		// Turning it on again with what turning it off cleared.
+		"web.yes.asBefore": "As before",
+		"web.yes.here":     "This computer only",
+		"web.confirm.restore": "Turn web access on as before?\n\nWhen you turned it off, these went off too. As before, they open " +
+			"again, and other devices can reach Termote through them:\n%s\n\nFor this computer only, they stay off. " +
+			"Either way termote restarts and listens on port %d. Open terminals reconnect; anyone signed in with the " +
+			"password, this app too, has to sign in again (a paired device stays signed in).",
+		"web.restore.moved": "Port %d is in use by another program, so Termote listens on port %d instead, and keeps that " +
+			"port: links to the old one stop working.",
+		"web.restore.trust": "The app does not trust the network this computer is on now. If you have not trusted it, " +
+			"Termote warns you, or refuses other devices if you block them on such networks (termote network).",
+		"web.restore.tunnel":  "As before, also start the tunnel or reverse proxy you run again, pointing at port %d (cloudflared, ngrok, a web server).",
+		"web.restore.yesNo":   "Yes opens them again. No asks about turning web access on for this computer only.",
+		"web.restore.refused": "Web access cannot be turned on as before: %s\n\nYou can turn it on for this computer only, and the rest in Settings later.",
 		"web.confirm.off": "Turn web access off?\n\ntermote restarts without a TCP port (%d): no browser, on this computer or " +
 			"another, can reach it any more. This app and the Termote command keep working. Open terminals reconnect; " +
 			"anyone signed in with the password, this app too, has to sign in again (a paired device stays signed in).",
@@ -368,6 +383,20 @@ var nativeTexts = map[string]map[string]string{
 		"web.open.proxy":      "Sau proxy, địa chỉ client lấy từ header",
 		"web.offExposed.tunnel": "Sau đó hãy dừng tunnel hoặc reverse proxy mà bạn chạy để trỏ vào cổng %d (cloudflared, " +
 			"ngrok, web server): cổng đó không còn chương trình nào lắng nghe nữa.",
+		"web.offExposed.remembered": "Ứng dụng ghi nhớ những cách này và sẽ hỏi bạn có mở lại không khi bạn bật truy cập web từ menu. Cài đặt vẫn giữ các tên đã dùng.",
+		"web.yes.asBefore":          "Như trước",
+		"web.yes.here":              "Chỉ máy này",
+		"web.confirm.restore": "Bật truy cập web như trước?\n\nKhi bạn tắt truy cập web, những cách dưới đây cũng tắt theo. Nếu bật " +
+			"như trước, chúng sẽ mở lại và thiết bị khác vào được Termote qua đó:\n%s\n\nNếu chỉ bật cho máy này, chúng vẫn " +
+			"tắt. Dù chọn cách nào, Termote cũng khởi động lại và mở cổng %d. Các terminal đang mở sẽ kết nối lại; ai đăng " +
+			"nhập bằng mật khẩu, kể cả ứng dụng này, phải đăng nhập lại (thiết bị đã ghép vẫn giữ đăng nhập).",
+		"web.restore.moved": "Chương trình khác đang dùng cổng %d, nên Termote mở cổng %d thay thế và giữ cổng đó cho các " +
+			"lần sau: các link tới cổng cũ sẽ không dùng được nữa.",
+		"web.restore.trust": "Ứng dụng không tự tin cậy mạng mà máy này đang kết nối. Nếu bạn chưa tin cậy mạng này, Termote " +
+			"sẽ cảnh báo bạn, hoặc từ chối thiết bị khác nếu bạn đã chặn chúng trên những mạng như vậy (termote network).",
+		"web.restore.tunnel":  "Nếu bật như trước, hãy chạy lại cả tunnel hoặc reverse proxy của bạn và trỏ nó vào cổng %d (cloudflared, ngrok, web server).",
+		"web.restore.yesNo":   "Chọn Yes (Có) để mở lại. Chọn No (Không) thì ứng dụng hỏi tiếp về việc chỉ bật cho máy này.",
+		"web.restore.refused": "Không bật lại truy cập web như trước được: %s\n\nBạn có thể bật chỉ cho máy này, rồi bật phần còn lại trong Cài đặt sau.",
 		"web.confirm.off": "Tắt truy cập web?\n\nTermote khởi động lại mà không mở cổng TCP (%d): không trình duyệt nào, trên máy này hay " +
 			"máy khác, vào được nữa. Ứng dụng này và lệnh termote vẫn hoạt động. Các terminal đang mở sẽ kết nối lại; " +
 			"ai đăng nhập bằng mật khẩu, kể cả ứng dụng này, phải đăng nhập lại (thiết bị đã ghép vẫn giữ đăng nhập).",
