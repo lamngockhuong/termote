@@ -275,7 +275,7 @@ docker run -d --name termote -p 7680:7680 \
 
 ### Aplikasi desktop
 
-Aplikasi desktop (Windows, macOS, Linux) diunduh terpisah dari [halaman rilis](https://github.com/lamngockhuong/termote/releases): installer dan `termote update` tidak pernah memasang atau memperbaruinya. Aplikasi ini membutuhkan server native di komputer yang sama dan menjangkaunya lewat `termote desktop-link`, bukan lewat jaringan, sehingga port web bisa tetap mati:
+Aplikasi desktop (Windows, macOS, Linux) diunduh terpisah dari [halaman unduhan](https://termote.ohnice.app/download/) (semua file dan checksum-nya ada di [halaman rilis](https://github.com/lamngockhuong/termote/releases)): installer dan `termote update` tidak pernah memasang atau memperbaruinya. Aplikasi ini membutuhkan server native di komputer yang sama dan menjangkaunya lewat `termote desktop-link`, bukan lewat jaringan, sehingga port web bisa tetap mati:
 
 ```bash
 termote start --web=false                                # No TCP port: only the CLI and the desktop app reach the server

@@ -273,7 +273,7 @@ docker run -d --name termote -p 7680:7680 \
 
 ### 桌面应用
 
-桌面应用（Windows、macOS、Linux）需要从[发布页面](https://github.com/lamngockhuong/termote/releases)单独下载：安装脚本和 `termote update` 不会安装或更新它。它需要同一台电脑上的原生服务器，并通过 `termote desktop-link` 而不是网络连接服务器，因此 Web 端口可以保持关闭：
+桌面应用（Windows、macOS、Linux）需要从[下载页面](https://termote.ohnice.app/download/)单独下载（所有文件及其校验和见[发布页面](https://github.com/lamngockhuong/termote/releases)）：安装脚本和 `termote update` 不会安装或更新它。它需要同一台电脑上的原生服务器，并通过 `termote desktop-link` 而不是网络连接服务器，因此 Web 端口可以保持关闭：
 
 ```bash
 termote start --web=false                                # No TCP port: only the CLI and the desktop app reach the server

@@ -275,7 +275,7 @@ docker run -d --name termote -p 7680:7680 \
 
 ### Ứng dụng desktop
 
-Ứng dụng desktop (Windows, macOS, Linux) được tải riêng từ [trang phát hành](https://github.com/lamngockhuong/termote/releases): trình cài đặt và `termote update` không bao giờ cài hay cập nhật nó. Ứng dụng cần server native trên cùng máy và kết nối tới server qua `termote desktop-link` chứ không qua mạng, nên bạn có thể tắt hẳn cổng web:
+Ứng dụng desktop (Windows, macOS, Linux) được tải riêng từ [trang tải](https://termote.ohnice.app/vi/download/) (mọi file và checksum nằm ở [trang phát hành](https://github.com/lamngockhuong/termote/releases)): trình cài đặt và `termote update` không bao giờ cài hay cập nhật nó. Ứng dụng cần server native trên cùng máy và kết nối tới server qua `termote desktop-link` chứ không qua mạng, nên bạn có thể tắt hẳn cổng web:
 
 ```bash
 termote start --web=false                  # No TCP port: only the CLI and the desktop app reach the server

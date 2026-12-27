@@ -624,7 +624,9 @@ and a config saved before 2.38.0 keeps the port on.
 
 The desktop app (Windows, macOS, Linux) shows Termote in a window of its own and reaches the server
 through `termote desktop-link` over the desktop socket, so it works with the port on or off; with
-`--web=false` it is the only way in besides the CLI. It is a separate download from the release page
+`--web=false` it is the only way in besides the CLI. It is a separate download from the
+[download page](https://termote.ohnice.app/download/); the
+[releases page](https://github.com/lamngockhuong/termote/releases) has every file and its checksums
 (`termote-desktop-<version>-<os>-<arch>`: a Linux AppImage, `.deb` and `.rpm`, a macOS DMG and zip of
 `Termote.app`, a Windows setup and zip), listed in the signed `checksums.txt`; the installers and `termote update` do not install or update it.
 

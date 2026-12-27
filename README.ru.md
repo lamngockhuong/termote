@@ -275,7 +275,7 @@ docker run -d --name termote -p 7680:7680 \
 
 ### Десктопное приложение
 
-Десктопное приложение (Windows, macOS, Linux) скачивается отдельно со [страницы релизов](https://github.com/lamngockhuong/termote/releases): установщики и `termote update` никогда его не устанавливают и не обновляют. Ему нужен нативный сервер на том же компьютере, и оно связывается с ним через `termote desktop-link`, а не по сети, поэтому веб-порт можно держать выключенным:
+Десктопное приложение (Windows, macOS, Linux) скачивается отдельно со [страницы загрузки](https://termote.ohnice.app/download/) (все файлы и их контрольные суммы — на [странице релизов](https://github.com/lamngockhuong/termote/releases)): установщики и `termote update` никогда его не устанавливают и не обновляют. Ему нужен нативный сервер на том же компьютере, и оно связывается с ним через `termote desktop-link`, а не по сети, поэтому веб-порт можно держать выключенным:
 
 ```bash
 termote start --web=false                                # No TCP port: only the CLI and the desktop app reach the server
