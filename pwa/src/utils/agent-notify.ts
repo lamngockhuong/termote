@@ -83,12 +83,12 @@ export function transitionKind(
 // once two snapshots apart show it, since the status may lag just after an answer.
 // The server's rule is the same (newDialog in server/push_watch.go).
 function newDialog(
-  last: PaneStatusEntry,
+  last: PaneStatusEntry & { since: string },
   seen: PaneStatusEntry,
   now: number,
 ): { entry: PaneStatusEntry; asked: boolean } {
   const { again, ...entry } = last
-  const ms = Date.parse(seen.since ?? '') - Date.parse(last.since ?? '')
+  const ms = Date.parse(seen.since ?? '') - Date.parse(last.since)
   if (seen.firstSeen || !(ms > 0)) return { entry, asked: false }
   if (!again || seen.since !== again.since)
     return {
@@ -131,7 +131,7 @@ export function agentTransitions(
         last?.status === 'blocked' &&
         last.since
       ) {
-        const d = newDialog(last, seen, now)
+        const d = newDialog({ ...last, since: last.since }, seen, now)
         entry = d.entry
         if (d.asked) kind = 'blocked'
       }
