@@ -99,6 +99,9 @@ if [ ! -x "$src" ]; then
 fi
 if ! pgrep -qf "$dst" && { [ ! -x "$dst" ] || [ "$src" -nt "$dst" ]; }; then
   cp "$src" "$dst.tmp" && mv -f "$dst.tmp" "$dst" && codesign --force -s - "$inner" >/dev/null 2>&1
+  # LaunchServices still knows the replaced binary, and macOS kills the new one
+  # as a launch constraint violation until the bundle is registered again.
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$inner"
 fi
 exec open "$inner"
 EOF
