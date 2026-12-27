@@ -447,7 +447,7 @@ func TestOlderWebReadDoesNotOutliveANewerFailure(t *testing.T) {
 	h.webItem = application.NewMenuItem("")
 	origMain := onMainThread
 	t.Cleanup(func() { onMainThread = origMain })
-	onMainThread = func(func()) {}
+	onMainThread = func(fn func()) { fn() }
 	readWebMode = func(d *desktop, ctx context.Context, b *core.Backend, seq uint64) { d.refreshWebFor(ctx, b, seq) }
 	wait, release := releaser()
 	// Before the harness waits for the blocked refresh, when a check fails first.

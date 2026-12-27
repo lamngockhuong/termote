@@ -7,6 +7,7 @@ import (
 	"image/png"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/lamngockhuong/termote/desktop/internal/core"
@@ -318,5 +319,115 @@ func TestStatusIconIsATemplate(t *testing.T) {
 	}
 	if clear < 400 || solid < 400 {
 		t.Fatalf("%d clear, %d solid pixels", clear, solid)
+	}
+}
+
+// allStates is what every Termote menu shows, with an icon menu's own items.
+func (d *desktop) allStates() string {
+	var out []string
+	for _, it := range d.menus() {
+		items := it.states()
+		for i, item := range it.waitingItems.rows {
+			// Without its link, which is no part of the native item.
+			items[fmt.Sprintf("row %d", i)] = itemState(item)
+		}
+		out = append(out, fmt.Sprint(items), itemState(it.showItem), itemState(it.quitItem), itemState(it.waitingItems.header))
+	}
+	return strings.Join(out, "\n")
+}
+
+// changesOnMainThread runs op on a goroutine of its own, as the watchers and
+// connections do, with the test as the main thread, and fails when an item
+// changed outside what op handed to that thread. What op does not wait for
+// runs before the next thing it waits for, or at its end.
+func changesOnMainThread(t *testing.T, d *desktop, name string, op func()) (waited int) {
+	t.Helper()
+	type job struct {
+		fn   func()
+		done chan struct{}
+	}
+	jobs, ended := make(chan job), make(chan struct{})
+	var mu sync.Mutex
+	var async []func()
+	onMainThreadAsync = func(fn func()) { mu.Lock(); async = append(async, fn); mu.Unlock() }
+	onMainThread = func(fn func()) { j := job{fn, make(chan struct{})}; jobs <- j; <-j.done }
+	before := d.allStates()
+	start := before
+	// op waits meanwhile, or ended: reading the items races with nothing.
+	check := func() {
+		t.Helper()
+		if now := d.allStates(); now != before {
+			t.Errorf("%s changed an item off the main thread:\n%s\nwas\n%s", name, now, before)
+		}
+	}
+	runAsync := func() {
+		mu.Lock()
+		fns := async
+		async = nil
+		mu.Unlock()
+		for _, fn := range fns {
+			fn()
+		}
+	}
+	go func() { defer close(ended); op() }()
+	for running := true; running; {
+		select {
+		case j := <-jobs:
+			check()
+			runAsync()
+			waited++
+			// Called on the main thread, onMainThread runs at once.
+			hand := onMainThread
+			onMainThread = func(fn func()) { fn() }
+			j.fn()
+			onMainThread = hand
+			before = d.allStates()
+			close(j.done)
+		case <-ended:
+			check()
+			runAsync()
+			running = false
+		}
+	}
+	if d.allStates() == start {
+		t.Errorf("%s changed no item", name)
+	}
+	return waited
+}
+
+// A menu's native items are freed and made again on the main thread
+// (Menu.Update), so an item changed on another one can crash the app: every
+// change is made on the main thread, with and without a status icon.
+func TestMenuItemsChangeOnTheMainThread(t *testing.T) {
+	origStatus := readWebStatus
+	t.Cleanup(func() { readWebStatus = origStatus })
+	readWebStatus = func(context.Context, *core.Backend) (core.ServerStatus, error) {
+		return core.ServerStatus{Running: true, Status: "ok", Web: true, URLs: core.ServerURLs{Local: "http://127.0.0.1:7680"}}, nil
+	}
+	for _, icon := range []bool{true, false} {
+		d := newStatusDesktop(t)
+		if !icon {
+			d.status = nil
+		}
+		// At start the main loop does not run yet: a wait for it would
+		// never end.
+		if n := changesOnMainThread(t, d, "the target", func() { d.setTarget(d.targets[1], false) }); n != 0 {
+			t.Errorf("setTarget waited %d times for the main thread before the app runs", n)
+		}
+		if !d.targetItems["wsl:Ubuntu"].Checked() {
+			t.Error("the target is not checked")
+		}
+		changesOnMainThread(t, d, "the web mode", func() { d.refreshWeb(context.Background()) })
+		changesOnMainThread(t, d, "the version", func() { setVersionLabel(d, "2.51.0") })
+		changesOnMainThread(t, d, "keeping awake", func() {
+			d.showAwake(core.AwakeState{Supported: true, Holding: true, Working: 2, Reason: core.AwakeHolding})
+		})
+		changesOnMainThread(t, d, "a choice of keeping awake", func() { d.toggleAwake(true) })
+		changesOnMainThread(t, d, "the waiting agents", func() { d.showWaiting(twoAgents()) })
+		changesOnMainThread(t, d, "the language", func() { d.proxy.Prefs.Restore("vi"); d.relabelMenu() })
+		if icon {
+			d.status.webItem.SetChecked(false)
+			changesOnMainThread(t, d, "a click on web access", d.statusWebClicked)
+		}
 	}
 }

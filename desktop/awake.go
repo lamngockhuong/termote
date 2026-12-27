@@ -87,14 +87,12 @@ func (d *desktop) showAwake(st core.AwakeState) {
 	}
 	a := d.settings.App().Awake
 	label := d.awakeLabel(st)
-	onMainThread(func() {
-		for _, it := range d.menus() {
-			it.awakeStatus.SetLabel(label)
-			it.awakeStatus.SetHidden(label == "")
-			it.awakeItem.SetChecked(a.Enabled())
-			it.awakeBatteryItem.SetChecked(a.Battery())
-			it.awakeBatteryItem.SetEnabled(a.Enabled())
-		}
+	d.eachMenu(func(it *menuItems) {
+		it.awakeStatus.SetLabel(label)
+		it.awakeStatus.SetHidden(label == "")
+		it.awakeItem.SetChecked(a.Enabled())
+		it.awakeBatteryItem.SetChecked(a.Battery())
+		it.awakeBatteryItem.SetEnabled(a.Enabled())
 	})
 	d.updateMenu()
 	d.showTooltip()

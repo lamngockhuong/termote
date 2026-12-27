@@ -403,15 +403,18 @@ func (d *desktop) menus() []*menuItems {
 	return []*menuItems{&d.menuItems, d.status}
 }
 
-// eachMenu runs change on the items of every Termote menu, on the main thread
-// for the status icon's: Wails builds that menu there once, and a change made
-// from another thread meanwhile could be lost, where updateMenu builds the
-// others again.
+// eachMenu runs change on the items of every Termote menu, on the main thread,
+// and waits for it: never before the app runs (onMainThreadAsync then). An item
+// is changed nowhere else once its menu is built. Menu.Update, on that thread,
+// frees every native item of the menu bar and makes new ones, and Wails' setters
+// read the native item on the caller's thread before they move to the main one:
+// called from another, they reach an item freed meanwhile and the app crashes.
 func (d *desktop) eachMenu(change func(*menuItems)) {
-	change(&d.menuItems)
-	if d.status != nil {
-		onMainThread(func() { change(d.status) })
-	}
+	onMainThread(func() {
+		for _, it := range d.menus() {
+			change(it)
+		}
+	})
 }
 
 func (d *desktop) run(files fs.FS) {
@@ -691,13 +694,14 @@ func (d *desktop) setTarget(t core.Target, reload bool) {
 		d.awake.Reset()
 	}
 	d.forgetWaiting()
-	for _, it := range d.menus() {
-		for id, item := range it.targetItems {
-			item.SetChecked(id == t.ID)
-		}
-	}
-	if d.targetItems != nil && reload {
-		d.updateMenu()
+	if d.targetItems != nil {
+		// Not waited for, as in setWebLinks: at start this runs before the
+		// app's main loop. The current target is read there, so the last of
+		// two changes is the one checked.
+		onMainThreadAsync(func() {
+			d.checkTarget()
+			d.rebuildMenu()
+		})
 	}
 	d.feed.Wake()
 	if reload {
@@ -711,6 +715,20 @@ func (d *desktop) setTarget(t core.Target, reload bool) {
 		d.applyTitle(d.mainID())
 		d.wins.endSwitch()
 		d.refreshShowing()
+	}
+}
+
+// checkTarget checks the current target in every Termote menu; on the main
+// thread.
+func (d *desktop) checkTarget() {
+	b := d.current()
+	if b == nil {
+		return
+	}
+	for _, it := range d.menus() {
+		for id, item := range it.targetItems {
+			item.SetChecked(id == b.Target.ID)
+		}
 	}
 }
 
@@ -1741,6 +1759,10 @@ func (d *desktop) refreshWebFor(ctx context.Context, b *core.Backend, seq uint64
 		return
 	}
 	d.eachMenu(func(it *menuItems) {
+		if d.current() != b {
+			// The target changed while this waited for the main thread.
+			return
+		}
 		it.webItem.SetEnabled(err == nil && s.Running)
 		it.webItem.SetChecked(err == nil && s.Web)
 	})
