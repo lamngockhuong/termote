@@ -785,11 +785,11 @@ func (d *desktop) pickTarget(first bool) {
 }
 
 // linkCheck starts b's link when it is not running and reports the
-// version it greeted with, or why it cannot; probeWSL tells when a WSL
+// version it greeted with, or why the server cannot be reached; probeWSL tells when a WSL
 // distro answers. Tests replace them.
 var (
 	linkCheck = func(ctx context.Context, b *core.Backend) (string, error) {
-		if err := b.Link.Check(ctx); err != nil {
+		if err := b.Check(ctx); err != nil {
 			return "", err
 		}
 		return b.Link.Version(), nil

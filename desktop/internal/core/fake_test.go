@@ -132,6 +132,16 @@ func runFakeLink(mode string) {
 	case "bad-version":
 		version = "<b>9.9</b>"
 	}
+	// The server under "outlived" is gone while its marker exists: a start
+	// says so, and a link that runs closes each stream unanswered.
+	gone := func() bool {
+		_, err := os.Stat(filepath.Join(os.Getenv("CORE_FAKE_APP_DIR"), "gone"))
+		return mode == "outlived" && err == nil
+	}
+	if gone() {
+		fmt.Fprintln(os.Stderr, "[ERROR] the Termote server is not running here: dial unix: no such file")
+		os.Exit(1)
+	}
 	fmt.Print(linkGreeting + version + "\n")
 	cfg := yamux.DefaultConfig()
 	cfg.LogOutput = io.Discard
@@ -150,8 +160,32 @@ func runFakeLink(mode string) {
 		time.Sleep(300 * time.Millisecond)
 		os.Exit(0)
 	}
-	_ = http.Serve(sess, fakeServer())
+	served := fakeServer()
+	_ = http.Serve(goneListener{sess, gone}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if gone() {
+			// The connections open then end with the server too.
+			panic(http.ErrAbortHandler)
+		}
+		served.ServeHTTP(w, r)
+	}))
 	os.Exit(0)
+}
+
+// goneListener closes the streams accepted while the server is gone, as
+// desktop-link does when its dial fails.
+type goneListener struct {
+	net.Listener
+	gone func() bool
+}
+
+func (l goneListener) Accept() (net.Conn, error) {
+	for {
+		c, err := l.Listener.Accept()
+		if err != nil || !l.gone() {
+			return c, err
+		}
+		c.Close()
+	}
 }
 
 // oneListener hands out one connection, then blocks until the session ends.

@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/hashicorp/yamux"
 )
 
 // The app signs in to its target as a paired full device (termote pair
@@ -246,6 +248,34 @@ func (b *Backend) do(req *http.Request) (*http.Response, error) {
 	}
 	_ = b.Cookies.Update(res.Cookies())
 	return res, nil
+}
+
+// Check starts the link when it is not running and reports why the server
+// cannot be reached. A link that runs already says nothing about the server:
+// desktop-link dials it for each stream and outlives it. So the server is
+// asked, and when nothing answers the link starts again, which reports the
+// server as any start does.
+func (b *Backend) Check(ctx context.Context) error {
+	running, used := b.Link.Running(), b.Link.current()
+	if err := b.Link.Check(ctx); err != nil || !running {
+		return err
+	}
+	req, err := b.request(ctx, http.MethodGet, "/api/mux/health", nil)
+	if err != nil {
+		return err
+	}
+	res, err := b.do(req)
+	if err == nil {
+		// Any answer is the server's.
+		res.Body.Close()
+		return nil
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	// Not one another check, or an update, started meanwhile.
+	b.Link.restartIf(func(s *yamux.Session) bool { return s == used })
+	return b.Link.Check(ctx)
 }
 
 // GetJSON reads the server's JSON answer at path into v.
