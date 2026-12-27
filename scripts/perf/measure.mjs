@@ -119,7 +119,7 @@ const sleep = (ms) =>
 // Generous: on a busy machine the app's first window and its link to the
 // server take minutes. A signal ends it: before each try, and after one, so a
 // ready page never starts the next action of a stopped run
-async function waitFor(what, fn, timeoutMs = 240_000) {
+async function waitFor(what, fn, { timeoutMs = 240_000, ended = () => false } = {}) {
   const end = Date.now() + timeoutMs
   for (;;) {
     checkStop()
@@ -129,6 +129,7 @@ async function waitFor(what, fn, timeoutMs = 240_000) {
     } catch {}
     checkStop()
     if (v) return v
+    if (ended()) throw new Error(`the program ended before ${what} came up: start it by hand to see why`)
     if (Date.now() > end) throw new Error(`timed out waiting for ${what}`)
     await sleep(1000)
   }
@@ -338,9 +339,9 @@ const dirty = execFileSync('git', ['status', '--porcelain', '--untracked-files=n
 // value kept outside the repository, so a run compares only with this
 // machine's earlier runs
 const machineFile = path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local/state'), 'termote/perf-machine-id')
-// Made whole beside it and linked in, which never replaces one: two first
-// runs at once keep the id the first of them published
-// Made for a record only: a run that writes none leaves nothing behind
+// Made for a record only: a run that writes none leaves nothing behind. Made
+// whole beside it and linked in, which never replaces one: two first runs at
+// once keep the id the first of them published
 if (!fs.existsSync(machineFile) && !opt['no-record']) {
   fs.mkdirSync(path.dirname(machineFile), { recursive: true })
   const tmp = `${machineFile}.${id}`
@@ -402,18 +403,20 @@ const titles = {
 }
 
 async function openTarget(kind, port, name, rootPid) {
+  // Only a host whose copies are this script's children can tell
+  const ended = () => host.hasEnded?.(rootPid) ?? false
   if (kind === 'desktop' && host.openApp) {
     const opened = await waitFor("the app's page", async () => {
       const o = await host.openApp(name)
       // Its first page may still be the app's own (the startup page)
       if (await o.page.evaluate(`location.protocol === 'wails:'`).catch(() => false)) return o
       o.page.close()
-    })
+    }, { ended })
     log(`desktop WebKit ${opened.browserVersion} up (pid ${rootPid})`)
     return opened
   }
   const match = kind === 'chrome' ? (u) => u.startsWith('http://127.0.0.1:') : (u) => u.startsWith('http://wails.localhost')
-  const target = await waitFor('the page on DevTools', async () => (await getJSON(port, '/json/list')).find((p) => p.type === 'page' && match(p.url)))
+  const target = await waitFor('the page on DevTools', async () => (await getJSON(port, '/json/list')).find((p) => p.type === 'page' && match(p.url)), { ended })
   const version = await getJSON(port, '/json/version')
   const page = await cdpPage(target)
   log(`${kind} ${version.Browser} up (pid ${rootPid})`)

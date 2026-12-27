@@ -39,7 +39,8 @@ In a checkout, on the system to measure:
 - **Linux**: the same with GTK 4 and WebKitGTK 6.0's development packages
   ([`desktop/README.md`](../desktop/README.md)), `curl`, `perl`, `python3`, `openssl`, `ss` (iproute2), Chrome or
   Chromium, from a terminal in a desktop session. A Chromium that cannot open a profile under `/tmp` (Ubuntu's snap)
-  does not do: name another with `--chrome`.
+  does not do: name another with `--chrome`. One you downloaded may end at once on Ubuntu 23.10 or later ("No usable
+  sandbox"): it needs an AppArmor profile, which Chrome's own package installs.
 - **Windows**: from WSL, see [below](#windows-from-wsl).
 
 On macOS and Linux a run refuses to record on battery power, and on macOS in Low Power Mode: both slow the CPU

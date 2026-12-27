@@ -32,6 +32,8 @@ export function unixHost({ root, opt, id, runDir, log, fail }) {
   // The tree last seen under each root launched: what stop looks for once
   // that root has ended
   const trees = new Map()
+  // The roots launched that have ended
+  const exited = new Set()
   const app = path.join(runDir, `termote-perf-${id}`)
   const socketOf = (name) => path.join(runDir, `${name}.sock`)
 
@@ -53,13 +55,16 @@ export function unixHost({ root, opt, id, runDir, log, fail }) {
     const child = spawn(cmd, argv, { env: vars, detached: true, stdio: 'ignore', cwd: runDir })
     let gone = false
     child.on('error', () => (gone = true))
-    child.on('exit', () => (gone = true))
+    child.on('exit', () => {
+      gone = true
+      exited.add(child.pid)
+    })
     child.unref()
     const name = path.basename(exe)
     for (let i = 0; i < 40 && !gone; i++) {
       const p = (await list()).find((x) => x.pid === child.pid)
       // On macOS once the helper has become the program
-      if (p && (!mac || p.name === name)) return { pid: p.pid, start: p.start }
+      if (p && (!mac || !/^python/i.test(p.name))) return { pid: p.pid, start: p.start }
       await new Promise((r) => setTimeout(r, 250))
     }
     if (!gone) child.kill('SIGKILL')
@@ -172,6 +177,7 @@ exec "$c" "$@"
       ]
       return launch(chromePath(), args, environment(dataDir))
     },
+    hasEnded: (pid) => exited.has(pid),
     async openApp(name) {
       const page = await drivePage(socketOf(name))
       return { page, browserVersion: await page.version() }
