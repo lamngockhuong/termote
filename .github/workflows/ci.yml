@@ -58,6 +58,9 @@ jobs:
               - 'server/testdata/known-shells.json'
               # Claude Code screens the demo's terminal replays (pwa/src/demo/screens.ts)
               - 'server/testdata/claude/screens/**'
+              # The website's theme library, which a PWA test reads with the app's parser
+              - 'website/public/themes/**'
+              - 'website/src/theme-library.json'
             api:
               - *ci
               - 'server/**'
@@ -1574,6 +1577,9 @@ jobs:
 
       - name: Run the performance kit's tests
         run: node --test tests/test-perf-api-name.mjs tests/test-perf-results.mjs
+
+      - name: Run theme library import tests
+        run: node --test scripts/import-library-themes.test.mjs
 
   # install.sh is POSIX sh; macOS has BSD tools and shasum. Cancelled with no
   # step run: no arm64 macOS runner took the job (see go-test).

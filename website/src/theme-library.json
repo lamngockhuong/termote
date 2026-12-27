@@ -1,0 +1,470 @@
+{
+  "upstream": {
+    "repo": "mbadolato/iTerm2-Color-Schemes",
+    "commit": "a2c9cece16eee4ebbb5b8381c0a459dad302acf4"
+  },
+  "themes": [
+    {
+      "id": "aura",
+      "from": "Aura",
+      "author": "Dalton Menezes",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2021 - * Dalton Menezes",
+      "source": "https://github.com/daltonmenezes/aura-theme",
+      "licenseUrl": "https://github.com/daltonmenezes/aura-theme/blob/20924aa0a43975420edd0e0b2f919e07a3eff9c9/LICENSE"
+    },
+    {
+      "id": "bauhaus-dark",
+      "from": "Bauhaus Dark",
+      "author": "Damien Seguin",
+      "license": "MIT",
+      "copyright": "Copyright (C) 2026 Damien Seguin",
+      "source": "https://github.com/dmnsgn/vscode-bauhaus-theme",
+      "licenseUrl": "https://github.com/dmnsgn/vscode-bauhaus-theme/blob/a2fa8601fa75c3267887c083f1fa86fd03e2377a/LICENSE.md"
+    },
+    {
+      "id": "carbonfox",
+      "from": "Carbonfox",
+      "author": "EdenEast",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2021 James Simpson",
+      "source": "https://github.com/EdenEast/nightfox.nvim",
+      "licenseUrl": "https://github.com/EdenEast/nightfox.nvim/blob/4dacd3f0185a2227bdf3b6c0975a8f0bf87cac9a/LICENSE"
+    },
+    {
+      "id": "catppuccin-frappe",
+      "from": "Catppuccin Frappe",
+      "author": "Catppuccin",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2021 Catppuccin",
+      "source": "https://github.com/catppuccin/palette",
+      "licenseUrl": "https://github.com/catppuccin/palette/blob/07d02aa110ef9eb7e7427afca5c73ba9cf7f8ebd/LICENSE"
+    },
+    {
+      "id": "catppuccin-macchiato",
+      "from": "Catppuccin Macchiato",
+      "author": "Catppuccin",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2021 Catppuccin",
+      "source": "https://github.com/catppuccin/palette",
+      "licenseUrl": "https://github.com/catppuccin/palette/blob/07d02aa110ef9eb7e7427afca5c73ba9cf7f8ebd/LICENSE"
+    },
+    {
+      "id": "challenger-deep",
+      "from": "Challenger Deep",
+      "author": "MaxSt",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2014 MaxSt",
+      "source": "https://github.com/challenger-deep-theme/vim",
+      "licenseUrl": "https://github.com/challenger-deep-theme/vim/blob/e3d5b7d9711c7ebbf12c63c2345116985656da0d/LICENSE"
+    },
+    {
+      "id": "citruszest",
+      "from": "Citruszest",
+      "author": "zootedb0t",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2023 zootedb0t",
+      "source": "https://github.com/zootedb0t/citruszest.nvim",
+      "licenseUrl": "https://github.com/zootedb0t/citruszest.nvim/blob/c8c0017d1b2efa4b891af28995bae8d58c87528a/LICENSE"
+    },
+    {
+      "id": "dimidium",
+      "from": "Dimidium",
+      "author": "Myungchul Keum",
+      "license": "Zlib",
+      "copyright": "Copyright (c) 2024 Myungchul Keum",
+      "source": "https://github.com/dofuuz/dimidium",
+      "licenseUrl": "https://github.com/dofuuz/dimidium/blob/abda1406c5cc55fc9416866099e719acff55b73a/LICENSE"
+    },
+    {
+      "id": "duskfox",
+      "from": "Duskfox",
+      "author": "EdenEast",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2021 James Simpson",
+      "source": "https://github.com/EdenEast/nightfox.nvim",
+      "licenseUrl": "https://github.com/EdenEast/nightfox.nvim/blob/4dacd3f0185a2227bdf3b6c0975a8f0bf87cac9a/LICENSE"
+    },
+    {
+      "id": "everblush",
+      "from": "Everblush",
+      "author": "Everblush",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2022 Everblush",
+      "source": "https://github.com/Everblush/everblush",
+      "licenseUrl": "https://github.com/Everblush/everblush/blob/03f4cb21f0afc2ceb9416f671a6a2e1a312c4fcc/LICENSE"
+    },
+    {
+      "id": "everforest-dark-hard",
+      "from": "Everforest Dark Hard",
+      "author": "sainnhe, for iTerm2 by icewind",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2021 Nikolai Osaulenko",
+      "source": "https://github.com/icewind/everforest.iterm2",
+      "licenseUrl": "https://github.com/icewind/everforest.iterm2/blob/95dd64db6a69dbabd9b5b8286ef18587d53874c2/LICENSE",
+      "basedOn": {
+        "author": "sainnhe",
+        "license": "MIT",
+        "copyright": "Copyright (c) 2019 sainnhe",
+        "source": "https://github.com/sainnhe/everforest",
+        "licenseUrl": "https://github.com/sainnhe/everforest/blob/755cfac99d7390ca5c23de120a5145267e73f496/LICENSE"
+      }
+    },
+    {
+      "id": "gruvbox-material-dark",
+      "from": "Gruvbox Material Dark",
+      "author": "sainnhe",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2020 sainnhe",
+      "source": "https://github.com/sainnhe/gruvbox-material",
+      "licenseUrl": "https://github.com/sainnhe/gruvbox-material/blob/831b471aa32642bbe0ee746bb972759176ef9383/LICENSE"
+    },
+    {
+      "id": "horizon",
+      "from": "Horizon",
+      "author": "Jonathan Olaleye",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2018 Jonathan Olaleye",
+      "source": "https://github.com/jolaleye/horizon-theme-vscode",
+      "licenseUrl": "https://github.com/jolaleye/horizon-theme-vscode/blob/5ae91b6d49bf291e0a34c0a1cb277d9738aadd90/LICENSE"
+    },
+    {
+      "id": "iceberg-dark",
+      "from": "Iceberg Dark",
+      "author": "cocopon",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2014 cocopon <cocopon@me.com>",
+      "source": "https://github.com/cocopon/iceberg.vim",
+      "licenseUrl": "https://github.com/cocopon/iceberg.vim/blob/23835d5ed696436f716cbfdb56a93a7850fe3b18/LICENSE.txt"
+    },
+    {
+      "id": "kanagawa-dragon",
+      "from": "Kanagawa Dragon",
+      "author": "rebelot",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2021 Tommaso Laurenzi",
+      "source": "https://github.com/rebelot/kanagawa.nvim",
+      "licenseUrl": "https://github.com/rebelot/kanagawa.nvim/blob/bb85e4bfc8d89b0e62c8fa53ccdd13d12e2f77b3/LICENSE"
+    },
+    {
+      "id": "kanagawabones",
+      "from": "Kanagawabones",
+      "author": "Michael Chris Lopez",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2022 Michael Chris Lopez",
+      "source": "https://github.com/zenbones-theme/zenbones.nvim",
+      "licenseUrl": "https://github.com/zenbones-theme/zenbones.nvim/blob/8304d8df9b823ff11e103afa62f38c39f534abe6/LICENSE",
+      "basedOn": {
+        "author": "rebelot",
+        "license": "MIT",
+        "copyright": "Copyright (c) 2021 Tommaso Laurenzi",
+        "source": "https://github.com/rebelot/kanagawa.nvim",
+        "licenseUrl": "https://github.com/rebelot/kanagawa.nvim/blob/bb85e4bfc8d89b0e62c8fa53ccdd13d12e2f77b3/LICENSE"
+      }
+    },
+    {
+      "id": "knurl-brass-dark",
+      "from": "Knurl Brass Dark",
+      "author": "campfireshuffle",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 campfireshuffle",
+      "source": "https://github.com/knurl-theme/ghostty",
+      "licenseUrl": "https://github.com/knurl-theme/ghostty/blob/ce318be0316a3e9b1a974311746e41213c6b212f/LICENSE"
+    },
+    {
+      "id": "lumina-dusk-dark",
+      "from": "Lumina Dusk Dark",
+      "author": "Razik Ikhlef",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 Razik Ikhlef",
+      "source": "https://github.com/RazikSF/lumina-themes",
+      "licenseUrl": "https://github.com/RazikSF/lumina-themes/blob/f3f63a599d81bcf3647e014b4f346ad5b1ae27ca/LICENSE"
+    },
+    {
+      "id": "melange-dark",
+      "from": "Melange Dark",
+      "author": "Sergio Alejandro Vargas",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2021 Sergio Alejandro Vargas",
+      "source": "https://github.com/savq/melange-nvim",
+      "licenseUrl": "https://github.com/savq/melange-nvim/blob/ce42f6b629beeaa00591ba73a77d3eeac4cf28ce/LICENSE"
+    },
+    {
+      "id": "moonfly",
+      "from": "Moonfly",
+      "author": "bluz71",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2017-present vim-moonfly-colors authors",
+      "source": "https://github.com/bluz71/vim-moonfly-colors",
+      "licenseUrl": "https://github.com/bluz71/vim-moonfly-colors/blob/2b11ac6a8c9c1befac06c0069d0c465991b06340/LICENSE"
+    },
+    {
+      "id": "moss-rose",
+      "from": "Moss Rose",
+      "author": "Nikolay Lebedev",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 Nikolay Lebedev",
+      "source": "https://github.com/nlebedevinc/moss-rose",
+      "licenseUrl": "https://github.com/nlebedevinc/moss-rose/blob/83c0b2aab9999cec15e18b91836b0382d52a3bd3/LICENSE"
+    },
+    {
+      "id": "phosglow",
+      "from": "Phosglow",
+      "author": "Igor Tigancov",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 Igor Tigancov",
+      "source": "https://github.com/itigancov/phosglow",
+      "licenseUrl": "https://github.com/itigancov/phosglow/blob/a332b6d354bd10bf3ab5565ac37652855371e798/LICENSE"
+    },
+    {
+      "id": "pigment-ink",
+      "from": "Pigment Ink",
+      "author": "Zane Robinson",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 Zane Robinson",
+      "source": "https://github.com/proseandpigment-app/pigment-themes",
+      "licenseUrl": "https://github.com/proseandpigment-app/pigment-themes/blob/e1ec3e249a85fdde466ae6fd5f14305840041ed6/LICENSE"
+    },
+    {
+      "id": "poimandres",
+      "from": "Poimandres",
+      "author": "drcmda",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2023 drcmda",
+      "source": "https://github.com/drcmda/poimandres-theme",
+      "licenseUrl": "https://github.com/drcmda/poimandres-theme/blob/737d14190aa77865fbde8264bd21e5af18511608/LICENSE"
+    },
+    {
+      "id": "rapture",
+      "from": "Rapture",
+      "author": "Pustur",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2020 <loris.bettazza@gmail.com>",
+      "source": "https://github.com/Pustur/rapture-vscode",
+      "licenseUrl": "https://github.com/Pustur/rapture-vscode/blob/ed423cc6238758db0ef8e7a00568cd2889183cae/LICENSE"
+    },
+    {
+      "id": "sonokai",
+      "from": "Sonokai",
+      "author": "sainnhe",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2020 sainnhe",
+      "source": "https://github.com/sainnhe/sonokai",
+      "licenseUrl": "https://github.com/sainnhe/sonokai/blob/87b181cdf2041bf996d74eb392307bd1b631cdbf/LICENSE"
+    },
+    {
+      "id": "spacedust",
+      "from": "Spacedust",
+      "author": "Mikael Hallendal",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2021 Mikael Hallendal",
+      "source": "https://github.com/hallski/spacedust-theme",
+      "licenseUrl": "https://github.com/hallski/spacedust-theme/blob/bb5d0a364da614cb5205476aec0d7d486d0667f1/LICENSE"
+    },
+    {
+      "id": "sublette",
+      "from": "Sublette",
+      "author": "Heungsub Lee",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2019 Heungsub Lee",
+      "source": "https://github.com/sublee/sublette",
+      "licenseUrl": "https://github.com/sublee/sublette/blob/f3e84e83b29c37a05ba8365bd3cfb2812e6df9f3/LICENSE"
+    },
+    {
+      "id": "vague",
+      "from": "Vague",
+      "author": "Alberto Hernandez",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2024 Alberto Hernandez",
+      "source": "https://github.com/vague-theme/vague.nvim",
+      "licenseUrl": "https://github.com/vague-theme/vague.nvim/blob/73f8aaa866bf3d14dd0b0ab9e48c11794c1cb7ab/LICENSE"
+    },
+    {
+      "id": "zenbones-dark",
+      "from": "Zenbones Dark",
+      "author": "Michael Chris Lopez",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2022 Michael Chris Lopez",
+      "source": "https://github.com/zenbones-theme/zenbones.nvim",
+      "licenseUrl": "https://github.com/zenbones-theme/zenbones.nvim/blob/8304d8df9b823ff11e103afa62f38c39f534abe6/LICENSE"
+    },
+    {
+      "id": "alabaster",
+      "from": "Alabaster",
+      "author": "Nikita Prokopov, for iTerm2 by mkaschenko",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2018 Nikita Prokopov",
+      "source": "https://github.com/mkaschenko/iterm2-theme-alabaster",
+      "licenseUrl": "https://github.com/mkaschenko/iterm2-theme-alabaster/blob/d7ccad61df08c24be7c654021debfafd9d7aa5d1/LICENSE"
+    },
+    {
+      "id": "bauhaus-light",
+      "from": "Bauhaus Light",
+      "author": "Damien Seguin",
+      "license": "MIT",
+      "copyright": "Copyright (C) 2026 Damien Seguin",
+      "source": "https://github.com/dmnsgn/vscode-bauhaus-theme",
+      "licenseUrl": "https://github.com/dmnsgn/vscode-bauhaus-theme/blob/a2fa8601fa75c3267887c083f1fa86fd03e2377a/LICENSE.md"
+    },
+    {
+      "id": "clear-paper",
+      "from": "Clear Paper",
+      "author": "chirag127",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 Clear Paper contributors",
+      "source": "https://github.com/chirag127/clear-paper",
+      "licenseUrl": "https://github.com/chirag127/clear-paper/blob/1196207a591538c4ca0f605754e216c627ad7a4c/LICENSE"
+    },
+    {
+      "id": "dawnfox",
+      "from": "Dawnfox",
+      "author": "EdenEast",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2021 James Simpson",
+      "source": "https://github.com/EdenEast/nightfox.nvim",
+      "licenseUrl": "https://github.com/EdenEast/nightfox.nvim/blob/4dacd3f0185a2227bdf3b6c0975a8f0bf87cac9a/LICENSE"
+    },
+    {
+      "id": "dayfox",
+      "from": "Dayfox",
+      "author": "EdenEast",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2021 James Simpson",
+      "source": "https://github.com/EdenEast/nightfox.nvim",
+      "licenseUrl": "https://github.com/EdenEast/nightfox.nvim/blob/4dacd3f0185a2227bdf3b6c0975a8f0bf87cac9a/LICENSE"
+    },
+    {
+      "id": "edge-light",
+      "from": "Edge Light",
+      "author": "sainnhe",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2019 Sainnhepark",
+      "source": "https://github.com/sainnhe/edge",
+      "licenseUrl": "https://github.com/sainnhe/edge/blob/b0b2253c256df7b1fb446b91e62302e994b53b81/LICENSE"
+    },
+    {
+      "id": "everforest-light-med",
+      "from": "Everforest Light Med",
+      "author": "sainnhe, for iTerm2 by icewind",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2021 Nikolai Osaulenko",
+      "source": "https://github.com/icewind/everforest.iterm2",
+      "licenseUrl": "https://github.com/icewind/everforest.iterm2/blob/95dd64db6a69dbabd9b5b8286ef18587d53874c2/LICENSE",
+      "basedOn": {
+        "author": "sainnhe",
+        "license": "MIT",
+        "copyright": "Copyright (c) 2019 sainnhe",
+        "source": "https://github.com/sainnhe/everforest",
+        "licenseUrl": "https://github.com/sainnhe/everforest/blob/755cfac99d7390ca5c23de120a5145267e73f496/LICENSE"
+      }
+    },
+    {
+      "id": "flexoki-light",
+      "from": "Flexoki Light",
+      "author": "Steph Ango",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2023 Steph Ango",
+      "source": "https://github.com/kepano/flexoki",
+      "licenseUrl": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/LICENSE"
+    },
+    {
+      "id": "gruvbox-material-light",
+      "from": "Gruvbox Material Light",
+      "author": "sainnhe",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2020 sainnhe",
+      "source": "https://github.com/sainnhe/gruvbox-material",
+      "licenseUrl": "https://github.com/sainnhe/gruvbox-material/blob/831b471aa32642bbe0ee746bb972759176ef9383/LICENSE"
+    },
+    {
+      "id": "iceberg-light",
+      "from": "Iceberg Light",
+      "author": "cocopon",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2014 cocopon <cocopon@me.com>",
+      "source": "https://github.com/cocopon/iceberg.vim",
+      "licenseUrl": "https://github.com/cocopon/iceberg.vim/blob/23835d5ed696436f716cbfdb56a93a7850fe3b18/LICENSE.txt"
+    },
+    {
+      "id": "knurl-brass-light",
+      "from": "Knurl Brass Light",
+      "author": "campfireshuffle",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 campfireshuffle",
+      "source": "https://github.com/knurl-theme/ghostty",
+      "licenseUrl": "https://github.com/knurl-theme/ghostty/blob/ce318be0316a3e9b1a974311746e41213c6b212f/LICENSE"
+    },
+    {
+      "id": "lumina-dusk-light",
+      "from": "Lumina Dusk Light",
+      "author": "Razik Ikhlef",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 Razik Ikhlef",
+      "source": "https://github.com/RazikSF/lumina-themes",
+      "licenseUrl": "https://github.com/RazikSF/lumina-themes/blob/f3f63a599d81bcf3647e014b4f346ad5b1ae27ca/LICENSE"
+    },
+    {
+      "id": "melange-light",
+      "from": "Melange Light",
+      "author": "Sergio Alejandro Vargas",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2021 Sergio Alejandro Vargas",
+      "source": "https://github.com/savq/melange-nvim",
+      "licenseUrl": "https://github.com/savq/melange-nvim/blob/ce42f6b629beeaa00591ba73a77d3eeac4cf28ce/LICENSE"
+    },
+    {
+      "id": "moss-rose-light",
+      "from": "Moss Rose Light",
+      "author": "Nikolay Lebedev",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 Nikolay Lebedev",
+      "source": "https://github.com/nlebedevinc/moss-rose",
+      "licenseUrl": "https://github.com/nlebedevinc/moss-rose/blob/83c0b2aab9999cec15e18b91836b0382d52a3bd3/LICENSE"
+    },
+    {
+      "id": "neobones-light",
+      "from": "Neobones Light",
+      "author": "Michael Chris Lopez",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2022 Michael Chris Lopez",
+      "source": "https://github.com/zenbones-theme/zenbones.nvim",
+      "licenseUrl": "https://github.com/zenbones-theme/zenbones.nvim/blob/8304d8df9b823ff11e103afa62f38c39f534abe6/LICENSE"
+    },
+    {
+      "id": "pigment-paper",
+      "from": "Pigment Paper",
+      "author": "Zane Robinson",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 Zane Robinson",
+      "source": "https://github.com/proseandpigment-app/pigment-themes",
+      "licenseUrl": "https://github.com/proseandpigment-app/pigment-themes/blob/e1ec3e249a85fdde466ae6fd5f14305840041ed6/LICENSE"
+    },
+    {
+      "id": "poimandres-white",
+      "from": "Poimandres White",
+      "author": "drcmda",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2023 drcmda",
+      "source": "https://github.com/drcmda/poimandres-theme",
+      "licenseUrl": "https://github.com/drcmda/poimandres-theme/blob/737d14190aa77865fbde8264bd21e5af18511608/LICENSE"
+    },
+    {
+      "id": "selenized-light",
+      "from": "Selenized Light",
+      "author": "Jan Warchoł",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2021 Jan Warchoł",
+      "source": "https://github.com/jan-warchol/selenized",
+      "licenseUrl": "https://github.com/jan-warchol/selenized/blob/9a753d5c575c48e29eeb2be745d9571b4cec42b3/LICENSE.txt"
+    },
+    {
+      "id": "zenbones",
+      "from": "Zenbones",
+      "author": "Michael Chris Lopez",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2022 Michael Chris Lopez",
+      "source": "https://github.com/zenbones-theme/zenbones.nvim",
+      "licenseUrl": "https://github.com/zenbones-theme/zenbones.nvim/blob/8304d8df9b823ff11e103afa62f38c39f534abe6/LICENSE"
+    }
+  ]
+}

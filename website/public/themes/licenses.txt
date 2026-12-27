@@ -1,0 +1,411 @@
+Termote theme library: sources and licenses
+
+The themes below were made by the people named with them. Termote changed
+their format, from the Windows Terminal color schemes of the collection named
+here to Termote's own theme files; the colors are the collection's. None of
+these projects endorses Termote.
+
+iTerm2-Color-Schemes, the collection
+  Source:  https://github.com/mbadolato/iTerm2-Color-Schemes
+           at commit a2c9cece16eee4ebbb5b8381c0a459dad302acf4
+  License: MIT, Copyright (c) 2011 to Present Mark Badolato
+           https://github.com/mbadolato/iTerm2-Color-Schemes/blob/a2c9cece16eee4ebbb5b8381c0a459dad302acf4/LICENSE
+
+============================================================================
+Aura
+  File:    aura.json
+  Author:  Dalton Menezes
+  Source:  https://github.com/daltonmenezes/aura-theme
+  License: MIT, Copyright (c) 2021 - * Dalton Menezes
+           https://github.com/daltonmenezes/aura-theme/blob/20924aa0a43975420edd0e0b2f919e07a3eff9c9/LICENSE
+
+Bauhaus Dark
+  File:    bauhaus-dark.json
+  Author:  Damien Seguin
+  Source:  https://github.com/dmnsgn/vscode-bauhaus-theme
+  License: MIT, Copyright (C) 2026 Damien Seguin
+           https://github.com/dmnsgn/vscode-bauhaus-theme/blob/a2fa8601fa75c3267887c083f1fa86fd03e2377a/LICENSE.md
+
+Carbonfox
+  File:    carbonfox.json
+  Author:  EdenEast
+  Source:  https://github.com/EdenEast/nightfox.nvim
+  License: MIT, Copyright (c) 2021 James Simpson
+           https://github.com/EdenEast/nightfox.nvim/blob/4dacd3f0185a2227bdf3b6c0975a8f0bf87cac9a/LICENSE
+
+Catppuccin Frappe
+  File:    catppuccin-frappe.json
+  Author:  Catppuccin
+  Source:  https://github.com/catppuccin/palette
+  License: MIT, Copyright (c) 2021 Catppuccin
+           https://github.com/catppuccin/palette/blob/07d02aa110ef9eb7e7427afca5c73ba9cf7f8ebd/LICENSE
+
+Catppuccin Macchiato
+  File:    catppuccin-macchiato.json
+  Author:  Catppuccin
+  Source:  https://github.com/catppuccin/palette
+  License: MIT, Copyright (c) 2021 Catppuccin
+           https://github.com/catppuccin/palette/blob/07d02aa110ef9eb7e7427afca5c73ba9cf7f8ebd/LICENSE
+
+Challenger Deep
+  File:    challenger-deep.json
+  Author:  MaxSt
+  Source:  https://github.com/challenger-deep-theme/vim
+  License: MIT, Copyright (c) 2014 MaxSt
+           https://github.com/challenger-deep-theme/vim/blob/e3d5b7d9711c7ebbf12c63c2345116985656da0d/LICENSE
+
+Citruszest
+  File:    citruszest.json
+  Author:  zootedb0t
+  Source:  https://github.com/zootedb0t/citruszest.nvim
+  License: MIT, Copyright (c) 2023 zootedb0t
+           https://github.com/zootedb0t/citruszest.nvim/blob/c8c0017d1b2efa4b891af28995bae8d58c87528a/LICENSE
+
+Dimidium
+  File:    dimidium.json
+  Author:  Myungchul Keum
+  Source:  https://github.com/dofuuz/dimidium
+  License: Zlib, Copyright (c) 2024 Myungchul Keum
+           https://github.com/dofuuz/dimidium/blob/abda1406c5cc55fc9416866099e719acff55b73a/LICENSE
+
+Duskfox
+  File:    duskfox.json
+  Author:  EdenEast
+  Source:  https://github.com/EdenEast/nightfox.nvim
+  License: MIT, Copyright (c) 2021 James Simpson
+           https://github.com/EdenEast/nightfox.nvim/blob/4dacd3f0185a2227bdf3b6c0975a8f0bf87cac9a/LICENSE
+
+Everblush
+  File:    everblush.json
+  Author:  Everblush
+  Source:  https://github.com/Everblush/everblush
+  License: MIT, Copyright (c) 2022 Everblush
+           https://github.com/Everblush/everblush/blob/03f4cb21f0afc2ceb9416f671a6a2e1a312c4fcc/LICENSE
+
+Everforest Dark Hard
+  File:    everforest-dark-hard.json
+  Author:  sainnhe, for iTerm2 by icewind
+  Source:  https://github.com/icewind/everforest.iterm2
+  License: MIT, Copyright (c) 2021 Nikolai Osaulenko
+           https://github.com/icewind/everforest.iterm2/blob/95dd64db6a69dbabd9b5b8286ef18587d53874c2/LICENSE
+  Based on the palette of:
+    Author:  sainnhe
+    Source:  https://github.com/sainnhe/everforest
+    License: MIT, Copyright (c) 2019 sainnhe
+             https://github.com/sainnhe/everforest/blob/755cfac99d7390ca5c23de120a5145267e73f496/LICENSE
+
+Gruvbox Material Dark
+  File:    gruvbox-material-dark.json
+  Author:  sainnhe
+  Source:  https://github.com/sainnhe/gruvbox-material
+  License: MIT, Copyright (c) 2020 sainnhe
+           https://github.com/sainnhe/gruvbox-material/blob/831b471aa32642bbe0ee746bb972759176ef9383/LICENSE
+
+Horizon
+  File:    horizon.json
+  Author:  Jonathan Olaleye
+  Source:  https://github.com/jolaleye/horizon-theme-vscode
+  License: MIT, Copyright (c) 2018 Jonathan Olaleye
+           https://github.com/jolaleye/horizon-theme-vscode/blob/5ae91b6d49bf291e0a34c0a1cb277d9738aadd90/LICENSE
+
+Iceberg Dark
+  File:    iceberg-dark.json
+  Author:  cocopon
+  Source:  https://github.com/cocopon/iceberg.vim
+  License: MIT, Copyright (c) 2014 cocopon <cocopon@me.com>
+           https://github.com/cocopon/iceberg.vim/blob/23835d5ed696436f716cbfdb56a93a7850fe3b18/LICENSE.txt
+
+Kanagawa Dragon
+  File:    kanagawa-dragon.json
+  Author:  rebelot
+  Source:  https://github.com/rebelot/kanagawa.nvim
+  License: MIT, Copyright (c) 2021 Tommaso Laurenzi
+           https://github.com/rebelot/kanagawa.nvim/blob/bb85e4bfc8d89b0e62c8fa53ccdd13d12e2f77b3/LICENSE
+
+Kanagawabones
+  File:    kanagawabones.json
+  Author:  Michael Chris Lopez
+  Source:  https://github.com/zenbones-theme/zenbones.nvim
+  License: MIT, Copyright (c) 2022 Michael Chris Lopez
+           https://github.com/zenbones-theme/zenbones.nvim/blob/8304d8df9b823ff11e103afa62f38c39f534abe6/LICENSE
+  Based on the palette of:
+    Author:  rebelot
+    Source:  https://github.com/rebelot/kanagawa.nvim
+    License: MIT, Copyright (c) 2021 Tommaso Laurenzi
+             https://github.com/rebelot/kanagawa.nvim/blob/bb85e4bfc8d89b0e62c8fa53ccdd13d12e2f77b3/LICENSE
+
+Knurl Brass Dark
+  File:    knurl-brass-dark.json
+  Author:  campfireshuffle
+  Source:  https://github.com/knurl-theme/ghostty
+  License: MIT, Copyright (c) 2026 campfireshuffle
+           https://github.com/knurl-theme/ghostty/blob/ce318be0316a3e9b1a974311746e41213c6b212f/LICENSE
+
+Lumina Dusk Dark
+  File:    lumina-dusk-dark.json
+  Author:  Razik Ikhlef
+  Source:  https://github.com/RazikSF/lumina-themes
+  License: MIT, Copyright (c) 2026 Razik Ikhlef
+           https://github.com/RazikSF/lumina-themes/blob/f3f63a599d81bcf3647e014b4f346ad5b1ae27ca/LICENSE
+
+Melange Dark
+  File:    melange-dark.json
+  Author:  Sergio Alejandro Vargas
+  Source:  https://github.com/savq/melange-nvim
+  License: MIT, Copyright (c) 2021 Sergio Alejandro Vargas
+           https://github.com/savq/melange-nvim/blob/ce42f6b629beeaa00591ba73a77d3eeac4cf28ce/LICENSE
+
+Moonfly
+  File:    moonfly.json
+  Author:  bluz71
+  Source:  https://github.com/bluz71/vim-moonfly-colors
+  License: MIT, Copyright (c) 2017-present vim-moonfly-colors authors
+           https://github.com/bluz71/vim-moonfly-colors/blob/2b11ac6a8c9c1befac06c0069d0c465991b06340/LICENSE
+
+Moss Rose
+  File:    moss-rose.json
+  Author:  Nikolay Lebedev
+  Source:  https://github.com/nlebedevinc/moss-rose
+  License: MIT, Copyright (c) 2026 Nikolay Lebedev
+           https://github.com/nlebedevinc/moss-rose/blob/83c0b2aab9999cec15e18b91836b0382d52a3bd3/LICENSE
+
+Phosglow
+  File:    phosglow.json
+  Author:  Igor Tigancov
+  Source:  https://github.com/itigancov/phosglow
+  License: MIT, Copyright (c) 2026 Igor Tigancov
+           https://github.com/itigancov/phosglow/blob/a332b6d354bd10bf3ab5565ac37652855371e798/LICENSE
+
+Pigment Ink
+  File:    pigment-ink.json
+  Author:  Zane Robinson
+  Source:  https://github.com/proseandpigment-app/pigment-themes
+  License: MIT, Copyright (c) 2026 Zane Robinson
+           https://github.com/proseandpigment-app/pigment-themes/blob/e1ec3e249a85fdde466ae6fd5f14305840041ed6/LICENSE
+
+Poimandres
+  File:    poimandres.json
+  Author:  drcmda
+  Source:  https://github.com/drcmda/poimandres-theme
+  License: MIT, Copyright (c) 2023 drcmda
+           https://github.com/drcmda/poimandres-theme/blob/737d14190aa77865fbde8264bd21e5af18511608/LICENSE
+
+Rapture
+  File:    rapture.json
+  Author:  Pustur
+  Source:  https://github.com/Pustur/rapture-vscode
+  License: MIT, Copyright (c) 2020 <loris.bettazza@gmail.com>
+           https://github.com/Pustur/rapture-vscode/blob/ed423cc6238758db0ef8e7a00568cd2889183cae/LICENSE
+
+Sonokai
+  File:    sonokai.json
+  Author:  sainnhe
+  Source:  https://github.com/sainnhe/sonokai
+  License: MIT, Copyright (c) 2020 sainnhe
+           https://github.com/sainnhe/sonokai/blob/87b181cdf2041bf996d74eb392307bd1b631cdbf/LICENSE
+
+Spacedust
+  File:    spacedust.json
+  Author:  Mikael Hallendal
+  Source:  https://github.com/hallski/spacedust-theme
+  License: MIT, Copyright (c) 2021 Mikael Hallendal
+           https://github.com/hallski/spacedust-theme/blob/bb5d0a364da614cb5205476aec0d7d486d0667f1/LICENSE
+
+Sublette
+  File:    sublette.json
+  Author:  Heungsub Lee
+  Source:  https://github.com/sublee/sublette
+  License: MIT, Copyright (c) 2019 Heungsub Lee
+           https://github.com/sublee/sublette/blob/f3e84e83b29c37a05ba8365bd3cfb2812e6df9f3/LICENSE
+
+Vague
+  File:    vague.json
+  Author:  Alberto Hernandez
+  Source:  https://github.com/vague-theme/vague.nvim
+  License: MIT, Copyright (c) 2024 Alberto Hernandez
+           https://github.com/vague-theme/vague.nvim/blob/73f8aaa866bf3d14dd0b0ab9e48c11794c1cb7ab/LICENSE
+
+Zenbones Dark
+  File:    zenbones-dark.json
+  Author:  Michael Chris Lopez
+  Source:  https://github.com/zenbones-theme/zenbones.nvim
+  License: MIT, Copyright (c) 2022 Michael Chris Lopez
+           https://github.com/zenbones-theme/zenbones.nvim/blob/8304d8df9b823ff11e103afa62f38c39f534abe6/LICENSE
+
+Alabaster
+  File:    alabaster.json
+  Author:  Nikita Prokopov, for iTerm2 by mkaschenko
+  Source:  https://github.com/mkaschenko/iterm2-theme-alabaster
+  License: MIT, Copyright (c) 2018 Nikita Prokopov
+           https://github.com/mkaschenko/iterm2-theme-alabaster/blob/d7ccad61df08c24be7c654021debfafd9d7aa5d1/LICENSE
+
+Bauhaus Light
+  File:    bauhaus-light.json
+  Author:  Damien Seguin
+  Source:  https://github.com/dmnsgn/vscode-bauhaus-theme
+  License: MIT, Copyright (C) 2026 Damien Seguin
+           https://github.com/dmnsgn/vscode-bauhaus-theme/blob/a2fa8601fa75c3267887c083f1fa86fd03e2377a/LICENSE.md
+
+Clear Paper
+  File:    clear-paper.json
+  Author:  chirag127
+  Source:  https://github.com/chirag127/clear-paper
+  License: MIT, Copyright (c) 2026 Clear Paper contributors
+           https://github.com/chirag127/clear-paper/blob/1196207a591538c4ca0f605754e216c627ad7a4c/LICENSE
+
+Dawnfox
+  File:    dawnfox.json
+  Author:  EdenEast
+  Source:  https://github.com/EdenEast/nightfox.nvim
+  License: MIT, Copyright (c) 2021 James Simpson
+           https://github.com/EdenEast/nightfox.nvim/blob/4dacd3f0185a2227bdf3b6c0975a8f0bf87cac9a/LICENSE
+
+Dayfox
+  File:    dayfox.json
+  Author:  EdenEast
+  Source:  https://github.com/EdenEast/nightfox.nvim
+  License: MIT, Copyright (c) 2021 James Simpson
+           https://github.com/EdenEast/nightfox.nvim/blob/4dacd3f0185a2227bdf3b6c0975a8f0bf87cac9a/LICENSE
+
+Edge Light
+  File:    edge-light.json
+  Author:  sainnhe
+  Source:  https://github.com/sainnhe/edge
+  License: MIT, Copyright (c) 2019 Sainnhepark
+           https://github.com/sainnhe/edge/blob/b0b2253c256df7b1fb446b91e62302e994b53b81/LICENSE
+
+Everforest Light Med
+  File:    everforest-light-med.json
+  Author:  sainnhe, for iTerm2 by icewind
+  Source:  https://github.com/icewind/everforest.iterm2
+  License: MIT, Copyright (c) 2021 Nikolai Osaulenko
+           https://github.com/icewind/everforest.iterm2/blob/95dd64db6a69dbabd9b5b8286ef18587d53874c2/LICENSE
+  Based on the palette of:
+    Author:  sainnhe
+    Source:  https://github.com/sainnhe/everforest
+    License: MIT, Copyright (c) 2019 sainnhe
+             https://github.com/sainnhe/everforest/blob/755cfac99d7390ca5c23de120a5145267e73f496/LICENSE
+
+Flexoki Light
+  File:    flexoki-light.json
+  Author:  Steph Ango
+  Source:  https://github.com/kepano/flexoki
+  License: MIT, Copyright (c) 2023 Steph Ango
+           https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/LICENSE
+
+Gruvbox Material Light
+  File:    gruvbox-material-light.json
+  Author:  sainnhe
+  Source:  https://github.com/sainnhe/gruvbox-material
+  License: MIT, Copyright (c) 2020 sainnhe
+           https://github.com/sainnhe/gruvbox-material/blob/831b471aa32642bbe0ee746bb972759176ef9383/LICENSE
+
+Iceberg Light
+  File:    iceberg-light.json
+  Author:  cocopon
+  Source:  https://github.com/cocopon/iceberg.vim
+  License: MIT, Copyright (c) 2014 cocopon <cocopon@me.com>
+           https://github.com/cocopon/iceberg.vim/blob/23835d5ed696436f716cbfdb56a93a7850fe3b18/LICENSE.txt
+
+Knurl Brass Light
+  File:    knurl-brass-light.json
+  Author:  campfireshuffle
+  Source:  https://github.com/knurl-theme/ghostty
+  License: MIT, Copyright (c) 2026 campfireshuffle
+           https://github.com/knurl-theme/ghostty/blob/ce318be0316a3e9b1a974311746e41213c6b212f/LICENSE
+
+Lumina Dusk Light
+  File:    lumina-dusk-light.json
+  Author:  Razik Ikhlef
+  Source:  https://github.com/RazikSF/lumina-themes
+  License: MIT, Copyright (c) 2026 Razik Ikhlef
+           https://github.com/RazikSF/lumina-themes/blob/f3f63a599d81bcf3647e014b4f346ad5b1ae27ca/LICENSE
+
+Melange Light
+  File:    melange-light.json
+  Author:  Sergio Alejandro Vargas
+  Source:  https://github.com/savq/melange-nvim
+  License: MIT, Copyright (c) 2021 Sergio Alejandro Vargas
+           https://github.com/savq/melange-nvim/blob/ce42f6b629beeaa00591ba73a77d3eeac4cf28ce/LICENSE
+
+Moss Rose Light
+  File:    moss-rose-light.json
+  Author:  Nikolay Lebedev
+  Source:  https://github.com/nlebedevinc/moss-rose
+  License: MIT, Copyright (c) 2026 Nikolay Lebedev
+           https://github.com/nlebedevinc/moss-rose/blob/83c0b2aab9999cec15e18b91836b0382d52a3bd3/LICENSE
+
+Neobones Light
+  File:    neobones-light.json
+  Author:  Michael Chris Lopez
+  Source:  https://github.com/zenbones-theme/zenbones.nvim
+  License: MIT, Copyright (c) 2022 Michael Chris Lopez
+           https://github.com/zenbones-theme/zenbones.nvim/blob/8304d8df9b823ff11e103afa62f38c39f534abe6/LICENSE
+
+Pigment Paper
+  File:    pigment-paper.json
+  Author:  Zane Robinson
+  Source:  https://github.com/proseandpigment-app/pigment-themes
+  License: MIT, Copyright (c) 2026 Zane Robinson
+           https://github.com/proseandpigment-app/pigment-themes/blob/e1ec3e249a85fdde466ae6fd5f14305840041ed6/LICENSE
+
+Poimandres White
+  File:    poimandres-white.json
+  Author:  drcmda
+  Source:  https://github.com/drcmda/poimandres-theme
+  License: MIT, Copyright (c) 2023 drcmda
+           https://github.com/drcmda/poimandres-theme/blob/737d14190aa77865fbde8264bd21e5af18511608/LICENSE
+
+Selenized Light
+  File:    selenized-light.json
+  Author:  Jan Warchoł
+  Source:  https://github.com/jan-warchol/selenized
+  License: MIT, Copyright (c) 2021 Jan Warchoł
+           https://github.com/jan-warchol/selenized/blob/9a753d5c575c48e29eeb2be745d9571b4cec42b3/LICENSE.txt
+
+Zenbones
+  File:    zenbones.json
+  Author:  Michael Chris Lopez
+  Source:  https://github.com/zenbones-theme/zenbones.nvim
+  License: MIT, Copyright (c) 2022 Michael Chris Lopez
+           https://github.com/zenbones-theme/zenbones.nvim/blob/8304d8df9b823ff11e103afa62f38c39f534abe6/LICENSE
+
+============================================================================
+The MIT license, under each copyright notice marked MIT above
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+============================================================================
+The Zlib license, under each copyright notice marked Zlib above
+
+This software is provided 'as-is', without any express or implied
+warranty. In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+   claim that you wrote the original software. If you use this software
+   in a product, an acknowledgment in the product documentation would be
+   appreciated but is not required.
+2. Altered source versions must be plainly marked as such, and must not be
+   misrepresented as being the original software.
+3. This notice may not be removed or altered from any source distribution.
