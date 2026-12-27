@@ -351,7 +351,7 @@ describe('YourThemes', () => {
 
   it('asks again when the same theme gained a mode in another tab', async () => {
     writeCustomThemes({ mine: NIGHT })
-    writeSettingsPatch({ lightTheme: 'custom:mine', darkTheme: 'custom:mine' })
+    writeSettingsPatch({ darkTheme: 'custom:mine' })
     render(<Row />)
     const other = { ...NIGHT, dark: { ...dark, red: '#ff0000' } }
     await pick(themeFile(other))
@@ -360,6 +360,10 @@ describe('YourThemes', () => {
     )
     const both = { ...NIGHT, light }
     localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify({ mine: both }))
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ ...readSettings(), lightTheme: 'custom:mine' }),
+    )
     press('Replace and use', preview())
     expect(readCustomThemes()).toEqual({ mine: both })
     expect(within(preview()).getByRole('alert')).toHaveTextContent(
@@ -415,6 +419,20 @@ describe('YourThemes', () => {
     allow({ [CUSTOM_THEMES_KEY]: 1 })
     press('Replace and use', preview())
     expect(preview()).toHaveTextContent(partly)
+  })
+
+  it('says which mode is still to be reset when the same theme is saved again', async () => {
+    writeCustomThemes({ night: NIGHT })
+    writeSettingsPatch({ lightTheme: 'custom:night' })
+    render(<Row />)
+    await pick(themeFile(NIGHT))
+    expect(preview()).toHaveTextContent('Light mode uses it')
+    expect(preview()).not.toHaveTextContent('Saving replaces it')
+    press('Save and use', preview())
+    expect(readSettings()).toMatchObject({
+      lightTheme: 'auto',
+      darkTheme: 'custom:night',
+    })
   })
 
   it('does not call the cursor adjusted when the user picked the accent', async () => {

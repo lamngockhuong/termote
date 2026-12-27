@@ -282,6 +282,50 @@ describe('saving and deleting', () => {
       expect(readSettings().darkTheme).toBe('auto')
       expect(Object.keys(readCustomThemes())).toEqual(['a', 'b'])
     })
+
+    it('gives back only the choice it took, and not over a newer one', () => {
+      const both = { name: 'Both', dark, light }
+      const choices = { lightTheme: 'custom:b', darkTheme: 'custom:a' }
+      writeCustomThemes({ a: both, b: both })
+      writeSettingsPatch(choices)
+      // Another tab chooses while the write of the themes is refused
+      const setItem = Storage.prototype.setItem
+      let other = {}
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+        this: Storage,
+        key,
+        value,
+      ) {
+        if (key !== CUSTOM_THEMES_KEY) return setItem.call(this, key, value)
+        const saved = JSON.parse(this.getItem('termote-settings') as string)
+        const json = JSON.stringify({ ...saved, ...other })
+        setItem.call(this, 'termote-settings', json)
+        throw new DOMException('', 'QuotaExceededError')
+      })
+      other = { lightTheme: 'auto' }
+      expect(deleteTheme('a')).toBe('failed')
+      expect(readSettings()).toMatchObject({
+        lightTheme: 'auto',
+        darkTheme: 'custom:a',
+      })
+      other = { darkTheme: 'custom:b' }
+      expect(deleteTheme('a')).toBe('failed')
+      expect(readSettings().darkTheme).toBe('custom:b')
+    })
+
+    it('resets a choice a save in part left behind when saved again', () => {
+      writeCustomThemes({ a: theme('A', { dark, light }) })
+      writeSettingsPatch({ lightTheme: 'custom:a' })
+      const spy = failAfter({ [CUSTOM_THEMES_KEY]: 1, 'termote-settings': 0 })
+      expect(saveAndUse(theme('A'))).toBe('partial')
+      expect(readSettings().lightTheme).toBe('custom:a')
+      spy.mockRestore()
+      expect(saveAndUse(theme('A'))).toBe('ok')
+      expect(readSettings()).toMatchObject({
+        lightTheme: 'auto',
+        darkTheme: 'custom:a',
+      })
+    })
   })
 
   it('gives a changed theme no key for the side it lacks', () => {

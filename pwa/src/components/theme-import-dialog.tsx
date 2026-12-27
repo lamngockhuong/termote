@@ -18,7 +18,7 @@ import {
 } from '../themes/derive-theme'
 import { saveAndUse } from '../themes/manage-themes'
 import type { CustomTheme } from '../themes/parse-theme'
-import { lostModes } from '../themes/theme-choice'
+import { modesWithout } from '../themes/theme-choice'
 import { faintColors, fittedColors } from '../themes/theme-notes'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { Button } from './ui/button'
@@ -124,7 +124,8 @@ export function ThemeImportDialog({
 }
 
 // What saving this theme takes away: the theme already here that it replaces
-// and the modes left without colors. The same theme again takes nothing.
+// and the modes that chose it and are left without colors. The same theme again
+// replaces nothing, but a save that went through in part leaves such a mode.
 function losses(
   theme: CustomTheme,
   themes: CustomThemes,
@@ -132,11 +133,11 @@ function losses(
 ): { replaced?: string; old?: CustomTheme; lost: ThemeMode[] } {
   const replaced = replacedTheme(theme, themes)
   if (replaced === undefined) return { lost: [] }
-  if (sameTheme(themes[replaced], theme)) return { replaced, lost: [] }
+  const old = themes[replaced]
   return {
     replaced,
-    old: themes[replaced],
-    lost: lostModes(themes, { ...themes, [replaced]: theme }, settings),
+    ...(!sameTheme(old, theme) && { old }),
+    lost: modesWithout({ [replaced]: theme }, settings),
   }
 }
 
@@ -163,7 +164,7 @@ function ImportPreview({
     // Another tab may have changed the themes or the settings since this was
     // drawn: the user sees what would be lost before it is
     const now = losses(theme, readCustomThemes(), readSettings())
-    if (now.old && !sameTheme(now, shown)) {
+    if ((now.old || now.lost.length > 0) && !sameTheme(now, shown)) {
       setLooked((n) => n + 1)
       return
     }
@@ -190,11 +191,12 @@ function ImportPreview({
               : 'settings.themes.usedLight',
         )}
       </p>
-      {old && (
+      {(old || lost.length > 0) && (
         <p role="alert" className="m-0 text-sm break-words text-warning">
-          {t('settings.themes.replaces', {
-            name: visibleUnsafe(old.name),
-          })}
+          {old &&
+            t('settings.themes.replaces', {
+              name: visibleUnsafe(old.name),
+            })}
           {lost.map(
             (mode) =>
               ` ${t(mode === 'light' ? 'settings.themes.losesLight' : 'settings.themes.losesDark')}`,

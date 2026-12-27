@@ -41,7 +41,7 @@ import {
   AUTO_THEME,
   customChoice,
   customIdOf,
-  lostModes,
+  modesWithout,
   themeName,
   validThemeChoice,
 } from '../themes/theme-choice'
@@ -177,10 +177,12 @@ const chooses = (mode: ThemeMode, id: string) =>
   readSettings()[`${mode}Theme`] === customChoice(id)
 
 // The rows of the themes in value, adding to planned those that can apply:
-// one row each, and none for a theme value does not name, which stays
+// one row each, and none for a theme value does not name, which stays. named
+// takes those value has that will be here, changed or not.
 function themeChanges(
   value: Record<string, unknown>,
   planned: Record<string, CustomTheme>,
+  named: Record<string, CustomTheme>,
 ): SettingChange[] {
   const rows: SettingChange[] = []
   // One this version cannot read is replaced like any other, and shows
@@ -194,12 +196,16 @@ function themeChanges(
       continue
     }
     const after = toTheme(entry)
-    if (sameTheme(before, after)) continue
+    if (sameTheme(before, after)) {
+      named[id] = after
+      continue
+    }
     if (!known && Object.keys(planned).length >= CUSTOM_THEMES_MAX) {
       rows.push({ ...row, after, skip: 'themesFull' })
       continue
     }
     planned[id] = after
+    named[id] = after
     const inUse = (['light', 'dark'] as const).some(
       (mode) => chooses(mode, id) && (known?.[mode] || after[mode]),
     )
@@ -294,6 +300,7 @@ export function diffSettings(
   const rows: SettingChange[] = []
   // The themes there will be once the rows apply
   const planned = { ...readCustomThemes() }
+  const named: Record<string, CustomTheme> = {}
   const order = Object.keys(REGISTRY)
   const keys = Object.keys(values).sort(
     (a, b) =>
@@ -318,7 +325,7 @@ export function diffSettings(
       isPlainObject(value) &&
       Object.keys(value).length
     ) {
-      rows.push(...themeChanges(value, planned))
+      rows.push(...themeChanges(value, planned, named))
       continue
     }
     const skip =
@@ -345,10 +352,10 @@ export function diffSettings(
       })
     }
   }
-  // A theme in use replaced by one without that mode's colors, unless a row
-  // that applies chooses another
+  // A mode that chose one of those themes, which has no colors for it, unless
+  // a row that applies chooses another
   const settings = readSettings()
-  for (const mode of lostModes(readCustomThemes(), planned, settings)) {
+  for (const mode of modesWithout(named, settings)) {
     const key = `${mode}Theme` as const
     if (!rows.some((r) => r.key === key && !r.skip))
       rows.push({ key, before: settings[key], after: AUTO_THEME })

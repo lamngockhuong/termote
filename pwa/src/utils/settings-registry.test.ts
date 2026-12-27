@@ -782,4 +782,35 @@ describe('color themes of the user', () => {
     expect(result.partial.map((r) => r.key)).toEqual(['darkTheme'])
     expect(applyReviewed(values, result.partial)).toEqual({ applied: 1 })
   })
+  it('keeps the reset of a mode in the table after a change in part', () => {
+    writeCustomThemes({ a: theme('A', { dark, light }) })
+    writeSettingsPatch({ lightTheme: 'custom:a' })
+    const values = { customThemes: { a: theme('A') } }
+    const rows = diffSettings(values)
+    expect(rows.map((r) => r.key)).toEqual(['customThemes', 'lightTheme'])
+    const setItem = Storage.prototype.setItem
+    let writes = 0
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key,
+      value,
+    ) {
+      if (writes++) throw new DOMException('', 'QuotaExceededError')
+      setItem.call(this, key, value)
+    })
+    const result = applyReviewed(values, rows)
+    vi.restoreAllMocks()
+    if (!('partial' in result)) throw new Error('not partial')
+    expect(result.partial).toEqual([
+      { key: 'lightTheme', before: 'custom:a', after: 'auto' },
+    ])
+    expect(applyReviewed(values, result.partial)).toEqual({ applied: 1 })
+    expect(readSettings().lightTheme).toBe('auto')
+  })
+
+  it('leaves the choice of a theme the values do not name', () => {
+    writeCustomThemes({ a: theme('A') })
+    writeSettingsPatch({ lightTheme: 'custom:a' })
+    expect(diffSettings({ customThemes: { b: theme('B') } })).toHaveLength(1)
+  })
 })
