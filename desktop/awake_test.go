@@ -20,7 +20,7 @@ func newAwakeDesktop(t *testing.T) *desktop {
 	d.proxy.AppSettings = &core.AppSettingsAPI{Store: d.settings}
 	d.feed = core.NewFeed(d.proxy, nil, nil)
 	d.startAwake()
-	d.awakeMenu(application.NewMenu())
+	d.awakeMenu(application.NewMenu(), &d.menuItems)
 	return d
 }
 

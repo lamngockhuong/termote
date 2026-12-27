@@ -1772,6 +1772,14 @@ Run on Windows (native and with a WSL target), Linux (with a tray and without) a
 - [ ] An agent on a permission dialog: within about 15 seconds the tray menu has it under `Waiting Agents (1)` as
       `<agent> · <workspace> / <tab> — needs you`; a click opens its pane, also with the window hidden. Without a
       tray, and on macOS, the menu bar has the list
+- [ ] macOS: the status icon at the right of the menu bar reads well on a light and a dark menu bar; a left and a
+      right click open its menu, which has the Windows tray menu's items; hovering it shows `Termote`, and the
+      waiting count once an agent waits
+- [ ] macOS: turn web access, keeping awake and the language over from the status icon, the Termote menu or
+      Settings: both menus show the change. With another app in front, Web Access on the status icon brings its
+      question forward, and Cancel leaves both checks as they were
+- [ ] macOS: Open Termote on the status icon shows the window when it is closed, minimised, or the app is hidden
+      with Cmd+H; the Dock icon, its badge, and the Edit, View and Window menus with their keys work as before
 - [ ] No agent waiting: "No agent is waiting"; an agent of a hidden workspace is only counted (`1 in hidden
       workspaces`); a tab named `a & b_c` reads the same in the menu
 - [ ] A tab nobody named, running Claude Code or Codex: its row in the menu and its notification name it by the

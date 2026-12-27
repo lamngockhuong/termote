@@ -564,7 +564,7 @@ func TestRefreshTakesTheHealthsVersion(t *testing.T) {
 	}
 	origMain := onMainThread
 	t.Cleanup(func() { onMainThread = origMain })
-	onMainThread = func(func()) {}
+	onMainThread = func(fn func()) { fn() }
 	h.versionItem = application.NewMenuItem("")
 	h.backend = newReachableBackend(t, core.NativeTarget(""))
 	if !h.refreshNow() {

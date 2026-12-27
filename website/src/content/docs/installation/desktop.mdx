@@ -324,7 +324,8 @@ Agents Work, Also on Battery, Reload and Quit.
   The window has no menu bar.
 - **Linux**: the same tray icon when the desktop shows tray icons (KDE, or GNOME with the AppIndicator
   extension); otherwise the window keeps a **Termote** menu bar.
-- **macOS**: **Termote** in the menu bar at the top of the screen.
+- **macOS**: **Termote** in the menu bar at the top of the screen while the app is in front, and at any time the
+  Termote icon at the right of that bar: a click opens the same menu, with **Open Termote** and **Quit Termote**.
 
 Reload is `Ctrl+Shift+R` (`Cmd+Shift+R` on macOS) and Quit is `Ctrl+Shift+Q`: `Ctrl+R` and `Ctrl+Q` stay with the
 terminal. On macOS, and on Linux without a tray icon, a **View** menu holds Actual Size, Zoom In, Zoom Out and
@@ -333,16 +334,16 @@ Toggle Full Screen.
 ### Waiting agents
 
 The menu lists the agents of this Termote that wait for you: those that need you first, then those that finished
-their turn, in the sidebar's order (at most 10 by name, then a line with how many more). With a tray icon they
-sit right under **Open Termote**; on macOS, and on Linux without a tray icon, they are in the **Waiting Agents**
-submenu. A click opens that pane in the main window, even while it is hidden. A row reads like a notification,
+their turn, in the sidebar's order (at most 10 by name, then a line with how many more). In the menu of the
+tray icon, or of the icon in the macOS menu bar, they sit right under **Open Termote**; in the menu bar's
+**Termote** menu (macOS, and Linux without a tray icon) they are in the **Waiting Agents** submenu. A click opens that pane in the main window, even while it is hidden. A row reads like a notification,
 `reviewer · my-project / main — needs you`, and never shows the agent's question. In both, a tab nobody named
 goes by the title of its [Claude Code or Codex conversation](/usage/sessions/#tabs-named-by-their-agent). An agent in a workspace you hid
 on this device has no row, only a count, and right after the app starts or reloads the menu only counts until the
 page has said which workspaces are hidden. Agents on [Machines](/usage/machines/) are not listed.
 
-The list follows the agents within 15 seconds, and at once when one stops. The tray icon's tooltip shows the count
-too. It can differ from the number on the app's icon, which counts the Termote the page shows (a machine's too)
+The list follows the agents within 15 seconds, and at once when one stops. The tooltip of the tray icon, or of the
+icon in the macOS menu bar, shows the count too. It can differ from the number on the app's icon, which counts the Termote the page shows (a machine's too)
 and follows its own setting.
 
 ## Interface size and full screen
@@ -397,8 +398,8 @@ A kept message lives only in the app's memory for 30 minutes; quitting or updati
 
 Closing the main window does not quit the app: the window hides, and notifications and the count of waiting
 agents go on. The tray icon (a click, or **Open Termote** at the top of its menu) or, on macOS, the Dock icon
-shows the window again, as does a click on a notification. To quit for good, choose **Quit Termote** in the tray
-icon's menu, press `Ctrl+Shift+Q` in a window, or on macOS press `Cmd+Q` or choose Quit in the Dock icon's menu.
+and **Open Termote** in the menu bar icon's menu show the window again, as does a click on a notification. To quit for good, choose **Quit Termote** in the
+menu of the tray icon or of the macOS menu bar icon, press `Ctrl+Shift+Q` in a window, or on macOS press `Cmd+Q` or choose Quit in the Dock icon's menu.
 The first time the window hides, a notification tells you once.
 
 Turn this off in **Settings > Desktop app**: closing the window then quits the app, as before. On Linux without a
@@ -493,7 +494,7 @@ that to reset, the computer may sleep; the approved jobs start once it is awake 
 is as new as the app.
 
 Turn it on or off in **Settings > Desktop app** or in the **Termote** menu. While it holds, the menu shows a line
-such as "Keeping this computer awake: 2 agents working", or "more work is about to run", as does the tray icon's tooltip; Settings says why it does
+such as "Keeping this computer awake: 2 agents working", or "more work is about to run", as does the tooltip of the tray icon or the macOS menu bar icon; Settings says why it does
 not hold otherwise (on battery, no agent working, not available on this desktop).
 
 To check it with the system's own tools: `pmset -g assertions` on macOS, `powercfg /requests` in an administrator

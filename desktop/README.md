@@ -9,11 +9,22 @@ inside a WSL distro.
 
 Closing the main window keeps the app running in the background, so its notifications and the count go on:
 the window hides, and the tray icon (Windows, and Linux with a tray host) or the Dock icon (macOS) opens it
-again, as do the tray menu's Open Termote and a click on a notification. Quit Termote in the tray icon's menu,
+again, as do Open Termote in the menu of the tray icon or of macOS's status icon and a click on a notification.
+Quit Termote in that menu,
 Quit and Cmd+Q on macOS, or `Ctrl+Shift+Q` in a window quits for good. The first time the window hides, a
 notification says so once. Settings > Desktop app turns this off (closing the window then quits, as before);
 on Linux without a tray host nothing could show the window again, so closing it always quits there
 (`internal/core/app_settings.go`, `windowClosing` in `windows.go`).
+
+On macOS a status icon at the right of the system's menu bar is the counterpart of the Windows tray icon: a click
+opens a menu with the same items (Open Termote, the waiting agents, the target, web access, the version, keeping
+the computer awake, Reload, the logs, Quit), and its tooltip shows the same line. It comes beside the app's menu
+bar and the Dock icon and replaces neither, so `trayMode` stays off there: closing the window, the global shortcut
+and the View menu do not depend on it. A Wails item has one native item, so this menu has items of its own
+(`desktop.status`); whatever changes an item goes through `menus` or `eachMenu`, which reach both. Wails sets no
+tooltip on macOS, so the app sets it on the icon's button itself. The image is a template one (black and an alpha,
+from `assets/branding/termote/icons/menu-bar-icon.svg` through `make brand-assets`), which macOS colours for a light
+or dark menu bar (`status_icon.go`, `status_icon_darwin.go`).
 
 A notification of an agent waiting on a dialog can be answered from the notification itself. It shows the
 dialog's title and its command or file (cut at 240 characters), or a question and its options numbered, with up
@@ -73,7 +84,7 @@ its suspend flag, or where no portal answers logind's `idle` inhibitor (`systemd
 neither, so it says "not available" there. GNOME before the Inhibit portal may still suspend through
 gnome-settings-daemon with only logind's `idle` inhibitor: a known limit. Settings > Desktop app and the
 Termote menu (Keep Computer Awake While Agents Work, Also on Battery, and a line with the count while it holds)
-turn it on and off; the tray icon's tooltip shows the same line (`internal/core/awake*.go`, `awake.go`).
+turn it on and off; the tooltip of the tray icon, or of macOS's status icon, shows the same line (`internal/core/awake*.go`, `awake.go`).
 `desktop.log` gets one line each time it starts holding (`awake: holding (2 working, on battery false)`, or
 `(pending job, on battery false)` for work about to go on) and
 each time it lets go, with why (`awake: let go (noAgents)`; `limit` for the 60 minutes, `unanswered`, `battery`, `off`, `unreachable`, `quit`, ...), or
@@ -93,14 +104,15 @@ it is not available. Hiding the window with the shortcut hides the app on macOS 
 without a tray icon (`internal/core/global_shortcuts.go`, `shortcuts.go`, `toggleMain` in `windows.go`).
 
 The Termote menu lists the agents waiting on the target's own server (never a machine's): blocked ones first,
-then those that finished their turn, in the sidebar's order, at most 10 by name. With a tray icon they sit right
-under Open Termote; in a menu bar (macOS, Linux without a tray host) they are the Waiting Agents submenu. A row
+then those that finished their turn, in the sidebar's order, at most 10 by name. In the menu of the tray icon, or of
+macOS's status icon, they sit right under Open Termote; in a menu bar (macOS, Linux without a tray host) they are
+the Waiting Agents submenu. A row
 opens its pane in the main window, as a notification's click does, even while the window is hidden in the tray.
 Rows are named as notifications are (`<agent> · <workspace> / <tab>`, then the status), never with the agent's
 question; an agent in a workspace hidden on this device has no row, only a count, and until the page told which
 workspaces are hidden (after each load, change of target or reconnect) the menu only counts. Go reads the
 target's snapshot every 15 s and at once after the target's `blocked`/`done` events, through the same read as
-keeping the computer awake, so both make one request when they read together. The tray icon's tooltip adds the
+keeping the computer awake, so both make one request when they read together. The icon's tooltip adds the
 count. This count can differ from the icon's badge, which counts the server the page shows (maybe a machine) and
 follows its own setting (`internal/core/waiting.go`, `waiting.go`).
 
@@ -284,7 +296,7 @@ log holds the app's own lines and Wails' warnings and errors, never a password, 
 your home folder, a window title or a target's name (`internal/core/app_log.go`); still, look it over before
 you attach it to a bug report.
 
-**Debug mode** adds what the tray icon, the menu and the windows do: the tray's click, how long a menu
+**Debug mode** adds what the tray icon, the menu and the windows do: the tray's click (Windows, Linux), how long a menu
 rebuild waited for the main thread, and each window shown, hidden, focused, minimised or closing, by its id
 and kind, never its title (`debug.go`, `internal/core/debug.go`). Turn it on in Settings > Desktop app (it turns
 itself off after 24 hours), or for one run with `TERMOTE_DESKTOP_DEBUG=1` or the `--debug` argument, which
@@ -531,9 +543,10 @@ with `logs clean --json` after a dialog (`internal/core/logs.go`); Skills runs `
 | `internal/core/prefs.go`            | The page's language and notification choices                                                                    |
 | `internal/core/app_settings.go`     | `/desktop/app-settings`: the app's own settings (closing the window keeps it running), in settings.json         |
 | `internal/core/awake*.go`           | Keeping the computer awake while agents work: the decision, the watcher, each OS's hold and power source        |
-| `awake.go`                          | That watcher's menu items, status line and tray tooltip                                                         |
+| `awake.go`                          | That watcher's menu items, status line and the icon's tooltip                                                   |
 | `internal/core/waiting.go`          | The waiting agents of the target: the watcher, the list from the snapshot, its labels                           |
-| `waiting.go`                        | That list in the Termote menu (the tray's block or the menu bar's submenu) and the tray tooltip                 |
+| `waiting.go`                        | That list in the Termote menus (an icon's block or the menu bar's submenu) and the icon's tooltip               |
+| `status_icon*.go`                   | macOS's status icon: its menu, kept the same as the menu bar's, its template image, its tooltip                 |
 | `internal/core/global_shortcuts.go` | The global shortcuts: the chord check, registering a change, their state (`portal_shortcuts_linux.go`: Wayland) |
 | `shortcuts.go`                      | Those shortcuts wired to Wails: the two actions, the notice of a key refused at start                           |
 | `internal/core/zoom.go`             | The interface size: its levels, the next one, a level read from the file brought to the nearest                 |

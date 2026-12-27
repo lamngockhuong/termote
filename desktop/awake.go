@@ -39,12 +39,12 @@ func (d *desktop) awakeChosen() {
 }
 
 // awakeMenu adds the status line (shown only while holding) and the two
-// checkboxes to the Termote menu t.
-func (d *desktop) awakeMenu(t *application.Menu) {
+// checkboxes to the Termote menu t, kept in it.
+func (d *desktop) awakeMenu(t *application.Menu, it *menuItems) {
 	a := d.settings.App().Awake
-	d.awakeStatus = t.Add("").SetEnabled(false).SetHidden(true)
-	d.awakeItem = t.AddCheckbox(d.tr("menu.awake"), a.Enabled()).OnClick(func(*application.Context) { go d.toggleAwake(false) })
-	d.awakeBatteryItem = t.AddCheckbox(d.tr("menu.awakeBattery"), a.Battery()).SetEnabled(a.Enabled()).
+	it.awakeStatus = t.Add("").SetEnabled(false).SetHidden(true)
+	it.awakeItem = t.AddCheckbox(d.tr("menu.awake"), a.Enabled()).OnClick(func(*application.Context) { go d.toggleAwake(false) })
+	it.awakeBatteryItem = t.AddCheckbox(d.tr("menu.awakeBattery"), a.Battery()).SetEnabled(a.Enabled()).
 		OnClick(func(*application.Context) { go d.toggleAwake(true) })
 }
 
@@ -87,12 +87,12 @@ func (d *desktop) showAwake(st core.AwakeState) {
 	}
 	a := d.settings.App().Awake
 	label := d.awakeLabel(st)
-	onMainThread(func() {
-		d.awakeStatus.SetLabel(label)
-		d.awakeStatus.SetHidden(label == "")
-		d.awakeItem.SetChecked(a.Enabled())
-		d.awakeBatteryItem.SetChecked(a.Battery())
-		d.awakeBatteryItem.SetEnabled(a.Enabled())
+	d.eachMenu(func(it *menuItems) {
+		it.awakeStatus.SetLabel(label)
+		it.awakeStatus.SetHidden(label == "")
+		it.awakeItem.SetChecked(a.Enabled())
+		it.awakeBatteryItem.SetChecked(a.Battery())
+		it.awakeBatteryItem.SetEnabled(a.Enabled())
 	})
 	d.updateMenu()
 	d.showTooltip()
