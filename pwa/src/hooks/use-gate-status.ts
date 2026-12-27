@@ -33,8 +33,8 @@ export function useGateStatus(base: string): {
   again: () => void
 } {
   const [state, setState] = useState<GateState>({ is: 'loading' })
-  const ask = useRef(() => {})
-  const again = useCallback(() => ask.current(), [])
+  const ask = useRef<(() => void) | null>(null)
+  const again = useCallback(() => ask.current?.(), [])
   useEffect(() => {
     let alive = true
     let reading = false
@@ -79,7 +79,7 @@ export function useGateStatus(base: string): {
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
       alive = false
-      ask.current = () => {}
+      ask.current = null
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', onVisibility)
     }

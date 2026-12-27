@@ -188,14 +188,16 @@ function saveText(save: GateSaveState, t: T): string {
 
 function adviceText(a: GateAdvice, t: T): string {
   const { commands, days, waitedPercent } = a.basis
+  // raise and lower always name a number (parseGateSlots)
+  const count = a.suggested as number
   switch (a.action) {
     case 'raise':
       return t('shell.gate.advice.raise', {
-        count: a.suggested ?? 0,
+        count,
         percent: waitedPercent,
       })
     case 'lower':
-      return t('shell.gate.advice.lower', { count: a.suggested ?? 0 })
+      return t('shell.gate.advice.lower', { count })
     case 'keep':
       return t('shell.gate.advice.keep', { count: commands })
     case 'not_enough':

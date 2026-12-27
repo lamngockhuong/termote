@@ -222,6 +222,14 @@ describe('the number of slots', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
+  it('names the default in that command without advice for a number', async () => {
+    slots.canChange = false
+    render(<GateSection />)
+    await settle()
+    await press('2 of 2 slots in use')
+    expect(screen.getByText('termote gate config set slots 2')).toBeTruthy()
+  })
+
   it('stays as it was for a Termote without the request', async () => {
     slots = { slots: 'x' }
     render(<GateSection />)
