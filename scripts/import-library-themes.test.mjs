@@ -44,6 +44,17 @@ const answers = (over) => ({
   ...over,
 });
 
+// A file of Termote's own
+const own = (over) =>
+  JSON.stringify({
+    termote: "theme",
+    v: 1,
+    name: "Own Theme",
+    dark: { background: "#101010", foreground: "#eeeeee" },
+    light: { background: "#ffffff", foreground: "#111111" },
+    ...over,
+  });
+
 function project(t, list) {
   const root = mkdtempSync(join(tmpdir(), "library-themes-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -92,10 +103,10 @@ test("tells of a file the list does not have, and leaves it", async (t) => {
 });
 
 test("keeps a theme of Termote's own, which has no from, as it is", async (t) => {
-  const own = listed({ id: "own", from: undefined, licenseUrl: "https://example.com/LICENSE" });
-  const { root, dir } = project(t, library(listed(), own));
+  const entry = listed({ id: "own", from: undefined, licenseUrl: "https://example.com/LICENSE" });
+  const { root, dir } = project(t, library(listed(), entry));
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "own.json"), '{"name":"Own Theme"}');
+  writeFileSync(join(dir, "own.json"), own({}));
   const { changed } = await importThemes({ root, ...network(answers()) });
   assert.deepEqual(changed, ["licenses.txt", "night-sky.json"]);
   assert.match(readFileSync(join(dir, "licenses.txt"), "utf8"), /^Own Theme\n {2}File: {4}own\.json$/m);
@@ -109,6 +120,11 @@ test("writes nothing at all when one theme cannot be used", async (t) => {
     "it is too large": { "windowsterminal/Second.json": scheme({ more: "x".repeat(THEME_MAX_BYTES) }) },
     "it is not JSON": { "windowsterminal/Second.json": "<html>" },
     "a color is not one": { "windowsterminal/Second.json": scheme({ red: "red;}" }) },
+    "its text does not show": { "windowsterminal/Second.json": scheme({ foreground: "#111111" }) },
+    "its light ground is too dark": {
+      "windowsterminal/Second.json": scheme({ background: "#606060", foreground: "#000000" }),
+    },
+    "its name is too long": { "windowsterminal/Second.json": scheme({ name: "x".repeat(41) }) },
     "it is not UTF-8": { "windowsterminal/Second.json": new Response(new Uint8Array([0x22, 0xff, 0x22])) },
     "the server redirects": {
       "windowsterminal/Second.json": new Response("", { status: 302, headers: { location: "https://example.com/" } }),
@@ -120,6 +136,33 @@ test("writes nothing at all when one theme cannot be used", async (t) => {
       const second = { "licenses.yml": `${YAML}Second:\n  license: MIT\n`, "windowsterminal/Second.json": scheme() };
       await assert.rejects(importThemes({ root, ...network(answers({ ...second, ...over })) }));
       assert.equal(existsSync(dir), false);
+    });
+  }
+});
+
+test("writes nothing when a theme of Termote's own is one the app refuses", async (t) => {
+  const dark = { background: "#101010", foreground: "#eeeeee" };
+  const wrong = {
+    "no such file": undefined,
+    "not a theme": "{}",
+    "another version": own({ v: 2 }),
+    "a long name": own({ name: "x".repeat(41) }),
+    "no side": own({ dark: undefined, light: undefined }),
+    "a side that is not one": own({ light: "#ffffff" }),
+    "the sides swapped": own({ light: dark }),
+    "an unknown field": own({ dark: { ...dark, orange: "#ff8800" } }),
+    "a color that is not one": own({ dark: { ...dark, red: "red" } }),
+    "no text color": own({ dark: { background: "#101010" } }),
+  };
+  for (const [name, text] of Object.entries(wrong)) {
+    await t.test(name, async (t) => {
+      const entry = listed({ id: "own", from: undefined });
+      const { root, dir } = project(t, library(listed(), entry));
+      mkdirSync(dir, { recursive: true });
+      if (text) writeFileSync(join(dir, "own.json"), text);
+      await assert.rejects(importThemes({ root, ...network(answers()) }), /^Error: own: /);
+      assert.equal(existsSync(join(dir, "night-sky.json")), false);
+      assert.equal(existsSync(join(dir, "licenses.txt")), false);
     });
   }
 });

@@ -20,6 +20,9 @@ const PARALLEL = 8;
 
 const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const ID_MAX = 40;
+const NAME_MAX = 40;
+const DARK_TEXT_CONTRAST = 3;
+const LIGHT_GROUND_CONTRAST = 4.5;
 const COLOR = /^#[0-9a-f]{6}$/i;
 const REPO = /^[A-Za-z0-9][\w-]*\/[A-Za-z0-9][\w.-]*$/;
 const COMMIT = /^[0-9a-f]{40}$/;
@@ -162,11 +165,42 @@ function luminance(hex) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
+const contrast = (a, b) => {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+};
+
+// What Termote would refuse to import (themeProblem of pwa/src/themes/parse-theme.ts), so that
+// it stops the import and not only the PWA's test after it
+function checkTheme(theme) {
+  if (!isObject(theme) || theme.termote !== "theme" || theme.v !== 1) throw new Error("not a Termote theme");
+  if (!isLine(theme.name) || [...theme.name].length > NAME_MAX)
+    throw new Error(`its name is not a line of at most ${NAME_MAX} characters`);
+  const modes = ["dark", "light"].filter((mode) => Object.hasOwn(theme, mode));
+  if (!modes.length) throw new Error("no dark or light side");
+  for (const mode of modes) {
+    const side = theme[mode];
+    if (!isObject(side)) throw new Error(`${mode} is not an object`);
+    for (const [field, value] of Object.entries(side)) {
+      if (!FIELDS.includes(field)) throw new Error(`${mode}.${field} is not a color Termote knows`);
+      if (typeof value !== "string" || !COLOR.test(value)) throw new Error(`${mode}.${field} is not #rrggbb`);
+    }
+    const { background, foreground } = side;
+    if (!background || !foreground) throw new Error(`${mode}: no background or foreground`);
+    if (modeOf(side) !== mode) throw new Error(`${mode}: its colors are those of the other mode`);
+    if (mode === "dark" && contrast(foreground, background) < DARK_TEXT_CONTRAST)
+      throw new Error("the text does not show on the background");
+    if (mode === "light" && contrast("#000000", background) < LIGHT_GROUND_CONTRAST)
+      throw new Error("the background is too dark for a light theme");
+  }
+}
+
+const modeOf = ({ background, foreground }) => (luminance(background) < luminance(foreground) ? "dark" : "light");
+
 // A Windows Terminal scheme as a Termote theme file: its name and the colors Termote knows
 export function convertScheme(text) {
   const scheme = JSON.parse(text);
   if (!isObject(scheme)) throw new Error("not a color scheme");
-  if (!isLine(scheme.name)) throw new Error("its name is not a line of text");
   const side = {};
   for (const field of FIELDS) {
     if (!Object.hasOwn(scheme, field)) continue;
@@ -174,8 +208,8 @@ export function convertScheme(text) {
     side[field] = scheme[field].toLowerCase();
   }
   if (!side.background || !side.foreground) throw new Error("no background or foreground");
-  const mode = luminance(side.background) < luminance(side.foreground) ? "dark" : "light";
-  const file = { termote: "theme", v: 1, name: scheme.name, [mode]: side };
+  const file = { termote: "theme", v: 1, name: scheme.name, [modeOf(side)]: side };
+  checkTheme(file);
   return { name: scheme.name, text: `${JSON.stringify(file, null, 2)}\n` };
 }
 
@@ -269,9 +303,13 @@ export async function importThemes({ root, check = false, fetchFn = fetch }) {
   }
   for (const { id, from } of themes) {
     if (from !== undefined) continue;
-    const { name } = JSON.parse(readFileSync(join(dir, `${id}.json`), "utf8"));
-    if (!isLine(name)) throw new Error(`${id}: its name is not a line of text`);
-    names.set(id, name);
+    try {
+      const theme = JSON.parse(readFileSync(join(dir, `${id}.json`), "utf8"));
+      checkTheme(theme);
+      names.set(id, theme.name);
+    } catch (error) {
+      throw new Error(`${id}: ${error.message}`);
+    }
   }
   files.set("licenses.txt", renderLicenses(library, names));
 
