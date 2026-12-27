@@ -329,7 +329,8 @@ Menu **Termote** chứa các agent đang chờ, Chọn Termote, Truy cập web, 
   Cửa sổ không có thanh menu.
 - **Linux**: cũng là biểu tượng ở khay khi màn hình nền hiện được biểu tượng khay (KDE, hoặc GNOME có extension
   AppIndicator); nếu không, cửa sổ giữ thanh menu **Termote**.
-- **macOS**: mục **Termote** trên thanh menu ở đầu màn hình.
+- **macOS**: mục **Termote** trên thanh menu ở đầu màn hình khi ứng dụng đang ở phía trước, và bất cứ lúc nào là
+  biểu tượng Termote ở bên phải thanh đó: bấm vào thì mở cùng menu này, có thêm **Mở Termote** và **Thoát Termote**.
 
 Tải lại là `Ctrl+Shift+R` (`Cmd+Shift+R` trên macOS), Thoát là `Ctrl+Shift+Q`: `Ctrl+R` và `Ctrl+Q` để lại cho
 terminal. Trên macOS, và trên Linux không có biểu tượng khay, menu **Xem** có Cỡ thật, Phóng to, Thu nhỏ và Bật/tắt
@@ -338,9 +339,9 @@ toàn màn hình.
 ### Agent đang chờ
 
 Menu liệt kê các agent của Termote này đang chờ bạn: agent cần bạn đứng trước, rồi tới agent đã xong lượt, theo thứ
-tự của sidebar (tối đa 10 dòng có tên, sau đó một dòng cho biết còn bao nhiêu agent khác). Khi có biểu tượng khay,
-danh sách nằm ngay dưới **Mở Termote**; trên macOS, và trên Linux không có biểu tượng khay, danh sách nằm trong menu
-con **Agent đang chờ**. Bấm một dòng thì pane đó mở trong cửa sổ chính, kể cả khi cửa sổ đang ẩn. Mỗi dòng ghi như
+tự của sidebar (tối đa 10 dòng có tên, sau đó một dòng cho biết còn bao nhiêu agent khác). Trong menu của biểu
+tượng khay, hay của biểu tượng trên thanh menu macOS, danh sách nằm ngay dưới **Mở Termote**; trong menu **Termote**
+trên thanh menu (macOS, và Linux không có biểu tượng khay), danh sách nằm trong menu con **Agent đang chờ**. Bấm một dòng thì pane đó mở trong cửa sổ chính, kể cả khi cửa sổ đang ẩn. Mỗi dòng ghi như
 một thông báo, `reviewer · my-project / main — cần bạn`, và không bao giờ hiện câu hỏi của agent. Ở cả hai nơi, tab chưa ai đặt
 tên được gọi theo tiêu đề [cuộc trò chuyện của Claude Code hay Codex](/vi/usage/sessions/#tab-mang-tên-do-agent-đặt). Agent trong
 workspace bạn đã ẩn trên thiết bị này không có dòng riêng, chỉ được đếm; ngay sau khi ứng dụng khởi động hay tải
@@ -348,7 +349,7 @@ lại, menu chỉ hiện số đếm cho tới khi trang báo workspace nào đa
 không có trong danh sách.
 
 Danh sách cập nhật theo các agent trong vòng 15 giây, và cập nhật ngay khi một agent dừng. Dòng chú thích hiện khi
-rê chuột lên biểu tượng khay cũng có số này. Số này có thể khác con số trên biểu tượng của ứng dụng: con số đó đếm
+rê chuột lên biểu tượng khay, hay biểu tượng trên thanh menu macOS, cũng có số này. Số này có thể khác con số trên biểu tượng của ứng dụng: con số đó đếm
 theo Termote mà trang đang xem (kể cả Termote của một máy khác) và theo cài đặt riêng của nó.
 
 ## Cỡ giao diện và toàn màn hình
@@ -401,8 +402,8 @@ dụng thì tin mất.
 ## Chạy nền
 
 Đóng cửa sổ chính không làm ứng dụng thoát: cửa sổ chỉ ẩn đi, bạn vẫn nhận thông báo và thấy số agent đang chờ. Bấm biểu
-tượng ở khay hệ thống (hoặc **Mở Termote** ở đầu menu của nó), hay trên macOS bấm biểu tượng Dock, thì cửa sổ hiện
-lại; bấm vào một thông báo cũng vậy. Muốn thoát hẳn, chọn **Thoát Termote** trong menu của biểu tượng ở khay, bấm
+tượng ở khay hệ thống (hoặc **Mở Termote** ở đầu menu của nó), hay trên macOS bấm biểu tượng Dock hoặc chọn
+**Mở Termote** trong menu của biểu tượng trên thanh menu, thì cửa sổ hiện lại; bấm vào một thông báo cũng vậy. Muốn thoát hẳn, chọn **Thoát Termote** trong menu của biểu tượng ở khay hay trên thanh menu macOS, bấm
 `Ctrl+Shift+Q` trong một cửa sổ, hoặc trên macOS bấm `Cmd+Q` hay chọn Thoát trong menu của biểu tượng Dock. Lần đầu
 cửa sổ ẩn đi, một thông báo cho bạn biết điều này, chỉ một lần.
 
@@ -497,8 +498,8 @@ máy thức cả đêm. Agent đang chờ bạn trả lời thì không tính. N
 thể ngủ; các việc đã duyệt sẽ chạy khi máy thức lại. Tính năng này cần server Termote không cũ hơn ứng dụng.
 
 Bật hay tắt trong **Cài đặt > Ứng dụng desktop** hoặc trong menu **Termote**. Khi đang giữ, menu có một dòng như
-"Đang giữ máy không ngủ: 2 agent đang làm việc" hoặc "còn việc sắp chạy tiếp"; rê chuột lên biểu tượng khay cũng
-thấy dòng này. Khi không giữ, Cài đặt cho biết lý do (đang dùng pin, không có agent nào làm việc, desktop này không hỗ trợ).
+"Đang giữ máy không ngủ: 2 agent đang làm việc" hoặc "còn việc sắp chạy tiếp"; rê chuột lên biểu tượng khay, hay biểu
+tượng trên thanh menu macOS, cũng thấy dòng này. Khi không giữ, Cài đặt cho biết lý do (đang dùng pin, không có agent nào làm việc, desktop này không hỗ trợ).
 
 Muốn kiểm tra bằng công cụ của hệ thống: `pmset -g assertions` trên macOS, `powercfg /requests` trong terminal quyền
 quản trị trên Windows, `systemd-inhibit --list` trên Linux. Mỗi lệnh đều hiện `Termote: coding agents are working`.

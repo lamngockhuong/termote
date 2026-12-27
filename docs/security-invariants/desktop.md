@@ -133,7 +133,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   window closes all of them, and a window being opened then closes as soon as it is made (an epoch counter),
   so the app quits as before (on macOS, whose option to quit with the last window is off so a hidden window
   never ends the app, `windowClosing` quits it). The hidden main window keeps its document and its token as
-  before; nothing else is loaded into it, and showing it again (the tray icon, its Open Termote, the Dock
+  before; nothing else is loaded into it, and showing it again (the tray icon, its Open Termote or the macOS status icon's, the Dock
   icon, a notification) only shows it. A link, like a title, is never logged.
   At the app's start and on a target change, the main window shows the PWA first; when the connection is not over and
   the link has not greeted after 400 ms, Go sends it to `/desktop/starting` (never while it shows the offline page),
@@ -1169,7 +1169,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `quit`): never a pane, workspace or target's name.
 - **Desktop waiting agents menu** (`desktop/internal/core/waiting.go`, `desktop/internal/core/notify.go`
   `readTargetSnapshot`, `desktop/internal/core/prefs.go` `HiddenKnown`, `desktop/waiting.go`, `desktop/main.go`):
-  the Termote menu (the tray icon's, or a submenu of the menu bar) lists the agents of the current target's own
+  the Termote menu (the tray icon's or macOS's status icon's, and a submenu of the menu bar) lists the agents of the current target's own
   server whose pane's `agent.status` is `blocked` or `done`. Go reads only that target's
   `GET /api/mux/snapshot?peek=1` with the app's cookie, never `/api/machines/...` (`readTargetSnapshot` takes no
   machine): every 15 s, at once after a feed event with no `machineId` (`OnTargetEvent`) and when the feed
@@ -1186,7 +1186,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   carrying `hidden`, cleared on a change of target, when the target cannot be reached, when the main window
   reloads, and when its page's process ends on Linux and macOS), no agent is named at all: the menu and the
   tooltip show only a count. No question of an agent and no text of its screen is shown (the snapshot holds
-  none, and no other route is read); the tray icon's tooltip adds only the count. A row opens only the
+  none, and no other route is read); the tooltip of the tray icon or status icon adds only the count. A row opens only the
   `paneLink` Go built for that pane (no `?machine=`), through `open` and so `ValidLink`, in the main window;
   the count lines only show the main window. Names go into labels with each OS's access key mark doubled
   (`MenuLabel`: `&` on Windows, `_` on Linux, whose GTK and D-Bus tray menus read them; Wails passes labels

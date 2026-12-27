@@ -322,44 +322,27 @@ type desktop struct {
 	offline core.OfflineInfo
 	version string
 
-	menuBar     *application.Menu
-	tray        *application.SystemTray
-	webItem     *application.MenuItem
-	versionItem *application.MenuItem
-	// openWebItem and copyWebItem open the current target's web address in
-	// the browser and copy the one other devices reach; enabled while its
-	// web port is on. webOpen and webCopy (under mu) are what setWebLinks
-	// last published for the current backend; webShown, written on the main
+	menuBar *application.Menu
+	tray    *application.SystemTray
+	// menuItems are the Termote menu's, in the menu bar or on the tray icon;
+	// status are those of macOS's status icon (status_icon.go), nil without
+	// one. menus holds both, for whatever changes an item.
+	menuItems
+	status *menuItems
+	// webOpen and webCopy (under mu) are the web addresses setWebLinks last
+	// published for the current backend; webShown, written on the main
 	// thread only, is the address the copy item's label names, which is the
 	// one it copies. webOrder, on that thread too, counts the addresses shown.
-	openWebItem *application.MenuItem
-	copyWebItem *application.MenuItem
-	webOpen     string
-	webCopy     string
-	webShown    string
-	webOrder    uint64
-	targetItems map[string]*application.MenuItem
-	// targetMenu, reloadItem, logsItem and quitItem take the page's language again
-	// with the items above (relabelMenu); nil when the menu has none.
-	targetMenu *application.MenuItem
-	reloadItem *application.MenuItem
-	logsItem   *application.MenuItem
-	quitItem   *application.MenuItem
+	webOpen  string
+	webCopy  string
+	webShown string
+	webOrder uint64
 	// The View menu and its items (zoom.go); nil with a tray.
 	viewItem       *application.MenuItem
 	zoomResetItem  *application.MenuItem
 	zoomInItem     *application.MenuItem
 	zoomOutItem    *application.MenuItem
 	fullscreenItem *application.MenuItem
-	// showItem opens the main window again (the tray icon's menu only).
-	showItem *application.MenuItem
-	// awakeStatus (shown while holding), awakeItem and awakeBatteryItem:
-	// keeping the computer awake (awake.go).
-	awakeStatus      *application.MenuItem
-	awakeItem        *application.MenuItem
-	awakeBatteryItem *application.MenuItem
-	// waitingItems: the waiting agents' items (waiting.go).
-	waitingItems *waitingMenu
 	// shortcuts are the global shortcuts (shortcuts.go).
 	shortcuts *core.GlobalShortcuts
 
@@ -381,6 +364,54 @@ type desktop struct {
 	dbusNotes    atomic.Pointer[core.DBusNotifier]
 	categoriesOK atomic.Bool
 	notifyOK     atomic.Bool
+}
+
+// menuItems are the items of one Termote menu that change while the app runs;
+// nil for one that menu does not have.
+type menuItems struct {
+	webItem     *application.MenuItem
+	versionItem *application.MenuItem
+	// openWebItem and copyWebItem open the current target's web address in
+	// the browser and copy the one other devices reach; enabled while its
+	// web port is on.
+	openWebItem *application.MenuItem
+	copyWebItem *application.MenuItem
+	targetItems map[string]*application.MenuItem
+	// targetMenu, reloadItem, logsItem and quitItem take the page's language again
+	// with the items above (relabelMenu).
+	targetMenu *application.MenuItem
+	reloadItem *application.MenuItem
+	logsItem   *application.MenuItem
+	quitItem   *application.MenuItem
+	// showItem opens the main window again (an icon's menu only).
+	showItem *application.MenuItem
+	// awakeStatus (shown while holding), awakeItem and awakeBatteryItem:
+	// keeping the computer awake (awake.go).
+	awakeStatus      *application.MenuItem
+	awakeItem        *application.MenuItem
+	awakeBatteryItem *application.MenuItem
+	// waitingItems: the waiting agents' items (waiting.go).
+	waitingItems *waitingMenu
+}
+
+// menus are the items of every Termote menu the app shows: a change to an
+// item goes to each, so the menus never differ.
+func (d *desktop) menus() []*menuItems {
+	if d.status == nil {
+		return []*menuItems{&d.menuItems}
+	}
+	return []*menuItems{&d.menuItems, d.status}
+}
+
+// eachMenu runs change on the items of every Termote menu, on the main thread
+// for the status icon's: Wails builds that menu there once, and a change made
+// from another thread meanwhile could be lost, where updateMenu builds the
+// others again.
+func (d *desktop) eachMenu(change func(*menuItems)) {
+	change(&d.menuItems)
+	if d.status != nil {
+		onMainThread(func() { change(d.status) })
+	}
 }
 
 func (d *desktop) run(files fs.FS) {
@@ -529,6 +560,9 @@ func (d *desktop) run(files fs.FS) {
 		d.tray.SetTooltip("Termote")
 	} else {
 		d.app.Menu.Set(d.menuBar)
+		if useStatusIcon(runtime.GOOS) {
+			d.addStatusIcon()
+		}
 	}
 	// Every window gets its token and closing hook before it runs, so a
 	// page that loads at once still finds them.
@@ -576,6 +610,9 @@ func (d *desktop) run(files fs.FS) {
 		d.startWatchdog()
 		go d.startNotifications()
 		go d.icon.start()
+		if d.status != nil {
+			go d.startStatusTooltip()
+		}
 		go d.feed.Run(context.Background())
 		go d.awake.Run(context.Background())
 		go d.waiting.Run(context.Background())
@@ -654,8 +691,10 @@ func (d *desktop) setTarget(t core.Target, reload bool) {
 		d.awake.Reset()
 	}
 	d.forgetWaiting()
-	for id, item := range d.targetItems {
-		item.SetChecked(id == t.ID)
+	for _, it := range d.menus() {
+		for id, item := range it.targetItems {
+			item.SetChecked(id == t.ID)
+		}
 	}
 	if d.targetItems != nil && reload {
 		d.updateMenu()
@@ -1096,7 +1135,7 @@ func (d *desktop) connectionEnded(ctx context.Context, b *core.Backend, seq uint
 // setVersionLabel shows the server's version in the menu; a test replaces
 // it.
 var setVersionLabel = func(d *desktop, version string) {
-	d.versionItem.SetLabel(d.tr("menu.version", version))
+	d.eachMenu(func(it *menuItems) { it.versionItem.SetLabel(d.tr("menu.version", version)) })
 	d.updateMenu()
 }
 
@@ -1701,8 +1740,10 @@ func (d *desktop) refreshWebFor(ctx context.Context, b *core.Backend, seq uint64
 		// Read for a target replaced meanwhile: the new one's own read shows it.
 		return
 	}
-	d.webItem.SetEnabled(err == nil && s.Running)
-	d.webItem.SetChecked(err == nil && s.Web)
+	d.eachMenu(func(it *menuItems) {
+		it.webItem.SetEnabled(err == nil && s.Running)
+		it.webItem.SetChecked(err == nil && s.Web)
+	})
 	var open, copyLink string
 	if err == nil {
 		open, copyLink = core.WebLinks(s)
@@ -1742,12 +1783,14 @@ func (d *desktop) applyWebLinks() {
 	open, copyLink := d.webLinks()
 	d.webShown = copyLink
 	d.webOrder++
-	if d.openWebItem != nil {
-		d.openWebItem.SetEnabled(open != "")
-	}
-	if d.copyWebItem != nil {
-		d.copyWebItem.SetLabel(d.copyWebLabel(copyLink))
-		d.copyWebItem.SetEnabled(copyLink != "")
+	for _, it := range d.menus() {
+		if it.openWebItem != nil {
+			it.openWebItem.SetEnabled(open != "")
+		}
+		if it.copyWebItem != nil {
+			it.copyWebItem.SetLabel(d.copyWebLabel(copyLink))
+			it.copyWebItem.SetEnabled(copyLink != "")
+		}
 	}
 	for _, w := range d.wins.all() {
 		windowScript(w, webAddressScript(core.AppOrigin(), copyLink, d.webOrder))
@@ -1831,7 +1874,8 @@ func (d *desktop) copyWeb() {
 // itself (wailsapp/wails#6651), and its InvokeSync runs inline here; the wrap
 // stays for tray.SetMenu. A tray icon's menu is set again with that, not with
 // Menu.Update: it refreshes a tray too, but first builds a native menu of its
-// own that nothing here shows.
+// own that nothing here shows. macOS's status icon needs neither: its native
+// items change in place, also while its menu is open.
 //
 // With debug mode on, how long the caller waited for it is traced, measured
 // here once InvokeSync returned (never inside the main thread's closure).
@@ -2060,12 +2104,16 @@ func (d *desktop) pageProgress(phase string) {
 const (
 	reloadShortcut = "CmdOrCtrl+Shift+R"
 	quitShortcut   = "CmdOrCtrl+Shift+Q"
+	// macQuitShortcut is Quit's key in macOS's own app menu, which the
+	// status icon's Quit names too.
+	macQuitShortcut = "CmdOrCtrl+Q"
 )
 
 // useTray reports whether the menu goes on a tray icon instead of the
 // window's menu bar: on Windows, and on Linux when a tray host runs (GNOME
 // shows none without an extension, and the menu bar stays there). macOS
-// keeps its menu in the system's menu bar.
+// keeps its menu in the system's menu bar, and has a status icon beside it
+// (status_icon.go), which is no tray here: the Dock shows the app again.
 func useTray(goos string, hostRunning func() bool) bool {
 	switch goos {
 	case "windows":
@@ -2189,45 +2237,8 @@ func (d *desktop) menu(tray bool) *application.Menu {
 	t := m
 	if !tray {
 		t = m.AddSubmenu("Termote")
-	} else {
-		// The window may be hidden: the tray icon's menu opens it again.
-		d.showItem = t.Add(d.tr("menu.show")).OnClick(func(*application.Context) { d.showWindow() })
 	}
-	// The waiting agents: a block under Open Termote, or a submenu.
-	d.addWaitingMenu(t, tray)
-	t.AddSeparator()
-	if len(d.targets) > 1 {
-		d.targetItems = map[string]*application.MenuItem{}
-		sub := t.AddSubmenu(d.tr("menu.target"))
-		d.targetMenu = t.FindByLabel(d.tr("menu.target"))
-		for _, tg := range d.targets {
-			d.targetItems[tg.ID] = sub.AddRadio(core.TargetName(d.lang(), tg.Label), false).OnClick(func(*application.Context) {
-				if b := d.current(); b == nil || b.Target.ID != tg.ID {
-					d.setTarget(tg, true)
-				}
-			})
-		}
-	}
-	d.webItem = t.AddCheckbox(d.tr("menu.web"), false).OnClick(func(*application.Context) { go d.toggleWeb() })
-	d.webItem.SetEnabled(false)
-	d.openWebItem = t.Add(d.tr("menu.openWeb")).OnClick(func(*application.Context) { go d.openWeb() })
-	d.openWebItem.SetEnabled(false)
-	d.copyWebItem = t.Add(d.tr("menu.copyWebNone")).OnClick(func(*application.Context) { go d.copyWeb() })
-	d.copyWebItem.SetEnabled(false)
-	d.versionItem = t.Add(d.tr("menu.versionUnknown"))
-	d.versionItem.SetEnabled(false)
-	t.AddSeparator()
-	d.awakeMenu(t)
-	t.AddSeparator()
-	// The window in front reloads: the menu bar's accelerator works in any
-	// window.
-	d.reloadItem = t.Add(d.tr("menu.reload")).SetAccelerator(reloadShortcut).OnClick(func(*application.Context) { d.reloadWindow(d.app.Window.Current()) })
-	// The app's own log, also when no Termote is reached.
-	d.logsItem = t.Add(d.tr("menu.openLogs")).OnClick(func(*application.Context) { go d.openLogsFolder() })
-	if runtime.GOOS != "darwin" {
-		t.AddSeparator()
-		d.quitItem = t.Add(d.tr("menu.quit")).SetAccelerator(quitShortcut).OnClick(func(*application.Context) { d.quit() })
-	}
+	d.addTermoteItems(t, &d.menuItems, tray)
 	if runtime.GOOS == "darwin" {
 		m.AddRole(application.EditMenu)
 	}
@@ -2238,6 +2249,62 @@ func (d *desktop) menu(tray bool) *application.Menu {
 		m.AddRole(application.WindowMenu)
 	}
 	return m
+}
+
+// addTermoteItems adds the Termote menu's items to t and keeps them in it.
+// icon: t opens from an icon (the tray's, macOS's status icon), so it also
+// opens the main window and quits.
+func (d *desktop) addTermoteItems(t *application.Menu, it *menuItems, icon bool) {
+	if icon {
+		// The window may be hidden: the icon's menu opens it again.
+		it.showItem = t.Add(d.tr("menu.show")).OnClick(func(*application.Context) { d.showFromMenu(it) })
+	}
+	// The waiting agents: a block under Open Termote, or a submenu.
+	d.addWaitingMenu(t, it, icon)
+	t.AddSeparator()
+	if len(d.targets) > 1 {
+		it.targetItems = map[string]*application.MenuItem{}
+		sub := t.AddSubmenu(d.tr("menu.target"))
+		it.targetMenu = t.FindByLabel(d.tr("menu.target"))
+		for _, tg := range d.targets {
+			it.targetItems[tg.ID] = sub.AddRadio(core.TargetName(d.lang(), tg.Label), false).OnClick(func(*application.Context) {
+				if b := d.current(); b == nil || b.Target.ID != tg.ID {
+					d.setTarget(tg, true)
+				}
+			})
+		}
+	}
+	it.webItem = t.AddCheckbox(d.tr("menu.web"), false).OnClick(func(*application.Context) {
+		if it == d.status {
+			d.statusWebClicked()
+		}
+		go d.toggleWeb()
+	})
+	it.webItem.SetEnabled(false)
+	it.openWebItem = t.Add(d.tr("menu.openWeb")).OnClick(func(*application.Context) { go d.openWeb() })
+	it.openWebItem.SetEnabled(false)
+	it.copyWebItem = t.Add(d.tr("menu.copyWebNone")).OnClick(func(*application.Context) { go d.copyWeb() })
+	it.copyWebItem.SetEnabled(false)
+	it.versionItem = t.Add(d.tr("menu.versionUnknown"))
+	it.versionItem.SetEnabled(false)
+	t.AddSeparator()
+	d.awakeMenu(t, it)
+	t.AddSeparator()
+	// The window in front reloads: the menu bar's accelerator works in any
+	// window.
+	it.reloadItem = t.Add(d.tr("menu.reload")).SetAccelerator(reloadShortcut).OnClick(func(*application.Context) { d.reloadWindow(d.app.Window.Current()) })
+	// The app's own log, also when no Termote is reached.
+	it.logsItem = t.Add(d.tr("menu.openLogs")).OnClick(func(*application.Context) { go d.openLogsFolder() })
+	// macOS's menu bar has Quit in the app's own menu.
+	if icon || currentOS != "darwin" {
+		t.AddSeparator()
+		key := quitShortcut
+		if currentOS == "darwin" {
+			// Cmd+Shift+Q logs out of macOS.
+			key = macQuitShortcut
+		}
+		it.quitItem = t.Add(d.tr("menu.quit")).SetAccelerator(key).OnClick(func(*application.Context) { d.quit() })
+	}
 }
 
 // openLogsFolder opens the app's logs folder with the system's file
@@ -2265,31 +2332,33 @@ func (d *desktop) relabelMenu() {
 	if version != "" {
 		versionLabel = d.tr("menu.version", version)
 	}
-	labels := []struct {
+	type itemLabel struct {
 		item  *application.MenuItem
 		label string
-	}{
-		{d.showItem, d.tr("menu.show")},
-		{d.targetMenu, d.tr("menu.target")},
-		{d.webItem, d.tr("menu.web")},
-		{d.openWebItem, d.tr("menu.openWeb")},
-		{d.awakeItem, d.tr("menu.awake")},
-		{d.awakeBatteryItem, d.tr("menu.awakeBattery")},
-		{d.versionItem, versionLabel},
-		{d.reloadItem, d.tr("menu.reload")},
-		{d.logsItem, d.tr("menu.openLogs")},
-		{d.quitItem, d.tr("menu.quit")},
+	}
+	labels := []itemLabel{
 		{d.viewItem, d.tr("menu.view")},
 		{d.zoomResetItem, d.tr("menu.zoomReset")},
 		{d.zoomInItem, d.tr("menu.zoomIn")},
 		{d.zoomOutItem, d.tr("menu.zoomOut")},
 		{d.fullscreenItem, d.tr("menu.fullscreen")},
 	}
-	for _, tg := range d.targets {
-		labels = append(labels, struct {
-			item  *application.MenuItem
-			label string
-		}{d.targetItems[tg.ID], core.TargetName(d.lang(), tg.Label)})
+	for _, it := range d.menus() {
+		labels = append(labels, []itemLabel{
+			{it.showItem, d.tr("menu.show")},
+			{it.targetMenu, d.tr("menu.target")},
+			{it.webItem, d.tr("menu.web")},
+			{it.openWebItem, d.tr("menu.openWeb")},
+			{it.awakeItem, d.tr("menu.awake")},
+			{it.awakeBatteryItem, d.tr("menu.awakeBattery")},
+			{it.versionItem, versionLabel},
+			{it.reloadItem, d.tr("menu.reload")},
+			{it.logsItem, d.tr("menu.openLogs")},
+			{it.quitItem, d.tr("menu.quit")},
+		}...)
+		for _, tg := range d.targets {
+			labels = append(labels, itemLabel{it.targetItems[tg.ID], core.TargetName(d.lang(), tg.Label)})
+		}
 	}
 	// A native item's label is GTK's on Linux: set on the main thread, as
 	// updateMenu does.
@@ -2300,8 +2369,10 @@ func (d *desktop) relabelMenu() {
 			}
 		}
 		// webShown is the main thread's: read here, never before.
-		if d.copyWebItem != nil {
-			d.copyWebItem.SetLabel(d.copyWebLabel(d.webShown))
+		for _, it := range d.menus() {
+			if it.copyWebItem != nil {
+				it.copyWebItem.SetLabel(d.copyWebLabel(d.webShown))
+			}
 		}
 	})
 	d.updateMenu()

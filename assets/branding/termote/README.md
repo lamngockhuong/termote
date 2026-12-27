@@ -5,7 +5,7 @@ Final vector direction based on the approved `> <` eye motif and the supplied ma
 ## Structure
 
 - `logo/` — primary brand marks: standalone symbol, wordmark, horizontal and vertical lockups.
-- `icons/` — dark/light app icons, the full-bleed maskable icon, the monochrome (alpha-only) icon, the notification badge and the SVG favicon.
+- `icons/` — dark/light app icons, the full-bleed maskable icon, the monochrome (alpha-only) icon, the notification badge, the macOS menu bar icon and the SVG favicon.
 - `variants/` — monochrome marks plus dark/light presentation lockups.
 - `social/` — GitHub social preview (`banner-github.svg` and its PNG) and the README banners for light and dark pages.
 - `logo/symbol-knockout.svg` — the symbol as one path with the eyes and beak cut out, in `currentColor`, for inline use on any surface.
