@@ -75,6 +75,7 @@ func TestNotifyGivesWailsTheDaemonsBody(t *testing.T) {
 		return nil
 	}
 	d := &desktop{notifyStarted: make(chan struct{})}
+	d.notifyOK.Store(true)
 	close(d.notifyStarted)
 	if err := d.notify(core.Notification{ID: "n1", Title: "a & b", Body: "x <b>", Link: "/"}); err != nil {
 		t.Fatal(err)
@@ -106,5 +107,55 @@ func TestRegisterCategoriesWaitsForStartup(t *testing.T) {
 	}
 	if d.categoriesOK.Load() {
 		t.Fatal("categories registered although the startup failed")
+	}
+}
+
+// Once the startup failed on macOS (a binary outside an app bundle), nothing
+// reaches the notifier, whose calls would end the app, and the user is not
+// warned again; elsewhere a send is still tried.
+func TestFailedStartupKeepsCallsFromTheNotifier(t *testing.T) {
+	origMain, origOS := onMainThreadErr, currentOS
+	t.Cleanup(func() { onMainThreadErr, currentOS = origMain, origOS })
+	for _, tc := range []struct {
+		os    string
+		sends int32
+	}{{"darwin", 0}, {"linux", 2}, {"windows", 2}} {
+		t.Run(tc.os, func(t *testing.T) {
+			currentOS = tc.os
+			var calls atomic.Int32
+			startErr := errors.New("notifications require a valid bundle identifier")
+			// The startup and each send: counted, not run.
+			onMainThreadErr = func(func() error) error {
+				if calls.Add(1) == 1 {
+					return startErr
+				}
+				return nil
+			}
+			// No notifier and no app: a call to the one, or a warning
+			// (the startup's own counts as shown), would panic.
+			d := &desktop{notifyStarted: make(chan struct{})}
+			d.warnedNotify.Store(true)
+			d.startNotifications()
+			d.warnedNotify.Store(false)
+
+			for _, n := range []core.Notification{
+				{ID: "n1", Title: "Agent finished", Link: "/"},
+				{ID: "n2", Title: "Agent needs you", Link: "/", Category: "c", Token: "t"},
+			} {
+				if err := d.notify(n); (err != nil) != (tc.sends == 0) {
+					t.Errorf("notify %s: %v", n.ID, err)
+				}
+			}
+			if got := calls.Load() - 1; got != tc.sends {
+				t.Errorf("sends = %d, want %d", got, tc.sends)
+			}
+			d.registerCategories()
+			if d.categoriesOK.Load() {
+				t.Error("categories registered although the startup failed")
+			}
+			if tc.os == "darwin" {
+				d.removeNotification("n1")
+			}
+		})
 	}
 }

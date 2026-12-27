@@ -364,8 +364,8 @@ The development build runs the `termote` it finds (on PATH, then the installed o
 `TERMOTE_DESKTOP_TERMOTE` names another. To try a checkout's server CLI too, build it, then run the app with it:
 
 ```sh
-# macOS, Linux
-make build
+# macOS, Linux: termote.sh builds server/termote-dev before it runs it
+./scripts/termote.sh version
 TERMOTE_DESKTOP_TERMOTE="$PWD/server/termote-dev" ./desktop/termote-desktop
 ```
 
