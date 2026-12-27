@@ -254,8 +254,8 @@ anything else by itself. The rules are fixed (`server/gate_advice.go#adviseGate`
 | `keep`         | Else                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 - A command had to wait for a slot when it waited over 30 s, or did not start for want of one. It waited while the
-  machine had room when at least 6 readings came in that wait and 80% of them were `go`; the readings of a shorter wait
-  count for memory only. Memory was short when at least
+  machine had room when at least 6 readings came in that wait and 80% of them were `go`; the readings of a wait
+  that does not count as one are used for memory only. Memory was short when at least
   12 readings came with every slot in use and in 25% of them the used memory, or on Linux the
   stall for memory, was past its `hold` threshold. So each command counts
   once, however long it ran.
@@ -467,7 +467,10 @@ happened on this machine ([Advice on the slots](#advice-on-the-slots)). They nev
 - A line waits 200 ms at most for its turn and the end of a command 1 s for its line; then it is left out. That changes neither
   the exit status nor what is printed.
 - A wait longer than 30 days is damage (`server/gate_history.go#gateHistoryWait`): a line with such a wait for a slot is
-  left out; of a wait for a load only that wait is, and the line still counts.
+  left out; of a wait for a load only that wait is, and the line still counts. Readings are left out when there are more
+  than one a second for 30 days (`server/gate_history.go#gateHistoryReadings`).
+- A reader holds the lock only while it opens the file, so a slow read keeps no command from writing its line
+  (`server/gate_history.go#gateDir.openHistory`).
 - Lines are read for 30 days. The next command to write one removes the old ones once the first is over 31 days old or the
   file over 1 MB, and leaves 512 KB at most (`server/gate_history.go#gateDir.cutHistory`). Where the file cannot be
   replaced, as on Windows while it is read, it grows to 2 MB and then takes no more lines.

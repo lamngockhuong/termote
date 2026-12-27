@@ -506,15 +506,45 @@ func TestGateHistoryReadClean(t *testing.T) {
 		`"waiting":{"n":1,"go":2,"memoryMax":1},"running":{"n":1,"full":0,"fullMemoryHold":1,"memoryMax":1}`) +
 		line(`"name":"go","outcome":"evil"`) + line(`"name":"go","outcome":"not_started","blocked":"evil"`) +
 		line(`"name":"go","outcome":"ran","slotWaitMs":-1`) + line(`"name":"go","outcome":"ran","slotWaitMs":9223372036854775807`) +
-		line(`"name":"go","outcome":"ran","runMs":-1`)
+		line(`"name":"go","outcome":"ran","runMs":-1`) +
+		line(`"name":"go","outcome":"ran","waiting":{"n":4611686018427387904,"go":4611686018427387904,"memoryMax":1},"running":{"n":4611686018427387904,"full":4611686018427387904,"fullMemoryHold":0,"memoryMax":1}`)
 	if err := os.WriteFile(d.historyFile(), []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	row := oneRow(t, d)
+	rows := historyOf(t, d)
+	if len(rows) != 2 {
+		t.Fatalf("read %+v", rows)
+	}
+	if r := rows[1]; r.Waiting != nil || r.Running != nil {
+		t.Errorf("more readings than there can be: %+v, %+v", r.Waiting, r.Running)
+	}
+	row := rows[0]
 	b, _ := json.Marshal(row)
 	if row.Name != gateUnnamed || row.Blocked != "" || row.Slots != nil || row.CPUs != nil || row.MemoryStart != nil || row.Waiting != nil || row.Running != nil ||
 		len(row.LoadWaitMs) != 1 || row.LoadWaitMs[loadDisk] != 5 {
 		t.Errorf("line = %s", b)
+	}
+}
+
+// A read, however slow, keeps no line from being written.
+func TestGateHistoryReadLeavesTheLock(t *testing.T) {
+	d := testGateDir(t)
+	if err := d.appendHistory(testRow("go")); err != nil {
+		t.Fatal(err)
+	}
+	f, size, err := d.openHistory()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := d.appendHistory(testRow("go")); err != nil {
+		t.Errorf("a line during a read: %v", err)
+	}
+	if fi, err := os.Stat(d.historyFile()); err != nil || fi.Size() <= size {
+		t.Errorf("%v, no line after the first %d bytes", err, size)
+	}
+	if rows := historyOf(t, d); len(rows) != 2 {
+		t.Errorf("read %d", len(rows))
 	}
 }
 

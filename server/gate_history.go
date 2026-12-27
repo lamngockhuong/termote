@@ -40,6 +40,10 @@ const (
 	// how long a reader does.
 	gateHistoryLock = 200 * time.Millisecond
 	gateHistoryRead = 2 * time.Second
+	// gateHistoryReadings is more readings than a line can have: one a second,
+	// the most a watcher takes, for as long as a line is kept. Sums and products
+	// of such counts do not overflow.
+	gateHistoryReadings = int(gateHistoryKeep / time.Second)
 )
 
 // gateHistoryWrite is how long the end of a command waits for its line, on a
@@ -180,10 +184,10 @@ func (r *gateHistoryRow) clean(now time.Time) bool {
 	if r.MemoryStart != nil && !percent(*r.MemoryStart) {
 		r.MemoryStart = nil
 	}
-	if w := r.Waiting; w != nil && (w.N < 1 || w.Go < 0 || w.Go > w.N || !percent(w.MemoryMax)) {
+	if w := r.Waiting; w != nil && (w.N < 1 || w.N > gateHistoryReadings || w.Go < 0 || w.Go > w.N || !percent(w.MemoryMax)) {
 		r.Waiting = nil
 	}
-	if s := r.Running; s != nil && (s.N < 1 || s.Alone < 0 || s.Alone > s.N || s.Full < 0 || s.Full > s.N ||
+	if s := r.Running; s != nil && (s.N < 1 || s.N > gateHistoryReadings || s.Alone < 0 || s.Alone > s.N || s.Full < 0 || s.Full > s.N ||
 		s.FullMemoryHold < 0 || s.FullMemoryHold > s.Full || !percent(s.MemoryMax)) {
 		r.Running = nil
 	}
@@ -224,7 +228,8 @@ func (c *cli) rememberGate(row gateHistoryRow) error {
 	}
 }
 
-// lockHistory takes the lock every reader and writer of the history holds.
+// lockHistory takes the lock a writer of the history holds, and a reader while
+// it opens the file.
 func (d gateDir) lockHistory(wait time.Duration) (*os.File, error) {
 	for deadline := time.Now().Add(wait); ; time.Sleep(gateAdmitRetry) {
 		f, err := tryStateLock(filepath.Join(string(d), "history.lock"))
@@ -378,23 +383,44 @@ func (d gateDir) cutHistory(now time.Time) error {
 	return nil
 }
 
+// openHistory opens the history and says how long it is up to its last whole
+// line. The lock is free again before anything is read: a writer waits a moment
+// only, and a slow read would cost it its line. What is written meanwhile comes
+// after size, or in a new file.
+func (d gateDir) openHistory() (f *os.File, size int64, err error) {
+	lock, err := d.lockHistory(gateHistoryRead)
+	if errors.Is(err, errStateLockTimeout) {
+		return nil, 0, err
+	}
+	// Any other error: a directory that is not there, or cannot be written.
+	if err == nil {
+		defer closeGateLock(lock)
+	}
+	fi, err := os.Lstat(d.historyFile())
+	if err != nil {
+		return nil, 0, err
+	}
+	if !fi.Mode().IsRegular() {
+		return nil, 0, errors.New("the history is not a regular file")
+	}
+	f, err = os.Open(d.historyFile())
+	return f, fi.Size(), err
+}
+
 // history reads the lines of the last gateHistoryKeep, in the order they were
 // written; damaged ones and those of another version are left out.
 func (d gateDir) history(now time.Time) ([]gateHistoryRow, error) {
-	lock, err := d.lockHistory(gateHistoryRead)
-	if errors.Is(err, errStateLockTimeout) {
-		return nil, err
-	}
-	// Any other error: a directory that is not there, or cannot be written.
-	b, readErr := readStateFile(d.historyFile())
-	if err == nil {
-		closeGateLock(lock)
-	}
-	if errors.Is(readErr, os.ErrNotExist) {
+	f, size, err := d.openHistory()
+	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
-	if readErr != nil {
-		return nil, readErr
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, size))
+	if err != nil {
+		return nil, err
 	}
 	var out []gateHistoryRow
 	for line := range bytes.Lines(b) {
