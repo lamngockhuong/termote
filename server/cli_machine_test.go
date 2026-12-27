@@ -54,7 +54,10 @@ func machineCLI(t *testing.T, input string, check error) *testCLI {
 
 // newHealthConn is the bridge side of a connection that answers health with
 // the given apiVersion.
-func newHealthConn(t *testing.T, v int) net.Conn {
+func newHealthConn(t *testing.T, v int) net.Conn { return newVersionConn(t, v, "") }
+
+// newVersionConn is newHealthConn of a server that names its release.
+func newVersionConn(t *testing.T, v int, version string) net.Conn {
 	mine, theirs := net.Pipe()
 	go func() {
 		defer theirs.Close()
@@ -68,7 +71,7 @@ func newHealthConn(t *testing.T, v int) net.Conn {
 				break
 			}
 		}
-		body, _ := json.Marshal(map[string]any{"status": "ok", "apiVersion": v})
+		body, _ := json.Marshal(map[string]any{"status": "ok", "apiVersion": v, "version": version})
 		theirs.Write([]byte("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: " + itoa(len(body)) + "\r\n\r\n"))
 		theirs.Write(body)
 	}()

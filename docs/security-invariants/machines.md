@@ -215,8 +215,8 @@ Part of the [security invariants](README.md): other Termote servers reached over
   there gets `-O exit` and is removed before a new master. Every HTTP connection is one
   `ssh -S <ctl> ... -- <alias> bridge` (Windows: its own ssh) with the service options of the Machines
   CLI entry, used only after the greeting line (10 s, read up to the reader's 4 KB buffer: a longer first
-  line is incompatible, greeting or not, never read to its end; the release after its prefix is kept as
-  the machine's version only when it matches `versionRe`, else none, never an error) and, after any failure, an equal `apiVersion` over a
+  line is incompatible, greeting or not, never read to its end; the release after its prefix is the
+  bridge binary's, not the server's, and is not used) and, after any failure, an equal `apiVersion` over a
   connection of its own; at most 16 per machine (a forwarded stream frees its slot once upgraded), idle
   90 s, and an answer's headers awaited at most 8 min (`machineResponseHeaderWait`, above the longest agent
   message, `messageBudget`, and a worktree change, a test checks), a health answer at most 20 s
@@ -345,8 +345,8 @@ Part of the [security invariants](README.md): other Termote servers reached over
   does not answer the reload or cannot be reached, and take an id as an id only, never as a label
 - **Machines list** (`server/machine_routes.go`): `GET /api/mux/machines` (same-site read, every role)
   → `{machines: [{id, label, status, version?, groups?}]}`, `version` an online machine's Termote release
-  from its last connection's greeting (`versionRe` only; cleared when it goes offline, so a stale one never
-  shows; the release its own `health` gives any client of it), groups cut to group/tab/pane ids and names and the
+  from its server's own `health` (`versionRe` only; cleared when it goes offline, read again by the poll after
+  a new connection; never the bridge's greeting, whose binary may be another install), groups cut to group/tab/pane ids and names and the
   agent's name, status and since (no title, process, metadata or path); never an alias, user or
   path. The snapshot carries `machines: [{id, label, status}]` and `caps.machines`. Listing keeps
   every machine's snapshot polled (`peek=1`, as view) every 5 s (Windows 15 s) for 60 s, or always
