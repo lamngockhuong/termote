@@ -652,8 +652,9 @@ trong terminal vẫn được tìm thấy. Với Termote cũ hơn bản này, h�
   v.v.); thiết bị nào vào Termote qua đó sẽ mất quyền truy cập. Nút mặc định là Hủy, và Hủy không đổi gì. Với
   Cloudflare hoặc header IP client của proxy, câu hỏi còn nhắc bạn dừng tunnel hoặc proxy đang trỏ vào cổng đó.
 
-Ứng dụng ghi nhớ những gì nút **Tắt tất cả** đã tắt, riêng cho từng đích. Lần sau khi bạn bật truy cập web, ứng dụng
-liệt kê chúng và hỏi:
+Ứng dụng ghi nhớ những gì nút **Tắt tất cả** đã tắt, riêng cho từng đích. Khi bạn tắt truy cập web và bỏ những tùy chọn đó
+trong cùng một lần áp dụng ở **Cài đặt → Termote trên máy này**, ứng dụng cũng ghi nhớ. Lần sau khi bạn bật truy cập web,
+ở menu hay trong Cài đặt, ứng dụng liệt kê chúng và hỏi:
 
 - **Như trước** mở lại tất cả. Ứng dụng không tự tin cậy mạng mà máy này đang kết nối: nếu bạn chưa tin cậy mạng đó,
   Termote sẽ cảnh báo, hoặc từ chối thiết bị khác khi bạn đã chặn chúng trên những mạng như vậy (`termote network`).
@@ -662,6 +663,8 @@ liệt kê chúng và hỏi:
 - **Hủy**, nút mặc định, không đổi gì.
 
 Nếu Termote từ chối mở lại, ứng dụng cho biết lý do và đề nghị bật truy cập web chỉ cho máy này.
+Trong Cài đặt, các tùy chọn khác bạn đổi cùng lúc vẫn được áp dụng dù bạn chọn cách nào. Nếu bạn tự đặt LAN, Tailscale,
+Cloudflare hay header IP client của proxy thì ứng dụng không hỏi, và quên các giá trị cũ khi Termote đã chạy với giá trị của bạn.
 
 Trong lúc ứng dụng kiểm tra server trước khi hỏi, và trong lúc server khởi động lại sau đó, cửa sổ hiện một thông báo
 cho biết ứng dụng đang làm gì.

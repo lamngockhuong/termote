@@ -191,3 +191,46 @@ func TestRemoteAccessRestoreFlow(t *testing.T) {
 		}
 	}
 }
+
+// The question in Settings says what only opening as before does apart from
+// what the user's change does either way, each once, in both languages.
+func TestStartRestoreText(t *testing.T) {
+	cur := StartOptionsInfo{Port: 7680, Mux: "tmux", NoAuth: true, HasService: true, SupportsTrustNetwork: true}
+	next := cur
+	next.Web, next.Port, next.PreviousPort, next.PortMoved, next.Warnings = true, 17680, 7680, true, []string{"both"}
+	as := next
+	as.LAN, as.Tailscale, as.Cloudflare, as.ProxyClientHeader = true, "box.ts.net", "t.example.com", "X-Real-IP"
+	as.Warnings = []string{"both", "only then"}
+	p := StartPreview{Current: cur, Next: next, Fresh: true}
+	before := StartPreview{Current: cur, Next: as, Fresh: true}
+	for lang, c := range map[string]struct {
+		either       string
+		only, always []string
+	}{
+		"en": {"\n\nEither way:\n\n",
+			[]string{"⚠ Every device on your network", "https://box.ts.net", "https://t.example.com", "address from X-Real-IP", "Termote says: only then", "does not trust the network", "start the tunnel"},
+			[]string{"⚠ The web port opens without sign-in", "Port 7680 is in use", "A new password is set", "Termote says: both", "Termote on Local restarts"}},
+		"vi": {"\n\nDù chọn cách nào:\n\n",
+			[]string{"⚠ Mọi thiết bị trong mạng", "https://box.ts.net", "https://t.example.com", "từ X-Real-IP", "Termote báo: only then", "không tự tin cậy mạng", "chạy lại cả tunnel"},
+			[]string{"⚠ Cổng web mở mà không cần đăng nhập", "đang dùng cổng 7680", "mật khẩu ngẫu nhiên mới", "Termote báo: both", "Termote trên Local sẽ khởi động lại"}},
+	} {
+		text := StartRestoreText(lang, "Local", p, before, false)
+		first, second, ok := strings.Cut(text, c.either)
+		if !ok || strings.Contains(text, "%!") || strings.Contains(text, "Yes") {
+			t.Fatalf("%s:\n%s", lang, text)
+		}
+		for _, want := range c.only {
+			if !strings.Contains(first, want) || strings.Contains(second, want) {
+				t.Errorf("%s: %q is not said of as before alone:\n%s", lang, want, text)
+			}
+		}
+		for _, want := range c.always {
+			if strings.Contains(first, want) || strings.Count(second, want) != 1 {
+				t.Errorf("%s: %q is not said once of either way:\n%s", lang, want, text)
+			}
+		}
+		if !strings.Contains(StartRestoreText(lang, "Local", p, before, true), "Yes") {
+			t.Errorf("%s: no yes or no", lang)
+		}
+	}
+}

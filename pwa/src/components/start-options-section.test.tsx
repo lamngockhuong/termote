@@ -396,9 +396,7 @@ describe('StartOptionsSection', () => {
     fireEvent.click(sw('Reachable from your network (LAN)'))
     expect(sw('Web access (a TCP port)').disabled).toBe(true)
     expect(
-      screen.getByText(
-        'Turn off the LAN, Tailscale, Cloudflare and the client address header first.',
-      ),
+      screen.getByText(/^First clear the LAN, Tailscale, Cloudflare/),
     ).toBeTruthy()
     fireEvent.click(sw('Reachable from your network (LAN)'))
     expect(sw('Web access (a TCP port)').disabled).toBe(false)

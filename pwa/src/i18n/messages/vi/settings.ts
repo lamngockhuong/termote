@@ -141,7 +141,7 @@ export default {
   'settings.options.pending_other': '{count} thay đổi chưa áp dụng',
   'settings.options.revert': 'Hoàn tác: {label}',
   'settings.options.webHeld':
-    'Hãy tắt LAN, Tailscale, Cloudflare và header chứa địa chỉ client trước.',
+    'Hãy bỏ LAN, Tailscale, Cloudflare và header chứa địa chỉ client trước. Nếu áp dụng cùng lúc với việc tắt truy cập web, ứng dụng sẽ hỏi bạn có mở lại không khi bạn bật lại.',
   'settings.options.webOff':
     'Đang tắt: chỉ máy tính này vào được Termote, nên không bật được LAN, Tailscale hay Cloudflare.',
   'settings.options.cloudflareHeld': 'Không dùng được khi đã tắt đăng nhập.',

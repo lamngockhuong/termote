@@ -252,7 +252,9 @@ func (d *desktop) previewStartOptions(ctx context.Context, c core.StartChange) (
 // applyStartOptions changes the current target's start options for the
 // page: the CLI checks the change first, then the user agrees to what it
 // does in a native dialog (Cancel is the default when it lets more people
-// in or signs the devices out). When the devices had to pair again, the app
+// in or signs the devices out). A change that turns web access on while the
+// app remembers what turning it off cleared, and sets none of it, asks about
+// opening that again in the same dialog (web_restore.go). When the devices had to pair again, the app
 // pairs itself again, as a press of "Pair automatically" would. It answers
 // once it ended; nothing it starts is cut short by the page going away.
 func (d *desktop) applyStartOptions(ctx context.Context, c core.StartChange) (core.StartOptionsAnswer, error) {
@@ -270,7 +272,20 @@ func (d *desktop) applyStartOptions(ctx context.Context, c core.StartChange) (co
 	if err != nil {
 		return core.StartOptionsAnswer{}, err
 	}
-	done, err := d.startOpts.Apply(ctx, t, p, func(p core.StartPreview) bool {
+	// What opening as before did before it gave way to c alone.
+	var earlier core.StartApplied
+	agreed := false
+	if r, ok := d.settings.RemoteAccess(t); ok && p.WebOnAlone() {
+		choice, done, err := d.settingsWebOnRemembered(ctx, hold, t, c, p, r)
+		if choice != webOnHere {
+			return d.startOptionsApplied(ctx, t, done), err
+		}
+		earlier, agreed = done, true
+	}
+	done, err := d.applyStart(ctx, t, p, func(p core.StartPreview) bool {
+		if agreed {
+			return true
+		}
 		q := core.StartConfirmText(d.lang(), t.Label, p)
 		if !d.askDefault(ctx, d.tr("options.title"), q.Message, d.tr("options.yes"), !q.Risky) {
 			return false
@@ -278,15 +293,23 @@ func (d *desktop) applyStartOptions(ctx context.Context, c core.StartChange) (co
 		hold.Keep()
 		return true
 	})
+	done.DevicesSignedOut = done.DevicesSignedOut || earlier.DevicesSignedOut
+	return d.startOptionsApplied(ctx, t, done), err
+}
+
+// startOptionsApplied is the page's answer after a change of t's start
+// options ended with done: the app connects again, and pairs itself again
+// when the devices signed out.
+func (d *desktop) startOptionsApplied(ctx context.Context, t core.Target, done core.StartApplied) core.StartOptionsAnswer {
 	ans := core.StartOptionsAnswer{StartApplied: done}
 	if done.Applied {
 		d.servers.ClearOp(t)
-		d.refreshAsync()
+		refreshTarget(d)
 	}
 	if done.DevicesSignedOut {
-		ans.Paired, ans.PairError = d.pairAgain(context.WithoutCancel(ctx), t)
+		ans.Paired, ans.PairError = pairTarget(d, context.WithoutCancel(ctx), t)
 	}
-	return ans, err
+	return ans
 }
 
 // pairAgain pairs the app with t again after its devices signed out, unless

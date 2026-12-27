@@ -1993,7 +1993,7 @@ func (d *desktop) toggleWeb() {
 		if r, ok := d.settings.RemoteAccess(b.Target); ok {
 			plan := d.planWebRestore(ctx, b.Target, <-exposed, r)
 			d.pageProgress(progressNone)
-			d.webOnRemembered(hold, toggle, plan, next, s)
+			d.menuWebOnRemembered(hold, toggle, plan, next, s)
 			return
 		}
 	} else {
@@ -2118,13 +2118,8 @@ func (d *desktop) webOffWithAccess(hold *core.OpHold, t core.Target, plan webOff
 	}
 	hold.Keep()
 	d.pageProgress(progressWebRestarting)
-	done, err := d.startOpts.Apply(context.Background(), t, plan.p, func(core.StartPreview) bool { return true })
+	done, err := d.applyStart(context.Background(), t, plan.p, func(core.StartPreview) bool { return true })
 	d.pageProgress(progressNone)
-	if err == nil && done.Applied {
-		if err := d.settings.KeepRemoteAccess(t, core.RemoteAccessOf(plan.info)); err != nil {
-			log.Printf("web access: cannot keep what was turned off: %v", core.ErrKind(err))
-		}
-	}
 	if done.Applied {
 		d.servers.ClearOp(t)
 		refreshTarget(d)
@@ -2145,7 +2140,10 @@ const (
 // pageProgress tells the main window's page what runs now, which it shows
 // (progressNone: nothing any more). Only the app's own page gets it; it is
 // one of the constants above, never text from elsewhere.
-func (d *desktop) pageProgress(phase string) {
+func (d *desktop) pageProgress(phase string) { showPageProgress(d, phase) }
+
+// showPageProgress is pageProgress; tests replace it.
+var showPageProgress = func(d *desktop, phase string) {
 	w := d.mainWebview()
 	if w == nil {
 		return

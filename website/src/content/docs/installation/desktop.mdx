@@ -650,8 +650,9 @@ port off:
   the devices that reached Termote through them lose access. Cancel is the default and changes nothing. With
   Cloudflare or a proxy client header, the question also asks you to stop the tunnel or proxy that points at the port.
 
-The app remembers what **Turn all off** turned off, for each target. The next time you turn web access on, it lists
-them and asks:
+The app remembers what **Turn all off** turned off, for each target. So does a change in **Settings → Termote on this
+computer** that turns web access off and clears any of them at once. The next time you turn web access on, in either
+place, it lists them and asks:
 
 - **As before** opens them again. The app does not trust the network this computer is on now: if you have not, Termote
   warns you, or refuses other devices when you block them on such networks (`termote network`). With Cloudflare or a
@@ -660,6 +661,8 @@ them and asks:
 - **Cancel**, the default, changes nothing.
 
 If Termote refuses to open them again, the app says why and offers to turn web access on for this computer only.
+In Settings, the other options you changed at the same time are applied with either answer, and the app does not ask when
+you set the LAN, Tailscale, Cloudflare or a proxy client header yourself. It forgets the old ones once Termote runs with yours.
 
 While the app checks the server before its question, and while the server restarts after it, the window shows a
 notice saying so.

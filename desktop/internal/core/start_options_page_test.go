@@ -46,6 +46,18 @@ func TestProxyStartOptions(t *testing.T) {
 	if len(got) != 0 {
 		t.Fatalf("ran without the token: %v", got)
 	}
+	// What is remembered of web access, and leaving the network untrusted, are
+	// not the page's to say.
+	for _, b := range []string{`{"web":true,"remoteAccess":{"lan":true}}`, `{"web":true,"LeaveTrust":true}`, `{"web":true,"asBefore":true}`} {
+		for _, path := range []string{"/desktop/start-options", "/desktop/start-options/preview"} {
+			if w := do(h, http.MethodPost, path, body(b), withToken()); w.Code != 400 {
+				t.Fatalf("%s %s: %d", path, b, w.Code)
+			}
+		}
+	}
+	if len(got) != 0 {
+		t.Fatalf("ran: %v", got)
+	}
 	w := do(h, http.MethodGet, "/desktop/start-options", nil, withToken())
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"goos":"linux"`) || !strings.Contains(w.Body.String(), `"busy":"web"`) || !strings.Contains(w.Body.String(), `"port":7680`) {
 		t.Fatalf("get: %d %s", w.Code, w.Body)

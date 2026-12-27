@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -32,6 +33,16 @@ type webCLI struct {
 	// neverUp: the server stays down after a change.
 	neverUp bool
 	ran     []string
+	// stdin is what each change got on its standard input.
+	stdin []string
+}
+
+// runInput is run for a change with a password on its standard input.
+func (f *webCLI) runInput(ctx context.Context, argv, env []string, stdin []byte) ([]byte, error) {
+	f.mu.Lock()
+	f.stdin = append(f.stdin, string(stdin))
+	f.mu.Unlock()
+	return f.run(ctx, argv, env)
 }
 
 func (f *webCLI) run(_ context.Context, argv, _ []string) ([]byte, error) {
@@ -50,7 +61,7 @@ func (f *webCLI) run(_ context.Context, argv, _ []string) ([]byte, error) {
 	if dry && f.old {
 		return fail("flag provided but not defined: -dry-run")
 	}
-	next, opens := f.saved, false
+	next, opens, fresh := f.saved, false, false
 	for _, a := range args[1:] {
 		name, v, _ := strings.Cut(a, "=")
 		switch name {
@@ -66,6 +77,16 @@ func (f *webCLI) run(_ context.Context, argv, _ []string) ([]byte, error) {
 			next.Cloudflare = v
 		case "--no-cloudflare":
 			next.Cloudflare = ""
+		case "--proxy-client-header":
+			next.ProxyClientHeader = v
+		case "--no-proxy-client-header":
+			next.ProxyClientHeader = ""
+		case "--port":
+			next.Port, _ = strconv.Atoi(v)
+		case "--mux":
+			next.Mux = v
+		case "--fresh":
+			fresh = true
 		}
 	}
 	if next.Web && !f.saved.Web && f.movedTo != 0 {
@@ -81,7 +102,7 @@ func (f *webCLI) run(_ context.Context, argv, _ []string) ([]byte, error) {
 		return fail(f.refuseRun)
 	}
 	if dry {
-		next.DevicesWillSignOut = opens && f.signsOut
+		next.DevicesWillSignOut = fresh || opens && f.signsOut
 		return json.Marshal(next)
 	}
 	next.PortMoved, next.PreviousPort = false, 0
@@ -98,6 +119,8 @@ type webDesktop struct {
 	answers  []int
 	messages []string
 	refreshs int
+	// phases are what the page was told runs.
+	phases []string
 }
 
 func newWebDesktop(t *testing.T, cli *webCLI, answers ...int) *webDesktop {
@@ -108,8 +131,11 @@ func newWebDesktop(t *testing.T, cli *webCLI, answers ...int) *webDesktop {
 	td.webItem = application.NewMenuItemCheckbox("Web access", false)
 	td.openWebItem, td.copyWebItem = application.NewMenuItem(""), application.NewMenuItem("")
 	run := func(ctx context.Context, argv []string) ([]byte, error) { return cli.run(ctx, argv, nil) }
-	td.startOpts = &core.StartOptions{Run: run, RunEnv: cli.run, Wait: 20 * time.Millisecond, Poll: time.Millisecond, GOOS: "linux"}
+	td.startOpts = &core.StartOptions{Run: run, RunEnv: cli.run, RunInput: cli.runInput, Wait: 20 * time.Millisecond, Poll: time.Millisecond, GOOS: "linux"}
 	w := &webDesktop{testDesktop: td, cli: cli, answers: answers}
+	origProgress := showPageProgress
+	t.Cleanup(func() { showPageProgress = origProgress })
+	showPageProgress = func(_ *desktop, phase string) { w.phases = append(w.phases, phase) }
 	origShow, origMax, origToggle, origMsg, origRefresh, origRead, origMain := showQuestion, maxButtons, newWebToggle, showWebMessage, refreshTarget, readWebStatus, onMainThread
 	t.Cleanup(func() {
 		showQuestion, maxButtons, newWebToggle, showWebMessage, refreshTarget, readWebStatus, onMainThread = origShow, origMax, origToggle, origMsg, origRefresh, origRead, origMain
@@ -169,8 +195,11 @@ func TestToggleWebRemembersAndRestores(t *testing.T) {
 		t.Fatalf("off asked:\n%s", w.asked[0].message)
 	}
 
-	w.answers = []int{1}
+	w.answers, w.phases = []int{1}, nil
 	w.toggleWeb()
+	if got := slices.Compact(w.phases); !slices.Equal(got, []string{progressWebChecking, progressNone, progressWebRestarting, progressNone}) {
+		t.Fatalf("the page was told %q", got)
+	}
 	q := w.asked[1]
 	if !slices.Equal(q.buttons, []string{"This computer only", "As before", "Cancel"}) || q.def != 2 || q.cancel != 2 ||
 		!strings.Contains(q.message, "• Tailscale: box.ts.net") || !strings.Contains(q.message, "• LAN") {
@@ -348,5 +377,241 @@ func TestToggleWebRestoreMovedAndSignedOut(t *testing.T) {
 	}
 	if paired != 1 {
 		t.Fatalf("paired %d times", paired)
+	}
+}
+
+// settingsDesktop is a webDesktop whose pairings are counted.
+func settingsDesktop(t *testing.T, cli *webCLI, answers ...int) (*webDesktop, *int) {
+	w := newWebDesktop(t, cli, answers...)
+	paired, orig := 0, pairTarget
+	t.Cleanup(func() { pairTarget = orig })
+	pairTarget = func(*desktop, context.Context, core.Target) (bool, string) { paired++; return true, "" }
+	return w, &paired
+}
+
+// portAndPassword is a change in Settings that turns web access on and moves
+// more than that.
+func portAndPassword() core.StartChange {
+	return core.StartChange{Web: new(true), Port: new(7700), Password: new("correct horse")}
+}
+
+// Turning web access off in Settings remembers what the same change cleared,
+// as the CLI named it; one that fails, is cancelled or clears nothing leaves
+// what is remembered.
+func TestSettingsWebOffRemembers(t *testing.T) {
+	old := core.RemoteAccess{Cloudflare: "old.example.com"}
+	off := core.StartChange{Web: new(false), LAN: new(false), Tailscale: new("")}
+	for name, c := range map[string]struct {
+		change  core.StartChange
+		exposed bool
+		neverUp bool
+		answer  int
+		want    core.RemoteAccess
+	}{
+		"cleared":        {off, true, false, 0, exposed},
+		"cancelled":      {off, true, false, 1, old},
+		"failed":         {off, true, true, 0, old},
+		"clears nothing": {core.StartChange{Web: new(false)}, false, false, 0, old},
+		"web stays on":   {core.StartChange{LAN: new(false), Tailscale: new("")}, true, false, 0, old},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cli := webOffCLI()
+			cli.saved.Web, cli.neverUp = true, c.neverUp
+			if c.exposed {
+				cli.saved.LAN, cli.saved.Tailscale = exposed.LAN, exposed.Tailscale
+			}
+			w, _ := settingsDesktop(t, cli, c.answer)
+			if err := w.settings.KeepRemoteAccess(w.current().Target, old); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := w.applyStartOptions(context.Background(), c.change); (err != nil) != c.neverUp {
+				t.Fatal(err)
+			}
+			if r, ok := w.remembered(); !ok || r != c.want {
+				t.Fatalf("remembered %+v %v", r, ok)
+			}
+		})
+	}
+}
+
+// Turning it on in Settings asks once, with Cancel the default, and keeps the
+// rest of the change (the port, the password) with either answer.
+func TestSettingsWebOnOffers(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		answers  []int
+		max      int
+		asBefore bool
+		asked    int
+	}{
+		{"here", []int{0}, 4, false, 1},
+		{"as before", []int{1}, 4, true, 1},
+		{"two buttons, as before", []int{0}, 2, true, 1},
+		{"two buttons, here", []int{1, 0}, 2, false, 2},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			cli := webOffCLI()
+			w, paired := settingsDesktop(t, cli, c.answers...)
+			maxButtons = func() int { return c.max }
+			w.remember(t)
+			ans, err := w.applyStartOptions(context.Background(), portAndPassword())
+			if err != nil || !ans.Applied || !ans.DevicesSignedOut || !ans.Paired || *paired != 1 {
+				t.Fatalf("%+v %v, paired %d", ans, err, *paired)
+			}
+			if len(w.asked) != c.asked {
+				t.Fatalf("asked %+v", w.asked)
+			}
+			for i, q := range w.asked {
+				if q.def != q.cancel || q.def != len(q.buttons)-1 {
+					t.Errorf("question %d: default %d, cancel %d of %q", i, q.def, q.cancel, q.buttons)
+				}
+				for _, want := range []string{"has to pair again", "The password you typed"} {
+					if !strings.Contains(q.message, want) {
+						t.Errorf("question %d lacks %q:\n%s", i, want, q.message)
+					}
+				}
+			}
+			for _, want := range []string{"https://box.ts.net", "at this computer's address, port 7700"} {
+				if !strings.Contains(w.asked[0].message, want) {
+					t.Errorf("lacks %q:\n%s", want, w.asked[0].message)
+				}
+			}
+			got := core.RemoteAccessOf(cli.saved)
+			_, kept := w.remembered()
+			if !cli.saved.Web || cli.saved.Port != 7700 || (got == exposed) != c.asBefore || kept == c.asBefore {
+				t.Fatalf("saved %+v, remembered %v", cli.saved, kept)
+			}
+			if !slices.Equal(cli.stdin, []string{"correct horse\n"}) || len(cli.ran) != 1 ||
+				!strings.Contains(cli.ran[0], "--fresh --password-stdin") || strings.Contains(cli.ran[0], "trust-network") {
+				t.Fatalf("ran %q with %q", cli.ran, cli.stdin)
+			}
+			if busy := w.gate.Busy(w.current().Target.ID); busy != "" {
+				t.Fatalf("still held by %s", busy)
+			}
+		})
+	}
+}
+
+// Cancel, or no answer, runs nothing and keeps what is remembered.
+func TestSettingsWebOnCancelled(t *testing.T) {
+	for _, answer := range []int{2, -1} {
+		w, _ := settingsDesktop(t, webOffCLI(), answer)
+		w.remember(t)
+		ans, err := w.applyStartOptions(context.Background(), portAndPassword())
+		if _, ok := w.remembered(); err != nil || ans.Applied || len(w.cli.ran) != 0 || !ok || w.refreshs != 0 {
+			t.Fatalf("%d: %+v %v, ran %q, remembered %v", answer, ans, err, w.cli.ran, ok)
+		}
+	}
+}
+
+// A refusal of as before, at the dry run or at the change, says why and
+// offers the user's change for this computer only, whole.
+func TestSettingsWebOnRefused(t *testing.T) {
+	for name, c := range map[string]struct {
+		set     func(*webCLI)
+		answers []int
+		why     string
+		ran     int
+		applied bool
+		fails   bool
+	}{
+		"dry run":            {func(f *webCLI) { f.refuse = "not logged in" }, []int{0}, "not logged in", 1, true, false},
+		"dry run, cancelled": {func(f *webCLI) { f.refuse = "not logged in" }, []int{1}, "not logged in", 0, false, false},
+		"change":             {func(f *webCLI) { f.refuseRun = "serve failed" }, []int{1, 0}, "serve failed", 2, true, false},
+		"change, cancelled":  {func(f *webCLI) { f.refuseRun = "serve failed" }, []int{1, 1}, "serve failed", 1, true, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cli := webOffCLI()
+			c.set(cli)
+			w, _ := settingsDesktop(t, cli, c.answers...)
+			w.remember(t)
+			ans, err := w.applyStartOptions(context.Background(), portAndPassword())
+			if (err != nil) != c.fails || ans.Applied != c.applied || len(cli.ran) != c.ran {
+				t.Fatalf("%+v %v, ran %q", ans, err, cli.ran)
+			}
+			q := w.asked[len(w.asked)-1]
+			if len(w.asked) != len(c.answers) || !strings.Contains(q.message, c.why) || !strings.Contains(q.message, "The password you typed") ||
+				q.buttons[0] != "This computer only" || q.def != 1 {
+				t.Fatalf("asked %+v", w.asked)
+			}
+			on := c.applied && !c.fails
+			if cli.saved.Web != on || (cli.saved.Port == 7700) != on || core.RemoteAccessOf(cli.saved) != (core.RemoteAccess{}) {
+				t.Fatalf("saved %+v", cli.saved)
+			}
+			if r, ok := w.remembered(); !ok || r != exposed {
+				t.Fatalf("remembered %+v %v", r, ok)
+			}
+		})
+	}
+}
+
+// A server that did not come back leaves nothing to offer: the page gets the
+// error.
+func TestSettingsWebOnServerDown(t *testing.T) {
+	cli := webOffCLI()
+	cli.neverUp = true
+	w, _ := settingsDesktop(t, cli, 1)
+	w.remember(t)
+	ans, err := w.applyStartOptions(context.Background(), portAndPassword())
+	if _, ok := w.remembered(); err == nil || !ans.Applied || len(w.asked) != 1 || !ok {
+		t.Fatalf("%+v %v, asked %d, remembered %v", ans, err, len(w.asked), ok)
+	}
+}
+
+// A change that sets one of the values itself gets the usual dialog, trusts
+// the network for a LAN the user turns on, and drops what was remembered once
+// it runs; so does one with web access on already.
+func TestSettingsWebOnUsersChoice(t *testing.T) {
+	for name, c := range map[string]struct {
+		change core.StartChange
+		webOn  bool
+		answer int
+		kept   bool
+		flag   string
+	}{
+		"lan":       {core.StartChange{Web: new(true), LAN: new(true)}, false, 0, false, "--trust-network"},
+		"header":    {core.StartChange{Web: new(true), ProxyClientHeader: new("X-Real-IP")}, false, 0, false, "--proxy-client-header=X-Real-IP"},
+		"cancelled": {core.StartChange{Web: new(true), LAN: new(true)}, false, 1, true, ""},
+		"on before": {core.StartChange{LAN: new(true)}, true, 0, false, "--trust-network"},
+		"port only": {core.StartChange{Port: new(7700)}, true, 0, true, "--port=7700"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cli := webOffCLI()
+			cli.saved.Web = c.webOn
+			w, _ := settingsDesktop(t, cli, c.answer)
+			w.remember(t)
+			if _, err := w.applyStartOptions(context.Background(), c.change); err != nil {
+				t.Fatal(err)
+			}
+			if len(w.asked) != 1 || !slices.Equal(w.asked[0].buttons, []string{"Apply", "Cancel"}) || strings.Contains(w.asked[0].message, "As before") {
+				t.Fatalf("asked %+v", w.asked)
+			}
+			if _, ok := w.remembered(); ok != c.kept || !strings.Contains(strings.Join(cli.ran, "|"), c.flag) || cli.saved.Tailscale != "" {
+				t.Fatalf("remembered %v, ran %q", ok, cli.ran)
+			}
+		})
+	}
+}
+
+// What one place remembers, the other offers.
+func TestWebRememberedAcrossMenuAndSettings(t *testing.T) {
+	cli := webOffCLI()
+	cli.saved.Web, cli.saved.LAN, cli.saved.Tailscale = true, true, "box.ts.net"
+	w, _ := settingsDesktop(t, cli, 0, 1)
+	off := core.StartChange{Web: new(false), LAN: new(false), Tailscale: new("")}
+	if _, err := w.applyStartOptions(context.Background(), off); err != nil {
+		t.Fatal(err)
+	}
+	w.toggleWeb()
+	if _, ok := w.remembered(); ok || core.RemoteAccessOf(cli.saved) != exposed || len(w.asked) != 2 {
+		t.Fatalf("menu: %+v, remembered %v", cli.saved, ok)
+	}
+	w.answers = []int{0, 1}
+	w.toggleWeb()
+	if _, err := w.applyStartOptions(context.Background(), core.StartChange{Web: new(true)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := w.remembered(); ok || core.RemoteAccessOf(cli.saved) != exposed || len(w.asked) != 4 {
+		t.Fatalf("settings: %+v, remembered %v", cli.saved, ok)
 	}
 }

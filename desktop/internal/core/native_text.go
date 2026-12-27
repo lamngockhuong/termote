@@ -175,9 +175,12 @@ var nativeTexts = map[string]map[string]string{
 		"update.selfAfter":    "The app then downloads it in the background and asks you to restart when it is ready, or installs it when you quit; close its other windows before that. Your settings and sign-ins stay.",
 
 		// Start options.
-		"options.title":        "Termote options",
-		"options.yes":          "Apply",
-		"options.confirm":      "Change the options of Termote on %s?",
+		"options.title":   "Termote options",
+		"options.yes":     "Apply",
+		"options.confirm": "Change the options of Termote on %s?",
+		"options.restore": "Web access turns on. When you turned it off, LAN, Tailscale, Cloudflare or a proxy header went " +
+			"off too. \"As before\" opens them again; with \"This computer only\" they stay off. As before:",
+		"options.either":       "Either way:",
 		"options.noAuth":       "Sign-in turns off: anyone who can reach port %d controls your terminals without a password.",
 		"options.webNoAuth":    "The web port opens without sign-in: anyone who can reach port %d controls your terminals without a password.",
 		"options.lan":          "Every device on your network can open Termote at this computer's address, port %d.",
@@ -421,9 +424,12 @@ var nativeTexts = map[string]map[string]string{
 		"update.selfAlsoPast": "Chọn “%s” để chỉ cập nhật ứng dụng này lên v%s; khi đó Termote trên %s vẫn ở phiên bản hiện tại và có thể cần cập nhật để dùng một vài tính năng mới.",
 		"update.selfAfter":    "Sau đó ứng dụng tải bản mới ở chế độ nền, tải xong sẽ hỏi bạn khởi động lại, hoặc tự cài khi bạn thoát; trước lúc đó hãy đóng các cửa sổ khác của ứng dụng. Cài đặt và thông tin đăng nhập vẫn được giữ.",
 
-		"options.title":        "Tùy chọn Termote",
-		"options.yes":          "Áp dụng",
-		"options.confirm":      "Đổi tùy chọn của Termote trên %s?",
+		"options.title":   "Tùy chọn Termote",
+		"options.yes":     "Áp dụng",
+		"options.confirm": "Đổi tùy chọn của Termote trên %s?",
+		"options.restore": "Truy cập web sẽ bật. Khi bạn tắt truy cập web, LAN, Tailscale, Cloudflare hoặc header của proxy " +
+			"cũng tắt theo. \"Như trước\" sẽ mở lại chúng; \"Chỉ máy này\" thì chúng vẫn tắt. Nếu chọn Như trước:",
+		"options.either":       "Dù chọn cách nào:",
 		"options.noAuth":       "Đăng nhập sẽ tắt: ai vào được cổng %d đều điều khiển terminal của bạn mà không cần mật khẩu.",
 		"options.webNoAuth":    "Cổng web mở mà không cần đăng nhập: ai vào được cổng %d đều điều khiển terminal của bạn mà không cần mật khẩu.",
 		"options.lan":          "Mọi thiết bị trong mạng của bạn đều mở được Termote qua địa chỉ của máy này, cổng %d.",

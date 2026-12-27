@@ -104,16 +104,21 @@ Everything it changes on the server, it changes by running the server's own CLI.
   `desktop/internal/core/webtoggle.go`). The page gets that address too, and its **Copy link** (More
   menu) joins it with the pane on screen (`desktop/main.go#webAddressScript`, see
   [deep-links.md](deep-links.md)).
-- **Web access on, as before:** what turning web access off cleared is remembered per target in the app's
+- **Web access on, as before:** what turning web access off cleared, from the menu or in the same change in
+  Settings, is remembered per target in the app's
   `settings.json` (`desktop/internal/core/remote_access.go#RemoteAccess`). The next time web access is turned
-  on from the menu, a dialog lists it and offers **This computer only**, **As before** and **Cancel** (the
+  on, in either place, a dialog lists it and offers **This computer only**, **As before** and **Cancel** (the
   default); with nothing remembered the question is the plain one
-  (`desktop/web_restore.go#desktop.askWebRestore`). As before is checked with a dry run first and never trusts
+  (`desktop/web_restore.go#desktop.askWebRestore`). In Settings that dialog takes the place of the usual one: it
+  says what only As before does, then what the change does either way, and the rest of the change (port, backend,
+  password) runs with both (`desktop/internal/core/remote_access.go#StartRestoreText`). A change that sets one of
+  the values itself gets no offer (`desktop/internal/core/remote_access.go#StartPreview.WebOnAlone`). As before is checked with a dry run first and never trusts
   the network the computer is on; for Cloudflare or a proxy header the dialog reminds the user to start their
   tunnel or proxy (`desktop/internal/core/remote_access.go#WebRestoreText`). When the CLI refuses it, the app
   shows why and offers this computer only (`desktop/web_restore.go#desktop.webOnRemembered`). The values are
-  dropped once they are open again, and replaced the next time turning web access off clears some; This
-  computer only keeps them.
+  dropped once the app applied a change that leaves web access on with any of them set, opened again or by the
+  user, and replaced the next time turning web access off clears some; This computer only keeps them
+  (`desktop/internal/core/remote_access.go#SettingsStore.KeepWebChange`).
 - **Start, Stop, Restart** (offline page, Settings): stop and restart after a native dialog; start
   runs `restart` when a service is registered, else `start` with the saved options, else
   `start --web=false [--mux=<chosen>]`

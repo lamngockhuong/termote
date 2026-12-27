@@ -547,11 +547,12 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   the start options (`restart --dry-run --json`, then `restart --web=false --lan=false ...`; `start` when
   no service is registered; restored when the server does not come back), only after a native dialog that
   lists each way in with its current addresses, with Cancel the default, and for Cloudflare or a proxy
-  header asks to stop the tunnel or proxy that points at the port. Once that succeeded (never after a refusal or a
-  rollback) the app keeps what it cleared, as the CLI's dry run named it, per target in `settings.json` (`remoteAccess`:
+  header asks to stop the tunnel or proxy that points at the port. Once that, or a change in Settings that turns web access
+  off and clears them, succeeded (never after a refusal or a
+  rollback) the app keeps what it cleared, as the CLI's dry run named it and never as the page sent it, per target in `settings.json` (`remoteAccess`:
   LAN, the Tailscale and Cloudflare names, the proxy header; no secret; `remote_access.go`). No route of the page
   reads or sets it, and it is checked with the rules of the start options (`StartChange.Validate`) each time it is
-  read: a record with a value that fails counts as none. Turning web access on never opens it again by itself:
+  read: a record with a value that fails counts as none. Turning web access on, from the menu or in Settings, never opens it again by itself:
   with a record, a native dialog lists what would open again and offers this computer only, as before, and Cancel, the
   default; "as before" is never the default, nor the first button where Wails may fall back to a Yes/No MessageBox
   (whose Yes is the first button). With room for two buttons only (`maxButtons`) a yes or no about opening again, No
@@ -560,8 +561,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   back), and never with `--trust-network` (`StartChange.LeaveTrust`, which the page cannot send): the computer may be on
   another network than then, and only the user trusts one. The dialog also names sign-in being off, devices that
   have to pair again, a port that moved and the tunnel or proxy to start again. A refusal (a Termote without
-  `--dry-run` too) is shown with this computer only on offer. The record is dropped only after it was opened again,
-  and replaced by the next web access off that clears something. While it checks and restarts, the app tells its own page (origin checked
+  `--dry-run` too) is shown with this computer only on offer. The record is dropped only after a change the
+  app applied left web access on with LAN, Tailscale, Cloudflare or a proxy header set (opened again, or the user's
+  own), and replaced by the next web access off that clears something (`SettingsStore.KeepWebChange`). While it checks and restarts, the app tells its own page (origin checked
   as for the token) one of two fixed phase names with `ExecJS` (`pageProgress`); the page shows a notice
   only for a phase it knows (`pwa/src/utils/desktop-progress.ts`), never text the app sent.
   Open in Browser and Copy &lt;address&gt; (enabled only while status reports a healthy server with the web port
@@ -652,7 +654,12 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   cannot click, naming what the change lets in: sign-in off, the web port opened while sign-in is off, the LAN, Tailscale, Cloudflare, an added host,
   an added local user, herdr or hc without auth, a proxy client header and devices that must pair again are
   marked ⚠, and with any of them Cancel is the default button; an added folder, a backend change, a port
-  change and the restart are said plainly. After Yes it runs `restart <flags>` when a service is registered
+  change and the restart are said plainly. A change that turns web access on and sets none of LAN, Tailscale,
+  Cloudflare and the proxy header, while the app remembers some (Desktop targets and web access), gets one dialog
+  instead with this computer only, as before, and Cancel, always the default: it says every line the usual dialog
+  would of the change, and apart from them each line only opening as before adds, from a dry run of the change with
+  the remembered values. The page neither sends nor learns that choice or the values beforehand; the rest of its
+  change runs with either answer, and `--trust-network` only for a LAN the change itself turns on. After Yes it runs `restart <flags>` when a service is registered
   (never registering it again, so the service keeps its PATH), else `start <flags>` with the user's PATH
   (either writes the `audit: start_options` line of Config persistence in `access.md`),
   and waits up to 45 s for a healthy server on the new port and web mode. A refusal before anything changed

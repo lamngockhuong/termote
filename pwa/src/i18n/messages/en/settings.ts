@@ -147,7 +147,7 @@ export default {
   'settings.options.pending_other': '{count} changes not applied yet',
   'settings.options.revert': 'Put back: {label}',
   'settings.options.webHeld':
-    'Turn off the LAN, Tailscale, Cloudflare and the client address header first.',
+    'First clear the LAN, Tailscale, Cloudflare and the client address header. Cleared in the same Apply, they are offered again when you turn web access back on.',
   'settings.options.webOff':
     'Off: only this computer reaches Termote, so the LAN, Tailscale and Cloudflare cannot be turned on.',
   'settings.options.cloudflareHeld': 'Not available while sign-in is off.',
