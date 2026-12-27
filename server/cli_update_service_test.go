@@ -313,6 +313,11 @@ func TestRestartTakesTheVersionOfAServiceRunningAnotherBinary(t *testing.T) {
 		t.Errorf("options not saved: %+v", cfg)
 	}
 
+	// On Windows the install's own binary is a termote.cmd the test layout
+	// lacks, and restart refuses a registration naming a missing binary.
+	if !fileExists(tc.currentExe()) {
+		writeFile(t, tc.currentExe(), "@echo off")
+	}
 	tc.testSupervisors = []supervisor{&registeredService{fakeService: svc, exe: tc.currentExe()}}
 	tc.stderr.Reset()
 	if code := tc.main([]string{"restart"}); code == 0 || !strings.Contains(tc.stderr.String(), "version 0.0.1 answers, expected 1.0.0") {
