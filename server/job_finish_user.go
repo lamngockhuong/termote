@@ -98,6 +98,9 @@ type jobCleanup struct {
 	Tab *jobCleanupTab `json:"tab,omitempty"`
 	// Worktree: the worktree the job made is still there.
 	Worktree bool `json:"worktree,omitempty"`
+	// WorktreeLeft: the job works in a worktree it did not make, still
+	// there, which stays when Tab closes; never without Tab.
+	WorktreeLeft bool `json:"worktreeLeft,omitempty"`
 }
 
 // jobCleanupTab names the tab as its backend does. Key (Tab.Key) lets the PWA
@@ -110,7 +113,8 @@ type jobCleanupTab struct {
 }
 
 // cleanupOf is what j, whose agent does live in snap, left behind, nil when
-// nothing or when another job of list uses it now.
+// nothing or when the user's finish of it would be refused for another job
+// of list (jobUsedByOther).
 func (a *agentAPI) cleanupOf(snap Snapshot, list []job, j job, live jobLive) *jobCleanup {
 	if j.State != "review" && !jobFinished(j.State) {
 		return nil
@@ -132,8 +136,11 @@ func (a *agentAPI) cleanupOf(snap Snapshot, list []job, j job, live jobLive) *jo
 	if t := j.Worktree; t != nil && t.Made && a.wm != nil && a.m.Caps().Worktrees && !inLegacyPRTrees(a.home, t.Dir) {
 		fi, err := os.Stat(t.Dir)
 		c.Worktree = err == nil && fi.IsDir()
+	} else if t != nil && !t.Made && c.Tab != nil {
+		fi, err := os.Stat(t.Dir)
+		c.WorktreeLeft = err == nil && fi.IsDir()
 	}
-	if c == (jobCleanup{}) || jobUsedByOther(list, j) {
+	if c == (jobCleanup{}) || jobUsedByOther(list, j, c.Worktree) {
 		return nil
 	}
 	return &c
@@ -143,8 +150,11 @@ func (a *agentAPI) cleanupOf(snap Snapshot, list []job, j job, live jobLive) *jo
 // task given to it) or its worktree, or one, finished or not, says it made
 // that worktree too, so the user's finish of j could close or remove what is
 // no longer j's. Nothing recorded says which of two made it last (one
-// removed outside a finish keeps its mark), so neither is taken for it.
-func jobUsedByOther(list []job, j job) bool {
+// removed outside a finish keeps its mark), so neither is taken for it. A
+// job that did not make its worktree only has its tab closed, which leaves
+// the worktree to whoever claims it: unless remove, only its agent counts.
+func jobUsedByOther(list []job, j job, remove bool) bool {
+	tree := j.Worktree != nil && (remove || j.Worktree.Made)
 	return slices.ContainsFunc(list, func(o job) bool {
 		if o.ID == j.ID {
 			return false
@@ -153,7 +163,7 @@ func jobUsedByOther(list []job, j job) bool {
 		if open && j.Agent != nil && o.Agent != nil && j.Agent.recorded(*o.Agent) {
 			return true
 		}
-		return j.Worktree != nil && o.Worktree != nil && sameAllowPath(j.Worktree.Dir, o.Worktree.Dir) &&
+		return tree && o.Worktree != nil && sameAllowPath(j.Worktree.Dir, o.Worktree.Dir) &&
 			(open || o.Worktree.Made)
 	})
 }

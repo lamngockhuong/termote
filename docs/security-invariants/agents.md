@@ -2144,9 +2144,12 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   (`finishRead`, the CLI's read mark too, `TestJobFinishReadsPastCache`). Before the teardown, for the CLI as well,
   `finishBeforeTeardown` takes a new snapshot (the agent the job's and not at work, no other job on it for the user's
   own) and looks for an open question; the worktree's git state is only read again under the locks. One more holds here only: another job not finished with the
-  same agent or worktree, or a finished one that says it made that worktree too, is 409 `finish_other_job`
-  (`jobUsedByOther`): when they were made does not tell which made it last, so an owner nobody can tell
-  refuses. A finish that removed a worktree takes `made` from its job (`finishLedger`), so what another job
+  same agent is 409 `finish_other_job` (`jobUsedByOther`), and so, for a remove or a job that made its worktree, is
+  another job not finished with the same worktree, or a finished one that says it made that worktree too: when they
+  were made does not tell which made it last, so an owner nobody can tell refuses. A job that did not make its
+  worktree has its tab closed whatever other job claims the worktree, as nothing of it is removed
+  (`TestJobFinishUserWorktreeOfAnotherJob`, `TestJobFinishUserOpenedWorktreeSameAgent`). `cleanupOf` offers by that
+  same rule, and its `worktreeLeft` has the dialog name the worktree that stays. A finish that removed a worktree takes `made` from its job (`finishLedger`), so what another job
   makes at that path later is never its own. A refusal over
   ignored env files or other tabs waits in `finishEnvAsks` as the CLI's does, marked `user` with what was shown and the job's agent then: its confirm in
   `finish/env` runs as the user's (an open ask still holds it), and is 409 `finish_agent_changed` once the job has another

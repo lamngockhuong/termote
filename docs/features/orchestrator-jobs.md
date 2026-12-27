@@ -178,10 +178,12 @@ jobs too (made by `schedule:<id>`, titled with their run's date and time).
   offers **Finish and clean up** to a browser that may give a grant, whoever made the job
   (`server/job_finish_user.go#agentAPI.cleanupOf`, `#agentAPI.handleFinishUser`). The dialog names the
   tab as the tab bar does (its agent's conversation title while nobody named it,
-  `pwa/src/components/job-cleanup-section.tsx#cleanupTabName`), the worktree and the branch, and warns when the agent's last turn was not read; the server
+  `pwa/src/components/job-cleanup-section.tsx#cleanupTabName`), the worktree and the branch that go, or the worktree that stays when the job did not make it, and warns when the agent's last turn was not read; the server
   keeps every other check, refuses when the agent wrote after what the dialog showed
   (`finish_new_turn`), whoever read it since, when the agent left since (`finish_agent_left`), and
-  when another job uses the agent or may own the worktree (`finish_other_job`). Env files or other
+  when another job uses the agent, or may own the worktree a finish removes (`finish_other_job`,
+  `server/job_finish_user.go#jobUsedByOther`): a job that did not make its worktree still has its tab
+  closed. Env files or other
   tabs then wait for a second yes, as above, which is for the request the dialog showed and no other
   (`server/job_finish_env.go#finishEnvAsk`). Marking a job `done` still removes nothing.
 - When the ledger cannot be written after a cleanup, the PWA says that it went through, and for a

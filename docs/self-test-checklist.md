@@ -654,6 +654,9 @@ orchestrator.
       the folder, the file and the branch stay
 - [ ] **Finish and clean up** in the details of a job whose agent's tab nobody named: the dialog names the tab by
       the conversation's title, as the tab bar does, on a machine open through Machines too
+- [ ] **Finish and clean up** in the details of a job in review that opened a worktree another job made, that job
+      finished or not: the dialog names the worktree that stays, the tab closes, and the folder, its uncommitted
+      files and the branch stay
 - [ ] The worktree's workspace has a second tab, a shell at its prompt: `job finish` is refused naming
       it and its key; again with `--close-tabs <key>` it closes both tabs and removes the worktree.
       Instead of `--close-tabs`, **Review tabs** in the job's details confirms the same tabs. With

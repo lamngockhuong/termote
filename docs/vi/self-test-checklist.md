@@ -661,6 +661,9 @@ orchestrator.
       nhánh vẫn còn nguyên
 - [ ] **Kết thúc và dọn** trong chi tiết của một việc mà tab của agent chưa ai đặt tên: hộp thoại gọi tab theo tiêu đề cuộc
       trò chuyện, giống thanh tab, kể cả khi đang mở một máy khác trong mục Máy
+- [ ] **Kết thúc và dọn** trong chi tiết của một việc đang chờ xem lại đã mở worktree do một việc khác tạo, dù việc kia đã
+      kết thúc hay chưa: hộp thoại nêu worktree được giữ lại, tab đóng, còn thư mục, các file chưa commit và nhánh vẫn
+      còn nguyên
 - [ ] Workspace của worktree có tab thứ hai, một shell đang ở dấu nhắc: `job finish` bị từ chối, ghi
       tên tab đó và khóa của nó; chạy lại với `--close-tabs <key>` thì đóng cả hai tab và xóa worktree.
       Thay cho `--close-tabs`, **Xem các tab** trong chi tiết của việc xác nhận đúng các tab đó. Khi tab đó

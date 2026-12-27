@@ -123,7 +123,7 @@ func TestJobFinishWorktreeRemovedGivesUpOwner(t *testing.T) {
 	j := ft.job()
 	tree := *j.Worktree
 	tree.Made = true
-	if jobUsedByOther([]job{j}, job{ID: "b", State: "review", Worktree: &tree}) {
+	if jobUsedByOther([]job{j}, job{ID: "b", State: "review", Worktree: &tree}, true) {
 		t.Error("the new owner is held back")
 	}
 }

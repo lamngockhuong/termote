@@ -4948,6 +4948,9 @@ export interface JobEnvConfirm {
 export interface JobCleanup {
   tab?: { key?: string; name: string; group: string }
   worktree?: boolean
+  // The tab is in a worktree the job did not make, which stays. Absent from
+  // an older server
+  worktreeLeft?: boolean
 }
 
 // A tab the cleanup closes besides the job's: key is what the confirm

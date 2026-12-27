@@ -450,13 +450,14 @@ func treeWithoutSetup(t *jobTree) *jobTree {
 
 // finishPane reads a new snapshot and finds the pane of job j in it: one
 // with another agent, or an agent at work, refuses, as does another job's
-// claim on the agent or the worktree in the user's own finish.
+// claim on the agent, or on a worktree the job made or the finish removes,
+// in the user's own finish.
 func (a *agentAPI) finishPane(ctx context.Context, j job, in jobFinishInput) (finishPlan, Snapshot, error) {
 	if j.checking() {
 		return finishPlan{}, Snapshot{}, errJobChecking
 	}
 	if in.user {
-		if list, _ := a.jobs.jobs(); jobUsedByOther(list, j) {
+		if list, _ := a.jobs.jobs(); jobUsedByOther(list, j, in.RemoveWorktree) {
 			return finishPlan{}, Snapshot{}, errFinishOtherJob
 		}
 	}

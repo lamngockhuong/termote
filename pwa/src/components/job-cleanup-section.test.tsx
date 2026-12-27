@@ -168,6 +168,21 @@ describe('JobCleanupSection', () => {
     expect(dialog).not.toHaveTextContent('Marks the job done')
   })
 
+  it('names the worktree that stays, which the job did not make', () => {
+    const cleanup = {
+      tab: { name: 'claude', group: 'web' },
+      worktreeLeft: true,
+    }
+    render(<JobCleanupSection job={job({ cleanup })} now={NOW} />)
+    fireEvent.click(button(NAME))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent('Closes the tab claude in web')
+    expect(dialog).toHaveTextContent(
+      'Keeps the worktree /wt/login (branch fix/login)',
+    )
+    expect(dialog).not.toHaveTextContent('Deletes')
+  })
+
   it('names no tab when only the worktree is left', () => {
     render(
       <JobCleanupSection

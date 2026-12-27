@@ -340,6 +340,8 @@ export default {
     'Deletes the worktree {dir} for good, with every file in it git ignores (build output, installed packages, local settings)',
   'jobs.cleanup.branch':
     'Deletes the branch {branch} if its pull request is merged, else keeps it',
+  'jobs.cleanup.worktreeLeft':
+    'Keeps the worktree {dir} (branch {branch}) with every file in it, as this job did not make it',
   'jobs.cleanup.review': 'Marks the job done',
   'jobs.cleanup.unread':
     "The orchestrator has not read the agent's last answer ({ago}). Read it first if you have not.",
