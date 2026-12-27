@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -288,5 +289,33 @@ func TestUpdateCheckWithAServiceRunningAnotherBinary(t *testing.T) {
 	tc.testSupervisors = []supervisor{&registeredService{fakeService: svc, exe: tc.currentExe()}}
 	if got := readCheck(t, tc); got.Command != updateCommandRelease || !got.UpdateAvailable || got.Reason != "" {
 		t.Errorf("this install's service: %+v", got)
+	}
+}
+
+// restart never registers the service again: when the registration runs
+// another binary (a checkout's dev shim), that binary answers with its own
+// version, and restart takes any. Only its own registration must answer
+// with this binary's version.
+func TestRestartTakesTheVersionOfAServiceRunningAnotherBinary(t *testing.T) {
+	tc, _, svc := setupUpdate(t)
+	svc.broken["1.0.0"] = "wrong" // answers 0.0.1, the other binary's version
+	dev := filepath.Join(t.TempDir(), "server", "termote-dev")
+	writeFile(t, dev, "ELF dev")
+	tc.testSupervisors = []supervisor{&registeredService{fakeService: svc, exe: dev}}
+	for _, args := range [][]string{{"restart"}, {"restart", "--allow-host=c.lan"}} {
+		tc.stdout.Reset()
+		tc.stderr.Reset()
+		if code := tc.main(args); code != 0 || !strings.Contains(tc.stdout.String(), "Termote restarted") {
+			t.Fatalf("%v: code %d\n%s%s", args, code, tc.stdout.String(), tc.stderr.String())
+		}
+	}
+	if cfg, _ := tc.loadConfig(); !slices.Contains(cfg.AllowHosts, "c.lan") {
+		t.Errorf("options not saved: %+v", cfg)
+	}
+
+	tc.testSupervisors = []supervisor{&registeredService{fakeService: svc, exe: tc.currentExe()}}
+	tc.stderr.Reset()
+	if code := tc.main([]string{"restart"}); code == 0 || !strings.Contains(tc.stderr.String(), "version 0.0.1 answers, expected 1.0.0") {
+		t.Fatalf("own registration: code %d stderr %s", code, tc.stderr.String())
 	}
 }
