@@ -342,7 +342,28 @@ From the repository root:
 make build-desktop   # the PWA's desktop build, embedded, then desktop/termote-desktop
 make test-desktop    # go test ./... in desktop/
 make desktop-syso    # after changing winres/ or the icon: regenerate rsrc_windows_*.syso
+make desktop-dev-app # macOS: make build-desktop, then the build as Termote Dev in ~/Applications
 ```
+
+The development build runs the `termote` it finds (on PATH, then the installed one) unless
+`TERMOTE_DESKTOP_TERMOTE` names another: to try a checkout's server CLI too, build it (`make build`) and run
+`TERMOTE_DESKTOP_TERMOTE="$PWD/server/termote-dev" ./desktop/termote-desktop`. That only picks the CLI the app
+runs (`desktop-link`, start and stop): it reaches whichever server the registered service runs, so a change in
+`server/` shows once `./scripts/termote.sh restart` runs the service from the checkout (`termote restart` from
+the installed one goes back).
+
+On macOS, `desktop/termote-desktop` run by itself has no bundle identifier: macOS shows it no notifications (a
+dialog says "notifications require a valid bundle identifier" once a run) and its input methods log
+`getApplicationProperty: called with invalid property` while you type. `make desktop-dev-app`
+([`scripts/dev/desktop-dev-app.sh`](../scripts/dev/desktop-dev-app.sh)) puts the build in a bundle of its own,
+`~/Applications/Termote Dev.app` (`app.ohnice.termote.dev`, no `termote://` scheme), with
+`TERMOTE_DESKTOP_TERMOTE` set to the checkout's `server/termote-dev`. Open it from Spotlight: each launch copies
+a newer `desktop/termote-desktop` in while the app is not running and signs the bundle again, so after
+`make build-desktop` quit it and open it again. The binary has to be the bundle's own executable, signed with
+the bundle: macOS checks the running process's signature, and refuses notifications to a binary signed alone
+inside a bundle without listing it in System Settings > Notifications. The first launch asks to allow
+notifications. A Dock icon kept from the running app opens the inner bundle directly, without the copy. Run the
+target again after moving the checkout: the launcher holds its path.
 
 A development build shares its config folder with the installed app, and only one copy runs per folder: while
 the installed app runs, `desktop/termote-desktop` only brings its window forward and ends (it says so on

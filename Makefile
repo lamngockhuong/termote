@@ -1,7 +1,7 @@
 # Termote Makefile
 # Usage: make <target>
 
-.PHONY: help build build-pwa build-api build-desktop build-desktop-pwa build-desktop-windows perf desktop-syso test test-desktop test-go test-hc test-cli test-install test-homebrew-formula test-termote-plugins test-entrypoints test-herdr-plugin test-git-hooks test-site-installs test-spec-refs test-perf check-spec-refs start container-up container-down uninstall health clean release release-dry fmt fmt-check brand-assets llms claude-chat-tags codex-chat-items
+.PHONY: help build build-pwa build-api build-desktop build-desktop-pwa build-desktop-windows desktop-dev-app perf desktop-syso test test-desktop test-go test-hc test-cli test-install test-homebrew-formula test-termote-plugins test-entrypoints test-herdr-plugin test-git-hooks test-site-installs test-spec-refs test-perf check-spec-refs start container-up container-down uninstall health clean release release-dry fmt fmt-check brand-assets llms claude-chat-tags codex-chat-items
 
 # Default target
 help:
@@ -12,6 +12,7 @@ help:
 	@echo "  make build-pwa      Build PWA only"
 	@echo "  make build-api      Build server (embeds the PWA)"
 	@echo "  make build-desktop  Build the desktop app (embeds the PWA's desktop build; see desktop/README.md)"
+	@echo "  make desktop-dev-app  macOS: the desktop app's development build as Termote Dev in ~/Applications"
 	@echo "  make desktop-syso   Regenerate the desktop app's Windows resources (icon, manifest)"
 	@echo ""
 	@echo "Run:"
@@ -77,6 +78,11 @@ build-api: build-pwa
 # never updates itself; scripts/package-desktop.sh sets the release's.
 build-desktop: build-desktop-pwa
 	cd desktop && go build -ldflags="-s -w" -o termote-desktop .
+
+# macOS: the development build as "Termote Dev" in ~/Applications, opened
+# from Spotlight with notifications (scripts/dev/desktop-dev-app.sh)
+desktop-dev-app: build-desktop
+	scripts/dev/desktop-dev-app.sh
 
 build-desktop-pwa:
 	@echo "Building the desktop app..."
