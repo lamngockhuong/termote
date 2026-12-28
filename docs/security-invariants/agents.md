@@ -2035,7 +2035,11 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   folder on the way and the file itself `Lstat`ed, a symlink anywhere refused, the opened file checked
   with `os.SameFile` against that `Lstat`, both at most 8 MiB, the same size, compared in the server
   only); a missing copy, other bytes, a read error, a symlink or a list cut short counts as a file a
-  remove may lose. The refusal names those files (200 at most; more, or a list cut short, is not
+  remove may lose. git lists a repository of its own in an ignored folder too, whatever the pathspec, as its
+  folder with a `/` at the end, and nothing of what it holds; the worktree reads clean beside it and a remove
+  deletes its commits, so it always holds the remove back, never compared or looked into, and is called a
+  repository (`envRepo`; `TestFinishTreeNestedRepo`, `TestJobFinishNestedRepoConfirm`). Never drop those
+  names from the list. The refusal names those files and repositories (200 at most; more, or a list cut short, is not
   confirmable) in its message and `files`, with `confirmable`, never their contents: no log line,
   answer, error or ledger text holds a byte of them. A confirmable refusal is kept in the server's
   memory only (`finishEnvAsks`, by job: the CLI's `by`, `close` and `closeTabs`, the names, the tabs
@@ -2114,7 +2118,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   job only opened again by mistake, not from a process of the user). Accepted
   gaps: ignored files go with the worktree (`.env*` refused unless the same in the main checkout or
   confirmed by the user in the PWA; a `.env*` file changed between the comparison and the remove goes
-  with it); the push ref is local and may be stale
+  with it, as does what was added to a confirmed repository since); the push ref is local and may be stale
   (it refuses rather than removes); a tab opened through `/api/mux/tabs` between the last check and
   the close (milliseconds, outside the slot) is closed with the workspace, and a command started in one
   of the other tabs between its last read and its close (milliseconds) ends with it; a file a process outside the

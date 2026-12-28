@@ -19,21 +19,31 @@ interface Props {
   canConfirm: boolean
 }
 
+// The names a cleanup deletes: .env files, and repositories, whose folder the
+// server names with a slash at the end
+function splitNames(names: string[]) {
+  return {
+    files: names.filter((n) => !n.endsWith('/')),
+    repos: names.filter((n) => n.endsWith('/')),
+  }
+}
+
 // The cleanup the orchestrator, or the user (job-cleanup-section.tsx),
 // asked for, held back by other tabs of the
 // worktree's workspace, shells waiting at their prompt, or by ignored .env
-// files the main checkout does not hold the same: the tabs and the files'
+// files the main checkout does not hold the same, or by git repositories of
+// their own in ignored folders: the tabs and the files'
 // names (never their contents, which the server never sends), and the
 // user's yes, which runs the cleanup, closing the tabs and deleting the
 // files with the worktree. Only the user answers it here: the agent's own
 // command cannot.
 export function JobEnvConfirmNotice({ job, canConfirm }: Props) {
   const { t } = useT()
-  const files = job.envConfirm?.files ?? []
+  const { files, repos } = splitNames(job.envConfirm?.files ?? [])
   const tabs = job.envConfirm?.tabs ?? []
   // The user's own cleanup names no orchestrator
   const mine = !!job.envConfirm?.user
-  const both = tabs.length > 0 && files.length > 0
+  const reposOnly = !tabs.length && !files.length && repos.length > 0
   // The job as it was when the dialog opened, its request with it: the yes
   // is for that one, though the job or the request may have changed since
   const [asked, setAsked] = useState<AskedJob>()
@@ -80,13 +90,25 @@ export function JobEnvConfirmNotice({ job, canConfirm }: Props) {
               mine ? 'jobs.envConfirm.myTabsNote' : 'jobs.envConfirm.tabsNote',
               { count: tabs.length },
             )
-          : t(mine ? 'jobs.envConfirm.myNote' : 'jobs.envConfirm.note', {
-              count: files.length,
-            })}
+          : reposOnly
+            ? t(
+                mine
+                  ? 'jobs.envConfirm.myReposNote'
+                  : 'jobs.envConfirm.reposNote',
+                { count: repos.length },
+              )
+            : t(mine ? 'jobs.envConfirm.myNote' : 'jobs.envConfirm.note', {
+                count: files.length,
+              })}
       </p>
-      {both && (
+      {tabs.length > 0 && files.length > 0 && (
         <p className="m-0 text-warning">
           {t('jobs.envConfirm.alsoFiles', { count: files.length })}
+        </p>
+      )}
+      {repos.length > 0 && !reposOnly && (
+        <p className="m-0 text-warning">
+          {t('jobs.envConfirm.alsoRepos', { count: repos.length })}
         </p>
       )}
       {canConfirm ? (
@@ -98,11 +120,13 @@ export function JobEnvConfirmNotice({ job, canConfirm }: Props) {
             className="border border-danger/40 bg-danger/5"
           >
             {t(
-              both
-                ? 'jobs.envConfirm.reviewBoth'
-                : tabs.length > 0
-                  ? 'jobs.envConfirm.reviewTabs'
-                  : 'jobs.envConfirm.review',
+              repos.length > 0
+                ? 'jobs.envConfirm.reviewRepos'
+                : tabs.length > 0 && files.length > 0
+                  ? 'jobs.envConfirm.reviewBoth'
+                  : tabs.length > 0
+                    ? 'jobs.envConfirm.reviewTabs'
+                    : 'jobs.envConfirm.review',
             )}
           </Button>
           <Button disabled={busy} onClick={() => void dismiss()}>
@@ -146,23 +170,25 @@ interface DialogProps {
 
 function EnvConfirmDialog({ asked, onConfirm, onCancel }: DialogProps) {
   const { t } = useT()
-  const files = asked.files
+  const { files, repos } = splitNames(asked.files)
   const tabs = asked.tabs ?? []
-  const both = tabs.length > 0 && files.length > 0
+  const deletes = asked.files.length > 0
   return (
     <ConfirmDialog
       isOpen
       title={t(
-        both
-          ? 'jobs.envConfirm.bothTitle'
-          : tabs.length > 0
-            ? 'jobs.envConfirm.tabsTitle'
+        tabs.length > 0
+          ? repos.length > 0
+            ? 'jobs.envConfirm.tabsReposTitle'
+            : deletes
+              ? 'jobs.envConfirm.bothTitle'
+              : 'jobs.envConfirm.tabsTitle'
+          : repos.length > 0
+            ? 'jobs.envConfirm.reposTitle'
             : 'jobs.envConfirm.title',
       )}
       confirmLabel={t(
-        files.length > 0
-          ? 'jobs.envConfirm.confirm'
-          : 'jobs.envConfirm.closeConfirm',
+        deletes ? 'jobs.envConfirm.confirm' : 'jobs.envConfirm.closeConfirm',
       )}
       destructive
       // Deleting files or closing tabs never defaults to the destructive
@@ -180,25 +206,35 @@ function EnvConfirmDialog({ asked, onConfirm, onCancel }: DialogProps) {
               </li>
             ))}
           </ul>
-          <p className={files.length > 0 ? 'm-0 mb-3' : 'm-0'}>
+          <p className={deletes ? 'm-0 mb-3' : 'm-0'}>
             {t('jobs.envConfirm.tabsBody')}
           </p>
         </>
       )}
-      {files.length > 0 && (
+      {files.length > 0 && <NameList names={files} />}
+      {repos.length > 0 && (
         <>
-          <ul className="m-0 mb-3 flex list-none flex-col gap-1 p-0 font-term text-[12px] text-fg">
-            {files.map((f) => (
-              <li key={f} className="break-all">
-                {visibleUnsafe(f)}
-              </li>
-            ))}
-          </ul>
-          <p className="m-0">
-            {t(asked.user ? 'jobs.envConfirm.myBody' : 'jobs.envConfirm.body')}
-          </p>
+          <NameList names={repos} />
+          <p className="m-0 mb-3">{t('jobs.envConfirm.reposBody')}</p>
         </>
       )}
+      {deletes && (
+        <p className="m-0">
+          {t(asked.user ? 'jobs.envConfirm.myBody' : 'jobs.envConfirm.body')}
+        </p>
+      )}
     </ConfirmDialog>
+  )
+}
+
+function NameList({ names }: { names: string[] }) {
+  return (
+    <ul className="m-0 mb-3 flex list-none flex-col gap-1 p-0 font-term text-[12px] text-fg">
+      {names.map((n) => (
+        <li key={n} className="break-all">
+          {visibleUnsafe(n)}
+        </li>
+      ))}
+    </ul>
   )
 }

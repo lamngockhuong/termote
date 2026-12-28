@@ -121,7 +121,7 @@ export default {
     'Workspace của worktree còn tab khác. Hãy xác nhận đóng chúng',
   'errors.finish_unread': 'Câu trả lời cuối của agent chưa được đọc',
   'errors.finish_worktree_env':
-    'Worktree có file .env mà git bỏ qua; xóa worktree sẽ mất các file đó',
+    'Worktree có file .env hoặc repo git riêng mà git bỏ qua; xóa worktree sẽ xóa luôn chúng',
   'errors.finish_worktree_not_made':
     'Worktree đã có từ trước khi giao việc. Hãy xóa nó trong danh sách worktree',
   'errors.finish_worktree_shared':

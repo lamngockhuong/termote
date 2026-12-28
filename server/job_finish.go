@@ -55,7 +55,7 @@ var (
 	errFinishTabBusy         = &codedError{"finish_tab_busy", "another pane of the job's tab runs a program", http.StatusConflict}
 	errFinishNoWorktree      = &codedError{"finish_no_worktree", "the job has no worktree", http.StatusConflict}
 	errFinishWorktreeNotMade = &codedError{"finish_worktree_not_made", "the worktree was not made by this job: the user removes it in the PWA", http.StatusConflict}
-	errFinishWorktreeEnv     = &codedError{"finish_worktree_env", "the worktree holds .env files git ignores, which a remove deletes", http.StatusConflict}
+	errFinishWorktreeEnv     = &codedError{"finish_worktree_env", "the worktree holds .env files or repositories git ignores, which a remove deletes", http.StatusConflict}
 	errFinishWorktreeShared  = &codedError{"finish_worktree_shared", "another workspace or tab works in the worktree", http.StatusConflict}
 	errFinishNeedsClose      = &codedError{"finish_needs_close", "the job's tab is in the worktree: remove it with --close", http.StatusBadRequest}
 	errFinishNeedsRemove     = &codedError{"finish_needs_remove", "the tab is the last of the worktree's workspace: close it with --remove-worktree", http.StatusBadRequest}

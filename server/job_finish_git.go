@@ -41,7 +41,8 @@ type finishTree struct {
 	onRemote bool
 	// envFiles: the worktree holds an ignored file whose name starts with
 	// .env, which a remove deletes and nothing makes again, and which is not
-	// the same in the main checkout (job_finish_env.go). envLost names them
+	// the same in the main checkout (job_finish_env.go), or a repository of
+	// its own in an ignored folder (envRepo). envLost names them
 	// (maxEnvNames at most); envCut: there are more, or git's list was cut
 	// short.
 	envFiles bool
@@ -53,7 +54,8 @@ type finishTree struct {
 var headSHARe = regexp.MustCompile(`^[0-9a-f]{40}([0-9a-f]{24})?$`)
 
 // finishEnvPathspec lists the .env* files at any depth, so the ignored-file
-// list stays short however large node_modules is.
+// list stays short however large node_modules is. git also lists each
+// repository of its own in an ignored folder, whatever it holds (envRepo).
 const finishEnvPathspec = ":(glob)**/.env*"
 
 // readFinishTree reads the worktree t names: refused unless it is a linked

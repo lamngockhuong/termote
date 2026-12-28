@@ -100,6 +100,79 @@ func TestFinishTreeEnvAgainstMain(t *testing.T) {
 	}
 }
 
+// nestedRepo makes a repository of its own at dir/name, under plans/, which
+// main's exclude file ignores, with a commit when commit is set.
+func nestedRepo(t *testing.T, main, dir, name string, commit bool) {
+	t.Helper()
+	writeEnv(t, main, ".git/info/exclude", "plans/\n")
+	p := filepath.Join(dir, filepath.FromSlash(name))
+	if err := os.MkdirAll(p, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	gitIn(t, p, "init", "-q", "-b", "main")
+	if commit {
+		gitIn(t, p, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "only here")
+	}
+}
+
+// git lists a repository of its own in an ignored folder whatever the
+// pathspec: it holds the remove back, as a repository, since the worktree
+// reads clean and a remove deletes its commits.
+func TestFinishTreeNestedRepo(t *testing.T) {
+	r := newFinishRepo(t)
+	nestedRepo(t, r.main, r.wt, "plans/empty", false)
+	if f := r.mustRead(t); f.dirty || !f.envFiles || !slices.Equal(f.envLost, []string{"plans/empty/"}) {
+		t.Errorf("no commit: %+v", f)
+	}
+	nestedRepo(t, r.main, r.wt, "plans/run/demo", true)
+	writeEnv(t, r.wt, ".env.test", "B=1")
+	f := r.mustRead(t)
+	if files, repos := splitEnvNames(f.envLost); f.dirty || !slices.Equal(files, []string{".env.test"}) ||
+		!slices.Equal(repos, []string{"plans/empty/", "plans/run/demo/"}) {
+		t.Errorf("with a file: %+v", f)
+	}
+	// One at the same path in the main checkout says nothing of this one's
+	// commits.
+	os.Remove(filepath.Join(r.wt, ".env.test"))
+	os.RemoveAll(filepath.Join(r.wt, "plans", "empty"))
+	nestedRepo(t, r.main, r.main, "plans/run/demo", true)
+	if f := r.mustRead(t); !slices.Equal(f.envLost, []string{"plans/run/demo/"}) {
+		t.Errorf("in main too: %+v", f)
+	}
+	// A linked worktree in an ignored folder is one as well.
+	gitIn(t, r.main, "worktree", "add", "-q", "-b", "inner", filepath.Join(r.wt, "plans", "inner"))
+	if f := r.mustRead(t); !slices.Equal(f.envLost, []string{"plans/inner/", "plans/run/demo/"}) {
+		t.Errorf("linked worktree: %+v", f)
+	}
+}
+
+// A finish over a repository in an ignored folder waits for the user's yes to
+// that one: another that appeared since is asked about too.
+func TestJobFinishNestedRepoConfirm(t *testing.T) {
+	ft := newFinishTest(t, true)
+	ft.push()
+	nestedRepo(t, ft.repo.main, ft.repo.wt, "plans/demo", true)
+	code, out := ft.finish(map[string]any{"close": true, "removeWorktree": true})
+	msg, _ := out["error"].(string)
+	if code != http.StatusConflict || out["code"] != "finish_worktree_env" || out["confirmable"] != true ||
+		!strings.Contains(msg, "1 git repository of its own") || strings.Contains(msg, ".env") {
+		t.Fatalf("finish = %d %v", code, out)
+	}
+	nestedRepo(t, ft.repo.main, ft.repo.wt, "plans/late", false)
+	if code, out := ft.confirmEnv("full", "plans/demo/"); code != http.StatusConflict || out["code"] != "finish_worktree_env" {
+		t.Fatalf("another appeared = %d %v", code, out)
+	}
+	if _, err := os.Stat(filepath.Join(ft.repo.wt, "plans", "demo", ".git")); err != nil {
+		t.Fatalf("gone before the yes: %v", err)
+	}
+	if code, out := ft.confirmEnv("full", "plans/demo/", "plans/late/"); code != http.StatusOK || out["worktreeRemoved"] != true {
+		t.Fatalf("confirm = %d %v", code, out)
+	}
+	if _, err := os.Stat(ft.repo.wt); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("worktree still there: %v", err)
+	}
+}
+
 func TestEnvList(t *testing.T) {
 	names, cut := envList([]byte("a/.env\x00.env.local\x00"), false)
 	if !slices.Equal(names, []string{"a/.env", ".env.local"}) || cut {
@@ -128,8 +201,18 @@ func TestEnvRefusalMessage(t *testing.T) {
 		t.Errorf("many: %s", msg)
 	}
 	cut := &envRefusal{files: []string{".env"}, cut: true}
-	if msg := cut.Error(); !strings.Contains(msg, "more than 1") || !strings.Contains(msg, "too many to confirm") || cut.confirmable() {
+	if msg := cut.Error(); !strings.Contains(msg, "at least 1 .env file ") || !strings.Contains(msg, "too many to confirm") || cut.confirmable() {
 		t.Errorf("cut: %s", msg)
+	}
+	repo := (&envRefusal{files: []string{"plans/demo/"}}).Error()
+	if strings.Contains(repo, ".env") || !strings.Contains(repo, "1 git repository of its own") || !strings.Contains(repo, "(plans/demo/)") ||
+		!strings.Contains(repo, "with their commits") || !strings.Contains(repo, "confirm their removal in the PWA") {
+		t.Errorf("repository: %s", repo)
+	}
+	both := (&envRefusal{files: []string{"a/", ".env", "b/"}}).Error()
+	if !strings.Contains(both, "1 .env file git") || !strings.Contains(both, "(.env)") ||
+		!strings.Contains(both, "2 git repositories") || !strings.Contains(both, "(a/, b/)") {
+		t.Errorf("both: %s", both)
 	}
 	tree := finishTree{envFiles: true, envLost: []string{".env", "a/.env"}}
 	switch {
