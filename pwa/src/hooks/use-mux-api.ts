@@ -4856,6 +4856,9 @@ export interface JobRunView {
   // names, when that is another
   folder?: string
   approvedFolder?: string
+  // The code of what an approved run waits for before it can start: its
+  // workspace or its folder (server/job_start_wait.go)
+  waits?: string
   unsupported?: boolean
   noResume?: boolean
   loosens?: boolean

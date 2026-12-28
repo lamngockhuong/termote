@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { Job, JobDispatch } from '../hooks/use-mux-api'
 import { tFor } from '../i18n/i18n-context'
-import { failureText, leftCause, startFailed } from './job-failure'
+import {
+  failureText,
+  leftCause,
+  startFailed,
+  startWaits,
+  waitText,
+} from './job-failure'
 
 const job = (dispatch?: JobDispatch, over: Partial<Job> = {}): Job => ({
   id: 'a',
@@ -38,6 +44,36 @@ describe('failureText', () => {
     expect(failureText('constructor', tFor('vi'))).toBe('mã constructor')
     expect(failureText('unknown', tFor('en'))).toBe('code unknown')
     expect(failureText('a\u202eb', tFor('en'))).not.toContain('\u202e')
+  })
+})
+
+describe('waitText', () => {
+  it('says what an approved job waits for, in both languages', () => {
+    expect(waitText('workspace_elsewhere', tFor('en'))).toMatch(
+      /no longer in its repository/,
+    )
+    expect(waitText('checkout_closed', tFor('vi'))).toMatch(/checkout chính/)
+  })
+
+  it('shows a code it does not know, made visible', () => {
+    expect(waitText('brand_new', tFor('en'))).toBe('code brand_new')
+    expect(waitText('a\u202eb', tFor('vi'))).not.toContain('\u202e')
+  })
+})
+
+describe('startWaits', () => {
+  const runView = { approved: true, waits: 'folder_moved' }
+  const lease = { at: '', step: 'tab' }
+  it.each([
+    ['waits', job(undefined, { runView }), 'folder_moved'],
+    ['failed before', job({ error: 'start' }, { runView }), 'folder_moved'],
+    ['nothing', job(undefined, { runView: { approved: true } }), undefined],
+    ['view-only', job(), undefined],
+    ['starting', job({ lease }, { runView }), undefined],
+    ['given up', job({ failed: true }, { runView }), undefined],
+    ['ended', job(undefined, { runView, state: 'abandoned' }), undefined],
+  ] as const)('%s', (_name, j, want) => {
+    expect(startWaits(j)).toBe(want)
   })
 })
 

@@ -26,6 +26,8 @@ func TestJobEndsWithoutAgent(t *testing.T) {
 		{jobView{job: job{ID: "c1", State: "todo", Run: &jobRun{Kind: "claude"}}}, "Automation is off"},
 		{jobView{job: job{ID: "d1", State: "todo", Run: &jobRun{Kind: "claude"}}, BlockedBy: blockOpenAsk}, "it is blocked (open_ask)"},
 		{jobView{job: job{ID: "f1", State: "todo", Run: &jobRun{Kind: "claude"}}, RunView: &runView{Blocked: "prompt_too_long"}}, "it cannot start as it is (prompt_too_long)"},
+		{jobView{job: job{ID: "g1", State: "todo", Run: &jobRun{Kind: "claude"}}, RunView: &runView{Blocked: "run_no_folder", Waits: "run_no_folder"}},
+			"not started it yet (" + startWaitText("run_no_folder") + ")"},
 		{jobView{job: job{ID: "e1", State: "todo"}}, "give it one: termote agents start --job e1"},
 	} {
 		_, _, _, err := c.jobEnds(0, []jobView{c2.j}, []string{c2.j.ID}, false)

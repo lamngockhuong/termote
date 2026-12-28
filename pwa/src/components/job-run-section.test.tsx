@@ -586,6 +586,39 @@ describe('JobRunSection', () => {
     ).toBeInTheDocument()
   })
 
+  it('says why an approved run cannot start, never that it is about to', () => {
+    const section = (runView: Job['runView'], over: Partial<Job> = {}) => (
+      <JobRunSection job={job({ runView, ...over })} canApprove />
+    )
+    const { rerender } = render(
+      section({ approved: true, waits: 'run_no_workspace' }),
+    )
+    const status = screen.getByRole('status')
+    expect(status).toHaveTextContent(/^Approved, but it cannot start yet: No/)
+    expect(status).not.toHaveTextContent('Termote starts it')
+    expect(status).toHaveClass('text-warning')
+    // No folder to tell: said by what is wrong, approved or not
+    const blocked = 'run_no_folder'
+    rerender(section({ approved: true, waits: blocked, blocked }))
+    expect(status).toHaveTextContent(/^Approved.*in different folders/)
+    rerender(section({ approved: false, waits: 'checkout_closed', blocked }))
+    expect(status).toHaveTextContent(/^Cannot start yet:.*main checkout/)
+    expect(approve()).toBeNull()
+    // In another folder than the one approved: back there, or approved again
+    rerender(section({ approved: false, changed: true, waits: 'folder_moved' }))
+    expect(status).toHaveTextContent(/another folder.*approve it again/)
+    expect(approve()).toBeInTheDocument()
+    rerender(section({ approved: true, waits: 'brand_new' }))
+    expect(status).toHaveTextContent('code brand_new')
+    rerender(
+      section(
+        { approved: true, waits: 'run_no_workspace' },
+        { dispatch: { failed: true, fails: 3, error: 'start' } },
+      ),
+    )
+    expect(status).toHaveTextContent('Termote stopped after 3 failed starts')
+  })
+
   it('says the run stopped with its worktree left', () => {
     render(
       <JobRunSection

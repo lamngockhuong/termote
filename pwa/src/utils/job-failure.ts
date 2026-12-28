@@ -1,6 +1,7 @@
 import type { Job, JobDispatch } from '../hooks/use-mux-api'
 import { en, type MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
+import { runOpen } from './jobs'
 import { errorKey } from './server-error'
 import { visibleUnsafe } from './unsafe-chars'
 
@@ -15,6 +16,23 @@ export function failureText(code: string, t: Translate<MessageKey>): string {
   return refusal === 'errors.unknown'
     ? t('jobs.run.error.other', { code: visibleUnsafe(code) })
     : t(refusal)
+}
+
+// What an approved job waits for before it can start and what to do about it,
+// by the server's code (server/job_start_wait.go); the code itself when this
+// version does not know it.
+export function waitText(code: string, t: Translate<MessageKey>): string {
+  const key = `jobs.run.waits.${code}`
+  return Object.hasOwn(en, key)
+    ? t(key as MessageKey)
+    : t('jobs.run.error.other', { code: visibleUnsafe(code) })
+}
+
+// The code of what keeps job from starting now, though nothing failed for good:
+// after that it waits for the user's Try again
+export function startWaits(job: Job): string | undefined {
+  if (!runOpen(job) || job.dispatch?.failed) return
+  return job.runView?.waits
 }
 
 // The code of what failed before the tab or the worktree the error says was

@@ -11,7 +11,7 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
 import { currentMachine } from '../utils/api-base'
-import { failureText, leftCause } from '../utils/job-failure'
+import { failureText, leftCause, waitText } from '../utils/job-failure'
 import { runApprovable, runOpen } from '../utils/jobs'
 import { refusedByOlderMachine } from '../utils/machine-version'
 import { errorKey, serverErrorText } from '../utils/server-error'
@@ -106,6 +106,13 @@ export function runState(
     return { state: t('jobs.run.started'), tone: 'text-fg-muted' }
   if (view?.unsupported)
     return { state: t('jobs.run.unsupported'), tone: 'text-warning' }
+  if (view?.waits) {
+    const key = view.approved ? 'jobs.run.approvedWaits' : 'jobs.run.cannotYet'
+    return {
+      state: t(key, { reason: waitText(view.waits, t) }),
+      tone: 'text-warning',
+    }
+  }
   if (view?.blocked)
     return { state: t(errorKey(view.blocked)), tone: 'text-warning' }
   if (view?.approved)

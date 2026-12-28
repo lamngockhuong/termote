@@ -649,6 +649,21 @@ export default {
   'jobs.run.folderApproved':
     'You approved it for {path}. It starts only there, unless you approve it again',
   'jobs.run.waiting': 'Waits for your approval',
+  // {reason}: a jobs.run.waits sentence
+  'jobs.run.approvedWaits': 'Approved, but it cannot start yet: {reason}',
+  'jobs.run.cannotYet': 'Cannot start yet: {reason}',
+  // What an approved job waits for, then what to do about it, by the server's
+  // code (server/job_start_wait.go)
+  'jobs.run.waits.run_no_workspace':
+    'No workspace of its repository is open. Open the repository in one',
+  'jobs.run.waits.run_no_folder':
+    'The panes of its workspace are in different folders. Put them all in the folder it is to run in',
+  'jobs.run.waits.workspace_elsewhere':
+    'Its workspace is no longer in its repository. Bring its first pane back there, or move the job to a workspace of the repository',
+  'jobs.run.waits.checkout_closed':
+    'The main checkout of its repository, where it works, is not open in a workspace. Open it in one',
+  'jobs.run.waits.folder_moved':
+    'Its workspace is in another folder than the one you approved. Bring it back, or approve it again',
   // {reason}: a jobs.run.error sentence
   'jobs.run.lastError': 'Last failure: {reason}',
   'jobs.card.startFailed': 'Start failed: {reason}',

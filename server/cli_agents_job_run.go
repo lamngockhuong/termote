@@ -133,6 +133,11 @@ func printRun(w io.Writer, j jobView) {
 		switch {
 		case v.Unsupported:
 			state = "this server cannot start it on its own"
+		case v.Waits != "" && v.Waits != waitMoved:
+			state = "cannot start yet: " + startWaitText(v.Waits)
+			if v.Approved {
+				state = "approved, but " + state
+			}
 		case v.Blocked != "" && !v.Used && j.State == "todo":
 			state = "cannot start as it is (" + plainText(v.Blocked) + ")"
 		case v.Approved:

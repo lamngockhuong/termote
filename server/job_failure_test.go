@@ -149,22 +149,24 @@ func TestStartFailureTexts(t *testing.T) {
 }
 
 // The PWA has a sentence in both languages for each code the CLI has one for,
-// and no other.
-func TestStartFailureTextsInPWA(t *testing.T) {
+// and no other: of a start that failed and of one that waits.
+func TestStartTextsInPWA(t *testing.T) {
 	for _, lang := range []string{"en", "vi"} {
 		src, err := os.ReadFile("../pwa/src/i18n/messages/" + lang + "/jobs.ts")
 		if err != nil {
 			t.Fatal(err)
 		}
-		var got []string
-		for _, m := range regexp.MustCompile(`'jobs\.run\.error\.([a-z_]+)':`).FindAllStringSubmatch(string(src), -1) {
-			if m[1] != "other" {
-				got = append(got, m[1])
+		for key, texts := range map[string]map[string]string{"error": startFailureTexts, "waits": startWaitTexts} {
+			var got []string
+			for _, m := range regexp.MustCompile(`'jobs\.run\.`+key+`\.([a-z_]+)':`).FindAllStringSubmatch(string(src), -1) {
+				if m[1] != "other" {
+					got = append(got, m[1])
+				}
 			}
-		}
-		slices.Sort(got)
-		if want := slices.Sorted(maps.Keys(startFailureTexts)); !slices.Equal(got, want) {
-			t.Errorf("%s has %q, want %q", lang, got, want)
+			slices.Sort(got)
+			if want := slices.Sorted(maps.Keys(texts)); !slices.Equal(got, want) {
+				t.Errorf("%s %s has %q, want %q", lang, key, got, want)
+			}
 		}
 	}
 }

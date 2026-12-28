@@ -694,8 +694,10 @@ Native server, a git repository open as a workspace, a browser signed in with th
 - [ ] The run shows "Termote's note to the agent", folded and read only; the agent asks its questions with
       `termote agents ask add`, not on its screen
 - [ ] `termote agents automation off` turns it off; agents already running go on, and no command turns it on
-- [ ] Approve a job without a worktree in a workspace whose panes are in different folders: its card says "Start
-      failed" with the reason and what to do, and so does `termote agents job show <id>`
+- [ ] Approve a job without a worktree, then `cd` one pane of its workspace to another folder: its card says "Cannot
+      start yet" with the reason and what to do, and so does `termote agents job show <id>`; the same with every pane
+      in another folder, and with the workspace closed. Undone, the card no longer says it and the job starts
+- [ ] A start that fails (the agent's command not on the PATH) shows "Start failed" with the reason on the job's card
 - [ ] Container mode: Settings → Automation says it runs on a native server only
 - [ ] Plan → **Schedules** → New schedule: `*/5 * * * *` previews the next five runs in the time zone picked, a
       bad expression says why; **Save and approve**, and the next run adds a job titled with its date and time

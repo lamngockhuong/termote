@@ -90,6 +90,14 @@ func (n *gitNester) info(dir string, start bool) (gitRepoInfo, bool) {
 	return e.info, known && e.ok
 }
 
+// read: dir was looked up once, whatever that found.
+func (n *gitNester) read(dir string) bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	_, known := n.entries[dir]
+	return known
+}
+
 func (n *gitNester) resolve(dir string, gen int) {
 	n.sem <- struct{}{}
 	ctx, cancel := context.WithTimeout(context.Background(), muxTimeout)

@@ -63,7 +63,7 @@ the approval names. However it is started, it starts there and nowhere else: a j
 another folder, a linked worktree of the same repository included, waits for another approval, and another
 workspace in the same folder keeps it (`server/job_run_folder.go#agentAPI.startGroup`, `#agentAPI.folderMoved`).
 While the folder cannot be told (the workspace closed, its panes in different folders) nothing is approved or
-started (`run_no_folder`). A run of this kind approved by a Termote from before approvals named the folder has to
+started (`run_no_folder`), and the job says which of the two it is (`runView.waits`, below). A run of this kind approved by a Termote from before approvals named the folder has to
 be approved again, and a schedule or trigger without a branch saved again; a job it made before and did not
 start stays unapproved, and a schedule's holds up its next runs until the user ends or removes it.
 
@@ -163,6 +163,18 @@ shown as it is. What the system, git or the backend said is in the server's log 
 waits to start, its card in the Plan and its pull request's row in a trigger show **Start failed** with the
 reason (`pwa/src/components/job-start-failed.tsx#JobStartFailed`, `server/job_failure.go#job.startFailed`); a
 view-only device does not get it.
+
+An approved job that no round picks because of its workspace or its folder says so, though nothing failed:
+`runView.waits` holds the code (`server/job_start_wait.go#agentAPI.startWait`). `run_no_workspace`: no workspace of
+its repository is open; `checkout_closed`: a schedule's or trigger's job without a branch, with only other worktrees
+of the repository open; `workspace_elsewhere`: its workspace is open but has left the repository;
+`run_no_folder`: the workspace's panes are in different folders; `folder_moved`: they are in another folder than the
+one approved. The job's card shows **Cannot start yet** with the reason and what to do
+(`pwa/src/components/job-start-failed.tsx#JobNotStarted`), in place of an older failure but never of a start
+given up; the run section and `job show` say it instead of that Termote starts the job, and `wait --job` gives it
+as why the job has no agent. A folder the server has not read yet is not said to be closed or elsewhere. A job not
+approved yet waits for the user, and has a reason of this kind only when its folder cannot be told, which keeps it
+from being approved.
 
 After 3 failures in a row the job waits for the
 user's Try again, and a push and the alert webhook say so

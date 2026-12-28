@@ -94,8 +94,10 @@ var startFailureTexts = map[string]string{
 
 // startFailureText is code's sentence with the code after it; a code this
 // version does not know (another version's) alone.
-func startFailureText(code string) string {
-	if text, ok := startFailureTexts[code]; ok {
+func startFailureText(code string) string { return codeText(startFailureTexts, code) }
+
+func codeText(texts map[string]string, code string) string {
+	if text, ok := texts[code]; ok {
 		return text + " (" + code + ")"
 	}
 	return plainText(code)

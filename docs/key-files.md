@@ -732,6 +732,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/job_run_start.go`                         | `start --job` of an approved run: `run/start`, one start each       |
 | `server/job_dispatch.go`                          | The dispatcher: leases, start, prompt at rest, resume, failures     |
 | `server/job_failure.go`                           | Why a start failed: its codes, the CLI's sentences                  |
+| `server/job_start_wait.go`                        | What an approved run waits for before it can start                  |
 | `server/job_chain.go`                             | Jobs that go on from checked ones: waits, base, several approvals   |
 | `server/job_chain_now.go`                         | Whether the check they go on from still counts: agent, worktree     |
 | `server/job_check.go`                             | A job's check: when it runs, messages to the agent, the result      |

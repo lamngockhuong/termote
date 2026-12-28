@@ -538,6 +538,18 @@ export default {
   'jobs.run.folderApproved':
     'Bạn đã duyệt để chạy trong {path}. Muốn chạy ở thư mục khác, bạn cần duyệt lại',
   'jobs.run.waiting': 'Đang chờ bạn duyệt',
+  'jobs.run.approvedWaits': 'Đã duyệt nhưng chưa khởi động được: {reason}',
+  'jobs.run.cannotYet': 'Chưa khởi động được: {reason}',
+  'jobs.run.waits.run_no_workspace':
+    'Không có workspace nào của repository này đang mở. Hãy mở repository trong một workspace',
+  'jobs.run.waits.run_no_folder':
+    'Các pane của workspace đang ở nhiều thư mục khác nhau. Hãy đưa mọi pane về thư mục cần chạy việc này',
+  'jobs.run.waits.workspace_elsewhere':
+    'Workspace của việc không còn ở trong repository. Hãy đưa pane đầu tiên về đó, hoặc chuyển việc sang một workspace của repository',
+  'jobs.run.waits.checkout_closed':
+    'Việc này chạy ở checkout chính của repository, nhưng chưa có workspace nào mở ở đó. Hãy mở checkout chính trong một workspace',
+  'jobs.run.waits.folder_moved':
+    'Workspace đang ở thư mục khác với thư mục bạn đã duyệt. Hãy đưa workspace về, hoặc duyệt lại',
   'jobs.run.lastError': 'Lỗi gần nhất: {reason}',
   'jobs.card.startFailed': 'Khởi động thất bại: {reason}',
   'jobs.run.error.run_no_folder':
