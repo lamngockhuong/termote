@@ -377,7 +377,13 @@ waits 7 days in the Plan, where the user edits and saves it, or dismisses it
 `--workspace`, the proposal waits in that machine's Plan, marked as another Termote's; the same proposal
 sent again while the first waits adds none. A proposal whose prompt has characters its reader would not see
 (invisible, or changing how the text reads) is refused (`server/pr_trigger_proposal.go#hidesText`), and the form
-marks any in the prompt it holds (`pwa/src/utils/unsafe-chars.ts#markHidden`).
+marks any in the prompt it holds, as a trigger's form does (`pwa/src/utils/unsafe-chars.ts#markHidden`).
+
+The switch on a schedule's or a trigger's row turns it on or off at once while it is approved as it is. When it is
+not (after an update that changed what an approval covers, say), the switch opens the form instead: saving there
+approves it and turns it on or off as asked, and closing the form changes nothing
+(`pwa/src/components/overview-schedules.tsx#OverviewSchedules`,
+`pwa/src/components/overview-pr-triggers.tsx#OverviewPRTriggers`).
 
 The form gives a new schedule or trigger its id, kept for every try. When a save gets no answer (a slow
 link to a machine), the PWA reads the list again before it says anything: the entry is there, or it is not

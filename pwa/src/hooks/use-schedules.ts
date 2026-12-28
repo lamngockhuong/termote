@@ -259,8 +259,9 @@ export function scheduleInput(s: Schedule, enabled = s.enabled): ScheduleInput {
 }
 
 // Turns schedule on or off: a change like any other, so it needs its
-// repository open (the server reads the repository from the workspace).
-// Throws RequestError.
+// repository open (the server reads the repository from the workspace), and
+// it approves the schedule again: only for one approved as it is, any other
+// is shown in the form first. Throws RequestError.
 export function enableSchedule(
   schedule: Schedule,
   enabled: boolean,

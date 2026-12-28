@@ -245,6 +245,28 @@ describe('OverviewSchedules', () => {
     )
   })
 
+  it.each([true, false])(
+    'opens the editor instead of saving when an unapproved schedule is switched (on: %s)',
+    (enabled) => {
+      show({ schedules: [schedule({ approved: false, enabled })] })
+      const toggle = screen.getByRole('switch')
+      fireEvent.click(toggle)
+      expect(store.sheet.at(-1)).toMatchObject({
+        source: { schedule: store.state.schedules[0], enable: !enabled },
+      })
+      // Closed without a save: nothing was sent, the switch is as it was
+      fireEvent.click(screen.getByRole('button', { name: 'sheet-stub' }))
+      expect(screen.queryByRole('button', { name: 'sheet-stub' })).toBeNull()
+      expect(store.enable).not.toHaveBeenCalled()
+      expect(toggle).toHaveAttribute('aria-checked', String(enabled))
+      // The pencil asks for neither
+      fireEvent.click(screen.getByRole('button', { name: 'Edit Nightly' }))
+      expect(store.sheet.at(-1)).toHaveProperty('source', {
+        schedule: store.state.schedules[0],
+      })
+    },
+  )
+
   it('opens the latest job and the finished ones past its keep', () => {
     const { onOpenJob } = show({
       schedules: [

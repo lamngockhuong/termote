@@ -26,10 +26,13 @@ import { isRunKind, RunConfigFields } from './run-config-fields'
 import { Button } from './ui/button'
 import { Sheet } from './ui/sheet'
 
-// What the sheet edits: a schedule, an agent's proposal, or nothing (a new
-// schedule)
+// What the sheet edits: a schedule (enable: the switch of one not approved as
+// it is was turned, so the save turns it on or off too), an agent's proposal,
+// or nothing (a new schedule)
 export type ScheduleDraftSource =
-  { schedule: Schedule } | { proposal: ScheduleProposal } | null
+  | { schedule: Schedule; enable?: boolean }
+  | { proposal: ScheduleProposal }
+  | null
 
 interface Props {
   source: ScheduleDraftSource
@@ -115,6 +118,7 @@ export function ScheduleEditSheet({
   const ids = useId()
   const titleRef = useRef<HTMLInputElement>(null)
   const opened = source && 'schedule' in source ? source.schedule : null
+  const enable = source && 'schedule' in source ? source.enable : undefined
   const proposal = source && 'proposal' in source ? source.proposal : null
   // The schedule as the save changes it: the one opened, or the one read
   // again after it changed meanwhile, once the user chose to save over it
@@ -254,7 +258,7 @@ export function ScheduleEditSheet({
       prompt,
       run: r,
       keep: keepN,
-      ...(schedule && { enabled: schedule.enabled }),
+      ...(schedule && { enabled: enable ?? schedule.enabled }),
     }
     setSaving(true)
     setProblem(null)
@@ -310,6 +314,15 @@ export function ScheduleEditSheet({
           <p role="status" className={HINT}>
             {t('jobs.schedules.form.proposalHint')}
             {proposal.from && ` ${t('jobs.schedules.proposal.from')}`}
+          </p>
+        )}
+        {enable !== undefined && (
+          <p role="status" className="m-0 text-[12px] text-warning">
+            {t(
+              enable
+                ? 'jobs.schedules.form.turnOn'
+                : 'jobs.schedules.form.turnOff',
+            )}
           </p>
         )}
         {machine.label && (

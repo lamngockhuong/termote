@@ -885,6 +885,10 @@ export default {
   'jobs.schedules.form.newTitle': 'New schedule',
   'jobs.schedules.form.editTitle': 'Edit {title}',
   'jobs.schedules.form.proposalTitle': 'Proposed schedule',
+  'jobs.schedules.form.turnOn':
+    'This schedule is not approved as it is now. Check it: saving approves it and turns it on. Until then nothing changes.',
+  'jobs.schedules.form.turnOff':
+    'This schedule is not approved as it is now. Check it: saving approves it and turns it off. Until then nothing changes.',
   'jobs.schedules.form.proposalHint':
     'An agent proposed this schedule. Nothing runs until you save it.',
   // {machine}: the label of the machine open
@@ -1004,6 +1008,10 @@ export default {
   'jobs.prTriggers.form.reviewersTooOld':
     'This Termote is older and does not know reviewers: it would add jobs for pull requests that ask nobody you named. Nothing was saved. Update it, then reload this page.',
   'jobs.prTriggers.form.proposalTitle': 'Draft trigger',
+  'jobs.prTriggers.form.turnOn':
+    'This trigger is not approved as it is now. Check it: saving approves it and turns it on. Until then nothing changes.',
+  'jobs.prTriggers.form.turnOff':
+    'This trigger is not approved as it is now. Check it: saving approves it and turns it off. Until then nothing changes.',
   'jobs.prTriggers.form.proposalHint':
     'An agent proposed this trigger for {repo}. Nothing runs until you save it.',
   'jobs.prTriggers.form.accounts': 'Accounts on GitHub',

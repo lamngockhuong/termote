@@ -123,6 +123,23 @@ func (pt *prTriggerTest) viewTrigger(id string) map[string]any {
 
 func hexOf(c string) string { return strings.Repeat(c, 40) }
 
+// The CLI cannot make a job that passes for a trigger's.
+func TestPRTriggerJobNotFromTheCLI(t *testing.T) {
+	pt := newPRTriggerTest(t)
+	pt.user("alice", 101, "User")
+	id := pt.addTrigger(nil)["id"].(string)
+	code, out := pt.do("socket", http.MethodPost, "/api/mux/jobs", map[string]any{"title": "x", "createdBy": " " + prTriggerSource + ":" + id})
+	if code != http.StatusCreated {
+		t.Fatalf("add = %d %v", code, out)
+	}
+	if j := out["job"].(map[string]any); j["createdBy"] != "cli" {
+		t.Errorf("createdBy %v", j["createdBy"])
+	}
+	if jobs := pt.triggerJobs(id); len(jobs) != 0 {
+		t.Errorf("the trigger lists it: %+v", jobs)
+	}
+}
+
 func TestPRTriggerRoutesPermissions(t *testing.T) {
 	pt := newPRTriggerTest(t)
 	body := triggerBody(nil)

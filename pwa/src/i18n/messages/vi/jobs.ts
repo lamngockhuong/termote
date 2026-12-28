@@ -740,6 +740,10 @@ export default {
   'jobs.schedules.form.newTitle': 'Lịch mới',
   'jobs.schedules.form.editTitle': 'Sửa {title}',
   'jobs.schedules.form.proposalTitle': 'Lịch được đề xuất',
+  'jobs.schedules.form.turnOn':
+    'Lịch này chưa được duyệt với nội dung hiện tại. Hãy kiểm tra: khi bạn lưu, lịch được duyệt và bật lên. Chưa lưu thì chưa có gì thay đổi.',
+  'jobs.schedules.form.turnOff':
+    'Lịch này chưa được duyệt với nội dung hiện tại. Hãy kiểm tra: khi bạn lưu, lịch được duyệt và tắt đi. Chưa lưu thì chưa có gì thay đổi.',
   'jobs.schedules.form.proposalHint':
     'Một agent đề xuất lịch này. Không có gì chạy cho tới khi bạn lưu.',
   'jobs.schedules.form.onMachine':
@@ -849,6 +853,10 @@ export default {
   'jobs.prTriggers.form.reviewersTooOld':
     'Bản Termote này cũ nên chưa biết điều kiện người review: nó sẽ thêm việc cho cả những pull request không nhờ ai trong danh sách của bạn review. Chưa có gì được lưu. Hãy cập nhật Termote rồi tải lại trang.',
   'jobs.prTriggers.form.proposalTitle': 'Trigger nháp',
+  'jobs.prTriggers.form.turnOn':
+    'Trigger này chưa được duyệt với nội dung hiện tại. Hãy kiểm tra: khi bạn lưu, trigger được duyệt và bật lên. Chưa lưu thì chưa có gì thay đổi.',
+  'jobs.prTriggers.form.turnOff':
+    'Trigger này chưa được duyệt với nội dung hiện tại. Hãy kiểm tra: khi bạn lưu, trigger được duyệt và tắt đi. Chưa lưu thì chưa có gì thay đổi.',
   'jobs.prTriggers.form.proposalHint':
     'Một agent đề xuất trigger này cho {repo}. Không có gì chạy cho tới khi bạn lưu.',
   'jobs.prTriggers.form.accounts': 'Tài khoản trên GitHub',

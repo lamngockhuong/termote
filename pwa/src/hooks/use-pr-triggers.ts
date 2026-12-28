@@ -306,7 +306,8 @@ export function prTriggerInput(
 }
 
 // Turns trigger on or off: a change like any other, which approves it
-// again. Throws RequestError.
+// again: only for one approved as it is, any other is shown in the form
+// first. Throws RequestError.
 export function enablePRTrigger(
   trigger: PRTrigger,
   enabled: boolean,
