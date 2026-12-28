@@ -2962,6 +2962,9 @@ export interface AgentCommand {
   // custom: an agent's command whose origin it does not tell (OpenCode's)
   source: 'project' | 'user' | 'plugin' | 'system' | 'custom'
   kind: 'command' | 'skill'
+  // The arguments it takes, as its author wrote them (Claude Code's only;
+  // none from a server that predates it)
+  argumentHint?: string
 }
 
 export async function fetchAgentCommands(

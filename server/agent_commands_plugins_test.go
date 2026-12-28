@@ -89,12 +89,12 @@ func TestListAgentCommandsPlugins(t *testing.T) {
 
 	got := listAgentCommands(root, claude, "", nil).Commands
 	want := []agentCommand{
-		{"alpha:dup", "Project alpha:dup", "project", "command"},
-		{"alpha:run", "Run it", "plugin", "command"},
-		{"alpha:sub:x", "Nested", "plugin", "command"},
-		{"alpha:renamed", "A plugin skill", "plugin", "skill"},
-		{"gamma:c", "gamma command", "plugin", "command"},
-		{"mine:c", "mine command", "plugin", "command"},
+		{"alpha:dup", "Project alpha:dup", "project", "command", ""},
+		{"alpha:run", "Run it", "plugin", "command", ""},
+		{"alpha:sub:x", "Nested", "plugin", "command", ""},
+		{"alpha:renamed", "A plugin skill", "plugin", "skill", ""},
+		{"gamma:c", "gamma command", "plugin", "command", ""},
+		{"mine:c", "mine command", "plugin", "command", ""},
 	}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("commands =\n%v\nwant\n%v", got, want)
@@ -146,9 +146,9 @@ func TestListAgentCommandsPluginSymlinks(t *testing.T) {
 
 	got := listAgentCommands("", claude, "", nil).Commands
 	want := []agentCommand{
-		{"u", "user skill", "user", "skill"},
-		{"in:c", "inside", "plugin", "command"},
-		{"in:s", "linked inside the plugin", "plugin", "skill"},
+		{"u", "user skill", "user", "skill", ""},
+		{"in:c", "inside", "plugin", "command", ""},
+		{"in:s", "linked inside the plugin", "plugin", "skill", ""},
 	}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("commands =\n%v\nwant\n%v", got, want)
@@ -277,10 +277,10 @@ func TestListAgentCommandsLinkedSkills(t *testing.T) {
 	}
 	got := listAgentCommands(root, claude, home, skip).Commands
 	want := []agentCommand{
-		{"cfg", "In the config dir", "project", "skill"},
-		{"absolute", "Absolute link", "user", "skill"},
-		{"find", "Find skills", "user", "skill"},
-		{"proj", "In the pane root", "user", "skill"},
+		{"cfg", "In the config dir", "project", "skill", ""},
+		{"absolute", "Absolute link", "user", "skill", ""},
+		{"find", "Find skills", "user", "skill", ""},
+		{"proj", "In the pane root", "user", "skill", ""},
 	}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("commands =\n%v\nwant\n%v", got, want)

@@ -3,6 +3,7 @@ import { tFor } from '../i18n/i18n-context'
 import {
   applyPick,
   atMessageStart,
+  awaitsArguments,
   BUILTIN_COMMANDS,
   CLAUDE_BUILTIN_COMMANDS,
   CODEX_BUILTIN_COMMANDS,
@@ -248,6 +249,15 @@ describe('slash commands', () => {
     expect(
       commandOf('/exit', [{ ...cmd('exit'), trigger: '$', confirm: true }]),
     ).toBeUndefined()
+  })
+
+  it('awaits arguments after "/name " at the start only', () => {
+    for (const text of ['/ak-fix ', '/atk:qa  ']) {
+      expect(awaitsArguments(text)).toBe(true)
+    }
+    for (const text of ['', '/', '/ ', '/a', '/a b', '/a\n', 'x /a ', ' /a ']) {
+      expect(awaitsArguments(text)).toBe(false)
+    }
   })
 
   it('lists OpenCode\'s own commands, and its skills after "@"', () => {

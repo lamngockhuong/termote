@@ -208,9 +208,12 @@ condition drops, while the session list catches up with an agent that is startin
   (`server/agent_commands.go#agentAPI.handleCommands`, `#listAgentCommands`).
 - Codex: its skills. OpenCode: the service's own lists, opening no file. Any other agent gets an
   empty list (`server/agent_commands.go#agentAPI.handleCommands`).
-- Only a file's start (8 KB) is read, and only a name and a one-line description (at most 200 runes)
-  leave the server; commands dirs are walked at most 4 levels deep
+- Only a file's start (8 KB) is read, and only a name, a one-line description (at most 200 runes)
+  and Claude Code's `argument-hint` (at most 300) leave the server; commands dirs are walked at most 4 levels deep
   (`server/agent_commands.go#commandsCacheTTL`).
+- While a message is only `/name` and a space, the command's argument hint
+  shows in grey after it, as in Claude Code's own input box; it is never part of the message
+  (`pwa/src/utils/slash-commands.ts#awaitsArguments`, `pwa/src/components/chat-composer.tsx#ChatComposer`).
 - A view-only client gets no project commands where Files hides the root, and otherwise only files
   git tracks (`server/agent_commands.go#agentAPI.projectView`).
 - The route is a same-site GET, cached 5 s on the server; the PWA reuses a pane's list for 30 s and

@@ -298,7 +298,8 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   covered).
   `agent/commands` (the composer's `/` suggestions; Codex: its skills, see Codex chat; OpenCode:
   its service's lists, see OpenCode chat) returns
-  only names, descriptions, sources and kinds of `.claude/commands`/`.claude/skills` under the
+  only names, descriptions, argument hints (Claude Code's only, one line of at most 300 characters,
+  drawn with unsafe characters marked), sources and kinds of `.claude/commands`/`.claude/skills` under the
   pane root and `commands`/`skills`
   in that config dir (for a view-only client the pane root's as Files shows them: nothing under a
   root with no repo or holding home, else only what git tracks; the narrowed list is cached apart),

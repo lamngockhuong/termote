@@ -18,7 +18,8 @@ import (
 )
 
 // Limits of the custom command listing. Only the start of each file is read,
-// and nothing but a name and a one-line description leaves the server.
+// and nothing but a name, a one-line description and a one-line argument hint
+// leaves the server.
 const (
 	// commandsCacheTTL lets the composer reopen its list without a new walk.
 	commandsCacheTTL = 5 * time.Second
@@ -28,6 +29,8 @@ const (
 	commandHeadSize = 8 << 10
 	// commandDescMax is the longest description returned, in runes.
 	commandDescMax = 200
+	// commandHintMax is the longest argument hint returned, in runes.
+	commandHintMax = 300
 	// commandNameMax is the longest command name accepted, in runes.
 	commandNameMax = 100
 )
@@ -47,6 +50,9 @@ type agentCommand struct {
 	Description string `json:"description,omitempty"`
 	Source      string `json:"source"` // project | user | plugin | system | custom
 	Kind        string `json:"kind"`   // command | skill
+	// ArgumentHint is what Claude Code shows after "/name " while no argument
+	// is typed (the front matter's argument-hint); no other agent has one.
+	ArgumentHint string `json:"argumentHint,omitempty"`
 }
 
 type commandsResponse struct {
@@ -332,7 +338,7 @@ func (r *commandReader) walkCommands(dir, prefix string, depth int) {
 				continue
 			}
 			if meta, ok := r.readHead(p); ok {
-				r.out = append(r.out, agentCommand{Name: cmd, Description: meta.description, Source: r.source, Kind: "command"})
+				r.out = append(r.out, agentCommand{Name: cmd, Description: meta.description, Source: r.source, Kind: "command", ArgumentHint: meta.argumentHint})
 			}
 		}
 	}
@@ -373,7 +379,7 @@ func (r *commandReader) readSkills(dir string) {
 		if !validCommandName(name) {
 			continue
 		}
-		r.out = append(r.out, agentCommand{Name: name, Description: meta.description, Source: r.source, Kind: "skill"})
+		r.out = append(r.out, agentCommand{Name: name, Description: meta.description, Source: r.source, Kind: "skill", ArgumentHint: meta.argumentHint})
 	}
 }
 
@@ -440,9 +446,10 @@ func (r *commandReader) readHeadBytes(p string) ([]byte, bool) {
 }
 
 type commandMeta struct {
-	name        string
-	description string
-	hidden      bool
+	name         string
+	description  string
+	argumentHint string
+	hidden       bool
 }
 
 // readCommandHead reads the first commandHeadSize bytes of p, when the file
@@ -463,7 +470,7 @@ func readCommandHead(rt *os.Root, p string, checked os.FileInfo) ([]byte, bool) 
 	return head[:n], true
 }
 
-// parseCommandMeta reads name, description and user-invocable from YAML
+// parseCommandMeta reads name, description, argument-hint and user-invocable from YAML
 // front matter (plain, quoted or block scalar values at the top level). With
 // no description there, the first non-empty line of the body stands in,
 // heading marks stripped.
@@ -485,6 +492,7 @@ func parseCommandMeta(b []byte) commandMeta {
 			fields := frontMatterFields(lines[:end])
 			m.name = strings.TrimSpace(fields["name"])
 			m.description = fields["description"]
+			m.argumentHint = clipRunes(strings.Join(strings.Fields(fields["argument-hint"]), " "), commandHintMax)
 			m.hidden = strings.EqualFold(strings.TrimSpace(fields["user-invocable"]), "false")
 			body = strings.Join(lines[end+1:], "\n")
 		} else {
@@ -544,22 +552,46 @@ func frontMatterFields(lines []string) map[string]string {
 	return out
 }
 
-// unquoteYAML strips YAML quotes from a one-line value.
+// unquoteYAML strips YAML quotes and a trailing comment from a one-line
+// value. A "#" inside the quotes is part of the value.
 func unquoteYAML(v string) string {
-	if len(v) >= 2 && v[0] == '"' && v[len(v)-1] == '"' {
-		if s, err := strconv.Unquote(v); err == nil {
+	if quoted, ok := yamlQuoted(v); ok {
+		inner := quoted[1 : len(quoted)-1]
+		if quoted[0] == '\'' {
+			return strings.ReplaceAll(inner, "''", "'")
+		}
+		if s, err := strconv.Unquote(quoted); err == nil {
 			return s
 		}
-		return v[1 : len(v)-1]
+		return inner
 	}
-	if len(v) >= 2 && v[0] == '\'' && v[len(v)-1] == '\'' {
-		return strings.ReplaceAll(v[1:len(v)-1], "''", "'")
+	if strings.HasPrefix(v, "#") {
+		return ""
 	}
-	// A trailing comment on a plain value.
 	if i := strings.Index(v, " #"); i >= 0 {
 		v = strings.TrimSpace(v[:i])
 	}
 	return v
+}
+
+// yamlQuoted returns the quoted scalar v starts with, its quotes included,
+// when nothing but a comment follows it.
+func yamlQuoted(v string) (string, bool) {
+	if v == "" || v[0] != '"' && v[0] != '\'' {
+		return "", false
+	}
+	q := v[0]
+	for i := 1; i < len(v); i++ {
+		switch {
+		case q == '"' && v[i] == '\\', q == '\'' && v[i] == q && i+1 < len(v) && v[i+1] == q:
+			i++ // an escaped character, or '' in single quotes
+		case v[i] == q:
+			rest := v[i+1:]
+			t := strings.TrimSpace(rest)
+			return v[:i+1], t == "" || t[0] == '#' && t != rest
+		}
+	}
+	return "", false
 }
 
 // validCommandName accepts what can follow "/" in Claude Code's input box:

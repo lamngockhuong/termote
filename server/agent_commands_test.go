@@ -27,7 +27,18 @@ func TestParseCommandMeta(t *testing.T) {
 		{"---\r\ndescription: CRLF\r\n---\r\n", commandMeta{description: "CRLF"}},
 		{"\uFEFF---\ndescription: BOM\n---\n", commandMeta{description: "BOM"}},
 		{"---\nuser-invocable: false\n# a comment\nmetadata:\n  author: x\n---\n\n# Title line\n", commandMeta{description: "Title line", hidden: true}},
-		{"---\nargument-hint: x\n---\n", commandMeta{}},
+		{"---\nargument-hint: x\n---\n", commandMeta{argumentHint: "x"}},
+		{"---\nargument-hint: \"[a|b]  [--out <path>]\"\n---\n", commandMeta{argumentHint: "[a|b] [--out <path>]"}},
+		{"---\nargument-hint: \"[a # b]\" # optional\n---\n", commandMeta{argumentHint: "[a # b]"}},
+		{"---\nargument-hint: '[it''s # b]' # optional\n---\n", commandMeta{argumentHint: "[it's # b]"}},
+		{"---\nargument-hint: \"say \\\"x\\\" # b\" # \"c\"\n---\n", commandMeta{argumentHint: `say "x" # b`}},
+		{"---\nargument-hint: \"\" # none\n---\n", commandMeta{}},
+		{"---\nargument-hint: '' # none\n---\n", commandMeta{}},
+		{"---\nargument-hint: # none\n---\n", commandMeta{}},
+		{"---\nargument-hint: \"a\" or \"b\"\n---\n", commandMeta{argumentHint: `"a" or "b"`}},
+		{"---\nargument-hint: \"never closed\n---\n", commandMeta{argumentHint: `"never closed`}},
+		{"---\nargument-hint: [issue] [--fast]\n---\n", commandMeta{argumentHint: "[issue] [--fast]"}},
+		{"---\nargument-hint: >-\n  [a]\n  [b]\n---\n", commandMeta{argumentHint: "[a] [b]"}},
 		{"\n\n## Review the diff\nmore", commandMeta{description: "Review the diff"}},
 		{"---\ndescription: never closed\n", commandMeta{}},
 		{"", commandMeta{}},
@@ -41,6 +52,10 @@ func TestParseCommandMeta(t *testing.T) {
 	long := parseCommandMeta([]byte(strings.Repeat("é", 300)))
 	if n := len([]rune(long.description)); n != commandDescMax || !strings.HasSuffix(long.description, "…") {
 		t.Errorf("long description = %d runes", n)
+	}
+	hint := parseCommandMeta([]byte("---\nargument-hint: " + strings.Repeat("é", 400) + "\n---\n")).argumentHint
+	if n := len([]rune(hint)); n != commandHintMax || !strings.HasSuffix(hint, "…") {
+		t.Errorf("long argument hint = %d runes", n)
 	}
 	// Invalid UTF-8 is replaced, not passed through.
 	if got := parseCommandMeta([]byte("bad \xff byte")); got.description != "bad \uFFFD byte" {
@@ -63,7 +78,7 @@ func TestValidCommandName(t *testing.T) {
 
 func TestListAgentCommands(t *testing.T) {
 	root, claude := t.TempDir(), t.TempDir()
-	writeFile(t, filepath.Join(root, ".claude/commands/deploy.md"), "---\ndescription: Deploy it\n---\nSECRET BODY")
+	writeFile(t, filepath.Join(root, ".claude/commands/deploy.md"), "---\ndescription: Deploy it\nargument-hint: \"[env] [--dry-run]\"\n---\nSECRET BODY")
 	writeFile(t, filepath.Join(root, ".claude/commands/frontend/component.md"), "Make a component")
 	writeFile(t, filepath.Join(root, ".claude/commands/a/b/c/d.md"), "deepest kept")
 	writeFile(t, filepath.Join(root, ".claude/commands/a/b/c/d/e.md"), "too deep")
@@ -81,12 +96,12 @@ func TestListAgentCommands(t *testing.T) {
 
 	got := listAgentCommands(root, claude, "", nil).Commands
 	want := []agentCommand{
-		{"a:b:c:d", "deepest kept", "project", "command"},
-		{"deploy", "Deploy it", "project", "command"},
-		{"frontend:component", "Make a component", "project", "command"},
-		{"ship", "Ship to staging", "project", "skill"},
-		{"mine", "Mine", "user", "command"},
-		{"helper", "Helps", "user", "skill"},
+		{"a:b:c:d", "deepest kept", "project", "command", ""},
+		{"deploy", "Deploy it", "project", "command", "[env] [--dry-run]"},
+		{"frontend:component", "Make a component", "project", "command", ""},
+		{"ship", "Ship to staging", "project", "skill", ""},
+		{"mine", "Mine", "user", "command", ""},
+		{"helper", "Helps", "user", "skill", ""},
 	}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("commands =\n%v\nwant\n%v", got, want)
@@ -135,7 +150,7 @@ func TestListAgentCommandsStaysInRoot(t *testing.T) {
 	must(os.Symlink("../../../shared/linked/SKILL.md", filepath.Join(root, ".claude/skills/linkfile/SKILL.md")))
 
 	got := listAgentCommands(root, "", "", nil).Commands
-	want := []agentCommand{{"in", "inside skill", "project", "skill"}}
+	want := []agentCommand{{"in", "inside skill", "project", "skill", ""}}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("commands = %v, want %v", got, want)
 	}

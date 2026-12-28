@@ -60,11 +60,11 @@ enabled = false
 
 	got := listCodexSkills(filesRoot{Root: root}, codexHome, "", nil).Commands
 	want := []agentCommand{
-		{"mine", "User codex", "user", "skill"},
-		{"sys", "Bundled", "system", "skill"},
-		{"atk:breakdown", "Skill breakdown of atk", "plugin", "skill"},
-		{"atk:review", "Skill review of atk", "plugin", "skill"},
-		{"implicit:on", "Skill on of implicit", "plugin", "skill"},
+		{"mine", "User codex", "user", "skill", ""},
+		{"sys", "Bundled", "system", "skill", ""},
+		{"atk:breakdown", "Skill breakdown of atk", "plugin", "skill", ""},
+		{"atk:review", "Skill review of atk", "plugin", "skill", ""},
+		{"implicit:on", "Skill on of implicit", "plugin", "skill", ""},
 	}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("skills =\n%v\nwant\n%v", got, want)

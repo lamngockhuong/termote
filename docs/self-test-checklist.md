@@ -879,6 +879,8 @@ Run on tmux (Linux/macOS), psmux (Windows) and Herdr (`herdr integration install
       project's and the user's commands and skills with their tags); typing filters; tap, Enter
       or Tab fills `/name` without sending; arrows move, Escape or a space closes the list, and
       typing more of the name opens it again
+- [ ] After `/name` and a space, for a skill with a long `argument-hint` (wider than a phone), its arguments show
+      in grey after the name, over several lines on a phone; typing one hides them, and they are not sent
 - [ ] `/` at the start of a later word (`ship it /rev`) lists only the custom commands and skills;
       a pick replaces that word; `see /usr/bin` opens no list
 - [ ] On a phone the list sits above the keyboard and scrolls; each row is easy to tap

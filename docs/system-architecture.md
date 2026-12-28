@@ -403,7 +403,7 @@ POST   /api/mux/jobs/{id}/event            body: {kind, text?, lastTs?, cursor?,
 POST   /api/mux/jobs/{id}/grants           body: {kind: bash|edit, prefix?, minutes?} (signed-in browser only) → 201 {job, grant}
 DELETE /api/mux/jobs/{id}/grants/{gid}     (signed-in browser only)  → {job}
 POST   /api/mux/panes/{id}/agent/answer   body: {promptId, choice, via?: "notification"} | {promptId, delegated: true} (socket) → 204 | 403 answer_always_refused | answer_not_allowed | 409 delegation_out_of_scope {reason}
-GET    /api/mux/panes/{id}/agent/commands                        → {commands: [{name, description, source, kind}]}
+GET    /api/mux/panes/{id}/agent/commands                        → {commands: [{name, description, source, kind, argumentHint?}]}
 POST   /api/mux/panes/{id}/agent/start    body: {kind, prompt?} → {ok, state: "starting", prompt} | {error, code}   (caps.agentStart; codex: caps.agentStartCodex)
 GET    /api/mux/panes/{id}/agent/start                           → {kind, state} | 404 no_start
 GET    /api/mux/panes/{id}/agent/history?agent=&cursor=          → {sessions: [{agent, id, title, titleSource, cwd, branch?, updatedAt, live?}], next?, truncated}
@@ -808,7 +808,8 @@ followed. A file that is itself a symlink is never read (inside the root it coul
 refuse (a denied dir, a sensitive name) is skipped. A command in a subdirectory is named `dir:name`; a skill takes its front matter `name`,
 else its directory, and one with `user-invocable: false` is left out. Only the first 8 KB of a
 file is read, for the front matter `description` or else the first line, clipped to 200
-characters: the body never leaves the server. A top-level entry of `skills/` that is a symlink to
+characters, and for `argument-hint`, clipped to 300 (`argumentHint`, which the composer shows in grey
+after a message that is only `/name` and a space): the body never leaves the server. A top-level entry of `skills/` that is a symlink to
 a dir is followed when its target resolves inside the config dir, the pane's root or the server
 user's `~/.agents/skills` (where skill managers install): the target is opened as an `os.Root`
 of its own and only its `SKILL.md` is read, a regular file and not a symlink.

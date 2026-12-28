@@ -1441,6 +1441,39 @@ describe('ChatComposer', () => {
       commandsStore.list = []
     })
 
+    it('shows the arguments of the skill a message starts with until one is typed', () => {
+      commandsStore.list = [
+        {
+          name: 'atk:qa',
+          source: 'plugin',
+          kind: 'skill',
+          argumentHint: '[path|issue] [--plan]\u202e',
+        },
+        { name: 'plain', source: 'user', kind: 'skill' },
+      ]
+      render(<ChatComposer {...props()} />)
+      const hint = () => screen.queryByText(/\[path\|issue\]/)
+      type('/atk:qa')
+      expect(hint()).toBeNull()
+      key('Enter')
+      expect(box()).toHaveValue('/atk:qa ')
+      // Still read with the list closed, as for a draft kept from before
+      expect(commandsStore.enabled).toBe(true)
+      expect(hint()).toHaveTextContent('[path|issue] [--plan]⟨U+202E⟩')
+      expect(box()).toHaveAccessibleDescription(/\[path\|issue\]/)
+      type('/atk:qa x')
+      expect(hint()).toBeNull()
+      type('/atk:qa\n')
+      expect(hint()).toBeNull()
+      type('run /atk:qa ')
+      expect(hint()).toBeNull()
+      type('/plain ')
+      expect(hint()).toBeNull()
+      type('/unknown ')
+      expect(hint()).toBeNull()
+      commandsStore.list = []
+    })
+
     it('editing the first word of "/name args" offers the built-ins again', () => {
       render(<ChatComposer {...props()} />)
       type('/co now')

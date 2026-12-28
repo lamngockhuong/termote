@@ -259,6 +259,10 @@ Tap a row, or press Enter or Tab, and the box becomes `/name ` so you can type a
 not sent until you send it. The arrow keys move through the list and Escape closes it, as does a
 space after the name; typing more of the name opens it again.
 
+When the message starts with a custom command or skill that names its arguments (`argument-hint` in
+its front matter), they show in grey after the name and a space, as in the terminal, until you type one. They are
+only a reminder and are not sent. A command named further on in the message shows none.
+
 Claude Code also runs a custom command or skill named further on in a message, so `/` at the start
 of a later word lists those (not the built-ins, which run only at the start). Picking one replaces
 that word; a path such as `/usr/bin` opens no list.
@@ -268,7 +272,7 @@ A few commands open a screen the Chat view cannot drive, such as `/model`, `/con
 and switches to the terminal. `/exit` asks before it is sent, since it ends Claude Code; the app
 then goes back to the terminal.
 
-Only names and descriptions are read, never what a command contains. A skill installed as a
+Only names, descriptions and argument hints are read, never what a command contains. A skill installed as a
 symlink is listed when it leads into the project, the config dir or `~/.agents/skills`; a link to
 anywhere else is not, and neither are MCP prompts. Any command can still be typed in full.
 
