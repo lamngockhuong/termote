@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -181,6 +182,8 @@ type jobLease struct {
 	// another in its pane never gets the approved prompt nor mode.
 	AgentPID   int    `json:"agentPid,omitempty"`
 	AgentStart string `json:"agentStart,omitempty"`
+	// Code: why the start failed, while what it made is still to be undone.
+	Code string `json:"code,omitempty"`
 }
 
 // vouches: ag is the agent l launched. Without a process recorded, only
@@ -1237,11 +1240,15 @@ func (a *agentAPI) failDispatch(ctx context.Context, id, code string) {
 		_ = a.untrackTriggerBranch(ctx, j, j.Run.Worktree.Branch)
 	}
 	lost, cause := j.Dispatch.Lease.Lost, ""
+	if code == leaseAbandoned {
+		code = cmp.Or(j.Dispatch.Lease.Code, code)
+	}
 	switch a.undoLease(ctx, *j.Dispatch.Lease) {
 	case undoAgent:
 		a.holdLease(id, false)
 		return
 	case undoUnknown:
+		a.jobs.keepLeaseCode(id, code)
 		return
 	case undoDone:
 		a.dropChainBranch(ctx, j)
@@ -1401,7 +1408,7 @@ func (a *agentAPI) settleLeases(ctx context.Context, snap Snapshot, list []job) 
 		}
 		// Only this process saw the dialog's agent leave its pane; a lease
 		// another server left (a restart, a reboot) failed on its own.
-		code := "abandoned"
+		code := leaseAbandoned
 		if waiting && l.Step == leaseDialog {
 			code = dialogClosed
 		}

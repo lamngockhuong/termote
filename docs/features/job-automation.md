@@ -156,7 +156,8 @@ The ledger keeps why the last start or resume failed as a code (`dispatch.error`
 says which way: `run_no_folder` (the workspace's panes are in different folders), `tab_open_failed`,
 `pane_other_folder` or `pane_not_shown` (`server/job_run_folder.go#errRunNoFolder`, `server/job_failure.go#tabOpenFailed`); an older Termote kept them all
 as `tab`. When a tab or a worktree was left (`tab_left`, `worktree_left`), `dispatch.cause` keeps the code of
-what failed before that (`server/job_dispatch.go#jobDispatch.Cause`). Each code has a sentence with the reason
+what failed before that (`server/job_dispatch.go#jobDispatch.Cause`). While the panes cannot be read to undo a
+failed start, its lease keeps that code for the round that does (`server/job_failure.go#jobStore.keepLeaseCode`). Each code has a sentence with the reason
 and what to do about it, in the PWA (`pwa/src/utils/job-failure.ts#failureText`) and in `job show`,
 `wait --job` and `start --job` (`server/job_failure.go#startFailureText`); a code a version does not know is
 shown as it is. What the system, git or the backend said is in the server's log only. While the job still

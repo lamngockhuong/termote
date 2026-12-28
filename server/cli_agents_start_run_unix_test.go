@@ -107,6 +107,8 @@ func TestAgentsStartApprovedJobEnds(t *testing.T) {
 		"failed":  {with(&jobDispatch{Error: "tab"}), "did not start for job " + j.ID + ": " + startFailureText("tab") + "; try again", 1},
 		"moved":   {with(&jobDispatch{Error: "run_mismatch"}), startFailureText(errRunMismatch) + "; try again", 1},
 		"stopped": {with(&jobDispatch{Error: "bind", Failed: true}), startFailureText("bind") + "; the user looks at it in the PWA", 1},
+		"left": {with(&jobDispatch{Error: tabLeft, Cause: paneNotShown, Failed: true}),
+			startFailureText(tabLeft) + "; cause: " + startFailureText(paneNotShown) + "; the user looks", 1},
 		"unknown": {j, "unknown; try again", 1},
 		"ended":   {ended, "was set to abandoned while", 1},
 		"removed": {jobView{}, "was removed", 1},

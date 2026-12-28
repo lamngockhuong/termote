@@ -143,7 +143,7 @@ func (c *cli) startAsApproved(port int, s Snapshot, j jobView, given map[string]
 		case d == nil || d.Lease == nil:
 			why := "unknown"
 			if d != nil && d.Error != "" {
-				why = startFailureText(d.Error)
+				why = d.text()
 			}
 			again := "; try again once the cause is fixed"
 			if d != nil && (d.Failed || d.Used) {

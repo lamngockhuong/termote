@@ -54,23 +54,29 @@ func (a *agentAPI) startWait(j job, v *runView) string {
 		}
 		return ""
 	}
+	// The job's own workspace, while open, is the only one it starts in.
+	groups := snap.Groups
+	own := groupIndex(groups, j.Workspace)
+	if own >= 0 && !j.inCheckout() {
+		groups = groups[own : own+1]
+	}
 	switch {
-	case !a.foldersRead(snap):
+	case !a.foldersRead(groups):
 		return ""
 	case j.inCheckout():
 		if openRepoGroup(a.groupRepos(snap, false), j.Repo) != "" {
 			return waitCheckout
 		}
-	case groupIndex(snap.Groups, j.Workspace) >= 0:
+	case own >= 0:
 		return waitElsewhere
 	}
 	return errRunNoWorkspace.code
 }
 
-// foldersRead: the nester has read the folder of each group of snap, so one
+// foldersRead: the nester has read the folder of each of groups, so one
 // without a repository has none.
-func (a *agentAPI) foldersRead(snap Snapshot) bool {
-	return a.nester != nil && !slices.ContainsFunc(snap.Groups, func(g Group) bool {
+func (a *agentAPI) foldersRead(groups []Group) bool {
+	return a.nester != nil && !slices.ContainsFunc(groups, func(g Group) bool {
 		dir := groupFolder(g)
 		return dir != "" && !a.nester.read(dir)
 	})

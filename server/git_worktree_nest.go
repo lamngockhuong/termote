@@ -49,6 +49,7 @@ type gitNester struct {
 type nestEntry struct {
 	info  gitRepoInfo
 	ok    bool
+	read  bool      // a lookup answered: without ok, dir is in no repository
 	until time.Time // looked up again after this
 }
 
@@ -90,12 +91,12 @@ func (n *gitNester) info(dir string, start bool) (gitRepoInfo, bool) {
 	return e.info, known && e.ok
 }
 
-// read: dir was looked up once, whatever that found.
+// read: a lookup of dir answered once, whatever it found; one that failed
+// tells nothing.
 func (n *gitNester) read(dir string) bool {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	_, known := n.entries[dir]
-	return known
+	return n.entries[dir].read
 }
 
 func (n *gitNester) resolve(dir string, gen int) {
@@ -110,7 +111,7 @@ func (n *gitNester) resolve(dir string, gen int) {
 	if gen != n.gen {
 		return
 	}
-	e := nestEntry{info: info, ok: ok, until: time.Now().Add(nestFresh)}
+	e := nestEntry{info: info, ok: ok, read: true, until: time.Now().Add(nestFresh)}
 	if err != nil {
 		// Keep what was known, and wait longer before the next try.
 		e = n.entries[dir]

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"testing"
 	"time"
@@ -23,7 +24,7 @@ func (jt *jobsTest) checkWaits(id string, cases []waitCase) {
 		// is said to be closed or elsewhere.
 		deadline := time.Now().Add(5 * time.Second)
 		snap, _ := jt.agent.activity.lastSnapshot()
-		for jt.agent.groupRepos(snap, true); !jt.agent.foldersRead(snap); {
+		for jt.agent.groupRepos(snap, true); !jt.agent.foldersRead(snap.Groups); {
 			if time.Now().After(deadline) {
 				jt.t.Fatal("the nester did not read the folders")
 			}
@@ -129,6 +130,37 @@ func TestRunWaitsCheckout(t *testing.T) {
 		{"only a linked worktree", []Group{repoGroup("w1", "/src/app-wt")}, "checkout_closed"},
 		{"nothing open", nil, "run_no_workspace"},
 	})
+}
+
+// A lookup that failed tells nothing of its folder: a workspace there is not
+// said to have left the repository, while one read before still is known. A
+// folder of another workspace matters only once the job's own is closed.
+func TestRunWaitsFailedLookup(t *testing.T) {
+	jt, id := runTest(t)
+	if code, out := jt.approveShown(id); code != http.StatusOK {
+		t.Fatalf("approve = %d %v", code, out)
+	}
+	j := jt.stored(id)
+	fr := &fakeRepos{err: errors.New("git timed out")}
+	n := newTestNester(fr.lookup)
+	jt.agent.nester = n
+	jt.setGroups(repoGroup("w1", "/src/app"), repoGroup("w2", "/src/web"))
+	jt.snapshot()
+	n.resolve("/src/app", n.gen)
+	n.resolve("/src/web", n.gen)
+	if v := jt.agent.runViewOf(j); v.Waits != "" {
+		t.Errorf("failed lookups: waits %q", v.Waits)
+	}
+	fr.err = nil
+	n.resolve("/src/app", n.gen)
+	if v := jt.agent.runViewOf(j); v.Waits != waitElsewhere {
+		t.Errorf("read, no repository: waits %q", v.Waits)
+	}
+	fr.err = errors.New("git timed out")
+	n.resolve("/src/app", n.gen)
+	if v := jt.agent.runViewOf(j); v.Waits != waitElsewhere {
+		t.Errorf("failed after it was read: waits %q", v.Waits)
+	}
 }
 
 // What is not known yet is not said: no snapshot, or a folder not read.

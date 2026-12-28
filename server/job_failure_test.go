@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -77,6 +78,48 @@ func TestDispatchLeftKeepsCause(t *testing.T) {
 				t.Errorf("dispatch %+v", d)
 			}
 		})
+	}
+}
+
+// While the panes cannot be read, what a start made is not undone yet: once it
+// is, by a later round, the ledger has what failed first, not that the lease
+// was abandoned.
+func TestDispatchDeferredUndoKeepsCode(t *testing.T) {
+	for _, c := range []struct{ step, tab, code, want, cause string }{
+		{leaseTab, "t9", paneNotShown, tabLeft, paneNotShown},
+		{leaseTab, "", tabOpenFailed, tabOpenFailed, ""},
+		{leaseTab, "", "abandoned", "abandoned", ""},
+	} {
+		a, f, j := dispatchStartTest(t)
+		if _, err := a.jobs.takeLease(j.ID, runDigest(j), jobLease{Step: c.step, Tab: c.tab, PID: 1 << 30}); err != nil {
+			t.Fatal(err)
+		}
+		f.onSnapshot = func() error { return errors.New("no panes") }
+		a.failDispatch(context.Background(), j.ID, c.code)
+		if got, _ := a.jobs.job(j.ID); !got.leasing() || got.Dispatch.Error != "" {
+			t.Fatalf("%s: settled without the panes: %+v", c.code, got.Dispatch)
+		}
+		f.onSnapshot = nil
+		snap, _ := a.freshSnapshot(context.Background())
+		list, _ := a.jobs.jobs()
+		a.settleLeases(context.Background(), snap, list)
+		if got, _ := a.jobs.job(j.ID); got.leasing() || got.Dispatch.Error != c.want || got.Dispatch.Cause != c.cause {
+			t.Errorf("%s: %+v", c.code, got.Dispatch)
+		}
+	}
+}
+
+// The code cannot be written: said in the log, the lease left as it is.
+func TestKeepLeaseCodeUnsaved(t *testing.T) {
+	jt := newRepoTest(t)
+	logs := captureLogs(t)
+	// A directory in the place of the ledger, which no system reads as a file.
+	if err := os.MkdirAll(filepath.Join(jt.dir, "jobs.json", "x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	jt.agent.jobs.keepLeaseCode("j1", "start")
+	if !strings.Contains(logs.String(), "dispatch j1: record why it failed") {
+		t.Errorf("logs %q", logs)
 	}
 }
 

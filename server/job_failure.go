@@ -3,6 +3,8 @@ package main
 import (
 	"cmp"
 	"errors"
+	"log"
+	"slices"
 )
 
 // Why Termote's last start (or resume) of a job's agent failed: the code the
@@ -18,6 +20,10 @@ const (
 	paneOtherFolder = "pane_other_folder"
 	paneNotShown    = "pane_not_shown"
 )
+
+// leaseAbandoned: a lease that ended on its own, cut short by a restart, with
+// no word of what failed.
+const leaseAbandoned = "abandoned"
 
 // resumeUnsupported: the agent of a job that went back to todo was gone and
 // could not be resumed here.
@@ -61,7 +67,7 @@ var startFailureTexts = map[string]string{
 	"start_timeout":     "the agent did not show in time; run it once in a terminal there to see what it waits for",
 	"ended":             "the job was ended while its agent was starting; set it to do again to start it",
 	unapprovedCode:      "its approval ended while it was starting, or its workspace went to another folder than the one approved; bring the workspace back, or the user approves it again (or saves its schedule or trigger again)",
-	"abandoned":         "the start was cut short, as when Termote restarts; retry it",
+	leaseAbandoned:      "the start was cut short, as when Termote restarts; retry it",
 	dialogClosed:        "the agent's trust or folder dialog was closed; retry it once you can answer the dialog",
 	chainBaseMissing:    "the commit it goes on from is no longer in the repository; bring that commit back, or change what the job waits on",
 	chainBranchExists:   "a branch with its name exists already; remove or rename that branch, or give the job another one",
@@ -101,6 +107,33 @@ func codeText(texts map[string]string, code string) string {
 		return text + " (" + code + ")"
 	}
 	return plainText(code)
+}
+
+// text is why the start failed as the CLI words it, with what failed first
+// when something was left.
+func (d *jobDispatch) text() string {
+	text := startFailureText(d.Error)
+	if c := d.leftCause(); c != "" {
+		text += "; cause: " + startFailureText(c)
+	}
+	return text
+}
+
+// keepLeaseCode records on job id's lease the code its start failed with,
+// while what it made cannot be undone yet; its time stays, so it is settled
+// as soon as it would have been.
+func (s *jobStore) keepLeaseCode(id, code string) {
+	err := s.changeFile(func(f *jobFile) error {
+		i := slices.IndexFunc(f.Jobs, func(j job) bool { return j.ID == id })
+		if i < 0 || !f.Jobs[i].leasing() || code == leaseAbandoned {
+			return errNoChange
+		}
+		f.Jobs[i].Dispatch.Lease.Code = code
+		return nil
+	})
+	if err != nil && !errors.Is(err, errNoChange) {
+		log.Printf("dispatch %s: record why it failed: %v", id, err)
+	}
 }
 
 // startFailed is the code of the last start of j's agent, when it failed and
