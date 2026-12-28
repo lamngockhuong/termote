@@ -38,7 +38,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   (or when the page sent one) and `Sec-Fetch-Site: same-origin`, so the server's `writeGuard` and
   `crossSiteRejection` run unchanged. `/wails/*` (runtime calls and Streams) is refused to another
   Origin, so the sandbox frame's `null` gets 403 without resting on Wails' own checks. `/wails/runtime`
-  takes no token, so it reaches Wails only for the calls the PWA makes (`runtime_filter.go`): Clipboard `SetText` and `Text`, Browser `OpenURL` for an http, https or mailto link only (its `args` read as Wails reads them, a map's `url` key), Window `FilesDropped` (what the runtime sends for a file dropped on the window), whose paths come back only to the window that sent it (Wails sets `x-wails-window-name` to that window's own name on every request, over the page's); any other object or method (a window's title, closing or hiding
+  takes no token, so it reaches Wails only for the calls the PWA makes (`runtime_filter.go`): Clipboard `SetText` and `Text`, Browser `OpenURL` only for an http, https or mailto link or exactly Termote's Microsoft Store page (`storePageURL`; its `args` read as Wails reads them, a map's `url` key), Window `FilesDropped` (what the runtime sends for a file dropped on the window), whose paths come back only to the window that sent it (Wails sets `x-wails-window-name` to that window's own name on every request, over the page's); any other object or method (a window's title, closing or hiding
   it, events, dialogs, bound calls), any method but POST, and anything the proxy cannot read answer 403
   `desktop_refused`, closed by default, logging the object and method numbers only. The call is read as
   Wails reads it: `json.Unmarshal` of the whole body (a key given twice keeps its last value, as for
@@ -86,7 +86,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `desktop/internal/core/windows.go`, `desktop/webview_gone*.go`, `pwa/src/utils/desktop-net.ts`,
   `pwa/src/utils/desktop-windows.ts`):
   the webview never opens a window itself. The page's `window.open` answers null, and a click on a link of
-  the app with a target that opens a new window, or on a link of a scheme other than http, https or mailto,
+  the app with a target that opens a new window, or on a link of a scheme other than http, https or mailto (Termote's Microsoft Store page, `STORE_PAGE_URL`, aside),
   is stopped in the capture phase (a handler stopping the click cannot let it through): WebView2 would
   open a window of its own that the app does not serve, whose requests to `wails.localhost` would then fail
   (the host resolver rule of Desktop proxy) rather than reach the app, the page in it never working. A link
@@ -1048,7 +1048,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   process, true only when it names a package, false on any error and on other OSes) never updates itself:
   `Supported` refuses it first, whatever its version or exe, `Stage` refuses before any lock, download or
   file, and `AtStart` touches no marker, result or leftover; its update is the Store's, and Settings, the
-  app-old page (no releases link, no button) and the server-only dialog say so, the dialog also warning that
+  app-old page (no releases link, no button) and the server-only dialog say so (Settings links to its Store page when a newer app exists), the dialog also warning that
   the app may not open the server's new version until the Store updates it (the user still chooses; the
   server's update is unchanged). It keeps its own config folder `%LOCALAPPDATA%\termote-desktop-store` and
   its WebView2 data under it (`webview2`, Wails' `WebviewUserDataPath`), so it never opens a zip or setup

@@ -47,23 +47,24 @@ func TestRuntimeFilterAllows(t *testing.T) {
 		callBody(1, 1, nil),
 		callBody(9, 0, map[string]string{"url": "https://example.com"}),
 		callBody(9, 0, map[string]string{"url": "mailto:someone@example.com"}),
+		callBody(9, 0, map[string]string{"url": storePageURL}),
 	} {
 		w := do(h, "POST", "/wails/runtime", strings.NewReader(body), map[string]string{"Content-Type": "application/json"})
 		if w.Code != 200 || w.Body.String() != "wails" {
 			t.Fatalf("%s: %d %s", body, w.Code, w.Body)
 		}
 	}
-	if len(*got) != 4 || (*got)[0] != "|"+callBody(1, 0, map[string]string{"text": "hi"}) {
+	if len(*got) != 5 || (*got)[0] != "|"+callBody(1, 0, map[string]string{"text": "hi"}) {
 		t.Fatalf("Wails got %q", *got)
 	}
 	// WebKitGTK's fallback: no body, the call in the query.
 	w := do(h, "POST", "/wails/runtime?object=1&method=0&args=%7B%7D", nil, nil)
-	if w.Code != 200 || len(*got) != 5 {
+	if w.Code != 200 || len(*got) != 6 {
 		t.Fatalf("query: %d", w.Code)
 	}
 	// Other /wails paths (Streams, files) are not filtered.
 	w = do(h, "GET", "/wails/custom.js", nil, nil)
-	if w.Code != 200 || len(*got) != 6 {
+	if w.Code != 200 || len(*got) != 7 {
 		t.Fatalf("other path: %d", w.Code)
 	}
 }
@@ -83,6 +84,8 @@ func TestRuntimeFilterRefuses(t *testing.T) {
 		"Clipboard, other":      {"POST", "/wails/runtime", callBody(1, 2, nil)},
 		"Browser, other":        {"POST", "/wails/runtime", callBody(9, 1, nil)},
 		"OpenURL, other scheme": {"POST", "/wails/runtime", callBody(9, 0, map[string]string{"url": "search-ms:query=x"})},
+		"OpenURL, Store home":   {"POST", "/wails/runtime", callBody(9, 0, map[string]string{"url": "ms-windows-store://home"})},
+		"OpenURL, Store, more":  {"POST", "/wails/runtime", callBody(9, 0, map[string]string{"url": storePageURL + "&mode=mini"})},
 		"OpenURL, file":         {"POST", "/wails/runtime", callBody(9, 0, map[string]string{"url": "FILE:///etc/passwd"})},
 		"OpenURL, no url":       {"POST", "/wails/runtime", callBody(9, 0, nil)},
 		"OpenURL, url a number": {"POST", "/wails/runtime", callBody(9, 0, map[string]int{"url": 1})},

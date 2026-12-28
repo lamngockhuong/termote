@@ -429,6 +429,12 @@ describe('UpdatesSection', () => {
       expect(
         screen.getByRole('link', { name: 'Release notes for v1.13.0' }),
       ).toBeInTheDocument()
+      expect(
+        screen.getByRole('link', { name: 'Update in the Microsoft Store' }),
+      ).toHaveAttribute(
+        'href',
+        'ms-windows-store://pdp/?productid=9PC93GBDGRX7',
+      )
     })
 
     it('says the Microsoft Store updates a Store copy on the newest release', () => {
@@ -437,6 +443,9 @@ describe('UpdatesSection', () => {
       expect(
         screen.getByText('The Microsoft Store updates this app.'),
       ).toBeInTheDocument()
+      expect(
+        screen.queryByRole('link', { name: 'Update in the Microsoft Store' }),
+      ).not.toBeInTheDocument()
     })
 
     it('names no reason the app did not give', () => {

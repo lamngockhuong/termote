@@ -15,12 +15,7 @@
 // hands the app's scheme handler no body for a file the user picked or
 // dropped, so the server got an empty file.
 
-import {
-  EXTERNAL_SCHEMES,
-  isAppURL,
-  openExternal,
-  wailsRuntime,
-} from './desktop'
+import { isAppURL, isExternalURL, openExternal, wailsRuntime } from './desktop'
 
 export const TOKEN_HEADER = 'X-Termote-Desktop'
 export const TOKEN_EVENT = 'termote-desktop-token'
@@ -151,13 +146,13 @@ function installXHR(win: Window & typeof globalThis) {
 const SAME_WINDOW = new Set(['', '_self', '_top', '_parent'])
 
 // A link the webview must not follow itself, whatever handles the click
-// later: one of another scheme than a web page or a mail (the window would
-// leave the app), or one of the app opening a new window (WebView2 would open
-// a window of its own that the app does not serve). The app opens no window:
-// window.open answers null too.
+// later: one of another scheme than a web page or a mail, the Store's page
+// aside (the window would leave the app), or one of the app opening a new
+// window (WebView2 would open a window of its own that the app does not
+// serve). The app opens no window: window.open answers null too.
 function blockedLink(a: HTMLAnchorElement, loc: Location): boolean {
   const url = new URL(a.href, loc.href)
-  if (!isAppURL(url, loc)) return !EXTERNAL_SCHEMES.has(url.protocol)
+  if (!isAppURL(url, loc)) return !isExternalURL(url)
   return !SAME_WINDOW.has(a.target.toLowerCase()) && !a.hasAttribute('download')
 }
 
