@@ -22,6 +22,7 @@ import {
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { JobChainWait, JobCheckMark } from './job-chain'
 import { JobPRChip } from './job-pr-chip'
+import { JobNotStarted } from './job-start-failed'
 import { OrchestratorChip } from './orchestrator-icon'
 import { FOCUS_RING } from './ui/button'
 import { SetupRunChip } from './worktree-setup-status'
@@ -327,6 +328,7 @@ export function JobCard({
             <JobOwnerChip job={job} onFilter={onFilterOwner} />
           </span>
         )}
+        <JobNotStarted job={job} />
         <JobCheckMark job={job} />
         <JobChainWait job={job} jobs={jobs} hidden={hidden} />
         {status && live && <span className={LIVE_TONE[status]}>{live}</span>}

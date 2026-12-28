@@ -4859,6 +4859,9 @@ export interface JobRunView {
   // names, when that is another
   folder?: string
   approvedFolder?: string
+  // The code of what an approved run waits for before it can start: its
+  // workspace or its folder (server/job_start_wait.go)
+  waits?: string
   unsupported?: boolean
   noResume?: boolean
   loosens?: boolean
@@ -4884,6 +4887,8 @@ export interface JobDispatch {
   fails?: number
   failed?: boolean
   error?: string
+  // With error tab_left or worktree_left: the code of what failed before
+  cause?: string
   prompt?: boolean
   // How the preamble went: system (as the agent's instructions), prefix or
   // skipped_slash
@@ -5756,6 +5761,9 @@ export interface PRTriggerPR {
   waiting?: boolean
   jobTitle?: string
   jobState?: JobState
+  // The code of the job's last start, when it failed and the job still waits
+  // to start (none from an older Termote)
+  startError?: string
 }
 
 // A pull request trigger as a full client reads it

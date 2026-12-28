@@ -104,9 +104,11 @@ func TestAgentsStartApprovedJobEnds(t *testing.T) {
 		code  int
 	}{
 		"dialog":  {with(&jobDispatch{Lease: &jobLease{Step: leaseDialog, Pane: "%7"}}), "waits on a dialog: termote agents answer %7", agentsExitDialog},
-		"failed":  {with(&jobDispatch{Error: "tab"}), "did not start for job " + j.ID + ": tab; try again", 1},
-		"moved":   {with(&jobDispatch{Error: "run_mismatch"}), "no longer in the workspace asked for (run_mismatch); try again", 1},
-		"stopped": {with(&jobDispatch{Error: "bind", Failed: true}), "bind; the user looks at it in the PWA", 1},
+		"failed":  {with(&jobDispatch{Error: "tab"}), "did not start for job " + j.ID + ": " + startFailureText("tab") + "; try again", 1},
+		"moved":   {with(&jobDispatch{Error: "run_mismatch"}), startFailureText(errRunMismatch) + "; try again", 1},
+		"stopped": {with(&jobDispatch{Error: "bind", Failed: true}), startFailureText("bind") + "; the user looks at it in the PWA", 1},
+		"left": {with(&jobDispatch{Error: tabLeft, Cause: paneNotShown, Failed: true}),
+			startFailureText(tabLeft) + "; cause: " + startFailureText(paneNotShown) + "; the user looks", 1},
 		"unknown": {j, "unknown; try again", 1},
 		"ended":   {ended, "was set to abandoned while", 1},
 		"removed": {jobView{}, "was removed", 1},
@@ -247,7 +249,7 @@ func TestPrintRunStartJob(t *testing.T) {
 			j.Run.ApprovedFrom, j.RunView.Used = &jobRunSource{Source: scheduleSource}, true
 			return j
 		}(),
-		"stopped starting it (dialog_closed)": func() jobView {
+		"Last failure: the agent's trust or folder dialog was closed; retry it once you can answer the dialog (dialog_closed)": func() jobView {
 			j := approvedJobView("bypass", "run_used")
 			j.RunView.Used, j.Dispatch = true, &jobDispatch{Failed: true, Used: true, Error: "dialog_closed"}
 			return j

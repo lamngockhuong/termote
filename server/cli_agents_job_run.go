@@ -133,6 +133,11 @@ func printRun(w io.Writer, j jobView) {
 		switch {
 		case v.Unsupported:
 			state = "this server cannot start it on its own"
+		case v.Waits != "" && v.Waits != waitMoved:
+			state = "cannot start yet: " + startWaitText(v.Waits)
+			if v.Approved {
+				state = "approved, but " + state
+			}
 		case v.Blocked != "" && !v.Used && j.State == "todo":
 			state = "cannot start as it is (" + plainText(v.Blocked) + ")"
 		case v.Approved:
@@ -156,11 +161,17 @@ func printRun(w io.Writer, j jobView) {
 		case d.Lease != nil:
 			fmt.Fprintf(w, "  Termote is starting its agent (%s)\n", plainText(d.Lease.Step))
 		case d.Failed && j.RunView != nil && j.RunView.Used:
-			fmt.Fprintf(w, "  Termote stopped starting it (%s)\n", plainText(d.Error))
+			fmt.Fprintln(w, "  Termote stopped starting it")
 		case d.Failed:
-			fmt.Fprintf(w, "  Termote stopped starting it after %d failures (%s); the user retries it in the PWA\n", d.Fails, plainText(d.Error))
+			fmt.Fprintf(w, "  Termote stopped starting it after %d failures; the user retries it in the PWA\n", d.Fails)
 		case d.Prompt:
 			fmt.Fprintln(w, "  Its prompt is sent once its agent is at rest")
+		}
+		if d.Lease == nil && d.Error != "" {
+			fmt.Fprintf(w, "  Last failure: %s\n", startFailureText(d.Error))
+			if c := d.leftCause(); c != "" {
+				fmt.Fprintf(w, "  Cause: %s\n", startFailureText(c))
+			}
 		}
 	}
 	for _, aw := range j.AutoWaits {

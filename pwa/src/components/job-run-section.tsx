@@ -11,6 +11,7 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
 import { currentMachine } from '../utils/api-base'
+import { failureText, leftCause, waitText } from '../utils/job-failure'
 import { runApprovable, runOpen } from '../utils/jobs'
 import { refusedByOlderMachine } from '../utils/machine-version'
 import { errorKey, serverErrorText } from '../utils/server-error'
@@ -105,6 +106,13 @@ export function runState(
     return { state: t('jobs.run.started'), tone: 'text-fg-muted' }
   if (view?.unsupported)
     return { state: t('jobs.run.unsupported'), tone: 'text-warning' }
+  if (view?.waits) {
+    const key = view.approved ? 'jobs.run.approvedWaits' : 'jobs.run.cannotYet'
+    return {
+      state: t(key, { reason: waitText(view.waits, t) }),
+      tone: 'text-warning',
+    }
+  }
   if (view?.blocked)
     return { state: t(errorKey(view.blocked)), tone: 'text-warning' }
   if (view?.approved)
@@ -112,6 +120,17 @@ export function runState(
   return run?.approval || view?.changed
     ? { state: t('jobs.run.changed'), tone: 'text-warning' }
     : { state: t('jobs.run.waiting'), tone: 'text-fg-muted' }
+}
+
+// The code of the last failure still to be told: what failed before something
+// was left, else the error unless runState says it already
+function untoldFailure({ dispatch, runView }: Job): string | undefined {
+  if (!dispatch?.error || dispatch.lease) return undefined
+  const told = runView?.used ? LEFT : dispatch.failed ? STOPPED : {}
+  return (
+    leftCause(dispatch) ||
+    (Object.hasOwn(told, dispatch.error) ? undefined : dispatch.error)
+  )
 }
 
 type Run = NonNullable<Job['run']>
@@ -327,6 +346,7 @@ export function JobRunSection({
     }
   }
   const { state, tone } = runState(job, t)
+  const failure = untoldFailure(job)
   const canApproveNow = runApprovable(job)
   if (
     problem?.op &&
@@ -352,9 +372,9 @@ export function JobRunSection({
         {state}
       </p>
       {open && <JobAutoWaits job={job} jobs={jobs} />}
-      {dispatch?.error && !dispatch.lease && (
+      {failure && (
         <p className="m-0 text-fg-muted">
-          {t('jobs.run.lastError', { code: visibleUnsafe(dispatch.error) })}
+          {t('jobs.run.lastError', { reason: failureText(failure, t) })}
         </p>
       )}
       {view?.loosens && <RunLoosens />}

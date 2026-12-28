@@ -538,7 +538,107 @@ export default {
   'jobs.run.folderApproved':
     'Bạn đã duyệt để chạy trong {path}. Muốn chạy ở thư mục khác, bạn cần duyệt lại',
   'jobs.run.waiting': 'Đang chờ bạn duyệt',
-  'jobs.run.lastError': 'Lỗi gần nhất: {code}',
+  'jobs.run.approvedWaits': 'Đã duyệt nhưng chưa khởi động được: {reason}',
+  'jobs.run.cannotYet': 'Chưa khởi động được: {reason}',
+  'jobs.run.waits.run_no_workspace':
+    'Không có workspace nào của repository này đang mở. Hãy mở repository trong một workspace',
+  'jobs.run.waits.run_no_folder':
+    'Các pane của workspace đang ở nhiều thư mục khác nhau. Hãy đưa mọi pane về thư mục cần chạy việc này',
+  'jobs.run.waits.workspace_elsewhere':
+    'Workspace của việc không còn ở trong repository. Hãy đưa pane đầu tiên về đó, hoặc chuyển việc sang một workspace của repository',
+  'jobs.run.waits.checkout_closed':
+    'Việc này chạy ở checkout chính của repository, nhưng chưa có workspace nào mở ở đó. Hãy mở checkout chính trong một workspace',
+  'jobs.run.waits.folder_moved':
+    'Workspace đang ở thư mục khác với thư mục bạn đã duyệt. Hãy đưa workspace về, hoặc duyệt lại',
+  'jobs.run.lastError': 'Lỗi gần nhất: {reason}',
+  'jobs.card.startFailed': 'Khởi động thất bại: {reason}',
+  'jobs.run.error.run_no_folder':
+    'Các pane của workspace đang ở nhiều thư mục khác nhau nên Termote không biết phải chạy ở đâu. Hãy đưa mọi pane về thư mục bạn đã duyệt, hoặc cho việc này chạy trong worktree',
+  'jobs.run.error.tab_open_failed':
+    'Terminal backend không mở được tab. Kiểm tra xem backend có đang chạy và workspace có còn mở không',
+  'jobs.run.error.pane_other_folder':
+    'Terminal mới mở ra ở thư mục khác với thư mục của việc. Kiểm tra xem thư mục còn không và file khởi động của shell có tự chuyển thư mục không',
+  'jobs.run.error.pane_not_shown':
+    'Terminal mới không hiện ra kịp. Có thể máy đang bận: hãy thử lại khi máy rảnh hơn',
+  'jobs.run.error.tab':
+    'Termote không mở được tab ở thư mục của workspace. Kiểm tra xem workspace có đang mở và các pane có ở thư mục của repository không',
+  'jobs.run.error.snapshot':
+    'Termote không đọc được danh sách pane. Kiểm tra xem terminal backend có đang chạy không',
+  'jobs.run.error.no_workspace':
+    'Không có workspace nào đang mở để chạy việc này. Hãy mở repository của việc trong một workspace; nếu việc do lịch hoặc trigger không chọn nhánh tạo ra thì phải mở checkout chính',
+  'jobs.run.error.run_mismatch':
+    'Việc không còn ở workspace mà lệnh khởi động yêu cầu. Hãy khởi động lại ở workspace hiện tại của việc',
+  'jobs.run.error.worktree':
+    'Termote không tạo hoặc không mở được worktree. Kiểm tra xem tên nhánh có bị trùng không, nhánh gốc có tồn tại không và backend có tạo được worktree không',
+  'jobs.run.error.worktree_left':
+    'Sau lần khởi động thất bại, Termote không xóa được worktree đã tạo. Xem qua worktree đó rồi thử lại',
+  'jobs.run.error.tab_left':
+    'Tab đã mở có thể vẫn còn, và Termote không phân biệt được với tab khác. Xem lại các tab rồi thử lại',
+  'jobs.run.error.mode':
+    'Server này không khởi động được agent ở chế độ đã chọn. Hãy chọn chế độ khác cho việc',
+  'jobs.run.error.start':
+    'Termote không gõ được lệnh khởi động agent vào terminal mới. Kiểm tra xem shell ở đó đã sẵn sàng chưa rồi thử lại',
+  'jobs.run.error.start_exited':
+    'Agent thoát ngay sau khi khởi động. Hãy tự chạy agent một lần trong terminal ở đó để xem lý do: có thể agent chưa được cài hoặc chưa đăng nhập',
+  'jobs.run.error.start_timeout':
+    'Agent không hiện ra kịp. Hãy tự chạy agent một lần trong terminal ở đó để xem agent đang chờ gì',
+  'jobs.run.error.ended':
+    'Việc bị kết thúc trong lúc agent đang khởi động. Muốn chạy lại, hãy chuyển việc về Chưa làm',
+  'jobs.run.error.unapproved':
+    'Lần duyệt hết hiệu lực trong lúc đang khởi động, hoặc workspace đã chuyển sang thư mục khác với thư mục đã duyệt. Hãy đưa workspace về, hoặc duyệt lại (hay lưu lại lịch hoặc trigger đã tạo ra việc này)',
+  'jobs.run.error.abandoned':
+    'Lần khởi động bị ngắt giữa chừng, chẳng hạn vì Termote khởi động lại. Hãy thử lại',
+  'jobs.run.error.dialog_closed':
+    'Hộp thoại tin cậy hoặc chọn thư mục của agent đã bị đóng. Hãy thử lại khi bạn có thể trả lời hộp thoại',
+  'jobs.run.error.chain_base_missing':
+    'Commit mà việc này cần làm tiếp không còn trong repository. Hãy khôi phục commit đó, hoặc đổi các việc phải chờ',
+  'jobs.run.error.chain_branch_exists':
+    'Đã có nhánh trùng tên. Xóa hoặc đổi tên nhánh đó, hoặc đặt nhánh khác cho việc này',
+  'jobs.run.error.chain_base_other':
+    'Worktree không bắt đầu ở commit của việc trước. Xem lại nhánh vừa tạo rồi thử lại',
+  'jobs.run.error.base_fetch_failed':
+    'Không tải được nhánh gốc từ GitHub. Kiểm tra kết nối mạng, gh trên server đã đăng nhập chưa và nhánh có tồn tại trên GitHub không',
+  'jobs.run.error.base_fetch_config':
+    'Cấu hình git riêng của repository đặt tùy chọn http hoặc đổi URL nên Termote không tải gì từ đó. Hãy bỏ các cấu hình này',
+  'jobs.run.error.ci_gh_missing':
+    'Server chưa cài gh (GitHub CLI). Hãy cài gh trên server',
+  'jobs.run.error.ci_gh_auth':
+    'gh trên server chưa đăng nhập. Hãy chạy gh auth login ở đó',
+  'jobs.run.error.ci_no_repo':
+    'Thư mục của việc không thuộc repository GitHub nào mà gh đã đăng nhập. Kiểm tra remote và chạy gh auth status trên server',
+  'jobs.run.error.session_not_found':
+    'Phiên của agent không còn trong thư mục nên không tiếp tục được. Hãy tạo việc mới để làm lại',
+  'jobs.run.error.dir':
+    'Thư mục agent đã làm việc không còn hoặc không được phép dùng nên không tiếp tục được. Hãy khôi phục thư mục đó',
+  'jobs.run.error.resume':
+    'Termote không mở lại được phiên của agent. Bạn hãy tự mở lại từ lịch sử phiên',
+  'jobs.run.error.bind':
+    'Agent đã khởi động nhưng Termote không tìm thấy phiên của agent. Xem tab của agent trước khi thử lại',
+  'jobs.run.error.resume_unsupported':
+    'Agent không còn chạy và server này không tiếp tục phiên đó được. Hãy khởi động lại việc',
+  'jobs.run.error.agent_gone':
+    'Agent đã thoát trước khi Termote gửi prompt. Hãy khởi động lại việc',
+  'jobs.run.error.prompt_not_approved':
+    'Cấu hình chạy đã thay đổi sau khi duyệt nên Termote không gửi prompt. Xem lại việc rồi duyệt lại',
+  'jobs.run.error.prompt_too_long':
+    'Prompt quá dài khi thêm ghi chú của Termote ở đầu. Hãy rút ngắn prompt',
+  'jobs.run.error.delivered_not_submitted':
+    'Prompt đã nằm trong ô nhập của agent nhưng chưa được gửi. Hãy gửi trong terminal',
+  'jobs.run.error.input_has_draft':
+    'Ô nhập của agent đang có nội dung khác nên Termote không gửi prompt. Hãy gửi hoặc xóa nội dung đó trong terminal',
+  'jobs.run.error.input_not_ready':
+    'Agent chưa nhận được prompt. Hãy xem terminal của agent đang hiện gì',
+  'jobs.run.error.input_busy':
+    'Một tin nhắn khác tới agent vẫn đang được gửi. Hãy tự gửi prompt trong terminal',
+  'jobs.run.error.partial_paste':
+    'Chỉ một phần prompt vào được ô nhập của agent. Hãy xóa phần đó trong terminal',
+  'jobs.run.error.paste_not_confirmed':
+    'Prompt không hiện trong ô nhập của agent. Hãy xem terminal của agent đang hiện gì',
+  'jobs.run.error.agent_blocked':
+    'Agent đang chờ trả lời một hộp thoại. Hãy trả lời trong terminal',
+  'jobs.run.error.agent_unavailable':
+    'Agent không phản hồi khi Termote gửi prompt. Hãy xem terminal của agent đang hiện gì',
+  'jobs.run.error.other': 'mã {code}',
   'jobs.run.loosens':
     'Chế độ này nới quyền của agent. Worktree không phải ranh giới: agent vẫn ghi được ra ngoài worktree, đọc được ~/.ssh, sửa được danh sách việc của Termote hay gõ vào pane khác.',
   'jobs.run.noResume':

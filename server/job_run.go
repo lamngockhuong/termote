@@ -591,6 +591,9 @@ type runView struct {
 	// ApprovedFolder: the one its approval names, when that is another.
 	Folder         string `json:"folder,omitempty"`
 	ApprovedFolder string `json:"approvedFolder,omitempty"`
+	// Waits: the code of what an approved run waits for before Termote may
+	// start it, its workspace or its folder (startWait); "" when nothing.
+	Waits string `json:"waits,omitempty"`
 	// Preamble: the text of Termote's own the dispatcher gives the agent
 	// besides the prompt, outside the approval (job_preamble.go), its
 	// version, and how it goes: as the start handed it or the prompt was
@@ -649,6 +652,9 @@ func (a *agentAPI) runViewOf(j job) *runView {
 		v.Changed = approvalEnded(j) || moved && !v.Used
 		if ce := a.cliRunStart(j); ce != nil {
 			v.CLIStart = ce.code
+		}
+		if !j.leasing() {
+			v.Waits = a.startWait(j, v)
 		}
 	}
 	return v

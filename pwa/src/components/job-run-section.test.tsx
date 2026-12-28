@@ -543,6 +543,80 @@ describe('JobRunSection', () => {
       />,
     )
     expect(screen.getByRole('status')).toHaveTextContent('may still be open')
+    // Said once, by the state
+    expect(screen.queryByText(/Last failure/)).toBeNull()
+  })
+
+  it('says what failed before its tab was left, the approval used or not', () => {
+    const dispatch = {
+      failed: true,
+      fails: 1,
+      error: 'tab_left',
+      cause: 'pane_not_shown',
+    }
+    const { rerender } = render(
+      <JobRunSection job={job({ dispatch })} canApprove />,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('may still be open')
+    expect(
+      screen.getByText(/^Last failure:.*did not show in time/),
+    ).toBeTruthy()
+    rerender(
+      <JobRunSection
+        job={job({
+          runView: { approved: false, used: true },
+          dispatch: { ...dispatch, cause: undefined },
+        })}
+        canApprove
+      />,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('look at your tabs')
+    expect(screen.queryByText(/Last failure/)).toBeNull()
+  })
+
+  it('says why a start failed that Termote tries again', () => {
+    render(
+      <JobRunSection
+        job={job({ dispatch: { fails: 1, error: 'run_no_folder' } })}
+        canApprove
+      />,
+    )
+    expect(
+      screen.getByText(/^Last failure:.*cannot tell where it starts/),
+    ).toBeInTheDocument()
+  })
+
+  it('says why an approved run cannot start, never that it is about to', () => {
+    const section = (runView: Job['runView'], over: Partial<Job> = {}) => (
+      <JobRunSection job={job({ runView, ...over })} canApprove />
+    )
+    const { rerender } = render(
+      section({ approved: true, waits: 'run_no_workspace' }),
+    )
+    const status = screen.getByRole('status')
+    expect(status).toHaveTextContent(/^Approved, but it cannot start yet: No/)
+    expect(status).not.toHaveTextContent('Termote starts it')
+    expect(status).toHaveClass('text-warning')
+    // No folder to tell: said by what is wrong, approved or not
+    const blocked = 'run_no_folder'
+    rerender(section({ approved: true, waits: blocked, blocked }))
+    expect(status).toHaveTextContent(/^Approved.*in different folders/)
+    rerender(section({ approved: false, waits: 'checkout_closed', blocked }))
+    expect(status).toHaveTextContent(/^Cannot start yet:.*main checkout/)
+    expect(approve()).toBeNull()
+    // In another folder than the one approved: back there, or approved again
+    rerender(section({ approved: false, changed: true, waits: 'folder_moved' }))
+    expect(status).toHaveTextContent(/another folder.*approve it again/)
+    expect(approve()).toBeInTheDocument()
+    rerender(section({ approved: true, waits: 'brand_new' }))
+    expect(status).toHaveTextContent('code brand_new')
+    rerender(
+      section(
+        { approved: true, waits: 'run_no_workspace' },
+        { dispatch: { failed: true, fails: 3, error: 'start' } },
+      ),
+    )
+    expect(status).toHaveTextContent('Termote stopped after 3 failed starts')
   })
 
   it('says the run stopped with its worktree left', () => {
@@ -579,7 +653,11 @@ describe('JobRunSection', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       'Termote stopped after 3 failed starts',
     )
-    expect(screen.getByText('Last failure: start')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /^Last failure: Termote could not type.*then try again$/,
+      ),
+    ).toBeInTheDocument()
     const retry = screen.getByRole('button', { name: 'Try again' })
     await act(async () => fireEvent.click(retry))
     expect(mockRun).toHaveBeenCalledWith(expect.anything(), 'retry')

@@ -51,6 +51,63 @@ describe('JobCard', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
+  it('says its start failed and why, until it starts again', () => {
+    const failed = (dispatch: Job['dispatch']) =>
+      job({ state: 'todo', live: {}, dispatch })
+    const { rerender } = render(
+      <JobCard job={failed({ fails: 1, error: 'run_no_folder' })} now={NOW} />,
+    )
+    const said = within(card()).getByTestId('job-start-failed')
+    expect(said).toHaveTextContent(
+      /^Start failed: .*cannot tell where it starts/,
+    )
+    rerender(
+      <JobCard job={failed({ fails: 1, error: 'brand_new' })} now={NOW} />,
+    )
+    expect(said).toHaveTextContent('Start failed: code brand_new')
+    rerender(
+      <JobCard
+        job={failed({
+          error: 'run_no_folder',
+          lease: { at: ago(0), step: 'tab' },
+        })}
+        now={NOW}
+      />,
+    )
+    expect(screen.queryByTestId('job-start-failed')).toBeNull()
+  })
+
+  it('says why an approved job cannot start yet, over an older failure', () => {
+    const waiting = (over: Partial<Job> = {}) =>
+      job({
+        state: 'todo',
+        live: {},
+        runView: { approved: true, waits: 'run_no_workspace' },
+        ...over,
+      })
+    const { rerender } = render(
+      <JobCard
+        job={waiting({ dispatch: { fails: 1, error: 'no_workspace' } })}
+        now={NOW}
+      />,
+    )
+    expect(within(card()).getByTestId('job-start-waits')).toHaveTextContent(
+      /^Cannot start yet: No workspace of its repository is open/,
+    )
+    expect(screen.queryByTestId('job-start-failed')).toBeNull()
+    // Given up, it waits for the user's Try again
+    rerender(
+      <JobCard
+        job={waiting({ dispatch: { failed: true, fails: 3, error: 'start' } })}
+        now={NOW}
+      />,
+    )
+    expect(screen.queryByTestId('job-start-waits')).toBeNull()
+    expect(screen.getByTestId('job-start-failed')).toBeInTheDocument()
+    rerender(<JobCard job={waiting({ runView: undefined })} now={NOW} />)
+    expect(screen.queryByTestId('job-start-waits')).toBeNull()
+  })
+
   it('shows its pull requests as a chip, to a view-only device too', () => {
     render(
       <JobCard

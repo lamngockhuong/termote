@@ -649,8 +649,114 @@ export default {
   'jobs.run.folderApproved':
     'You approved it for {path}. It starts only there, unless you approve it again',
   'jobs.run.waiting': 'Waits for your approval',
-  // {code}: the failure's code, as the server recorded it
-  'jobs.run.lastError': 'Last failure: {code}',
+  // {reason}: a jobs.run.waits sentence
+  'jobs.run.approvedWaits': 'Approved, but it cannot start yet: {reason}',
+  'jobs.run.cannotYet': 'Cannot start yet: {reason}',
+  // What an approved job waits for, then what to do about it, by the server's
+  // code (server/job_start_wait.go)
+  'jobs.run.waits.run_no_workspace':
+    'No workspace of its repository is open. Open the repository in one',
+  'jobs.run.waits.run_no_folder':
+    'The panes of its workspace are in different folders. Put them all in the folder it is to run in',
+  'jobs.run.waits.workspace_elsewhere':
+    'Its workspace is no longer in its repository. Bring its first pane back there, or move the job to a workspace of the repository',
+  'jobs.run.waits.checkout_closed':
+    'The main checkout of its repository, where it works, is not open in a workspace. Open it in one',
+  'jobs.run.waits.folder_moved':
+    'Its workspace is in another folder than the one you approved. Bring it back, or approve it again',
+  // {reason}: a jobs.run.error sentence
+  'jobs.run.lastError': 'Last failure: {reason}',
+  'jobs.card.startFailed': 'Start failed: {reason}',
+  // Why a start or a resume failed, then what to do about it, by the code the
+  // server recorded (server/job_failure.go); said after one of the two above
+  'jobs.run.error.run_no_folder':
+    'The panes of its workspace are in different folders, so Termote cannot tell where it starts. Put them all in the folder you approved, or give the run a worktree',
+  'jobs.run.error.tab_open_failed':
+    'The terminal backend did not open a tab. Check that it runs and the workspace is still open',
+  'jobs.run.error.pane_other_folder':
+    "The new terminal opened in another folder than the job's. Check that the folder is still there and that no shell startup file changes folder",
+  'jobs.run.error.pane_not_shown':
+    'The new terminal did not show in time. The machine may be busy: try again once it has room',
+  'jobs.run.error.tab':
+    "Termote could not open a tab in the workspace's folder. Check that the workspace is open and its panes are in the repository's folder",
+  'jobs.run.error.snapshot':
+    'Termote could not read the panes. Check that the terminal backend runs',
+  'jobs.run.error.no_workspace':
+    'No workspace the job can start in is open. Open its repository in one: its main checkout, for the job of a schedule or a trigger without a branch',
+  'jobs.run.error.run_mismatch':
+    'The job is no longer in the workspace the start asked for. Start it again in the workspace it is in now',
+  'jobs.run.error.worktree':
+    'Termote could not make or open its worktree. Check that its branch name is free and its base exists, and that the backend can make worktrees',
+  'jobs.run.error.worktree_left':
+    'The worktree it made could not be removed after a failed start. Look at it, then try again',
+  'jobs.run.error.tab_left':
+    'The tab it opened may still be open, and Termote cannot tell it from another. Look at your tabs, then try again',
+  'jobs.run.error.mode':
+    'This server cannot start that agent in that mode. Choose another mode for the run',
+  'jobs.run.error.start':
+    "Termote could not type the agent's command into the new terminal. Check that a shell is ready there, then try again",
+  'jobs.run.error.start_exited':
+    'The agent exited right after it started. Run it once in a terminal there to see why: it may not be installed or signed in',
+  'jobs.run.error.start_timeout':
+    'The agent did not show in time. Run it once in a terminal there to see what it waits for',
+  'jobs.run.error.ended':
+    'The job was ended while its agent was starting. Set it to do again to start it',
+  'jobs.run.error.unapproved':
+    'Its approval ended while it was starting, or its workspace went to another folder than the one approved. Bring the workspace back, or approve it again (or save its schedule or trigger again)',
+  'jobs.run.error.abandoned':
+    'The start was cut short, as when Termote restarts. Try again',
+  'jobs.run.error.dialog_closed':
+    "The agent's trust or folder dialog was closed. Try again once you can answer it",
+  'jobs.run.error.chain_base_missing':
+    'The commit it goes on from is no longer in the repository. Bring that commit back, or change what the job waits on',
+  'jobs.run.error.chain_branch_exists':
+    'A branch with its name exists already. Remove or rename that branch, or give the job another one',
+  'jobs.run.error.chain_base_other':
+    'Its worktree did not start at the commit of the job before. Look at the branch it made, then try again',
+  'jobs.run.error.base_fetch_failed':
+    'The base branch could not be fetched from GitHub. Check the network, that gh is signed in on the server, and that the branch exists there',
+  'jobs.run.error.base_fetch_config':
+    "The repository's own git config sets http options or rewrites the URL, so Termote fetches nothing there. Remove those settings",
+  'jobs.run.error.ci_gh_missing':
+    'gh, the GitHub CLI, is not installed on the server. Install it there',
+  'jobs.run.error.ci_gh_auth':
+    'gh is not signed in on the server. Run gh auth login there',
+  'jobs.run.error.ci_no_repo':
+    "The job's folder is not a GitHub repository gh is signed in to. Check its remote, and gh auth status on the server",
+  'jobs.run.error.session_not_found':
+    'The session of its agent is no longer in its folder, so it could not be resumed. Start the work again as a new job',
+  'jobs.run.error.dir':
+    'The folder its agent worked in is gone or not allowed, so it could not be resumed. Bring the folder back',
+  'jobs.run.error.resume':
+    "Termote could not open its agent's session again. Resume it yourself from the session history",
+  'jobs.run.error.bind':
+    'The agent started, but Termote did not find its session. Look at its tab before you try again',
+  'jobs.run.error.resume_unsupported':
+    'Its agent is gone and cannot be resumed on this server. Start the job again',
+  'jobs.run.error.agent_gone':
+    'Its agent left before the prompt was sent. Start the job again',
+  'jobs.run.error.prompt_not_approved':
+    'The run changed after its approval, so the prompt was not sent. Look at the job and approve it again',
+  'jobs.run.error.prompt_too_long':
+    "The prompt is too long with Termote's note in front of it. Shorten it",
+  'jobs.run.error.delivered_not_submitted':
+    "The prompt is in the agent's input box but was not submitted. Submit it in the terminal",
+  'jobs.run.error.input_has_draft':
+    "The agent's input box held other text, so the prompt was not sent. Send or clear that text in the terminal",
+  'jobs.run.error.input_not_ready':
+    'The agent could not take the prompt. See what its terminal shows',
+  'jobs.run.error.input_busy':
+    'Another message to the agent was still being sent. Send it the prompt in the terminal',
+  'jobs.run.error.partial_paste':
+    "Only a part of the prompt reached the agent's input box. Clear it in the terminal",
+  'jobs.run.error.paste_not_confirmed':
+    "The prompt did not show in the agent's input box. See what its terminal shows",
+  'jobs.run.error.agent_blocked':
+    'The agent waits for an answer to a dialog. Answer it in the terminal',
+  'jobs.run.error.agent_unavailable':
+    'The agent did not answer when the prompt was sent. See what its terminal shows',
+  // A code this version does not know
+  'jobs.run.error.other': 'code {code}',
   'jobs.run.loosens':
     "This mode loosens the agent's permissions. A worktree is no boundary: the agent can write outside it, read ~/.ssh, change Termote's job list or type into other panes.",
   'jobs.run.noResume':

@@ -294,7 +294,10 @@ cannot measure the machine, in which case nothing starts. The agent starts in a 
 workspace, or of the worktree its run names, then gets the prompt once it is at rest; a trust dialog at the start waits for you, and closing it stops the job until you press **Try
 again**. If the
 agent stops while an answer to one of its questions waits, Termote resumes its session in a new tab of the same place; where it
-cannot, the job goes back to To do. After three failed starts in a row it stops trying and notifies
+cannot, the job goes back to To do. When a start fails, the job's card says **Start failed** with the reason
+and what to do about it, as does its pull request's row in a trigger. An approved job that Termote cannot start yet because its
+workspace is closed, or is not in the folder you approved, says **Cannot start yet** with the reason, and starts once that is
+put right. After three failed starts in a row it stops trying and notifies
 you; **Try again** in the job resumes. To stop it, turn Automation off, or run
 `termote agents automation off` on that computer: Termote takes no more jobs to start; a start already under way and the agents already running go on.
 Automation runs on a native server only, not in a container.
