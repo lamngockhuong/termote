@@ -552,22 +552,46 @@ func frontMatterFields(lines []string) map[string]string {
 	return out
 }
 
-// unquoteYAML strips YAML quotes from a one-line value.
+// unquoteYAML strips YAML quotes and a trailing comment from a one-line
+// value. A "#" inside the quotes is part of the value.
 func unquoteYAML(v string) string {
-	if len(v) >= 2 && v[0] == '"' && v[len(v)-1] == '"' {
-		if s, err := strconv.Unquote(v); err == nil {
+	if quoted, ok := yamlQuoted(v); ok {
+		inner := quoted[1 : len(quoted)-1]
+		if quoted[0] == '\'' {
+			return strings.ReplaceAll(inner, "''", "'")
+		}
+		if s, err := strconv.Unquote(quoted); err == nil {
 			return s
 		}
-		return v[1 : len(v)-1]
+		return inner
 	}
-	if len(v) >= 2 && v[0] == '\'' && v[len(v)-1] == '\'' {
-		return strings.ReplaceAll(v[1:len(v)-1], "''", "'")
+	if strings.HasPrefix(v, "#") {
+		return ""
 	}
-	// A trailing comment on a plain value.
 	if i := strings.Index(v, " #"); i >= 0 {
 		v = strings.TrimSpace(v[:i])
 	}
 	return v
+}
+
+// yamlQuoted returns the quoted scalar v starts with, its quotes included,
+// when nothing but a comment follows it.
+func yamlQuoted(v string) (string, bool) {
+	if v == "" || v[0] != '"' && v[0] != '\'' {
+		return "", false
+	}
+	q := v[0]
+	for i := 1; i < len(v); i++ {
+		switch {
+		case q == '"' && v[i] == '\\', q == '\'' && v[i] == q && i+1 < len(v) && v[i+1] == q:
+			i++ // an escaped character, or '' in single quotes
+		case v[i] == q:
+			rest := v[i+1:]
+			t := strings.TrimSpace(rest)
+			return v[:i+1], t == "" || t[0] == '#' && t != rest
+		}
+	}
+	return "", false
 }
 
 // validCommandName accepts what can follow "/" in Claude Code's input box:
