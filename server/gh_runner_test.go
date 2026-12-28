@@ -29,6 +29,9 @@ type fakeGhReply struct {
 	Err     string `json:"err"`
 	Code    int    `json:"code"`
 	SleepMS int    `json:"sleepMs"`
+	// Until: the fake answers once this file is there (15 s at most, under
+	// ghTimeout).
+	Until string `json:"until"`
 	// HoldMS: a child of the fake keeps its stdout open this long after
 	// the fake exits.
 	HoldMS int `json:"holdMs"`
@@ -81,6 +84,11 @@ func TestGhFake(t *testing.T) {
 		r = fakeGhReply{Err: "unknown call", Code: 1}
 	}
 	time.Sleep(time.Duration(r.SleepMS) * time.Millisecond)
+	for end := time.Now().Add(15 * time.Second); r.Until != "" && time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+		if _, err := os.Stat(r.Until); err == nil {
+			break
+		}
+	}
 	if r.HoldMS > 0 {
 		hold := exec.Command(os.Args[0], "-test.run=^TestGhHolder$")
 		hold.Env = append(os.Environ(), fmt.Sprintf("GH_HOLD_MS=%d", r.HoldMS))

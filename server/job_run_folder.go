@@ -45,11 +45,14 @@ func folderIn(j job, g Group) string {
 	if j.inCheckout() {
 		return j.Repo
 	}
-	dir := groupCwd(g)
-	if real, err := evalSymlinks(dir); dir != "" && err == nil {
-		return real
-	}
-	return dir
+	// Resolved before they are compared: two panes in one folder may each
+	// spell it another way (a link, a short name on Windows).
+	return oneFolder(g, func(dir string) string {
+		if real, err := evalSymlinks(dir); err == nil {
+			return real
+		}
+		return dir
+	})
 }
 
 // runFolder is the folder an in-place j would start in in snap, "" when it

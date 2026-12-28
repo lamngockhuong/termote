@@ -223,7 +223,7 @@ export function OverviewSchedules({
         {s.busy && (
           <p className={`${NOTE} text-fg-muted`}>{t('jobs.schedules.busy')}</p>
         )}
-        {s.checkoutClosed && (
+        {s.checkoutClosed && s.checkout && (
           <p className={`${NOTE} text-warning`}>
             <CircleAlert
               size={14}
@@ -232,7 +232,7 @@ export function OverviewSchedules({
             />
             <span className="break-words">
               {t('jobs.schedules.checkoutClosed', {
-                path: visibleUnsafe(s.checkout ?? ''),
+                path: visibleUnsafe(s.checkout),
               })}
             </span>
           </p>

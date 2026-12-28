@@ -60,12 +60,14 @@ describe('schedule requests', () => {
       proposals: [{ id: 'p1' }, 3],
       readOnly: true,
       canGrant: true,
+      checkouts: { w1: '/src/app', w2: 3 },
     })
     expect(await fetchSchedules()).toEqual({
       schedules: [SCHEDULE, { id: 's2', title: 'No jobs', jobs: [] }],
       proposals: [{ id: 'p1' }],
       readOnly: true,
       canGrant: true,
+      checkouts: { w1: '/src/app' },
     })
     expect(sent[0]).toMatchObject({ url: '/api/mux/schedules', method: 'GET' })
   })

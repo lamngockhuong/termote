@@ -291,7 +291,7 @@ export function OverviewPRTriggers({
             <span>{t('jobs.prTriggers.repoClosed', { repo })}</span>
           </p>
         )}
-        {tr.checkoutClosed && (
+        {tr.checkoutClosed && tr.checkout && (
           <p className={`${NOTE} text-warning`}>
             <CircleAlert
               size={14}
@@ -300,7 +300,7 @@ export function OverviewPRTriggers({
             />
             <span className="break-words">
               {t('jobs.prTriggers.checkoutClosed', {
-                path: visibleUnsafe(tr.checkout ?? ''),
+                path: visibleUnsafe(tr.checkout),
               })}
             </span>
           </p>

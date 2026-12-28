@@ -147,6 +147,35 @@ func TestRunFolderOlderApproval(t *testing.T) {
 	}
 }
 
+// Panes in one folder are in one folder however each spells it: through a link
+// here, by its short name on Windows. Two folders are none.
+func TestRunFolderSpelledTwice(t *testing.T) {
+	dir := tempDirReal(t)
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(dir, link); err != nil {
+		t.Skipf("no symlinks: %v", err)
+	}
+	group := func(dirs ...string) Group {
+		g := Group{ID: "g"}
+		for _, d := range dirs {
+			g.Tabs = append(g.Tabs, Tab{Panes: []Pane{{Process: &ProcessInfo{Cwd: d}}}})
+		}
+		return g
+	}
+	j := job{Run: &jobRun{Kind: "claude"}}
+	for _, c := range []struct {
+		g    Group
+		want string
+	}{
+		{group(dir, link), dir}, {group(link, "", dir), dir}, {group(link), dir},
+		{group(dir, t.TempDir()), ""}, {group("/no/such", "/no/such"), "/no/such"}, {group(), ""},
+	} {
+		if got := folderIn(j, c.g); got != c.want {
+			t.Errorf("%+v = %q, want %q", c.g.Tabs, got, c.want)
+		}
+	}
+}
+
 // moveTo has the job's workspace work in dir, a linked worktree of its
 // repository.
 func (rt runStartTest) moveTo(dir string) {
@@ -178,7 +207,12 @@ func TestRunFolderStartJob(t *testing.T) {
 	if code, out := rt.start("socket", nil); code != http.StatusAccepted {
 		t.Fatalf("back = %d %v", code, out)
 	}
-	if j := rt.settled(); j.Agent == nil || !slices.Equal(rt.f.tabDirs, []string{rt.f.dir}) {
+	// Its links resolved, as the approval names it
+	want, err := evalSymlinks(rt.f.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := rt.settled(); j.Agent == nil || !slices.Equal(rt.f.tabDirs, []string{want}) {
 		t.Errorf("job %+v tabs in %q", j.Dispatch, rt.f.tabDirs)
 	}
 }

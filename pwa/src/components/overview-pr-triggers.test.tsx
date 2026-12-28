@@ -189,6 +189,12 @@ describe('OverviewPRTriggers', () => {
     expect(item('Team reviews')).toHaveTextContent(
       t('jobs.prTriggers.checkoutClosed', { path: '/src/acme-api' }),
     )
+    // No folder to name: no note
+    cleanup()
+    show({ triggers: [trigger({ checkoutClosed: true })] })
+    expect(item('Team reviews')).not.toHaveTextContent(
+      'no workspace is open there',
+    )
   })
 
   it('says a trigger is off or not read yet, the failed read and what holds it back', () => {

@@ -2201,7 +2201,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     Audits `job_run_approve` / `job_run_retry` (job, digest, kind, mode, by, via; `batch` for several).
   - **One folder** (`server/job_run_folder.go`). A run without a worktree of its own starts only in the folder
     approved, whatever starts it. The approval names the folder the panes of the job's workspace share
-    (`groupCwd`, links resolved) as the page showed it: `shown` holds `folder` and `folder` is that path (else 409
+    (`folderIn`: each pane's links resolved before they are compared) as the page showed it: `shown` holds `folder` and `folder` is that path (else 409
     `client_too_old`; another than now is `run_changed`), only compared, never opened. No folder to name (the workspace closed,
     its panes in different ones) is `run_no_folder`. A job whose workspace is in another folder, a linked
     worktree of the same repository or a folder below the approved one included, is not approved while it is
