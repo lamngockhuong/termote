@@ -146,7 +146,8 @@ It exits 0 when the server answers. Read:
 - `appLink`: `true` when the port is off, so `termote url` prints a `termote://` link for the
   desktop app instead of an address;
 - `urls.primary`: the address another device most likely reaches, as `termote url` prints it;
-- `urls.local`, `urls.lan` (a list of every address, a container bridge's last),
+- `urls.local`, `urls.lan` (a list of every address, a container bridge's last
+  where the system's routes can be read, else in the system's order),
   `urls.tailscale`, `urls.cloudflare`;
 - `cloudflareAccess`: `"on"` is what you want; `"off"` means anyone on the Internet reaches the
   sign-in page, so tell the user.

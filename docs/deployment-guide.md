@@ -748,8 +748,9 @@ and memory over the last 15 minutes.
 
 ## Links and the Herdr Plugin
 
-`termote url` prints the address to open, on Tailscale, else Cloudflare, else this machine's LAN address
-(never a container bridge's), else `127.0.0.1` (never with the password): `--group/--tab/--pane` (the ids of
+`termote url` prints the address to open, on Tailscale, else Cloudflare, else this machine's LAN address,
+else `127.0.0.1` (never with the password; a container bridge's address is left out where the system's routes can
+be read, else the first address in the system's order is taken): `--group/--tab/--pane` (the ids of
 `/api/mux/snapshot`) and `--view` make it a deep link, `--herdr` takes them from a Herdr plugin
 context, and `--open`, `--copy`, `--qr` open it, copy it or print a QR code. Only the link goes to
 stdout.
