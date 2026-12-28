@@ -594,3 +594,22 @@ func TestWorkers(t *testing.T) {
 		t.Fatalf("ran %v", ran)
 	}
 }
+
+// New addresses of the target's computer reach their own hook only, and
+// notify of nothing; a machine's are not the target's.
+func TestFeedAddresses(t *testing.T) {
+	h := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"seq":4,"kind":"hello"}`+"\n"+`{"seq":5,"kind":"addresses"}`+"\n"+`{"seq":6,"kind":"addresses","machineId":"0123456789abcdef"}`+"\n")
+	})
+	f, b := newTestFeed(t, "serve")
+	b.client = &http.Client{Transport: handlerTransport{h}}
+	var told int
+	other := func(kind string) { t.Errorf("event %q", kind) }
+	f.OnAddresses, f.OnEvent, f.OnTargetEvent = func() { told++ }, other, other
+	f.notify = func(n Notification) error { t.Errorf("notified %+v", n); return nil }
+	if ok, err := f.read(context.Background(), b); !ok || err != nil || told != 1 {
+		t.Errorf("read %v %v, told %d", ok, err, told)
+	}
+	f.OnAddresses = nil
+	f.read(context.Background(), b)
+}

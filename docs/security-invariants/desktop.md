@@ -574,7 +574,10 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   link with a host, no user info and no control character; the app opens or copies that link as is, never
   with the password or a sign-in token, the clipboard written on the main thread. The addresses belong to
   the current backend: a target change and a failed check clear them, a status read for a replaced backend is
-  dropped, and Copy copies the address its label names (both read on the main thread). The app also puts that
+  dropped, and Copy copies the address its label names (both read on the main thread). They are read again when
+  the feed says the server's computer has new addresses (kind `addresses`) and when the feed connected again
+  (`desktop/web_address.go`): one read at a time, at most 3 tries, only for the current connection, never at an
+  interval. A read that fails offers none, and a read never replaces what one begun after it showed. The app also puts that
   address, "" for none, on each window's own page with `ExecJS` (`webAddressScript`, origin checked as for the
   token, the address as a string literal), when the page is ready and each time it changes, numbered so that a script
   Wails runs late never puts an older address back. The page's Copy link

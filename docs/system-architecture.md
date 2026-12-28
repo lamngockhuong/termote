@@ -2096,7 +2096,8 @@ desktop app ── spawns ──► termote desktop-link (natively, or wsl.exe -
 - **Notifications** (`server/desktop_events.go`): `GET /api/mux/desktop/events`, on the desktop socket
   only, streams the push watcher's events as NDJSON (a `hello` line, then one numbered event per line).
   The watcher reads the panes while a reader is connected even without a Web Push subscription; each
-  reader has its own bounded buffer, and the feed ends when shutdown starts.
+  reader has its own bounded buffer, and the feed ends when shutdown starts. With `--lan`, an `addresses` line says
+  that the machine's addresses changed, and the app reads those it offers again.
 
 Every invariant: [`security-invariants/access.md`](security-invariants/access.md) (Desktop socket) and
 [`security-invariants/machines.md`](security-invariants/machines.md) (Desktop link).

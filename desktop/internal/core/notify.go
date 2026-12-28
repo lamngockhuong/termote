@@ -55,6 +55,10 @@ type feedEvent struct {
 	WorkedMs  *int64 `json:"workedMs"`
 }
 
+// addressesKind is the event for new addresses of the server's computer
+// (desktopAddressesKind in server/desktop_events.go): it notifies of nothing.
+const addressesKind = "addresses"
+
 const feedPath = "/api/mux/desktop/events"
 
 // longTurn is a long turn (LONG_TURN_MS in pwa/src/utils/agent-notify.ts).
@@ -76,6 +80,9 @@ type Feed struct {
 	// OnTargetEvent, when set, runs with the kind of each event of the
 	// target's own server (no machine named), after OnEvent.
 	OnTargetEvent func(kind string)
+	// OnAddresses, when set, runs when the target's server says that its
+	// computer's addresses changed (addressesKind); no other hook does then.
+	OnAddresses func()
 	// Answers, when set, gives a blocked notification its buttons and ends
 	// a pane's tokens on each of its events (notify_answer.go).
 	Answers *Answers
@@ -175,6 +182,12 @@ func (f *Feed) read(ctx context.Context, b *Backend) (connected bool, err error)
 			}
 		}
 		connected = true
+		if ev.Kind == addressesKind {
+			if f.OnAddresses != nil && ev.MachineID == "" {
+				f.OnAddresses()
+			}
+			continue
+		}
 		// hello carries the last number published; a gap after it only
 		// lost events, and each event reads the snapshot anew.
 		if ev.Kind != "hello" {

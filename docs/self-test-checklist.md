@@ -1795,6 +1795,9 @@ Run on Windows (native and with a WSL target), Linux (with a tray and without) a
       both show the name as written
 - [ ] Web access on: **Open in Browser** opens the local address, and **Copy …** names and copies the Tailscale,
       Cloudflare or LAN address, else the local one; both are greyed out with web access off or the server stopped
+- [ ] LAN access on, without Tailscale or Cloudflare: move the computer to another network, and within a minute **Copy …**
+      and the page's **Copy link** use the new address, with neither the app nor the server restarted; with no network
+      left, they use the local one
 - [ ] Web access on: the window's More menu has **Copy link**, which copies that address with the pane on screen
       (`…/#/s/…`, `?machine=…` for a machine) and opens it on a phone; it goes away with web access off, and comes
       back with it on, without reloading the page

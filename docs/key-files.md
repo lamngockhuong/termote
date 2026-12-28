@@ -120,6 +120,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/hooks/use-desktop-web-address.ts`        | Desktop: the web address Copy link puts the pane's link on          |
 | `desktop/main.go`                                 | Desktop app: Wails window, menu, dialogs, notifications             |
 | `desktop/windows.go`                              | Desktop: windows Go opens for the page, titles, file drops          |
+| `desktop/web_address.go`                          | Desktop: reads the web address again after a network change         |
 | `desktop/status_icon.go`                          | Desktop: macOS's status icon, its menu and tooltip                  |
 | `desktop/internal/core/windows.go`                | Desktop: window and title routes, link grammar, title filter        |
 | `desktop/internal/core/runtime_filter.go`         | Desktop: the Wails runtime calls the page may make                  |

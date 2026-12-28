@@ -1792,6 +1792,9 @@ kiểm: issue #1143).
 - [ ] Khi truy cập web đang bật, **Mở trong trình duyệt** mở địa chỉ dùng trên chính máy này. Mục **Sao chép …** ghi sẵn địa chỉ sẽ
       sao chép: ưu tiên Tailscale, Cloudflare rồi LAN, không có thì lấy địa chỉ trên máy này. Tắt truy cập web hoặc dừng server thì
       cả hai mục mờ đi, không bấm được
+- [ ] Khi bật LAN mà không dùng Tailscale hay Cloudflare: chuyển máy sang mạng khác thì trong vòng một phút, mục **Sao chép …** và
+      **Sao chép liên kết** của trang dùng địa chỉ mới, không phải khởi động lại ứng dụng hay server; khi không còn mạng nào thì
+      dùng địa chỉ trên máy này
 - [ ] Khi truy cập web đang bật, menu Tùy chọn khác của cửa sổ có mục **Sao chép liên kết**: liên kết gồm địa chỉ đó và pane đang
       xem (`…/#/s/…`, thêm `?machine=…` nếu đang mở một máy khác), mở được trên điện thoại. Tắt truy cập web thì mục này ẩn đi, bật
       lại thì hiện ra, không cần tải lại trang

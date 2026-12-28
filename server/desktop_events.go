@@ -11,7 +11,7 @@ import (
 // desktop socket and raises a native notification for each event, with its
 // window hidden and no Web Push subscription. The push watcher feeds it the
 // same events it would push (pushEvent: ids only, never names or screen
-// text); while a reader is connected the watcher reads the panes even without
+// text), and the LAN monitor one when this machine's addresses change; while a reader is connected the watcher reads the panes even without
 // a subscription.
 //
 // The answer is one JSON object per line. The first, kind "hello", carries
@@ -102,6 +102,14 @@ func (f *desktopFeed) publish(e pushEvent) {
 		ch <- ev
 	}
 }
+
+// desktopAddressesKind is the feed's event for new addresses of this machine:
+// the app reads those its menu and page offer again. It names none.
+const desktopAddressesKind = "addresses"
+
+// publishAddresses tells the readers that this machine's addresses changed;
+// never pushed.
+func (f *desktopFeed) publishAddresses() { f.publish(pushEvent{Kind: desktopAddressesKind}) }
 
 // subscribe adds a reader and returns its buffer and the last sequence
 // number, or why it cannot: the feed closed, or too many readers.

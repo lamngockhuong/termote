@@ -337,6 +337,16 @@ type desktop struct {
 	webCopy  string
 	webShown string
 	webOrder uint64
+	// webReading (under mu): a read of the addresses the server said changed
+	// runs, and webAgain that another one follows it (web_address.go).
+	webReading bool
+	webAgain   bool
+	// webReadMu orders what the reads of the web mode show: webReads (under
+	// mu) numbers them as they start, webReadShown (under webReadMu) is the
+	// latest shown. Never taken on the main thread, which it waits for.
+	webReadMu    sync.Mutex
+	webReads     uint64
+	webReadShown uint64
 	// The View menu and its items (zoom.go); nil with a tray.
 	viewItem       *application.MenuItem
 	zoomResetItem  *application.MenuItem
@@ -507,18 +517,9 @@ func (d *desktop) run(files fs.FS) {
 	d.feed.Answers = d.answers
 	d.startAwake()
 	d.startWaiting()
+	d.startWebAddresses()
 	d.renderers.onEnded = d.pageEnded
-	// The server may have restarted: its agents are read again too.
-	d.feed.OnConnect = func() {
-		go d.watchVersion()
-		d.awake.Poke()
-		d.waiting.Poke()
-		// The server came up after the app (at login): the offline page
-		// does not try again by itself.
-		if d.wins.isOffline() {
-			go d.backOnline()
-		}
-	}
+	d.feed.OnConnect = d.feedConnected
 
 	d.app = application.New(application.Options{
 		Name:        "Termote",
@@ -1281,6 +1282,21 @@ func (d *desktop) serverVersion(ctx context.Context) (string, error) {
 	return health.Version, err
 }
 
+// feedConnected runs each time the event feed was read again: the server may
+// have restarted, so its version and its agents are read again, and so are its
+// addresses, as a change told meanwhile was missed.
+func (d *desktop) feedConnected() {
+	go d.watchVersion()
+	d.awake.Poke()
+	d.waiting.Poke()
+	// The server came up after the app (at login): the offline page does not
+	// try again by itself.
+	if d.wins.isOffline() {
+		go d.backOnline()
+	}
+	d.webAddressesChanged()
+}
+
 // watchVersion runs when the event feed connected again: when the server
 // now runs another version for good (updated, from the PWA's task or by
 // hand), the link starts again, so the new install's desktop-link runs, and
@@ -1741,23 +1757,34 @@ var readWebStatus = func(ctx context.Context, b *core.Backend) (core.ServerStatu
 // refreshWebFor reads b's web mode into the menu. For a connection's end
 // (seq not 0) it shows it under navMu, only while seq is still the current
 // connection to b: an older read never replaces what a newer connection,
-// or its failure, showed.
-func (d *desktop) refreshWebFor(ctx context.Context, b *core.Backend, seq uint64) {
+// or its failure, showed. Nor does one replace what a read begun after it
+// showed. The error is why the status could not be read.
+func (d *desktop) refreshWebFor(ctx context.Context, b *core.Backend, seq uint64) error {
 	if b == nil {
-		return
+		return nil
 	}
+	d.mu.Lock()
+	d.webReads++
+	read := d.webReads
+	d.mu.Unlock()
 	s, err := readWebStatus(ctx, b)
 	if seq != 0 {
 		d.navMu.Lock()
 		defer d.navMu.Unlock()
 		if !d.currentConnection(b, seq) {
-			return
+			return nil
 		}
 	}
 	if d.current() != b {
 		// Read for a target replaced meanwhile: the new one's own read shows it.
-		return
+		return nil
 	}
+	d.webReadMu.Lock()
+	defer d.webReadMu.Unlock()
+	if read < d.webReadShown {
+		return nil
+	}
+	d.webReadShown = read
 	d.eachMenu(func(it *menuItems) {
 		if d.current() != b {
 			// The target changed while this waited for the main thread.
@@ -1770,10 +1797,10 @@ func (d *desktop) refreshWebFor(ctx context.Context, b *core.Backend, seq uint64
 	if err == nil {
 		open, copyLink = core.WebLinks(s)
 	}
-	if !d.setWebLinks(b, open, copyLink) {
-		return
+	if d.setWebLinks(b, open, copyLink) {
+		d.updateMenu()
 	}
-	d.updateMenu()
+	return err
 }
 
 // setWebLinks publishes b's web addresses to the menu, reporting whether it

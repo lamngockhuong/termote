@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -289,4 +291,68 @@ func TestLANNetworkSentences(t *testing.T) {
 	if len(seen) != 5 {
 		t.Errorf("sentences: %v", seen)
 	}
+}
+
+// A move between two networks that are both trusted keeps the state: the
+// addresses alone tell it.
+func TestLANNetworkMonitorAddresses(t *testing.T) {
+	m := testMonitor(t, homeLAN(), false)
+	var ips []string
+	m.localIPs = func() []string { return ips }
+	var told int
+	m.onAddresses = func() { told++ }
+	last := m.checkAddresses(nil)
+	for _, c := range []struct {
+		now  []string
+		want int
+	}{
+		{nil, 0},
+		{[]string{"192.0.2.10"}, 1},
+		{[]string{"192.0.2.10"}, 1},
+		{[]string{"198.51.100.7"}, 2},
+		// The first one is the one offered.
+		{[]string{"203.0.113.9", "198.51.100.7"}, 3},
+		{[]string{"198.51.100.7", "203.0.113.9"}, 4},
+		{nil, 5},
+	} {
+		ips = c.now
+		if last = m.checkAddresses(last); told != c.want || !slices.Equal(last, c.now) {
+			t.Errorf("%q: told %d times, want %d", c.now, told, c.want)
+		}
+	}
+	m.onAddresses = nil
+	ips = []string{"192.0.2.10"}
+	m.checkAddresses(last)
+}
+
+// The running monitor tells a change at its next regular read, and nothing
+// of the addresses the server started with.
+func TestLANNetworkMonitorRunTellsAddresses(t *testing.T) {
+	f := homeLAN()
+	m := newLANMonitor(lanTestFile(t), f.system(), newMachineAddrs(), false)
+	var moved atomic.Bool
+	m.localIPs = func() []string {
+		if moved.Load() {
+			return []string{"198.51.100.7"}
+		}
+		return []string{"192.0.2.10"}
+	}
+	var told atomic.Int32
+	m.onAddresses = func() { told.Add(1) }
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { m.run(ctx); close(done) }()
+	lanWaitFor(t, func() bool { return !m.last().at.IsZero() })
+	time.Sleep(20 * time.Millisecond)
+	if n := told.Load(); n != 0 {
+		t.Errorf("told %d times at the start", n)
+	}
+	moved.Store(true)
+	// As if the last look was long ago: read again at the next tick.
+	m.reader.mu.Lock()
+	m.reader.lastLook = m.reader.lastLook.Add(-time.Hour)
+	m.reader.mu.Unlock()
+	lanWaitFor(t, func() bool { return told.Load() == 1 })
+	cancel()
+	<-done
 }

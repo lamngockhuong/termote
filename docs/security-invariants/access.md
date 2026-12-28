@@ -441,7 +441,8 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   `GET /api/mux/desktop/events` answers on this socket only (404 elsewhere, the bridge and the CLI's
   socket included), GET only, for a full role: NDJSON, a `hello` line with the last sequence number
   then one line per push watcher event (`kind`, ids, `workedMs`; never a name or screen text, as a
-  Web Push carries), numbered so the app reads the snapshot again after a gap or a reconnect. Each
+  Web Push carries), and one of kind `addresses`, which names no address and is never pushed, when the LAN monitor
+  finds this machine's addresses changed (`lanMonitor.checkAddresses`), numbered so the app reads the snapshot again after a gap or a reconnect. Each
   reader has its own buffer (64, oldest dropped), apart from the Web Push queue; at most 8 readers
   (429 `desktop_feed_busy`). The handler clears the 60 s read deadline, gives each line a 10 s write
   deadline (a reader that stopped reading is dropped rather than holding the handler in a write) and

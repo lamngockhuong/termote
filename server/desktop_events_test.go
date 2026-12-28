@@ -331,3 +331,16 @@ func TestDesktopFeedRoute(t *testing.T) {
 		t.Errorf("unsigned on the desktop socket: %d", rec.Code)
 	}
 }
+
+// New addresses of this machine go to the readers without naming one.
+func TestDesktopFeedAddresses(t *testing.T) {
+	f := newDesktopFeed()
+	ch, _, _ := f.subscribe()
+	f.publishAddresses()
+	e := recvEvent(t, ch)
+	if b, _ := json.Marshal(e); string(b) != `{"seq":1,"kind":"addresses"}` {
+		t.Errorf("event %s", b)
+	}
+	var none *desktopFeed
+	none.publishAddresses()
+}
