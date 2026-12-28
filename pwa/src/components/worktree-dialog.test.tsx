@@ -607,6 +607,30 @@ describe('WorktreeRemoveDialog', () => {
       })
     })
 
+    it('says it is looking only once that is slow', async () => {
+      vi.useFakeTimers()
+      try {
+        renderRemove({
+          force,
+          loadRepos: vi.fn(() => new Promise<NestedRepos>(() => {})),
+        })
+        // The worktree itself is read by now
+        await act(async () => {})
+        const line = screen.getByRole('status')
+        expect(line).toHaveTextContent(
+          'Looking for git repositories in folders git ignores…',
+        )
+        expect(line).toHaveClass('invisible')
+        act(() => vi.advanceTimersByTime(149))
+        expect(line).toHaveClass('invisible')
+        act(() => vi.advanceTimersByTime(1))
+        expect(line).not.toHaveClass('invisible')
+        expect(button()).toBeDisabled()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
     it('names ten and counts the others', async () => {
       const repos = Array.from({ length: 20 }, (_, i) => `ig/${i}/`)
       renderRemove({
