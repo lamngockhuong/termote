@@ -387,12 +387,16 @@ termote agents schedule propose '{"title":"Nightly deps","cron":"0 3 * * *","tim
 Mỗi lần chạy tạo một việc có tiêu đề kèm ngày giờ, trong một workspace đang mở repository đó; không
 workspace nào mở thì lần chạy bị lỡ. Lịch có đặt nhánh worktree thì mỗi lần chạy tạo worktree trên nhánh
 `<branch>-<yyyymmdd-hhmm>`; lịch không đặt nhánh thì chạy trong checkout chính của repository, nên cần có workspace mở ở đó. Khi việc của lần trước còn
-chưa làm hoặc đang làm, lần chạy bị bỏ qua (việc đang chờ duyệt thì không tính). Một lần chạy trễ quá 2
+chưa làm hoặc đang làm, lần chạy bị bỏ qua (việc ở trạng thái **Cần xem lại** thì không tính; việc chưa làm mà còn chờ duyệt thì vẫn tính). Một lần chạy trễ quá 2
 phút, vì máy ngủ hay Termote tắt, không tạo việc: lịch hiện lần đó là bị lỡ và báo cho bạn; bấm
 **Chạy bù** hoặc **Bỏ qua** để xử lý. Vào ngày bắt đầu giờ mùa hè, giờ mà đồng hồ nhảy qua sẽ chạy ngay
 sau lúc đồng hồ nhảy, không bao giờ sớm hơn (02:30 chạy lúc 03:00), và mọi giờ bị nhảy qua trong ngày đó
 gộp lại chạy một lần; giờ lặp lại khi giờ mùa hè kết thúc chỉ chạy một lần. Danh sách chỉ ra
 các việc đã xong vượt quá số việc lịch giữ lại, để bạn dọn.
+
+Lịch và trigger không đặt nhánh, lưu từ trước khi Termote hiện thư mục sẽ chạy, cần bạn mở ra và lưu lại một lần.
+Việc mà chúng đã tạo nhưng chưa khởi động vẫn ở trạng thái chưa duyệt sau khi bạn lưu lại. Với lịch, một việc như vậy
+còn khiến các lần chạy sau bị bỏ qua, nên hãy kết thúc hoặc xóa việc đó.
 
 ### Trigger pull request
 

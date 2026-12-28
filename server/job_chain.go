@@ -786,6 +786,10 @@ func (s *jobStore) approveRun(list []job, j *job, cur job, in runApproval, by st
 		return errRunBound
 	case j.leasing() && runSpent(*j):
 		return errJobDispatching
+	case j.leasing() && j.inPlace() && j.approvedFolder() != in.Folder:
+		// It starts now in the folder approved before: an approval for
+		// another one would be of an agent that works elsewhere.
+		return errJobDispatching
 	}
 	digest := runDigest(*j)
 	if in.Digest != digest || digest != runDigest(cur) || j.Run.AfterCheck && !sameJobs(in.After, j.After) {

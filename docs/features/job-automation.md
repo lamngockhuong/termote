@@ -64,7 +64,8 @@ another folder, a linked worktree of the same repository included, waits for ano
 workspace in the same folder keeps it (`server/job_run_folder.go#agentAPI.startGroup`, `#agentAPI.folderMoved`).
 While the folder cannot be told (the workspace closed, its panes in different folders) nothing is approved or
 started (`run_no_folder`). A run of this kind approved by a Termote from before approvals named the folder has to
-be approved again, and a schedule or trigger without a branch saved again.
+be approved again, and a schedule or trigger without a branch saved again; a job it made before and did not
+start stays unapproved, and a schedule's holds up its next runs until the user ends or removes it.
 
 An approval is refused
 while the job could not run on its own here (`server/job_run.go#agentAPI.checkRunStartable`): no

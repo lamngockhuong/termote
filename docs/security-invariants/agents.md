@@ -2207,7 +2207,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     worktree of the same repository or a folder below the approved one included, is not approved while it is
     (`folderMoved`); any workspace in the approved folder keeps it. A job a schedule or trigger made works in
     the repository's main checkout, which the template's digest names, and only from a workspace in the main checkout: never a linked
-    worktree's, with no other open either (`openRunGroup`, `checkoutGroup`). `startGroup` checks it on a fresh
+    worktree's, with no other open either (`openRunGroup`, `checkoutGroup`). While such a job is starting, its run is not approved for another folder (`job_dispatching`,
+    `approveRun`). `startGroup` checks it on a fresh
     snapshot for Automation, for `start --job` and again under the lease, and gives the folder the tab opens in: the approved one,
     never the workspace's own; a resume goes there too (`resumeRoot`). `runDigest` marks such a run (`inPlace`), so
     an approval given before approvals named a folder, a schedule's or trigger's included, holds no more and is asked again; the digest of

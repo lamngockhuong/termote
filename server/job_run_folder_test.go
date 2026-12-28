@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -213,6 +214,33 @@ func TestRunFolderStartJob(t *testing.T) {
 		t.Fatal(err)
 	}
 	if j := rt.settled(); j.Agent == nil || !slices.Equal(rt.f.tabDirs, []string{want}) {
+		t.Errorf("job %+v tabs in %q", j.Dispatch, rt.f.tabDirs)
+	}
+}
+
+// While the job starts in the folder approved, its run is not approved for
+// another one: the start goes on where it was approved.
+func TestRunFolderApprovedMidStart(t *testing.T) {
+	rt := newRunStartTest(t, "plan")
+	was := rt.stored(rt.id).Run.Approval.Folder
+	other := tempDirReal(t)
+	var code int
+	var out map[string]any
+	rt.f.onNewTab = func() {
+		j := rt.stored(rt.id)
+		err := rt.a.jobs.approveRun(nil, &j, j, runApproval{Digest: runDigest(j), Folder: other}, "password")
+		if !errors.Is(err, errJobDispatching) || j.Run.Approval.Folder != was {
+			t.Errorf("another folder: %v, approved for %q", err, j.Run.Approval.Folder)
+		}
+		// The same folder again is no other approval.
+		if err := rt.a.jobs.approveRun(nil, &j, j, runApproval{Digest: runDigest(j), Folder: was}, "password"); err != nil {
+			t.Errorf("the same folder: %v", err)
+		}
+	}
+	if code, out = rt.start("socket", nil); code != http.StatusAccepted {
+		t.Fatalf("start = %d %v", code, out)
+	}
+	if j := rt.settled(); j.Agent == nil || j.Run.Approval.Folder != was || !slices.Equal(rt.f.tabDirs, []string{was}) {
 		t.Errorf("job %+v tabs in %q", j.Dispatch, rt.f.tabDirs)
 	}
 }

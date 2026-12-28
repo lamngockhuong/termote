@@ -230,6 +230,9 @@ func TestPrintRun(t *testing.T) {
 		{jobView{job: job{State: "todo", Run: run}, RunView: &runView{Folder: "/src/app"}}, "mode default, in /src/app (waits for"},
 		{jobView{job: job{State: "todo", Run: &jobRun{Kind: "claude", Approval: &jobRunApproval{}}}, RunView: &runView{Folder: "/src/b", ApprovedFolder: "/src/a"}},
 			"in /src/b (approved for /src/a, another folder; waits"},
+		// Never two folders that read the same, nor an escape sequence
+		{jobView{job: job{State: "todo", Run: &jobRun{Kind: "claude", Approval: &jobRunApproval{}}}, RunView: &runView{Folder: "/src/a\u202epp", ApprovedFolder: "/src/a\x1bpp\u3164"}},
+			"in /src/a⟨U+202E⟩pp (approved for /src/a⟨U+001B⟩pp⟨U+3164⟩, another folder; waits"},
 		{jobView{job: job{Run: run, Dispatch: &jobDispatch{Lease: &jobLease{Step: leaseTab}}}}, "Termote is starting its agent (tab)"},
 		{jobView{job: job{Run: run, Dispatch: &jobDispatch{Failed: true, Fails: 3, Error: "start"}}}, "after 3 failures (start)"},
 		{jobView{job: job{Run: run, Dispatch: &jobDispatch{Prompt: true}}}, "Its prompt is sent once"},
