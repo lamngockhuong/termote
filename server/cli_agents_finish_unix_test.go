@@ -195,6 +195,17 @@ func TestAgentsJobFinishRefusedByServer(t *testing.T) {
 		!strings.Contains(err.Error(), "never read, copy or delete them yourself") {
 		t.Errorf("confirmable env: %v", err)
 	}
+	// A repository of its own in an ignored folder is not called a file.
+	for files, those := range map[string]string{
+		`["plans/demo/"]`:              "the removal of those repositories in the PWA",
+		`[".env.local","plans/demo/"]`: "the removal of those files and repositories in the PWA",
+	} {
+		s.set("POST /api/mux/jobs/j1/finish", answer(http.StatusConflict,
+			`{"error":"refused","code":"finish_worktree_env","files":`+files+`,"confirmable":true}`))
+		if err := finishRun(tc, "j1", "--close", "--remove-worktree"); err == nil || !strings.Contains(err.Error(), those) {
+			t.Errorf("%s: %v", files, err)
+		}
+	}
 	s.set("POST /api/mux/jobs/j1/finish", answer(http.StatusConflict, `{"error":"in use","code":"in_use","closed":true}`))
 	if err := finishRun(tc, "j1", "--close", "--remove-worktree"); err == nil ||
 		!strings.Contains(err.Error(), "the tab is closed: run the same command again to remove the worktree") {

@@ -165,10 +165,11 @@ jobs too (made by `schedule:<id>`, titled with their run's date and time).
 - Other tabs of the worktree's workspace that are idle shells are refused with `finish_tabs_open`,
   naming each; they close only with `--close-tabs` listing exactly those keys
   (`server/job_finish_tabs.go#errFinishTabsOpen`, `#errFinishTabsChanged`).
-- `.env` files git ignores in the worktree block a remove
+- `.env` files git ignores in the worktree, and git repositories of their own in ignored folders
+  (`server/job_finish_env.go#envRepo`), block a remove
   (`server/job_finish.go#errFinishWorktreeEnv`, `server/job_finish_env.go#errFinishEnvPWAOnly`,
   `#errFinishEnvNone`, `#errFinishEnvChanged`).
-- A finish refused over those `.env` files or the other tabs waits for the user. A browser that may
+- A finish refused over those files and repositories or the other tabs waits for the user. A browser that may
   give a grant (signed-in browser or full paired device, `canGrant`) confirms it at
   `POST /api/mux/jobs/{id}/finish/env`, and the server then runs the finish the CLI asked for with
   those files and tabs allowed; never the local socket

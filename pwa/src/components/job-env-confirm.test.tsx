@@ -82,7 +82,7 @@ describe('JobEnvConfirmNotice', () => {
     fireEvent.click(button('Review files'))
     await act(async () => fireEvent.click(button('Delete and clean up')))
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'The tabs or .env files to confirm changed. Read them again',
+      'The tabs, .env files or repositories to confirm changed. Read them again',
     )
     mockConfirm.mockRejectedValueOnce(new Error('network'))
     fireEvent.click(button('Review files'))
@@ -235,6 +235,66 @@ describe('JobEnvConfirmNotice', () => {
     expect(screen.getByText(/loses only what it printed/)).toBeInTheDocument()
     expect(screen.getByText(/deleted for good/)).toBeInTheDocument()
     expect(button('Delete and clean up')).toBeInTheDocument()
+  })
+
+  it('calls a repository what it is, and says its commits go', async () => {
+    const j = job(['plans/demo/'])
+    mockConfirm.mockResolvedValue({ ...j, state: 'done' })
+    const { rerender } = render(<JobEnvConfirmNotice job={j} canConfirm />)
+    expect(
+      screen.getByText(/deletes 1 git repository of its own/),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/\.env/)).toBeNull()
+    fireEvent.click(button('Review details'))
+    expect(
+      screen.getByText('Delete these with the worktree?'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('plans/demo/')).toBeInTheDocument()
+    expect(
+      screen.getByText(/all their commits, pushed or not/),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/deleted for good/)).toBeInTheDocument()
+    await act(async () => fireEvent.click(button('Delete and clean up')))
+    expect(mockConfirm).toHaveBeenCalledWith(j)
+    // The user's own cleanup
+    const mine = {
+      ...j,
+      envConfirm: { files: ['a/', 'b/'], at: 'x', user: true },
+    }
+    rerender(<JobEnvConfirmNotice job={mine} canConfirm />)
+    expect(
+      screen.getByText(/one more yes: .* deletes 2 git repositories/),
+    ).toBeInTheDocument()
+  })
+
+  it('names files, repositories and tabs apart', () => {
+    const files = ['.env', 'plans/demo/']
+    const { rerender } = render(
+      <JobEnvConfirmNotice job={job(files)} canConfirm />,
+    )
+    expect(
+      screen.getByText(/deletes 1 \.env file git ignores/),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/It also deletes 1 git repository/),
+    ).toBeInTheDocument()
+    const tabs = [{ id: 'w9:t2', key: 'k92', name: '2' }]
+    rerender(
+      <JobEnvConfirmNotice
+        job={{ ...job(files), envConfirm: { files, tabs, at: 'x' } }}
+        canConfirm
+      />,
+    )
+    expect(screen.getByText(/closes 1 other tab/)).toBeInTheDocument()
+    expect(screen.getByText(/It also deletes 1 \.env file/)).toBeInTheDocument()
+    fireEvent.click(button('Review details'))
+    expect(
+      screen.getByText(
+        'Close these tabs and delete the rest with the worktree?',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText('.env')).toBeInTheDocument()
+    expect(screen.getByText('plans/demo/')).toBeInTheDocument()
   })
 
   it('reads a job without the ask as no files', () => {

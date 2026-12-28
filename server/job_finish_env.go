@@ -33,6 +33,13 @@ import (
 // signed in on another Termote that reaches this machine does. A file's
 // contents never leave this file:
 // no log, answer, error or ledger line.
+//
+// git names one more thing in that list: a repository of its own in a folder
+// git ignores (a clone, a demo, another linked worktree), whatever the
+// pathspec, as its folder with a slash at the end. A remove deletes it with
+// its commits, git's status does not show it, and git does not say what it
+// holds, a .env file included. It counts as something a remove loses, always,
+// and is named as what it is (envRepo).
 
 const (
 	// maxEnvCompare: a file larger than this is never compared and counts
@@ -53,7 +60,7 @@ var (
 	errFinishEnvNone = &codedError{"finish_env_none",
 		"no finish waits for the user's confirm: the orchestrator runs it again", http.StatusConflict}
 	errFinishEnvChanged = &codedError{"finish_env_changed",
-		"the tabs or .env files to confirm changed: read the job again", http.StatusConflict}
+		"the tabs, .env files or repositories to confirm changed: read the job again", http.StatusConflict}
 )
 
 // envList reads the NUL-separated names git listed: a list cut short drops
@@ -71,8 +78,27 @@ func envList(out []byte, truncated bool) (names []string, cut bool) {
 	return names, cut
 }
 
+// envRepo: name, as git listed it, is the folder of a repository of its own,
+// not a file. The slash is the only mark of it, kept in every answer: the PWA
+// tells the two apart by it, and an older one still confirms the name.
+func envRepo(name string) bool { return strings.HasSuffix(name, "/") }
+
+// splitEnvNames parts the names a remove loses into .env files and
+// repositories.
+func splitEnvNames(names []string) (files, repos []string) {
+	for _, n := range names {
+		if envRepo(n) {
+			repos = append(repos, n)
+		} else {
+			files = append(files, n)
+		}
+	}
+	return files, repos
+}
+
 // envLost is the names among names a remove of the worktree at top may
-// lose: all of them when the repository has no main checkout here.
+// lose: all of them when the repository has no main checkout here. A
+// repository is always one: it is never compared with the main checkout's.
 func envLost(top, main string, names []string) []string {
 	if len(names) == 0 {
 		return nil
@@ -92,7 +118,7 @@ func envLost(top, main string, names []string) []string {
 	defer mr.Close()
 	var lost []string
 	for _, n := range names {
-		if !envSameAsMain(wt, mr, n) {
+		if envRepo(n) || !envSameAsMain(wt, mr, n) {
 			lost = append(lost, n)
 		}
 	}
@@ -177,31 +203,57 @@ func sameReaders(a, b io.Reader, size int64) bool {
 	return true
 }
 
-// envRefusal refuses a remove over ignored .env files it may lose, named
-// (never read). cut: too many, or a list cut short, to name them all.
+// envRefusal refuses a remove over ignored .env files and repositories it
+// may lose, named (never read). cut: too many, or a list cut short, to name
+// them all.
 type envRefusal struct {
 	files []string
 	cut   bool
 }
 
 func (e *envRefusal) Error() string {
-	n := fmt.Sprint(len(e.files))
-	if e.cut {
-		n = "more than " + n
+	files, repos := splitEnvNames(e.files)
+	var parts []string
+	if len(files) > 0 || len(repos) == 0 {
+		parts = append(parts, "the worktree holds "+e.count(files, ".env file", ".env files")+
+			" git ignores and the main checkout does not hold the same, which a remove deletes"+e.list(files))
 	}
-	shown := e.files[:min(len(e.files), envNamesShown)]
-	names := strings.Join(shown, ", ")
-	if len(shown) < len(e.files) || e.cut {
-		names += ", ..."
+	if len(repos) > 0 {
+		parts = append(parts, "the worktree holds "+e.count(repos, "git repository of its own", "git repositories of their own")+
+			" in ignored folders, which a remove deletes with their commits, pushed or not"+e.list(repos)+
+			"; Termote does not look inside")
 	}
-	msg := "the worktree holds " + n + " .env files git ignores that are not the same in the main checkout, which a remove deletes"
-	if names != "" {
-		msg += " (" + names + ")"
-	}
+	msg := strings.Join(parts, "; ")
 	if e.cut {
 		return msg + "; too many to confirm in the PWA"
 	}
 	return msg + "; the user can confirm their removal in the PWA"
+}
+
+// count says how many names there are; a cut list holds at least that many.
+func (e *envRefusal) count(names []string, one, many string) string {
+	what := many
+	if len(names) == 1 {
+		what = one
+	}
+	n := fmt.Sprintf("%d %s", len(names), what)
+	if e.cut {
+		n = "at least " + n
+	}
+	return n
+}
+
+// list spells names out in brackets, the first envNamesShown of them.
+func (e *envRefusal) list(names []string) string {
+	if len(names) == 0 {
+		return ""
+	}
+	shown := names[:min(len(names), envNamesShown)]
+	list := strings.Join(shown, ", ")
+	if len(shown) < len(names) || e.cut {
+		list += ", ..."
+	}
+	return " (" + list + ")"
 }
 
 // confirmable: the PWA may confirm these files.

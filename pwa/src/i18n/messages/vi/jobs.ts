@@ -252,7 +252,7 @@ export default {
   'jobs.envConfirm.myTabsNote_other':
     'Lượt dọn dẹp của bạn cần xác nhận thêm: xóa worktree sẽ đóng {count} tab khác trong workspace của nó (đều là shell đang chờ ở dấu nhắc)',
   'jobs.envConfirm.myBody':
-    'Các file sẽ bị xóa hẳn cùng worktree. File nào còn cần, hãy lưu lại trước.',
+    'Những mục này sẽ bị xóa hẳn cùng worktree. Mục nào còn cần, hãy lưu lại trước.',
   'jobs.cleanup.button': 'Kết thúc và dọn',
   'jobs.cleanup.running': 'Đang dọn…',
   'jobs.cleanup.title': 'Kết thúc và dọn việc này?',
@@ -279,7 +279,7 @@ export default {
   'jobs.envConfirm.dismiss': 'Bỏ qua',
   'jobs.envConfirm.title': 'Xóa các file này cùng worktree?',
   'jobs.envConfirm.body':
-    'Các file sẽ bị xóa hẳn cùng worktree, và việc sẽ được dọn dẹp theo yêu cầu của orchestrator. File nào còn cần, hãy lưu lại trước.',
+    'Những mục này sẽ bị xóa hẳn cùng worktree, và việc sẽ được dọn dẹp theo yêu cầu của orchestrator. Mục nào còn cần, hãy lưu lại trước.',
   'jobs.envConfirm.confirm': 'Xóa và dọn',
   'jobs.envConfirm.done': 'Đã dọn dẹp xong việc này',
   'jobs.envConfirm.failed': 'Không kết nối được server',
@@ -293,6 +293,18 @@ export default {
     'Lượt dọn dẹp này cũng xóa {count} file .env bị git bỏ qua và khác với bản ở checkout chính',
   'jobs.envConfirm.alsoFiles_other':
     'Lượt dọn dẹp này cũng xóa {count} file .env bị git bỏ qua và khác với bản ở checkout chính',
+  'jobs.envConfirm.reposNote_other':
+    'Lượt dọn dẹp do orchestrator yêu cầu đang chờ bạn: xóa worktree sẽ xóa {count} repo git riêng nằm trong thư mục bị git bỏ qua',
+  'jobs.envConfirm.myReposNote_other':
+    'Lượt dọn dẹp của bạn cần xác nhận thêm: xóa worktree sẽ xóa {count} repo git riêng nằm trong thư mục bị git bỏ qua',
+  'jobs.envConfirm.alsoRepos_other':
+    'Lượt dọn dẹp này cũng xóa {count} repo git riêng nằm trong thư mục bị git bỏ qua',
+  'jobs.envConfirm.reposBody':
+    'Đây là các repo git, bị xóa cùng mọi commit, kể cả commit chưa push. Termote không xem bên trong: chúng cũng có thể chứa file .env.',
+  'jobs.envConfirm.reviewRepos': 'Xem chi tiết',
+  'jobs.envConfirm.reposTitle': 'Xóa các mục này cùng worktree?',
+  'jobs.envConfirm.tabsReposTitle':
+    'Đóng các tab này và xóa các mục còn lại cùng worktree?',
   'jobs.envConfirm.reviewTabs': 'Xem các tab',
   'jobs.envConfirm.reviewBoth': 'Xem các tab và file',
   'jobs.envConfirm.tabsTitle': 'Đóng các tab này cùng worktree?',

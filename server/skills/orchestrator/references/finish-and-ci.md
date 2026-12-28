@@ -89,8 +89,9 @@ termote agents job set <id> --pr <number>     # attach a pull request of another
   `(finish_worktree_not_made)` the worktree was there before the job (or a finish removed it
   already): after the user's yes, `--close` alone closes the tab and leaves the worktree to them;
   `(finish_worktree_env)` the worktree holds `.env` files git ignores that the main checkout does
-  not hold the same (the error names them): tell the user they can confirm their removal in the PWA
-  (the job's details, Review files), which then cleans the job up there, or save or delete them and
+  not hold the same, or git repositories of their own in folders git ignores, whose commits a remove
+  deletes too (the error names them, a repository with a `/` at the end): tell the user which of the
+  two, and that they can confirm their removal in the PWA (the job's details, Review), which then cleans the job up there, or save or delete them and
   have you run it again; never read, copy or delete them yourself, and there is no flag that skips
   the check; `(finish_tabs_open)`, `(finish_tabs_changed)` ask the user about the tabs it names, see
   Cleaning up; `(finish_tab_busy)` a tab runs a program or an agent, or may have a command typed at

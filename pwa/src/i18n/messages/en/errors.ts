@@ -86,7 +86,7 @@ export default {
   'errors.finish_agent_changed': "The job's pane runs another agent now",
   'errors.finish_agent_working': 'The agent is working. Wait until it stops',
   'errors.finish_env_changed':
-    'The tabs or .env files to confirm changed. Read them again',
+    'The tabs, .env files or repositories to confirm changed. Read them again',
   'errors.finish_env_none':
     'No cleanup waits for this any more. Start it again, or ask the orchestrator to',
   'errors.finish_env_pwa_only':
@@ -124,7 +124,7 @@ export default {
     "The worktree's workspace has other tabs. Confirm closing them",
   'errors.finish_unread': "The agent's last answer has not been read yet",
   'errors.finish_worktree_env':
-    'The worktree holds .env files git ignores, which removing it would delete',
+    'The worktree holds .env files or git repositories that git ignores, which removing it would delete',
   'errors.finish_worktree_not_made':
     'The worktree was there before the job. Remove it from the worktree list',
   'errors.finish_worktree_shared':

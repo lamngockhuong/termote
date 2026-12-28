@@ -275,6 +275,7 @@ func finishRefusal(r agentsReply, j jobView) error {
 		Tab         *finishTab  `json:"tab"`
 		Reason      string      `json:"reason"`
 		TabsClosed  []finishTab `json:"tabsClosed"`
+		Files       []string    `json:"files"`
 	}
 	json.Unmarshal(r.body, &extra)
 	hint := ""
@@ -289,11 +290,18 @@ func finishRefusal(r agentsReply, j jobView) error {
 	case "dirty":
 		hint = "; ask the agent to commit its changes; never discard them"
 	case "finish_worktree_env":
+		those := "those files"
+		if files, repos := splitEnvNames(extra.Files); len(repos) > 0 {
+			those = "those repositories"
+			if len(files) > 0 {
+				those = "those files and repositories"
+			}
+		}
 		if extra.Confirmable {
-			hint = "; tell the user: they confirm the removal of those files in the PWA (the job's details), which then " +
+			hint = "; tell the user: they confirm the removal of " + those + " in the PWA (the job's details), which then " +
 				"finishes the job there, or they save or delete them and you run this again"
 		} else {
-			hint = "; the user saves or deletes those files, then run this again"
+			hint = "; the user saves or deletes " + those + ", then run this again"
 		}
 		hint += "; never read, copy or delete them yourself"
 	case "finish_tabs_open", "finish_tabs_changed":

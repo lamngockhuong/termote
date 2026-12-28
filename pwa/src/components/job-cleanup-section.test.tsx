@@ -256,7 +256,7 @@ describe('JobCleanupSection', () => {
     fireEvent.click(button(NAME))
     await confirm()
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'files git ignores, which removing it would delete',
+      'git repositories that git ignores, which removing it would delete',
     )
   })
 
