@@ -157,6 +157,8 @@ export const ACME_COMMANDS: AgentCommand[] = [
     description: 'Run the tests, commit and open a pull request',
     source: 'project',
     kind: 'command',
+    argumentHint:
+      '[branch|issue] [--draft|--ready] [--base <branch>] [--reviewer <name>] [--no-test]',
   },
 ]
 

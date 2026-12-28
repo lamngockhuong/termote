@@ -57,12 +57,12 @@ func TestListCodexSkills(t *testing.T) {
 
 	got := listCodexSkills(filesRoot{Root: root}, codexHome, home, nil).Commands
 	want := []agentCommand{
-		{"proj", "Project codex", "project", "skill"},
-		{"shared", "Project agents", "project", "skill"},
-		{"mine", "User codex", "user", "skill"},
-		{"ak:debug", "From a skill manager", "user", "skill"},
-		{"imagegen", "Bundled", "system", "skill"},
-		{"org", "Machine-wide", "system", "skill"},
+		{"proj", "Project codex", "project", "skill", ""},
+		{"shared", "Project agents", "project", "skill", ""},
+		{"mine", "User codex", "user", "skill", ""},
+		{"ak:debug", "From a skill manager", "user", "skill", ""},
+		{"imagegen", "Bundled", "system", "skill", ""},
+		{"org", "Machine-wide", "system", "skill", ""},
 	}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("skills =\n%v\nwant\n%v", got, want)
@@ -146,7 +146,7 @@ func TestListCodexSkillsSymlinks(t *testing.T) {
 	must(os.Symlink(filepath.Join(root, "shared/real/SKILL.md"), filepath.Join(root, ".codex/skills/linkfile/SKILL.md")))
 
 	got := listCodexSkills(filesRoot{Root: root}, codexHome, home, nil).Commands
-	want := []agentCommand{{"managed", "installed by a manager", "user", "skill"}}
+	want := []agentCommand{{"managed", "installed by a manager", "user", "skill", ""}}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("skills = %v, want %v", got, want)
 	}

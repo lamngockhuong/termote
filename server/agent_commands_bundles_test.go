@@ -81,11 +81,11 @@ func TestListAgentCommandsSkillBundles(t *testing.T) {
 
 	got := listAgentCommands("", claude, home, nil).Commands
 	want := []agentCommand{
-		{"both", "plain skill", "user", "skill"},
-		{"kit:sub:y", "Cmd Y", "plugin", "command"},
-		{"kit:x", "Cmd X", "plugin", "command"},
-		{"kit:a", "Skill A", "plugin", "skill"},
-		{"plain:b", "B", "plugin", "skill"},
+		{"both", "plain skill", "user", "skill", ""},
+		{"kit:sub:y", "Cmd Y", "plugin", "command", ""},
+		{"kit:x", "Cmd X", "plugin", "command", ""},
+		{"kit:a", "Skill A", "plugin", "skill", ""},
+		{"plain:b", "B", "plugin", "skill", ""},
 	}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("commands =\n%v\nwant\n%v", got, want)
@@ -98,7 +98,7 @@ func TestListAgentCommandsSkillBundles(t *testing.T) {
 
 	// Without a home only the bundle inside the Claude dir is read.
 	got = listAgentCommands("", claude, "", nil).Commands
-	want = []agentCommand{{"both", "plain skill", "user", "skill"}, {"plain:b", "B", "plugin", "skill"}}
+	want = []agentCommand{{"both", "plain skill", "user", "skill", ""}, {"plain:b", "B", "plugin", "skill", ""}}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("no home: commands =\n%v\nwant\n%v", got, want)
 	}
@@ -111,7 +111,7 @@ func TestListAgentCommandsSkillBundles(t *testing.T) {
 			strings.HasPrefix(rel, filepath.Join(".kit", "store", "skills")+string(filepath.Separator))
 	}
 	got = listAgentCommands("", claude, home, skip).Commands
-	want = []agentCommand{{"both", "plain skill", "user", "skill"}, {"kit:sub:y", "Cmd Y", "plugin", "command"}}
+	want = []agentCommand{{"both", "plain skill", "user", "skill", ""}, {"kit:sub:y", "Cmd Y", "plugin", "command", ""}}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("skip: commands =\n%v\nwant\n%v", got, want)
 	}

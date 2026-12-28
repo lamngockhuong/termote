@@ -108,9 +108,9 @@ func TestListAgentCommandsJunctions(t *testing.T) {
 
 	got := listAgentCommands(root, claude, home, nil).Commands
 	want := []agentCommand{
-		{"in", "inside skill", "project", "skill"},
-		{"managed", "managed", "user", "skill"},
-		{"mine", "mine", "user", "skill"},
+		{"in", "inside skill", "project", "skill", ""},
+		{"managed", "managed", "user", "skill", ""},
+		{"mine", "mine", "user", "skill", ""},
 	}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("commands =\n%v\nwant\n%v", got, want)
@@ -145,8 +145,8 @@ func TestListCodexSkillsJunctions(t *testing.T) {
 
 	got := listCodexSkills(filesRoot{Root: root}, codexHome, home, nil).Commands
 	want := []agentCommand{
-		{"real", "in the project", "project", "skill"},
-		{"managed", "installed by a manager", "user", "skill"},
+		{"real", "in the project", "project", "skill", ""},
+		{"managed", "installed by a manager", "user", "skill", ""},
 	}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("skills =\n%v\nwant\n%v", got, want)
@@ -169,7 +169,7 @@ func TestListAgentCommandsPluginJunctions(t *testing.T) {
 	writeEnabled(t, filepath.Join(claude, "settings.json"), map[string]any{"inside@m": true, "esc@m": true})
 
 	got := listAgentCommands("", claude, "", nil).Commands
-	want := []agentCommand{{"inside:c", "inside command", "plugin", "command"}}
+	want := []agentCommand{{"inside:c", "inside command", "plugin", "command", ""}}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("commands = %v, want %v", got, want)
 	}

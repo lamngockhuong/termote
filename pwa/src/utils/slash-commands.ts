@@ -34,6 +34,8 @@ export interface SlashCommand {
   confirm?: boolean
   // Typed after this character; "/" when absent
   trigger?: CommandTrigger
+  // The arguments it takes, shown after its name while none is typed
+  argumentHint?: string
 }
 
 const builtin = (
@@ -347,6 +349,12 @@ export function applyPick(
 // pasted, and would take the Enter that sends it.
 export function closeTrailingSkill(text: string): string {
   return /(^|\s)\$[^\s$]+$/.test(text) ? `${text} ` : text
+}
+
+// Whether text is a "/name" the message starts with, a space after it and no
+// argument yet: where Claude Code's own input box shows the argument hint.
+export function awaitsArguments(text: string): boolean {
+  return /^\/\S+ +$/.test(text)
 }
 
 // The listed "/" command a message runs, if any: its first word after "/",

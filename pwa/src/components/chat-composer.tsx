@@ -97,6 +97,7 @@ import { serverErrorText } from '../utils/server-error'
 import {
   applyPick,
   atMessageStart,
+  awaitsArguments,
   BUILTIN_COMMANDS,
   COMMAND_ALIASES,
   CUSTOM_TRIGGER,
@@ -111,6 +112,7 @@ import {
   withTriggers,
 } from '../utils/slash-commands'
 import { requestTemplateFill } from '../utils/template-fill-request'
+import { visibleUnsafe } from '../utils/unsafe-chars'
 import { imageFromClipboard, pickImageFile } from '../utils/upload-image'
 import { FILES_VIEW_ID, TERMINAL_VIEW_ID } from '../view-ids'
 import { ChatAttachments } from './chat-attachments'
@@ -304,6 +306,7 @@ export function ChatComposer({
   const limitId = useId()
   const listId = useId()
   const hintId = useId()
+  const argsId = useId()
   const boxRef = useRef<HTMLTextAreaElement>(null)
   // Images go to the host first; view-only sends nothing, so none either.
   const uploadsOn = !!mux.caps.uploads && !readOnly
@@ -344,7 +347,10 @@ export function ChatComposer({
   const listOpen = q !== null && !dismissed
   const custom = useAgentCommands(
     paneId,
-    listOpen && (q?.trigger === trigger || q?.trigger === word),
+    // Also for the argument hint of a draft that opens no list (one kept
+    // from before a reload)
+    (listOpen && (q?.trigger === trigger || q?.trigger === word)) ||
+      (trigger === '/' && awaitsArguments(text)),
   )
   const builtins = BUILTIN_COMMANDS[agentName] ?? NO_COMMANDS
   // A "/" word further on runs a custom command or skill only: no built-in
@@ -357,6 +363,11 @@ export function ChatComposer({
       ),
     [midSlash, builtins, custom, agentName],
   )
+  // The arguments of the "/" command or skill the message starts with, in
+  // grey after it until one is typed, as Claude Code shows them
+  const argumentHint = awaitsArguments(text)
+    ? commandOf(text, commands, COMMAND_ALIASES[agentName])?.argumentHint
+    : undefined
   const listTrigger = q?.trigger ?? '/'
   // Prompt templates, after the commands in the "/" list (never highlighted
   // first, so Enter does what it did) and behind the Templates button
@@ -1145,8 +1156,9 @@ export function ChatComposer({
       ref={boxRef}
       aria-label={translate('chat.composer.messageTo', { agent })}
       aria-describedby={
-        [keysSend && hintId, tooLong && limitId].filter(Boolean).join(' ') ||
-        undefined
+        [argumentHint && argsId, keysSend && hintId, tooLong && limitId]
+          .filter(Boolean)
+          .join(' ') || undefined
       }
       aria-autocomplete="list"
       aria-controls={listOpen && listRows > 0 ? listId : undefined}
@@ -1165,7 +1177,7 @@ export function ChatComposer({
       onKeyDown={onKeyDown}
       onPaste={onPaste}
       placeholder={suggestion || translate('chat.composer.placeholder')}
-      className="block w-full min-w-0 resize-none border-0 bg-transparent px-3 pt-2.5 pb-1 text-[15px] text-fg placeholder:text-fg-subtle focus:outline-hidden"
+      className="block w-full min-w-0 resize-none [grid-area:1/1] border-0 bg-transparent px-3 pt-2.5 pb-1 text-[15px] text-fg placeholder:text-fg-subtle focus:outline-hidden"
     />
   )
   // Never for a view-only device (the server refuses it too); no question
@@ -1331,7 +1343,21 @@ export function ChatComposer({
           }}
           className="m-2 flex cursor-text flex-col rounded-panel border border-border-strong bg-surface-raised focus-within:border-accent has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-accent ui-terminal:bg-bg"
         >
-          {box}
+          {/* The hint lies over the box, after the text it mirrors: both fill
+            one grid cell, so the box grows with a hint of several lines */}
+          <div className="grid grid-cols-1">
+            {box}
+            {argumentHint && (
+              <div className="pointer-events-none min-w-0 px-3 pt-2.5 pb-1 text-[15px] text-fg-subtle [grid-area:1/1]">
+                <p className="line-clamp-6 whitespace-pre-wrap break-words">
+                  <span aria-hidden="true" className="invisible">
+                    {text}
+                  </span>
+                  <span id={argsId}>{visibleUnsafe(argumentHint)}</span>
+                </p>
+              </div>
+            )}
+          </div>
           <div
             data-testid="composer-actions"
             className="flex items-center gap-1 px-1 pb-1"
