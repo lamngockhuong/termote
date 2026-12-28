@@ -496,11 +496,12 @@ termote start --fresh      # If the saved password can no longer be read
 
 ## 其他项目
 
-| 项目                                                        | 描述                                                                                  |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| [GitHub Flex](https://github.com/lamngockhuong/github-flex) | 跨浏览器扩展（Chrome 和 Firefox），为 GitHub 界面增加生产力功能                       |
-| [TabRest](https://github.com/lamngockhuong/tabrest)         | Chrome 扩展，自动卸载不活动的标签页以释放内存                                         |
-| [Specpin](https://github.com/lamngockhuong/specpin)         | 将实时的、Git 版本化的业务规格固定到运行中的 Web UI 元素上（浏览器扩展 + Go sidecar） |
+| 项目                                           | 描述                                                                                  |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------- |
+| [AI Team Kit](https://atk.khuong.dev/)         | 适用于 Claude Code、Cursor 和 Codex 的技能集，支持项目团队从需求接收到发布的全过程    |
+| [GitHub Flex](https://github-flex.ohnice.app/) | 跨浏览器扩展（Chrome 和 Firefox），为 GitHub 界面增加生产力功能                       |
+| [TabRest](https://tabrest.ohnice.app/)         | Chrome 扩展，自动卸载不活动的标签页以释放内存                                         |
+| [Specpin](https://specpin.ohnice.app/)         | 将实时的、Git 版本化的业务规格固定到运行中的 Web UI 元素上（浏览器扩展 + Go sidecar） |
 
 ## 许可证
 

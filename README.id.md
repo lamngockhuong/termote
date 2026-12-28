@@ -498,11 +498,12 @@ termote start --fresh      # If the saved password can no longer be read
 
 ## Proyek Lainnya
 
-| Proyek                                                      | Deskripsi                                                                                                                                    |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| [GitHub Flex](https://github.com/lamngockhuong/github-flex) | Ekstensi lintas browser (Chrome & Firefox) yang meningkatkan antarmuka GitHub dengan fitur produktivitas                                     |
-| [TabRest](https://github.com/lamngockhuong/tabrest)         | Ekstensi Chrome yang secara otomatis melepaskan tab tidak aktif untuk membebaskan memori                                                     |
-| [Specpin](https://github.com/lamngockhuong/specpin)         | Menyematkan spesifikasi bisnis hidup yang diversikan dengan Git ke elemen antarmuka web yang sedang berjalan (ekstensi browser + Go sidecar) |
+| Proyek                                         | Deskripsi                                                                                                                                    |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| [AI Team Kit](https://atk.khuong.dev/)         | Skill untuk Claude Code, Cursor, dan Codex yang mendampingi pekerjaan tim proyek dari permintaan hingga rilis                                |
+| [GitHub Flex](https://github-flex.ohnice.app/) | Ekstensi lintas browser (Chrome & Firefox) yang meningkatkan antarmuka GitHub dengan fitur produktivitas                                     |
+| [TabRest](https://tabrest.ohnice.app/)         | Ekstensi Chrome yang secara otomatis melepaskan tab tidak aktif untuk membebaskan memori                                                     |
+| [Specpin](https://specpin.ohnice.app/)         | Menyematkan spesifikasi bisnis hidup yang diversikan dengan Git ke elemen antarmuka web yang sedang berjalan (ekstensi browser + Go sidecar) |
 
 ## Lisensi
 

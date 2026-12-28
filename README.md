@@ -501,11 +501,12 @@ termote start --fresh      # If the saved password can no longer be read
 
 ## Other Projects
 
-| Project                                                     | Description                                                                                                        |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| [GitHub Flex](https://github.com/lamngockhuong/github-flex) | A cross-browser extension (Chrome & Firefox) that enhances GitHub's interface with productivity features           |
-| [TabRest](https://github.com/lamngockhuong/tabrest)         | Chrome extension that automatically unloads inactive tabs to free memory                                           |
-| [Specpin](https://github.com/lamngockhuong/specpin)         | Pin living, Git-versioned business specs onto the elements of your running web UI (browser extension + Go sidecar) |
+| Project                                        | Description                                                                                                        |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| [AI Team Kit](https://atk.khuong.dev/)         | Skills for Claude Code, Cursor and Codex that carry a project team's work from intake to release                   |
+| [GitHub Flex](https://github-flex.ohnice.app/) | A cross-browser extension (Chrome & Firefox) that enhances GitHub's interface with productivity features           |
+| [TabRest](https://tabrest.ohnice.app/)         | Chrome extension that automatically unloads inactive tabs to free memory                                           |
+| [Specpin](https://specpin.ohnice.app/)         | Pin living, Git-versioned business specs onto the elements of your running web UI (browser extension + Go sidecar) |
 
 ## License
 

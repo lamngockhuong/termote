@@ -496,11 +496,12 @@ termote start --fresh      # If the saved password can no longer be read
 
 ## 다른 프로젝트
 
-| 프로젝트                                                    | 설명                                                                                                             |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| [GitHub Flex](https://github.com/lamngockhuong/github-flex) | GitHub 인터페이스를 생산성 기능으로 향상시키는 크로스 브라우저 확장 프로그램 (Chrome & Firefox)                  |
-| [TabRest](https://github.com/lamngockhuong/tabrest)         | 비활성 탭을 자동으로 언로드하여 메모리를 확보하는 Chrome 확장 프로그램                                           |
-| [Specpin](https://github.com/lamngockhuong/specpin)         | 실행 중인 웹 UI 요소에 Git으로 버전 관리되는 살아있는 비즈니스 명세를 고정 (브라우저 확장 프로그램 + Go sidecar) |
+| 프로젝트                                       | 설명                                                                                                             |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| [AI Team Kit](https://atk.khuong.dev/)         | 프로젝트 팀의 작업을 요구 사항 접수부터 릴리스까지 지원하는 Claude Code, Cursor, Codex용 스킬 모음               |
+| [GitHub Flex](https://github-flex.ohnice.app/) | GitHub 인터페이스를 생산성 기능으로 향상시키는 크로스 브라우저 확장 프로그램 (Chrome & Firefox)                  |
+| [TabRest](https://tabrest.ohnice.app/)         | 비활성 탭을 자동으로 언로드하여 메모리를 확보하는 Chrome 확장 프로그램                                           |
+| [Specpin](https://specpin.ohnice.app/)         | 실행 중인 웹 UI 요소에 Git으로 버전 관리되는 살아있는 비즈니스 명세를 고정 (브라우저 확장 프로그램 + Go sidecar) |
 
 ## 라이선스
 
