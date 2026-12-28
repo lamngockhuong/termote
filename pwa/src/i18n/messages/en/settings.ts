@@ -1094,6 +1094,16 @@ export default {
   'settings.about.docs': 'Documentation',
   'settings.about.changelog': 'Changelog',
   'settings.about.issue': 'Report an issue',
+  'settings.about.apps': 'More from the author',
+  'settings.about.apps.aiTeamKit':
+    'Skills for Claude Code, Cursor and Codex that carry team work from intake to release',
+  'settings.about.apps.githubFlex':
+    'Browser extension that adds productivity features to GitHub',
+  'settings.about.apps.specpin':
+    'Pin living business specs onto the elements of your web UI',
+  'settings.about.apps.tabRest':
+    'Chrome extension that unloads inactive tabs to free memory',
+  'settings.about.apps.all': 'See all projects',
   'settings.about.support': 'Support this project',
   'settings.about.sponsor': 'Sponsor',
   'settings.about.coffee': 'Coffee',

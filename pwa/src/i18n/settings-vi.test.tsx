@@ -306,6 +306,10 @@ describe('Settings in Vietnamese', () => {
       screen.getByRole('button', { name: /^Kiểm tra cập nhật/ }),
     ).toBeTruthy()
     expect(screen.getByRole('link', { name: /^Tài liệu/ })).toBeTruthy()
+    expect(
+      screen.getByRole('region', { name: 'Ứng dụng khác của tác giả' }),
+    ).toBeTruthy()
+    expect(screen.getByRole('link', { name: /^Xem tất cả dự án/ })).toBeTruthy()
   })
 })
 

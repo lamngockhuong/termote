@@ -1058,6 +1058,16 @@ export default {
   'settings.about.docs': 'Tài liệu',
   'settings.about.changelog': 'Nhật ký thay đổi',
   'settings.about.issue': 'Báo lỗi',
+  'settings.about.apps': 'Ứng dụng khác của tác giả',
+  'settings.about.apps.aiTeamKit':
+    'Bộ skill cho Claude Code, Cursor và Codex, theo việc của nhóm từ lúc nhận yêu cầu đến khi phát hành',
+  'settings.about.apps.githubFlex':
+    'Tiện ích trình duyệt thêm các tính năng tăng năng suất cho GitHub',
+  'settings.about.apps.specpin':
+    'Ghim đặc tả nghiệp vụ sống lên các phần tử của giao diện web',
+  'settings.about.apps.tabRest':
+    'Tiện ích Chrome tự dỡ các tab không hoạt động để giải phóng bộ nhớ',
+  'settings.about.apps.all': 'Xem tất cả dự án',
   'settings.about.support': 'Ủng hộ dự án',
   'settings.about.sponsor': 'Tài trợ',
   'settings.about.coffee': 'Cà phê',

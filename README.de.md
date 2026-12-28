@@ -498,11 +498,12 @@ termote start --fresh      # If the saved password can no longer be read
 
 ## Andere Projekte
 
-| Projekt                                                     | Beschreibung                                                                                                                         |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| [GitHub Flex](https://github.com/lamngockhuong/github-flex) | Cross-Browser-Erweiterung (Chrome & Firefox), die die GitHub-Oberfläche mit Produktivitätsfunktionen erweitert                       |
-| [TabRest](https://github.com/lamngockhuong/tabrest)         | Chrome-Erweiterung, die inaktive Tabs automatisch entlädt, um Speicher freizugeben                                                   |
-| [Specpin](https://github.com/lamngockhuong/specpin)         | Heftet lebende, Git-versionierte Business-Spezifikationen an die Elemente deiner laufenden Web-UI (Browser-Erweiterung + Go-Sidecar) |
+| Projekt                                        | Beschreibung                                                                                                                         |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| [AI Team Kit](https://atk.khuong.dev/)         | Skills für Claude Code, Cursor und Codex, die die Arbeit eines Projektteams von der Anforderung bis zum Release begleiten            |
+| [GitHub Flex](https://github-flex.ohnice.app/) | Cross-Browser-Erweiterung (Chrome & Firefox), die die GitHub-Oberfläche mit Produktivitätsfunktionen erweitert                       |
+| [TabRest](https://tabrest.ohnice.app/)         | Chrome-Erweiterung, die inaktive Tabs automatisch entlädt, um Speicher freizugeben                                                   |
+| [Specpin](https://specpin.ohnice.app/)         | Heftet lebende, Git-versionierte Business-Spezifikationen an die Elemente deiner laufenden Web-UI (Browser-Erweiterung + Go-Sidecar) |
 
 ## Lizenz
 

@@ -498,11 +498,12 @@ termote start --fresh      # If the saved password can no longer be read
 
 ## Otros Proyectos
 
-| Proyecto                                                    | Descripción                                                                                                                                         |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [GitHub Flex](https://github.com/lamngockhuong/github-flex) | Extensión multi-navegador (Chrome y Firefox) que mejora la interfaz de GitHub con funciones de productividad                                        |
-| [TabRest](https://github.com/lamngockhuong/tabrest)         | Extensión de Chrome que descarga automáticamente las pestañas inactivas para liberar memoria                                                        |
-| [Specpin](https://github.com/lamngockhuong/specpin)         | Fija especificaciones de negocio vivas y versionadas con Git en los elementos de tu interfaz web en ejecución (extensión de navegador + sidecar Go) |
+| Proyecto                                       | Descripción                                                                                                                                         |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [AI Team Kit](https://atk.khuong.dev/)         | Skills para Claude Code, Cursor y Codex que acompañan el trabajo de un equipo de proyecto desde la solicitud hasta el lanzamiento                   |
+| [GitHub Flex](https://github-flex.ohnice.app/) | Extensión multi-navegador (Chrome y Firefox) que mejora la interfaz de GitHub con funciones de productividad                                        |
+| [TabRest](https://tabrest.ohnice.app/)         | Extensión de Chrome que descarga automáticamente las pestañas inactivas para liberar memoria                                                        |
+| [Specpin](https://specpin.ohnice.app/)         | Fija especificaciones de negocio vivas y versionadas con Git en los elementos de tu interfaz web en ejecución (extensión de navegador + sidecar Go) |
 
 ## Licencia
 

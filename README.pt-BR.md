@@ -498,11 +498,12 @@ termote start --fresh      # If the saved password can no longer be read
 
 ## Outros Projetos
 
-| Projeto                                                     | Descrição                                                                                                                                      |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| [GitHub Flex](https://github.com/lamngockhuong/github-flex) | Extensão multi-navegador (Chrome e Firefox) que aprimora a interface do GitHub com recursos de produtividade                                   |
-| [TabRest](https://github.com/lamngockhuong/tabrest)         | Extensão do Chrome que descarrega automaticamente abas inativas para liberar memória                                                           |
-| [Specpin](https://github.com/lamngockhuong/specpin)         | Fixa especificações de negócio vivas e versionadas com Git nos elementos da sua interface web em execução (extensão de navegador + sidecar Go) |
+| Projeto                                        | Descrição                                                                                                                                      |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| [AI Team Kit](https://atk.khuong.dev/)         | Skills para Claude Code, Cursor e Codex que acompanham o trabalho de uma equipe de projeto, da solicitação ao lançamento                       |
+| [GitHub Flex](https://github-flex.ohnice.app/) | Extensão multi-navegador (Chrome e Firefox) que aprimora a interface do GitHub com recursos de produtividade                                   |
+| [TabRest](https://tabrest.ohnice.app/)         | Extensão do Chrome que descarrega automaticamente abas inativas para liberar memória                                                           |
+| [Specpin](https://specpin.ohnice.app/)         | Fixa especificações de negócio vivas e versionadas com Git nos elementos da sua interface web em execução (extensão de navegador + sidecar Go) |
 
 ## Licença
 

@@ -19,12 +19,25 @@ export const APP_INFO = {
   links: {
     docs: 'https://termote.ohnice.app/',
     usageDocs: 'https://termote.ohnice.app/usage/overview/',
+    // The website's list, which can grow without a release of Termote
+    otherApps: 'https://termote.ohnice.app/about/#other-projects',
     changelog: 'https://github.com/lamngockhuong/termote/releases',
     issues: 'https://github.com/lamngockhuong/termote/issues',
     // public/theme-licenses.txt, for the desktop app: it opens only pages of
     // other hosts
     themeLicenses:
       'https://github.com/lamngockhuong/termote/blob/main/pwa/public/theme-licenses.txt',
+  },
+  // The author's other apps, by their home pages. About shows them as plain
+  // links; nothing is loaded from these sites.
+  otherApps: {
+    aiTeamKit: { name: 'AI Team Kit', url: 'https://atk.khuong.dev/' },
+    githubFlex: {
+      name: 'GitHub Flex',
+      url: 'https://github-flex.ohnice.app/',
+    },
+    specpin: { name: 'Specpin', url: 'https://specpin.ohnice.app/' },
+    tabRest: { name: 'TabRest', url: 'https://tabrest.ohnice.app/' },
   },
   sponsor: {
     momo: 'https://me.momo.vn/khuong',

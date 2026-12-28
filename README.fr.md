@@ -498,11 +498,12 @@ termote start --fresh      # If the saved password can no longer be read
 
 ## Autres Projets
 
-| Projet                                                      | Description                                                                                                                                                            |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [GitHub Flex](https://github.com/lamngockhuong/github-flex) | Extension multi-navigateur (Chrome et Firefox) qui améliore l'interface GitHub avec des fonctionnalités de productivité                                                |
-| [TabRest](https://github.com/lamngockhuong/tabrest)         | Extension Chrome qui décharge automatiquement les onglets inactifs pour libérer la mémoire                                                                             |
-| [Specpin](https://github.com/lamngockhuong/specpin)         | Épingle des spécifications métier vivantes et versionnées avec Git sur les éléments de votre interface web en cours d'exécution (extension de navigateur + sidecar Go) |
+| Projet                                         | Description                                                                                                                                                            |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [AI Team Kit](https://atk.khuong.dev/)         | Skills pour Claude Code, Cursor et Codex qui accompagnent le travail d'une équipe projet, de la demande à la mise en production                                        |
+| [GitHub Flex](https://github-flex.ohnice.app/) | Extension multi-navigateur (Chrome et Firefox) qui améliore l'interface GitHub avec des fonctionnalités de productivité                                                |
+| [TabRest](https://tabrest.ohnice.app/)         | Extension Chrome qui décharge automatiquement les onglets inactifs pour libérer la mémoire                                                                             |
+| [Specpin](https://specpin.ohnice.app/)         | Épingle des spécifications métier vivantes et versionnées avec Git sur les éléments de votre interface web en cours d'exécution (extension de navigateur + sidecar Go) |
 
 ## Licence
 

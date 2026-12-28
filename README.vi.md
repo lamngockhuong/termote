@@ -498,11 +498,12 @@ termote start --fresh      # If the saved password can no longer be read
 
 ## Dự Án Khác
 
-| Dự án                                                       | Mô tả                                                                                                                                                          |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [GitHub Flex](https://github.com/lamngockhuong/github-flex) | Tiện ích mở rộng đa trình duyệt (Chrome & Firefox) nâng cao giao diện GitHub với các tính năng tăng năng suất                                                  |
-| [TabRest](https://github.com/lamngockhuong/tabrest)         | Tiện ích mở rộng Chrome tự động dỡ các tab không hoạt động để giải phóng bộ nhớ                                                                                |
-| [Specpin](https://github.com/lamngockhuong/specpin)         | Ghim các đặc tả nghiệp vụ sống, phiên bản hóa bằng Git lên các phần tử của giao diện web đang chạy (tiện ích mở rộng trình duyệt + một tiến trình Go chạy kèm) |
+| Dự án                                          | Mô tả                                                                                                                                                          |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [AI Team Kit](https://atk.khuong.dev/)         | Bộ skill cho Claude Code, Cursor và Codex, theo công việc của một nhóm dự án từ lúc nhận yêu cầu đến khi phát hành                                             |
+| [GitHub Flex](https://github-flex.ohnice.app/) | Tiện ích mở rộng đa trình duyệt (Chrome & Firefox) nâng cao giao diện GitHub với các tính năng tăng năng suất                                                  |
+| [TabRest](https://tabrest.ohnice.app/)         | Tiện ích mở rộng Chrome tự động dỡ các tab không hoạt động để giải phóng bộ nhớ                                                                                |
+| [Specpin](https://specpin.ohnice.app/)         | Ghim các đặc tả nghiệp vụ sống, phiên bản hóa bằng Git lên các phần tử của giao diện web đang chạy (tiện ích mở rộng trình duyệt + một tiến trình Go chạy kèm) |
 
 ## Giấy phép
 

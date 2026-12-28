@@ -496,11 +496,12 @@ termote start --fresh      # If the saved password can no longer be read
 
 ## その他のプロジェクト
 
-| プロジェクト                                                | 説明                                                                                                       |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| [GitHub Flex](https://github.com/lamngockhuong/github-flex) | GitHubのインターフェースを生産性向上機能で強化するクロスブラウザ拡張機能（Chrome & Firefox）               |
-| [TabRest](https://github.com/lamngockhuong/tabrest)         | 非アクティブなタブを自動的にアンロードしてメモリを解放するChrome拡張機能                                   |
-| [Specpin](https://github.com/lamngockhuong/specpin)         | 実行中のWeb UIの要素に、Gitでバージョン管理された生きた業務仕様をピン留め（ブラウザ拡張機能 + Go sidecar） |
+| プロジェクト                                   | 説明                                                                                                       |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| [AI Team Kit](https://atk.khuong.dev/)         | Claude Code、Cursor、Codex向けのスキル集。プロジェクトチームの作業を要件の受付からリリースまで支援         |
+| [GitHub Flex](https://github-flex.ohnice.app/) | GitHubのインターフェースを生産性向上機能で強化するクロスブラウザ拡張機能（Chrome & Firefox）               |
+| [TabRest](https://tabrest.ohnice.app/)         | 非アクティブなタブを自動的にアンロードしてメモリを解放するChrome拡張機能                                   |
+| [Specpin](https://specpin.ohnice.app/)         | 実行中のWeb UIの要素に、Gitでバージョン管理された生きた業務仕様をピン留め（ブラウザ拡張機能 + Go sidecar） |
 
 ## ライセンス
 
