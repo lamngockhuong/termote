@@ -10,7 +10,7 @@ import { useT } from '../i18n/i18n-context'
 import { APP_INFO } from '../utils/app-info'
 import type { ServerInfo } from '../utils/app-update'
 import { writeClipboard } from '../utils/copy-text'
-import { isDesktop } from '../utils/desktop'
+import { isDesktop, STORE_PAGE_URL } from '../utils/desktop'
 import { formatAgo } from '../utils/format-ago'
 import { MachineUpdateBlock } from './machine-update-block'
 import { MuxUpdateBlock } from './mux-update-block'
@@ -384,7 +384,14 @@ export function UpdatesSection({
             </Button>
           ) : (
             <>
-              {!desktopApp.store && (
+              {desktopApp.store ? (
+                <a
+                  href={STORE_PAGE_URL}
+                  className={`self-start text-[13px] text-accent hover:underline ${FOCUS_RING}`}
+                >
+                  {t('settings.updates.openStore')}
+                </a>
+              ) : (
                 <p className="m-0 text-[12px] text-fg-muted">
                   {t('settings.updates.appManual')}
                   {desktopApp.reason ? ` ${desktopApp.reason}` : ''}

@@ -36,15 +36,24 @@ export function isAppURL(
 
 // What the system browser may be asked to open: a web page or a mail, never
 // a file or another app's scheme
-export const EXTERNAL_SCHEMES = new Set(['http:', 'https:', 'mailto:'])
+const EXTERNAL_SCHEMES = new Set(['http:', 'https:', 'mailto:'])
 
-// Opens url in the system browser when it is a web page of another host:
-// true when it was handed over.
+// Termote's page in the Microsoft Store app, the one address of another
+// scheme the system may be asked to open. The desktop app's Go side allows
+// this exact string too (storePageURL in runtime_filter.go).
+export const STORE_PAGE_URL = 'ms-windows-store://pdp/?productid=9PC93GBDGRX7'
+
+export function isExternalURL(url: URL): boolean {
+  return EXTERNAL_SCHEMES.has(url.protocol) || url.href === STORE_PAGE_URL
+}
+
+// Opens url in the system browser (the Store's page in the Store) when it is
+// a web page of another host: true when it was handed over.
 export function openExternal(
   url: URL,
   loc: Pick<Location, 'protocol' | 'host'> = window.location,
 ): boolean {
-  if (isAppURL(url, loc) || !EXTERNAL_SCHEMES.has(url.protocol)) return false
+  if (isAppURL(url, loc) || !isExternalURL(url)) return false
   wailsRuntime()
     .then((rt) => rt.Browser.OpenURL(url.href))
     .catch(() => {})

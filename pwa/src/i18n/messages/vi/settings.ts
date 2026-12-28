@@ -800,6 +800,7 @@ export default {
   'settings.updates.appManual': 'Tải bản mới của ứng dụng từ trang phát hành.',
   'settings.updates.appStore':
     'Ứng dụng này được cập nhật qua Microsoft Store.',
+  'settings.updates.openStore': 'Cập nhật trong Microsoft Store',
   'settings.updates.runStarted':
     'Đang cập nhật trong tab {name}. Kết nối sẽ ngắt trong lúc server khởi động lại.',
   'settings.updates.runAlready': 'Đã có một lượt cập nhật đang chạy',

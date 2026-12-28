@@ -30,7 +30,8 @@ import (
 //     never sees a part, so no part it would join can name another call.
 //
 // Browser OpenURL is let through only for an http, https or mailto link, as
-// the page's own openExternal sends (Wails refuses only a few schemes).
+// the page's own openExternal sends (Wails refuses only a few schemes), and
+// for storePageURL.
 //
 // The object and method numbers are Wails' own constants: a test fails when
 // Wails or @wailsio/runtime is not 3.2.0, to check them again.
@@ -128,8 +129,14 @@ func readRuntimeCall(body []byte, query url.Values) (obj, method int, args json.
 	return o, m, args, true
 }
 
+// storePageURL is Termote's page in the Microsoft Store app, which Settings
+// links to in a copy the Store updates (STORE_PAGE_URL in
+// pwa/src/utils/desktop.ts).
+const storePageURL = "ms-windows-store://pdp/?productid=9PC93GBDGRX7"
+
 // openURLAllowed reports whether Browser OpenURL's args name an http, https
-// or mailto link, read as Wails reads them (a map, its "url" key).
+// or mailto link, or exactly storePageURL, read as Wails reads them (a map,
+// its "url" key).
 func openURLAllowed(args json.RawMessage) bool {
 	var m map[string]any
 	if json.Unmarshal(args, &m) != nil {
@@ -138,6 +145,9 @@ func openURLAllowed(args json.RawMessage) bool {
 	link, ok := m["url"].(string)
 	if !ok {
 		return false
+	}
+	if link == storePageURL {
+		return true
 	}
 	u, err := url.Parse(link)
 	if err != nil {

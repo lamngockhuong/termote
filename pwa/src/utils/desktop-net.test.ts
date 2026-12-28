@@ -375,6 +375,13 @@ describe('links and windows', () => {
     expect(mid.preventDefault).toHaveBeenCalled()
   })
 
+  it("opens Termote's page in the Microsoft Store", async () => {
+    const w = fakeWindow()
+    const url = 'ms-windows-store://pdp/?productid=9PC93GBDGRX7'
+    expect(click(w, anchor(url).a).preventDefault).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(openURL).toHaveBeenCalledWith(url))
+  })
+
   it("leaves the app's links, other buttons and clicks already handled", () => {
     const w = fakeWindow()
     const own = anchor('wails://localhost/#/s/x')

@@ -4,6 +4,7 @@ import {
   isDesktop,
   openExternal,
   resetWailsRuntimeForTest,
+  STORE_PAGE_URL,
   wailsRuntime,
 } from './desktop'
 
@@ -63,10 +64,19 @@ describe('openExternal', () => {
     expect(openURL).toHaveBeenCalledWith('https://github.com/a')
   })
 
+  it("hands over Termote's page in the Microsoft Store", async () => {
+    vi.stubEnv('MODE', 'desktop')
+    expect(openExternal(new URL(STORE_PAGE_URL))).toBe(true)
+    await vi.waitFor(() => expect(openURL).toHaveBeenCalledWith(STORE_PAGE_URL))
+  })
+
   it("keeps the app's own pages and other schemes", () => {
     expect(openExternal(new URL('/x', window.location.href))).toBe(false)
     expect(openExternal(new URL('file:///etc/passwd'))).toBe(false)
     expect(openExternal(new URL('vscode://x'))).toBe(false)
+    // The Store, but not Termote's page
+    expect(openExternal(new URL('ms-windows-store://home'))).toBe(false)
+    expect(openExternal(new URL(`${STORE_PAGE_URL}&mode=mini`))).toBe(false)
     expect(openURL).not.toHaveBeenCalled()
   })
 
