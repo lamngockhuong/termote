@@ -122,6 +122,23 @@ describe('AboutModal', () => {
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
   })
 
+  it.each([
+    ['AI Team Kit', APP_INFO.otherApps.aiTeamKit.url],
+    ['GitHub Flex', APP_INFO.otherApps.githubFlex.url],
+    ['Specpin', APP_INFO.otherApps.specpin.url],
+    ['TabRest', APP_INFO.otherApps.tabRest.url],
+    ['See all projects', APP_INFO.links.otherApps],
+  ])("links the author's %s in a new tab", (name, href) => {
+    render(<AboutModal isOpen={true} onClose={vi.fn()} />)
+    const group = screen.getByRole('region', { name: 'More from the author' })
+    const link = within(group).getByRole('link', {
+      name: new RegExp(`^${name}`),
+    })
+    expect(link).toHaveAttribute('href', href)
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+  })
+
   it('opens the updates through onCheckUpdates', () => {
     const onCheckUpdates = vi.fn()
     render(
@@ -164,6 +181,16 @@ describe('AboutModal', () => {
     expect(
       screen.getByRole('region', { name: 'Support this project' }),
     ).toBeInTheDocument()
+  })
+
+  it('keeps the sponsor links above the other apps', () => {
+    render(<AboutModal isOpen={true} onClose={vi.fn()} />)
+    expect(
+      screen.getAllByRole('region').map((r) => r.querySelector('h3')),
+    ).toEqual([
+      screen.getByRole('heading', { name: 'Support this project' }),
+      screen.getByRole('heading', { name: 'More from the author' }),
+    ])
   })
 
   it('shows app description', () => {

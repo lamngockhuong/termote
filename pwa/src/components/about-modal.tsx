@@ -48,21 +48,53 @@ const LINKS: { label: MessageKey; href: string }[] = [
   { label: 'settings.about.issue', href: APP_INFO.links.issues },
 ]
 
+const OTHER_APPS: {
+  app: { name: string; url: string }
+  description: MessageKey
+}[] = [
+  {
+    app: APP_INFO.otherApps.aiTeamKit,
+    description: 'settings.about.apps.aiTeamKit',
+  },
+  {
+    app: APP_INFO.otherApps.githubFlex,
+    description: 'settings.about.apps.githubFlex',
+  },
+  {
+    app: APP_INFO.otherApps.specpin,
+    description: 'settings.about.apps.specpin',
+  },
+  {
+    app: APP_INFO.otherApps.tabRest,
+    description: 'settings.about.apps.tabRest',
+  },
+]
+
+const GROUP_TITLE =
+  'm-0 mb-2 px-1 font-label text-[11px] font-semibold uppercase tracking-wider text-fg-subtle'
+
 // Brand colours of the sponsor services as a light tint; the text stays
 // readable on it in both themes.
 const SPONSOR_LINK = `flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-control px-2 text-sm transition-colors pointer-coarse:h-touch ${FOCUS_RING}`
 
 function ExternalLink({
   href,
+  description,
   children,
 }: {
   href: string
+  description?: string
   children: ReactNode
 }) {
   return (
     <a href={href} target="_blank" rel="noopener noreferrer" className={ROW}>
       <span>
         {children}
+        {description && (
+          <span className="mt-0.5 block font-sans text-[13px] text-fg-muted">
+            {description}
+          </span>
+        )}
         <NewTab />
       </span>
       <ArrowUpRight
@@ -82,6 +114,7 @@ export function AboutModal({
   onVersionTaps,
 }: Props) {
   const { t } = useT()
+  const appsId = useId()
   const supportId = useId()
   const taps = useRef<number[]>([])
   const tapVersion = () => {
@@ -174,10 +207,11 @@ export function AboutModal({
           ))}
         </ul>
 
+        {/* Above the other apps, whose list would push it out of sight */}
         <section aria-labelledby={supportId}>
           <h3
             id={supportId}
-            className="m-0 mb-2 flex items-center gap-1.5 px-1 font-label text-[11px] font-semibold uppercase tracking-wider text-fg-subtle"
+            className={`${GROUP_TITLE} flex items-center gap-1.5`}
           >
             <GithubSponsorsIcon size={12} className="text-danger" />
             {t('settings.about.support')}
@@ -217,6 +251,26 @@ export function AboutModal({
               <NewTab />
             </a>
           </div>
+        </section>
+
+        <section aria-labelledby={appsId}>
+          <h3 id={appsId} className={GROUP_TITLE}>
+            {t('settings.about.apps')}
+          </h3>
+          <ul className={LIST}>
+            {OTHER_APPS.map(({ app, description }) => (
+              <li key={app.url}>
+                <ExternalLink href={app.url} description={t(description)}>
+                  {app.name}
+                </ExternalLink>
+              </li>
+            ))}
+            <li>
+              <ExternalLink href={APP_INFO.links.otherApps}>
+                {t('settings.about.apps.all')}
+              </ExternalLink>
+            </li>
+          </ul>
         </section>
       </div>
     </Sheet>
