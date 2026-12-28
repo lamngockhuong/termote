@@ -33,8 +33,18 @@ func TestTrustNetworkNow(t *testing.T) {
 	if !strings.Contains(logged, `audit: lan_network_trusted network="`+s.Networks[0].ID+`" command="start"`) || strings.Contains(logged, testMACHome) {
 		t.Errorf("log: %s", logged)
 	}
-	// Trusted already: said again, not recorded again.
+	if strings.Contains(tc.stdout.String(), "Only machines in") {
+		t.Errorf("blocking is off: %s", tc.stdout)
+	}
+	// Trusted already: said again, not recorded again. With blocking on, so
+	// is which machines can connect.
+	if err := changeLANFile(tc.lanNetworksFile(), func(f *lanFile) error { f.Block = true; return nil }); err != nil {
+		t.Fatal(err)
+	}
 	tc.trustNetworkNow("start")
+	if out := tc.stdout.String(); !strings.Contains(out, "Only machines in 192.0.2.0/24 can connect over the LAN") {
+		t.Errorf("blocking is on: %s", out)
+	}
 	if again := string(mustRead(t, tc.serverLog())); again != logged {
 		t.Errorf("log: %s", again)
 	}

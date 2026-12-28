@@ -71,15 +71,22 @@ func TestNetworkCommand(t *testing.T) {
 		}
 		f.home()
 		m.mustRefresh(t)
-		wantText(t, tc.network(t, 0, "trust", id), "Trusted: 192.0.2.0/24")
-		wantText(t, tc.network(t, 0, "trust"), "trusted already")
-		wantText(t, tc.network(t, 0, "status"), "on a trusted network", "in use", "Blocking: on")
+		const served = "Only machines in 192.0.2.0/24 can connect over the LAN"
+		wantText(t, tc.network(t, 0, "trust", id), "Trusted: 192.0.2.0/24", served)
+		wantText(t, tc.network(t, 0, "trust"), "trusted already", served)
+		wantText(t, tc.network(t, 0, "status"), "on a trusted network", "in use", "Blocking: on", served)
 		var v lanNetworkView
 		if err := json.Unmarshal([]byte(tc.network(t, 0, "status", "--json")), &v); err != nil || v.State != "trusted" || !v.Block || len(v.Networks) != 1 {
 			t.Fatalf("json: %+v %v", v, err)
 		}
-		wantText(t, tc.network(t, 0, "block", "on"), "Blocking is on")
+		wantText(t, tc.network(t, 0, "block", "on"), "Blocking is on", served)
 		wantText(t, tc.network(t, 0, "block", "off"), "Blocking is off")
+		// Other subnets are served then: nothing is said of this one.
+		for _, args := range [][]string{{"status"}, {"trust"}} {
+			if got := tc.network(t, 0, args...); strings.Contains(got, "Only machines in") {
+				t.Errorf("network %v with blocking off:\n%s", args, got)
+			}
+		}
 		wantText(t, tc.network(t, 0, "forget", v.Networks[0].ID), "Forgotten")
 		wantText(t, tc.network(t, 1, "forget", v.Networks[0].ID), "no trusted network has this id")
 

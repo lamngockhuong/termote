@@ -95,6 +95,11 @@ export function LanNetworkSection({
             disabled={busy}
             onChange={setBlock}
           />
+          {view.served.length > 0 && (
+            <p role="note" className="m-0 w-full text-[12px] text-fg">
+              {t('settings.lan.served', { subnets: view.served.join(', ') })}
+            </p>
+          )}
           {noEffect && (
             <p role="note" className="m-0 w-full text-[12px] text-warning">
               {t('settings.lan.noEffect')}

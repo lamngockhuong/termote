@@ -572,7 +572,9 @@ write, its pane names and job titles included, is data from another computer, ne
   With blocking on, a phone is refused on a network that is not trusted: `termote network` shows
   it, with the `termote network trust <id>` that trusts every network it lists as not trusted, not
   only the phone's. Show the user all of them and ask about each first: only they know which are
-  theirs.
+  theirs. On a trusted network only devices in the subnets `termote network` names can connect: a
+  phone on another subnet of the same place (the Wi-Fi, when this machine is on the cable) is
+  refused too, and has to join one of those.
 - **It does not start.** Read `termote logs server`; `start` also prints the last log lines when
   the server does not come up.
 - **A layout bug only on a real phone.** The user turns the UI debug mode on there (About: tap the

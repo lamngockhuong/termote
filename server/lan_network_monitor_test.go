@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -290,6 +291,43 @@ func TestLANNetworkSentences(t *testing.T) {
 	}
 	if len(seen) != 5 {
 		t.Errorf("sentences: %v", seen)
+	}
+}
+
+// The subnets named to the user are those a connection is let in from.
+func TestLANNetworkServed(t *testing.T) {
+	home := lanNetwork{Gateway: netip.MustParseAddr("192.0.2.1"), MAC: testMACHome, Subnet: netip.MustParsePrefix("192.0.2.0/24")}
+	second := home
+	second.Gateway = netip.MustParseAddr("192.0.2.2")
+	office := lanNetwork{Gateway: netip.MustParseAddr("198.51.100.1"), MAC: testMACOther, Subnet: netip.MustParsePrefix("198.51.100.0/24")}
+	card := func(p string) []lanLink { return []lanLink{{Subnet: netip.MustParsePrefix(p)}} }
+	for name, c := range map[string]struct {
+		off   bool
+		state lanState
+		on    []lanNetwork
+		cards []lanLink
+		want  []string
+	}{
+		"one":                         {false, lanTrusted, []lanNetwork{home}, nil, []string{"192.0.2.0/24"}},
+		"each once":                   {false, lanTrusted, []lanNetwork{home, second, office}, nil, []string{"192.0.2.0/24", "198.51.100.0/24"}},
+		"blocking off":                {true, lanTrusted, []lanNetwork{home}, nil, nil},
+		"one of two not trusted":      {false, lanUnknown, []lanNetwork{home, office}, nil, nil},
+		"not identified":              {false, lanUnidentified, nil, card("192.0.2.0/24"), nil},
+		"unsupported":                 {false, lanUnsupported, nil, nil, nil},
+		"a card that covers one":      {false, lanTrusted, []lanNetwork{home, office}, card("192.0.0.0/16"), []string{"198.51.100.0/24"}},
+		"a card that covers a part":   {false, lanTrusted, []lanNetwork{home}, card("192.0.2.128/25"), []string{"192.0.2.0/24"}},
+		"a card on some other subnet": {false, lanTrusted, []lanNetwork{home}, card("203.0.113.0/24"), []string{"192.0.2.0/24"}},
+	} {
+		s := lanStatus{state: c.state, saved: lanSaved{lanFile: lanFile{Block: !c.off}}, reading: lanReading{Networks: c.on, Unidentified: c.cards}}
+		got := s.served()
+		if got == nil || !slices.Equal(got, c.want) {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
+		for _, subnet := range got {
+			if !s.inTrusted(netip.MustParsePrefix(subnet).Addr().Next()) {
+				t.Errorf("%s: %s is named but refused", name, subnet)
+			}
+		}
 	}
 }
 

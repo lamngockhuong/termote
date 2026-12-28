@@ -58,7 +58,14 @@ export function LanNetworkBanner({ lan, machine, onRefresh, onNotice }: Props) {
   const trust = async (id: string) => {
     setBusy(true)
     try {
-      await trustLanNetwork(id)
+      const { served } = await trustLanNetwork(id)
+      // Blocking stays on: a device on another subnet of the same place is
+      // still refused, and is told nothing
+      if (served.length > 0)
+        onNotice(
+          t('shell.lan.trusted', { subnets: served.join(', ') }),
+          'success',
+        )
     } catch (err) {
       onNotice(
         err instanceof RequestError

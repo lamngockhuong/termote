@@ -330,6 +330,8 @@ Native with `--lan`.
       where Later was not chosen, Stop trusting brings the banner back
 - [ ] From a phone, turning on Block other devices on unknown networks asks first when it may cut the phone off, and a
       connection cut by it is told as that, not as an error
+- [ ] With blocking on, Trust this network says which subnet can connect, and so do Settings → LAN network and
+      `termote network`, naming each one when the machine is on several; with blocking off none of them does
 - [ ] Without `--lan`, in the container, on a view-only device: neither the banner nor the group
 - [ ] Desktop app: turning LAN access on says the networks in use become trusted, and no banner follows
 

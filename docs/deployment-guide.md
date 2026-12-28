@@ -294,7 +294,7 @@ The PWA shows a banner on a network you have not trusted, and has the same list 
 network.
 
 With blocking on, only addresses in the trusted network's subnet are served: phones on another VLAN, Docker
-containers and a direct Tailscale address are refused even at home when theirs is outside it, and so is IPv6.
+containers and a direct Tailscale address are refused even at home when theirs is outside it, and so is IPv6. `termote network` and Settings > LAN network name the subnets that can connect.
 After replacing the router, run `termote network trust` on the machine or over SSH. Under WSL 2's NAT networking none of this applies; mirrored networking has not been verified. What it protects from:
 [security-model.md](security-model.md#what-it-cannot-prevent).
 

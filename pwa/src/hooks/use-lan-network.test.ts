@@ -24,6 +24,7 @@ const view = (o: Partial<LanNetworkView> = {}): LanNetworkView => ({
   fileUnusable: false,
   networks: [NET],
   unidentified: [],
+  served: [],
   ...o,
 })
 const cut = () => new TypeError('Failed to fetch')

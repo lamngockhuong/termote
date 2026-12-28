@@ -34,6 +34,9 @@ export interface LanNetworkView {
   networks: TrustedLan[]
   // The network cards on a network that is not identified
   unidentified: { card: string; subnet: string }[]
+  // The subnets whose devices can connect while blocking refuses the others;
+  // empty with blocking off, when none can, or from an older server
+  served: string[]
 }
 
 const record = (v: unknown): Record<string, unknown> =>
@@ -88,6 +91,7 @@ export function parseLanView(v: unknown): LanNetworkView {
       card: str(n.card),
       subnet: str(n.subnet),
     })),
+    served: Array.isArray(d.served) ? d.served.map(str).filter(Boolean) : [],
   }
 }
 

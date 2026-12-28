@@ -115,6 +115,25 @@ func (s lanStatus) inTrusted(ip netip.Addr) bool {
 		!s.unidentified(ip)
 }
 
+// served are the subnets other machines are held to now, for the user: empty
+// while blocking is off (any machine is served) and while none is served. One
+// that a card on a network not identified covers is left out, as in inTrusted.
+func (s lanStatus) served() []string {
+	out := []string{}
+	if !s.blocking() || s.state != lanTrusted {
+		return out
+	}
+	for _, n := range s.reading.Networks {
+		covered := slices.ContainsFunc(s.reading.Unidentified, func(l lanLink) bool {
+			return l.Subnet.Bits() <= n.Subnet.Bits() && l.Subnet.Contains(n.Subnet.Addr())
+		})
+		if subnet := n.Subnet.String(); !covered && !slices.Contains(out, subnet) {
+			out = append(out, subnet)
+		}
+	}
+	return out
+}
+
 // unidentified reports whether ip is in the subnet of a card on a network not
 // identified.
 func (s lanStatus) unidentified(ip netip.Addr) bool {
@@ -426,6 +445,9 @@ type lanNetworkView struct {
 	// others.
 	Current      []lanCurrentView `json:"current"`
 	Unidentified []lanCardView    `json:"unidentified"`
+	// Served are the subnets whose machines can connect while blocking holds
+	// the others off; empty with blocking off, or when none can.
+	Served []string `json:"served"`
 }
 
 type trustedLANView struct {
@@ -448,7 +470,7 @@ type lanCardView struct {
 func (m *lanMonitor) view(here func() bool) lanNetworkView {
 	s := m.status()
 	v := lanNetworkView{State: string(s.state), LANNetworkRef: m.refOf(s, here), Block: s.saved.Block, FileUnusable: s.saved.Corrupt,
-		Networks: []trustedLANView{}, Current: []lanCurrentView{}, Unidentified: []lanCardView{}}
+		Networks: []trustedLANView{}, Current: []lanCurrentView{}, Unidentified: []lanCardView{}, Served: s.served()}
 	checking := s.at.IsZero() || s.unsure()
 	if checking {
 		v.State = "checking"
