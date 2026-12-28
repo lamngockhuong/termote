@@ -1588,7 +1588,7 @@ func (a *agentAPI) handleAnswer(w http.ResponseWriter, r *http.Request) {
 	}
 	// The screen moved on from the dialog answered: whatever shows blocked
 	// next (the next question, a new dialog) is a new dialog for a wait.
-	a.activity.leftDialog(paneID)
+	a.activity.leftDialog(paneID, rec != nil && staysInDialog(rec.prompt, choice))
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -2114,6 +2114,28 @@ func choiceKey(p AgentPrompt, choice json.RawMessage) string {
 		}
 	}
 	return ""
+}
+
+// staysInDialog reports a choice that leaves p's dialog open: a tick of a
+// multi-choice question or the text typed into it, any answer but the last
+// tab's of a wizard, or a held question left to the terminal, which shows it.
+// "Chat about this" closes the dialog from any tab. What the pane is blocked on
+// next is then the same dialog.
+func staysInDialog(p AgentPrompt, choice json.RawMessage) bool {
+	if p.claudeHeld != nil {
+		c, err := claudeHookChoiceOf(p, choice)
+		return err == nil && (c.cancel || c.toggle > 0)
+	}
+	key := choiceKey(p, choice)
+	n, err := strconv.Atoi(key)
+	if key == "Escape" || err == nil && optionLabel(p, choice) == "Chat about this" {
+		return false
+	}
+	if len(p.Steps) >= 2 && currentStep(p.Steps) != len(p.Steps)-1 && (p.Kind == "multiselect" || !oneQuestion(p.Steps)) {
+		return true
+	}
+	_, typed, _ := choiceText(p, choice)
+	return p.Kind == "multiselect" && (n > 0 || typed)
 }
 
 // choiceStep is the tab a choice {"step": n} opens: another tab of the

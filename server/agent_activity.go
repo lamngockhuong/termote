@@ -66,6 +66,11 @@ type activityState struct {
 	unseen bool
 	// menu: blocked on a menu only its screen shows (AgentInfo.screenMenu).
 	menu bool
+	// dialogSince and dialogFirstSeen: the since and firstSeen of the dialog
+	// an answer moved within (leftDialog with same), until the next read:
+	// blocked again then is that dialog, which began when it did.
+	dialogSince     time.Time
+	dialogFirstSeen bool
 }
 
 // activityViewers is who looks at one pane, or at one tmux group's current
@@ -244,15 +249,26 @@ func (t *activityTracker) observe(gen uint64, snap Snapshot) Snapshot {
 // The pane may stay blocked on the backend through the next question of the
 // same dialog, or work for less than one read before the next dialog; the
 // next read that shows it blocked then records the new dialog. A read begun
-// before this one shows the dialog answered and is not applied.
-func (t *activityTracker) leftDialog(paneID string) {
+// before this one shows the dialog answered and is not applied. same: the
+// answer only moved within the dialog (staysInDialog), which keeps its since
+// when that read shows it, so it does not notify as a new one (pushWatcher).
+func (t *activityTracker) leftDialog(paneID string, same bool) {
 	if t == nil {
 		return
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for k, s := range t.states {
-		if s.paneID != paneID || s.status != "blocked" {
+		if s.paneID != paneID {
+			continue
+		}
+		if s.status != "blocked" {
+			// Answers that stayed in the dialog, then the one that closed
+			// it, with no read between: what is blocked next is a new one.
+			if !same && !s.dialogSince.IsZero() {
+				s.dialogSince, s.dialogFirstSeen = time.Time{}, false
+				t.states[k] = s
+			}
 			continue
 		}
 		now := t.now().UTC()
@@ -261,6 +277,10 @@ func (t *activityTracker) leftDialog(paneID string) {
 		next := "working"
 		if s.menu {
 			next = "idle"
+		}
+		s.dialogSince, s.dialogFirstSeen = time.Time{}, false
+		if same {
+			s.dialogSince, s.dialogFirstSeen = s.since, s.firstSeen
 		}
 		s.status, s.since, s.firstSeen, s.unseen, s.menu = next, now, false, false, false
 		t.states[k] = s
@@ -315,6 +335,9 @@ func (t *activityTracker) fold(snap Snapshot, now time.Time) {
 					}
 				case status != prev.status:
 					s.since, s.firstSeen = now, false
+					if status == "blocked" && !prev.dialogSince.IsZero() {
+						s.since, s.firstSeen = prev.dialogSince, prev.dialogFirstSeen
+					}
 					t.record(now, s, prev.status, status)
 				}
 				t.states[k] = s
@@ -448,7 +471,9 @@ func (t *activityTracker) annotate(snap Snapshot) Snapshot {
 					continue
 				}
 				a := *p.Agent
-				if s, ok := t.states[paneKey(*p)]; ok {
+				// An older read's blocked, answered since: the since known is
+				// the answer's, and with it the dialog would read as a new one.
+				if s, ok := t.states[paneKey(*p)]; ok && (a.Status != "blocked" || s.status == "blocked") {
 					a.Since = s.since.Format(activityTimeFormat)
 					a.SinceFirstSeen = s.firstSeen
 					if t.overlay && (a.Status == "idle" || a.Status == "done") {

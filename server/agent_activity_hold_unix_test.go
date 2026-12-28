@@ -110,7 +110,7 @@ func TestActivityHoldChanges(t *testing.T) {
 				a.activity.observe(a.activity.begin(), snap)
 				return url.Values{"pane": {"%2"}}
 			},
-			change: func(_ *testing.T, a *agentAPI, _ *agentsFake) { a.activity.leftDialog("%2") }},
+			change: func(_ *testing.T, a *agentAPI, _ *agentsFake) { a.activity.leftDialog("%2", false) }},
 		"only background work left": {change: func(_ *testing.T, _ *agentAPI, f *agentsFake) { f.setScreen(bg) }},
 		"the ledger changes": {
 			before: func(*testing.T, *agentAPI, *agentsFake) url.Values { return url.Values{"jobs": {"1"}} },

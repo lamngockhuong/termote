@@ -28,7 +28,14 @@ export interface PaneStatusEntry {
   status: AgentStatus
   since?: string
   firstSeen?: boolean
+  // Blocked, and a snapshot at (ms) had this newer since: another with it
+  // DIALOG_SETTLE_MS later and the dialog is a new one (newDialog)
+  again?: { since?: string; at: number }
 }
+
+// How long a newer blocked since must hold before it counts as a new dialog:
+// the page may read twice in a moment, or look at one snapshot again.
+const DIALOG_SETTLE_MS = 1000
 
 // A turn of at least this long (ms) is a long one.
 export const LONG_TURN_MS = 60_000
@@ -71,6 +78,27 @@ export function transitionKind(
   return undefined
 }
 
+// A pane blocked in two snapshots in a row: the dialog is another one when
+// its since is newer, as the one before was answered in between. It is told
+// once two snapshots apart show it, since the status may lag just after an answer.
+// The server's rule is the same (newDialog in server/push_watch.go).
+function newDialog(
+  last: PaneStatusEntry & { since: string },
+  seen: PaneStatusEntry,
+  now: number,
+): { entry: PaneStatusEntry; asked: boolean } {
+  const { again, ...entry } = last
+  const ms = Date.parse(seen.since ?? '') - Date.parse(last.since)
+  if (seen.firstSeen || !(ms > 0)) return { entry, asked: false }
+  if (!again || seen.since !== again.since)
+    return {
+      entry: { ...entry, again: { since: seen.since, at: now } },
+      asked: false,
+    }
+  if (now - again.at < DIALOG_SETTLE_MS) return { entry: last, asked: false }
+  return { entry: seen, asked: true }
+}
+
 // Last known status of every pane, and what the new snapshot raised. An
 // agent with no status (one starting) keeps its last known one; a pane with
 // no agent, or no longer listed, is forgotten, so a new agent there is a
@@ -78,6 +106,7 @@ export function transitionKind(
 export function agentTransitions(
   prev: ReadonlyMap<string, PaneStatusEntry>,
   sessions: readonly Session[],
+  now = Date.now(),
 ): { next: Map<string, PaneStatusEntry>; events: AgentEvent[] } {
   const next = new Map<string, PaneStatusEntry>()
   const events: AgentEvent[] = []
@@ -92,13 +121,22 @@ export function agentTransitions(
       // A status seen again keeps the since it began with: a read that
       // began before a newer one carries that one's since (the server's
       // activity tracker), which would cut the turn short.
-      const entry =
+      let entry =
         seen && last?.status === seen.status && last.since
           ? last
           : (seen ?? last)
+      let kind = seen && transitionKind(last?.status, seen.status)
+      if (
+        seen?.status === 'blocked' &&
+        last?.status === 'blocked' &&
+        last.since
+      ) {
+        const d = newDialog({ ...last, since: last.since }, seen, now)
+        entry = d.entry
+        if (d.asked) kind = 'blocked'
+      }
       if (entry) next.set(p.id, entry)
-      const kind = seen && transitionKind(last?.status, seen.status)
-      if (kind) {
+      if (seen && kind) {
         events.push({
           kind,
           groupId: s.groupId,

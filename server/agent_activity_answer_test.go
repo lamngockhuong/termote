@@ -115,18 +115,18 @@ func TestAnswerLeavesDialogInActivity(t *testing.T) {
 // read begun before it (the dialog still on screen) is not applied.
 func TestActivityLeftDialog(t *testing.T) {
 	var none *activityTracker
-	none.leftDialog("w1:p1")
+	none.leftDialog("w1:p1", false)
 	tr, c := newTestTracker()
 	observeNow(tr, herdrLike("working", "blocked"))
 	mark := tr.eventsAfter(0, true).Latest
-	tr.leftDialog("w1:p1") // working: nothing to leave
-	tr.leftDialog("w1:p9") // unknown
+	tr.leftDialog("w1:p1", false) // working: nothing to leave
+	tr.leftDialog("w1:p9", false) // unknown
 	if page := tr.eventsAfter(mark, true); len(page.Events) != 0 {
 		t.Fatalf("events %+v", page.Events)
 	}
 	c.advance(time.Second)
 	stale := tr.begin()
-	tr.leftDialog("w1:p2")
+	tr.leftDialog("w1:p2", false)
 	tr.observe(stale, herdrLike("working", "blocked"))
 	page := tr.eventsAfter(mark, true)
 	if len(page.Events) != 1 || page.Events[0].Key != "w1:p2" || page.Events[0].From != "blocked" || page.Events[0].To != "working" {
@@ -135,5 +135,91 @@ func TestActivityLeftDialog(t *testing.T) {
 	// The next read applies, with the answer as when it began working.
 	if a := agentOf(observeNow(tr, herdrLike("working", "working")), "w1:p2"); a == nil || a.Since != c.at(0) {
 		t.Errorf("since %+v, want the answer's time", a)
+	}
+}
+
+// An answer that only moves within the dialog keeps when it began; the
+// answer that closes it does not, so what is blocked next is a new one.
+func TestActivityLeftDialogSince(t *testing.T) {
+	for _, same := range []bool{true, false} {
+		tr, c := newTestTracker()
+		observeNow(tr, herdrLike("working", "working"))
+		c.advance(time.Second)
+		observeNow(tr, herdrLike("working", "blocked"))
+		opened := c.at(0)
+		c.advance(time.Second)
+		stale := tr.begin()
+		tr.leftDialog("w1:p2", same)
+		// A read begun before the answer never gives the dialog a newer since.
+		if a := agentOf(tr.observe(stale, herdrLike("working", "blocked")), "w1:p2"); a == nil || a.Since != "" {
+			t.Errorf("same %v: stale read %+v, want no since", same, a)
+		}
+		c.advance(time.Second)
+		want := opened
+		if !same {
+			want = c.at(0)
+		}
+		if a := agentOf(observeNow(tr, herdrLike("working", "blocked")), "w1:p2"); a == nil || a.Since != want {
+			t.Errorf("same %v: since %+v, want %s", same, a, want)
+		}
+		// Once a read showed the pane at work, the next dialog is new.
+		tr.leftDialog("w1:p2", same)
+		observeNow(tr, herdrLike("working", "working"))
+		c.advance(time.Second)
+		if a := agentOf(observeNow(tr, herdrLike("working", "blocked")), "w1:p2"); a == nil || a.Since != c.at(0) {
+			t.Errorf("same %v: since %+v after work, want %s", same, a, c.at(0))
+		}
+	}
+}
+
+// A tick, then the answer that closes the dialog, with no read between: the
+// next dialog is a new one.
+func TestActivityLeftDialogAfterATick(t *testing.T) {
+	tr, c := newTestTracker()
+	observeNow(tr, herdrLike("working", "blocked"))
+	c.advance(time.Second)
+	tr.leftDialog("w1:p2", true)
+	tr.leftDialog("w1:p2", true)
+	c.advance(time.Second)
+	tr.leftDialog("w1:p2", false)
+	c.advance(time.Second)
+	if a := agentOf(observeNow(tr, herdrLike("working", "blocked")), "w1:p2"); a == nil || a.Since != c.at(0) || a.SinceFirstSeen {
+		t.Errorf("since %+v, want %s", a, c.at(0))
+	}
+}
+
+func TestStaysInDialog(t *testing.T) {
+	steps := func(cur int, labels ...string) []PromptStep {
+		var out []PromptStep
+		for i, l := range labels {
+			out = append(out, PromptStep{Label: l, Current: i == cur})
+		}
+		return out
+	}
+	options := []PromptOption{{Index: 1, Label: "a"}, {Index: 2, Label: "b"}}
+	held := &claudeHeld{questions: []claudeQuestion{{MultiSelect: true, Options: make([]claudeQuestionOption, 2)}}}
+	for _, tc := range []struct {
+		name, choice string
+		p            AgentPrompt
+		want         bool
+	}{
+		{"a permission", `1`, AgentPrompt{Kind: "permission", Options: options}, false},
+		{"one question", `2`, AgentPrompt{Kind: "select", Options: options}, false},
+		{"one question beside Submit", `2`, AgentPrompt{Kind: "select", Options: options, Steps: steps(0, "Q", "Submit")}, false},
+		{"a tick", `1`, AgentPrompt{Kind: "multiselect", Options: options}, true},
+		{"text typed into it", `{"text":"c"}`, AgentPrompt{Kind: "multiselect", Options: options, FreeText: &PromptFreeText{}}, true},
+		{"text typed into one question", `{"text":"c"}`, AgentPrompt{Kind: "select", Options: options, FreeText: &PromptFreeText{}}, false},
+		{"a wizard left to chat", `3`, AgentPrompt{Kind: "select", Options: append(options[:2:2], PromptOption{Index: 3, Label: "Chat about this"}), Steps: steps(0, "Q", "R", "Submit")}, false},
+		{"the ticks sent", `"next"`, AgentPrompt{Kind: "multiselect", Options: options}, false},
+		{"a wizard's question", `1`, AgentPrompt{Kind: "select", Options: options, Steps: steps(0, "Q", "R", "Submit")}, true},
+		{"another tab", `{"step":1}`, AgentPrompt{Kind: "select", Options: options, Steps: steps(0, "Q", "R", "Submit")}, true},
+		{"its Submit tab", `1`, AgentPrompt{Kind: "select", Options: options, Steps: steps(2, "Q", "R", "Submit")}, false},
+		{"cancelled", `"cancel"`, AgentPrompt{Kind: "select", Options: options, Steps: steps(0, "Q", "R", "Submit")}, false},
+		{"a held question's tick", `1`, AgentPrompt{Kind: "multiselect", Options: options, claudeHeld: held}, true},
+		{"a held question left to the terminal", `"cancel"`, AgentPrompt{Kind: "multiselect", Options: options, claudeHeld: held}, true},
+	} {
+		if got := staysInDialog(tc.p, json.RawMessage(tc.choice)); got != tc.want {
+			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }
