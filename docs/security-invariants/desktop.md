@@ -570,11 +570,15 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   as for the token) one of two fixed phase names with `ExecJS` (`pageProgress`); the page shows a notice
   only for a phase it knows (`pwa/src/utils/desktop-progress.ts`), never text the app sent.
   Open in Browser and Copy &lt;address&gt; (enabled only while status reports a healthy server with the web port
-  on) take the addresses from `status --json` `urls` through `WebLinks`, which keeps only a plain `http`/`https`
+  on) take the addresses from `status --json` `urls` (Copy: `primary`, which an older Termote lacks) through `WebLinks`, which keeps only a plain `http`/`https`
   link with a host, no user info and no control character; the app opens or copies that link as is, never
   with the password or a sign-in token, the clipboard written on the main thread. The addresses belong to
   the current backend: a target change and a failed check clear them, a status read for a replaced backend is
-  dropped, and Copy copies the address its label names (both read on the main thread). The app also puts that
+  dropped, and Copy copies the address its label names (both read on the main thread). They are read again when
+  the feed says the server's computer has new addresses (kind `addresses`), when its numbers show lost events and when it
+  connected again
+  (`desktop/web_address.go`): one read at a time, at most 3 tries, only for the current connection, never at an
+  interval. A read that fails offers none, and a read never replaces what one begun after it showed. The app also puts that
   address, "" for none, on each window's own page with `ExecJS` (`webAddressScript`, origin checked as for the
   token, the address as a string literal), when the page is ready and each time it changes, numbered so that a script
   Wails runs late never puts an older address back. The page's Copy link

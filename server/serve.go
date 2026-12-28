@@ -1052,6 +1052,7 @@ func runServer(ctx context.Context, cfg serveConfig, m Mux, ln net.Listener) err
 		go agent.machinePoll.run(ctx)
 	}
 	if cfg.LANMonitor != nil {
+		cfg.LANMonitor.onAddresses = agent.desktopFeed.publishAddresses
 		go cfg.LANMonitor.run(ctx)
 	}
 	go agent.webhook.run(ctx)

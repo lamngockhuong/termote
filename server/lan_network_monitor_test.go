@@ -5,7 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
+	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -288,5 +291,137 @@ func TestLANNetworkSentences(t *testing.T) {
 	}
 	if len(seen) != 5 {
 		t.Errorf("sentences: %v", seen)
+	}
+}
+
+// The subnets named to the user are those a connection is let in from.
+func TestLANNetworkServed(t *testing.T) {
+	home := lanNetwork{Gateway: netip.MustParseAddr("192.0.2.1"), MAC: testMACHome, Subnet: netip.MustParsePrefix("192.0.2.0/24")}
+	second := home
+	second.Gateway = netip.MustParseAddr("192.0.2.2")
+	office := lanNetwork{Gateway: netip.MustParseAddr("198.51.100.1"), MAC: testMACOther, Subnet: netip.MustParsePrefix("198.51.100.0/24")}
+	card := func(subnets ...string) (out []lanLink) {
+		for _, p := range subnets {
+			out = append(out, lanLink{Subnet: netip.MustParsePrefix(p)})
+		}
+		return out
+	}
+	for name, c := range map[string]struct {
+		off   bool
+		state lanState
+		on    []lanNetwork
+		cards []lanLink
+		want  []string
+	}{
+		"one":                         {false, lanTrusted, []lanNetwork{home}, nil, []string{"192.0.2.0/24"}},
+		"each once":                   {false, lanTrusted, []lanNetwork{home, second, office}, nil, []string{"192.0.2.0/24", "198.51.100.0/24"}},
+		"blocking off":                {true, lanTrusted, []lanNetwork{home}, nil, nil},
+		"one of two not trusted":      {false, lanUnknown, []lanNetwork{home, office}, nil, nil},
+		"not identified":              {false, lanUnidentified, nil, card("192.0.2.0/24"), nil},
+		"unsupported":                 {false, lanUnsupported, nil, nil, nil},
+		"a card that covers one":      {false, lanTrusted, []lanNetwork{home, office}, card("192.0.0.0/16"), []string{"198.51.100.0/24"}},
+		"a card that covers a part":   {false, lanTrusted, []lanNetwork{home, office}, card("192.0.2.128/25"), nil},
+		"two that cover it together":  {false, lanTrusted, []lanNetwork{home}, card("192.0.2.0/25", "192.0.2.128/25"), nil},
+		"one covers it, one a part":   {false, lanTrusted, []lanNetwork{home, office}, card("192.0.2.128/25", "192.0.2.0/24"), []string{"198.51.100.0/24"}},
+		"a card on some other subnet": {false, lanTrusted, []lanNetwork{home}, card("203.0.113.0/24"), []string{"192.0.2.0/24"}},
+	} {
+		s := lanStatus{state: c.state, saved: lanSaved{lanFile: lanFile{Block: !c.off}}, reading: lanReading{Networks: c.on, Unidentified: c.cards}}
+		got := s.served()
+		if got == nil || !slices.Equal(got, c.want) {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
+		for _, subnet := range got {
+			p := netip.MustParsePrefix(subnet)
+			for ip := p.Addr(); p.Contains(ip); ip = ip.Next() {
+				if !s.inTrusted(ip) {
+					t.Errorf("%s: %s is named but %s refused", name, subnet, ip)
+					break
+				}
+			}
+		}
+	}
+}
+
+// A move between two networks that are both trusted keeps the state: the
+// addresses alone tell it.
+func TestLANNetworkMonitorAddresses(t *testing.T) {
+	m := testMonitor(t, homeLAN(), false)
+	addrs := func(ips ...string) lanAddresses {
+		a := lanAddresses{ips: ips}
+		if len(ips) > 0 {
+			a.primary = ips[0]
+		}
+		return a
+	}
+	var now lanAddresses
+	m.addresses = func() lanAddresses { return now }
+	var told int
+	m.onAddresses = func() { told++ }
+	last := m.checkAddresses(now)
+	for _, c := range []struct {
+		now  lanAddresses
+		want int
+	}{
+		{addrs(), 0},
+		{addrs("192.0.2.10"), 1},
+		{addrs("192.0.2.10"), 1},
+		{addrs("198.51.100.7"), 2},
+		// The first one is the one offered.
+		{addrs("203.0.113.9", "198.51.100.7"), 3},
+		{addrs("198.51.100.7", "203.0.113.9"), 4},
+		// The same list, but its card leads nowhere now.
+		{lanAddresses{ips: []string{"198.51.100.7", "203.0.113.9"}}, 5},
+		{addrs(), 6},
+	} {
+		now = c.now
+		if last = m.checkAddresses(last); told != c.want || !last.equal(c.now) {
+			t.Errorf("%+v: told %d times, want %d", c.now, told, c.want)
+		}
+	}
+	m.onAddresses = nil
+	now = addrs("192.0.2.10")
+	m.checkAddresses(last)
+}
+
+// The running monitor tells a change at its next regular read, and nothing
+// of the addresses the server started with.
+func TestLANNetworkMonitorRunTellsAddresses(t *testing.T) {
+	f := homeLAN()
+	m := newLANMonitor(lanTestFile(t), f.system(), newMachineAddrs(), false)
+	var moved atomic.Bool
+	// checked closes once the first regular read's check, the second look at
+	// the addresses, took its answer. Only run looks.
+	checked, looks := make(chan struct{}), 0
+	m.addresses = func() lanAddresses {
+		now := lanAddresses{ips: []string{"192.0.2.10"}, primary: "192.0.2.10"}
+		if moved.Load() {
+			now = lanAddresses{ips: []string{"198.51.100.7"}, primary: "198.51.100.7"}
+		}
+		if looks++; looks == 2 {
+			close(checked)
+		}
+		return now
+	}
+	var told atomic.Int32
+	m.onAddresses = func() { told.Add(1) }
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { m.run(ctx); close(done) }()
+	select {
+	case <-checked:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the addresses were not checked")
+	}
+	moved.Store(true)
+	// As if the last look was long ago: read again at the next tick.
+	m.reader.mu.Lock()
+	m.reader.lastLook = m.reader.lastLook.Add(-time.Hour)
+	m.reader.mu.Unlock()
+	lanWaitFor(t, func() bool { return told.Load() > 0 })
+	cancel()
+	<-done
+	// One for the move, none for the addresses at the start.
+	if n := told.Load(); n != 1 {
+		t.Errorf("told %d times, want 1", n)
 	}
 }

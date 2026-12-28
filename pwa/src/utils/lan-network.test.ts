@@ -60,6 +60,7 @@ describe('parseLanView', () => {
       fileUnusable: false,
       networks: [],
       unidentified: [],
+      served: [],
     })
   })
 
@@ -70,6 +71,7 @@ describe('parseLanView', () => {
         { id: 'a', subnet: '192.0.2.0/24', addedAt: 'x', inUse: true },
       ],
       unidentified: [{ card: 'tun0', subnet: '198.51.100.0/24' }],
+      served: ['192.0.2.0/24', 3],
     })
     expect(v.networks[0]).toEqual({
       id: 'a',
@@ -78,6 +80,7 @@ describe('parseLanView', () => {
       inUse: true,
     })
     expect(v.unidentified[0].card).toBe('tun0')
+    expect(v.served).toEqual(['192.0.2.0/24'])
   })
 })
 

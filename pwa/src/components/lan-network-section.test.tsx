@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { RequestError } from '../hooks/use-mux-api'
 import { formatDate } from '../i18n/format'
+import { renderWithLocale } from '../i18n/test-utils'
 import type { LanNetworkView } from '../utils/lan-network'
 
 const mock = vi.hoisted(() => ({ cuts: false }))
@@ -10,7 +11,7 @@ vi.mock('../utils/lan-network', async (orig) => ({
   opensOverLan: () => mock.cuts,
 }))
 
-import { LanNetworkSection } from './lan-network-section'
+import { LAN_READ_MS, LanNetworkSection } from './lan-network-section'
 
 const HOME = {
   id: 'a',
@@ -25,9 +26,10 @@ const view = (o: Partial<LanNetworkView> = {}): LanNetworkView => ({
   fileUnusable: false,
   networks: [HOME, OFFICE],
   unidentified: [],
+  served: [],
   ...o,
 })
-const state = { setBlock: vi.fn(), forget: vi.fn() }
+const state = { setBlock: vi.fn(), forget: vi.fn(), refresh: vi.fn() }
 const show = (v = view()) =>
   render(<LanNetworkSection view={v} state={state} />)
 const toggle = () =>
@@ -55,6 +57,7 @@ beforeEach(() => {
   mock.cuts = false
   state.setBlock.mockReset().mockResolvedValue('done')
   state.forget.mockReset().mockResolvedValue('done')
+  state.refresh.mockReset()
 })
 
 describe('LanNetworkSection', () => {
@@ -96,6 +99,53 @@ describe('LanNetworkSection', () => {
     // Off never cuts anyone: not asked
     await flip()
     expect(state.setBlock).toHaveBeenLastCalledWith(false)
+  })
+
+  it('names every subnet that can connect while blocking is on', () => {
+    const served = ['192.0.2.0/24', '198.51.100.0/24']
+    const { unmount } = show(view({ block: true, served }))
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'Only devices in 192.0.2.0/24, 198.51.100.0/24 can connect over the LAN now.',
+    )
+    unmount()
+    renderWithLocale(
+      <LanNetworkSection view={view({ block: true, served })} state={state} />,
+      'vi',
+    )
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'Hiện chỉ thiết bị trong dải mạng 192.0.2.0/24, 198.51.100.0/24 vào được',
+    )
+  })
+
+  it('reads the networks again while it is on screen, slowly', () => {
+    vi.useFakeTimers()
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+    try {
+      const { unmount } = show()
+      // Settings read them as it opened
+      expect(state.refresh).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(LAN_READ_MS)
+      expect(state.refresh).toHaveBeenCalledTimes(1)
+      visibility.mockReturnValue('hidden')
+      fireEvent(document, new Event('visibilitychange'))
+      vi.advanceTimersByTime(4 * LAN_READ_MS)
+      expect(state.refresh).toHaveBeenCalledTimes(1)
+      visibility.mockReturnValue('visible')
+      fireEvent(document, new Event('visibilitychange'))
+      expect(state.refresh).toHaveBeenCalledTimes(2)
+      unmount()
+      fireEvent(document, new Event('visibilitychange'))
+      vi.advanceTimersByTime(4 * LAN_READ_MS)
+      expect(state.refresh).toHaveBeenCalledTimes(2)
+    } finally {
+      visibility.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
+  it('names none with blocking off', () => {
+    show()
+    expect(screen.queryByText(/can connect/)).toBeNull()
   })
 
   it('stops trusting a network', async () => {

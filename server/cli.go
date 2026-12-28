@@ -113,7 +113,8 @@ type cli struct {
 	// services.
 	procs     func() ([]procInfo, error)
 	terminate func(pid int, wait time.Duration) error
-	// localIPv4s lists this machine's LAN addresses.
+	// localIPv4s lists this machine's LAN addresses, as the system orders
+	// them; lanAddresses orders them for the user.
 	localIPv4s func() []string
 	// lanSys reads this machine's networks; nil is platformLAN.
 	lanSys func() lanSystem

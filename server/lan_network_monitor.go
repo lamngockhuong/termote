@@ -57,6 +57,12 @@ type lanMonitor struct {
 	// decided runs between a connection's verdict and its confirmation, in
 	// tests.
 	decided func()
+	// addresses are those `termote url` and `status` name for other machines,
+	// in their order; onAddresses, when set before run, runs when they
+	// changed: a move between two trusted networks changes them, not the
+	// state.
+	addresses   func() lanAddresses
+	onAddresses func()
 
 	// slot is held while the networks are read.
 	slot chan struct{}
@@ -110,6 +116,34 @@ func (s lanStatus) inTrusted(ip netip.Addr) bool {
 		!s.unidentified(ip)
 }
 
+// served are the subnets other machines are held to now, for the user: empty
+// while blocking is off (any machine is served) and while none is served. One
+// that a card on a network not identified covers is left out, as in inTrusted.
+// Where such a card covers a part of one, only some of its addresses are
+// served: nothing is said rather than something wrong.
+func (s lanStatus) served() []string {
+	out := []string{}
+	if !s.blocking() || s.state != lanTrusted {
+		return out
+	}
+	for _, n := range s.reading.Networks {
+		covered, part := false, false
+		for _, l := range s.reading.Unidentified {
+			if l.Subnet.Overlaps(n.Subnet) {
+				covered = covered || l.Subnet.Bits() <= n.Subnet.Bits()
+				part = true
+			}
+		}
+		if part && !covered {
+			return []string{}
+		}
+		if subnet := n.Subnet.String(); !covered && !slices.Contains(out, subnet) {
+			out = append(out, subnet)
+		}
+	}
+	return out
+}
+
 // unidentified reports whether ip is in the subnet of a card on a network not
 // identified.
 func (s lanStatus) unidentified(ip netip.Addr) bool {
@@ -118,7 +152,7 @@ func (s lanStatus) unidentified(ip netip.Addr) bool {
 
 func newLANMonitor(path string, sys lanSystem, addrs *machineAddrs, noAuth bool) *lanMonitor {
 	m := &lanMonitor{reader: newLANReader(sys), store: &lanStore{path: path}, addrs: addrs, noAuth: noAuth,
-		now: time.Now, connWait: lanConnWait, slot: make(chan struct{}, 1), conns: map[*lanGatedConn]struct{}{},
+		now: time.Now, connWait: lanConnWait, addresses: func() lanAddresses { return orderLANAddresses(localIPv4s(), sys) }, slot: make(chan struct{}, 1), conns: map[*lanGatedConn]struct{}{},
 		refusals: rateLimitedLog{every: rejectLogEvery}}
 	rand.Read(m.key[:])
 	m.cur = lanStatus{reading: lanReading{Failed: true}, saved: m.store.load(), state: lanUnidentified}
@@ -131,8 +165,10 @@ func newLANMonitor(path string, sys lanSystem, addrs *machineAddrs, noAuth bool)
 func (m *lanMonitor) run(ctx context.Context) {
 	t := time.NewTicker(lanTickEvery)
 	defer t.Stop()
+	addrs := m.addresses()
 	for {
 		m.refresh(ctx, false)
+		addrs = m.checkAddresses(addrs)
 		for last, due := m.now(), false; !due; {
 			select {
 			case <-ctx.Done():
@@ -142,6 +178,17 @@ func (m *lanMonitor) run(ctx context.Context) {
 			last, due = m.tick(ctx, last)
 		}
 	}
+}
+
+// checkAddresses tells onAddresses when this machine's addresses are no longer
+// last, in the order they are offered in and with the one links name, and
+// returns those it has now.
+func (m *lanMonitor) checkAddresses(last lanAddresses) lanAddresses {
+	now := m.addresses()
+	if m.onAddresses != nil && !now.equal(last) {
+		m.onAddresses()
+	}
+	return now
 }
 
 // tick is what run does between two regular reads, the last of which ended at
@@ -409,6 +456,9 @@ type lanNetworkView struct {
 	// others.
 	Current      []lanCurrentView `json:"current"`
 	Unidentified []lanCardView    `json:"unidentified"`
+	// Served are the subnets whose machines can connect while blocking holds
+	// the others off; empty with blocking off, or when none can.
+	Served []string `json:"served"`
 }
 
 type trustedLANView struct {
@@ -431,7 +481,7 @@ type lanCardView struct {
 func (m *lanMonitor) view(here func() bool) lanNetworkView {
 	s := m.status()
 	v := lanNetworkView{State: string(s.state), LANNetworkRef: m.refOf(s, here), Block: s.saved.Block, FileUnusable: s.saved.Corrupt,
-		Networks: []trustedLANView{}, Current: []lanCurrentView{}, Unidentified: []lanCardView{}}
+		Networks: []trustedLANView{}, Current: []lanCurrentView{}, Unidentified: []lanCardView{}, Served: s.served()}
 	checking := s.at.IsZero() || s.unsure()
 	if checking {
 		v.State = "checking"

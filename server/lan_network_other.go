@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"time"
 )
 
@@ -11,7 +12,7 @@ import (
 func platformLAN() lanSystem {
 	return lanSystem{
 		supported: func() (bool, error) { return false, nil },
-		links:     func() ([]lanLink, error) { return nil, nil },
+		links:     func() ([]lanLink, error) { return nil, errors.ErrUnsupported },
 		confirm: func(context.Context, lanLink, time.Time) (string, time.Time, bool) {
 			return "", time.Time{}, false
 		},

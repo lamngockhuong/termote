@@ -81,7 +81,7 @@ ids are described in [session-tabs](session-tabs.md); focus windows opened from 
   herdr-core). On tmux the address bar names group and tab only (`pwa/src/App.tsx#currentLink`).
 - In the desktop app, whose page has no address another device can open, **Copy link** puts the same
   link on the server's web address: the one the app's **Copy &lt;address&gt;** names (Tailscale's, else
-  Cloudflare's, else the first LAN address, else this computer's), with the machine open. The item is
+  Cloudflare's, else the LAN address, else this computer's), with the machine open. The item is
   hidden while there is none: the web port is off, or the server is not running or not healthy
   (`pwa/src/App.tsx#copyLink`, `pwa/src/hooks/use-desktop-web-address.ts#useDesktopWebAddress`,
   `desktop/internal/core/webtoggle.go#WebLinks`).
@@ -100,7 +100,11 @@ ids are described in [session-tabs](session-tabs.md); focus windows opened from 
 | `--open`                  | Opens the link in the browser, signed in where sign-in is on (`server/cli_url.go#cli.cmdURL`, `server/cli_login_link.go#cli.openApp`)                                                                                 |
 
 - The main address is Tailscale's, else the Cloudflare tunnel's, else the first LAN address, else
-  `http://127.0.0.1:<port>` (`server/cli_url.go#accessURLs.primary`, `#cli.accessURLs`).
+  `http://127.0.0.1:<port>` (`server/cli_url.go#cli.accessURLs`); `termote status --json` gives it as `urls.primary`.
+- LAN addresses are ordered by the cards' routes (`server/lan_addresses.go#orderLANAddresses`): a real card with a
+  gateway, any other card with one, a real card without, a VPN. The rest (a container's bridge, a host-only card)
+  come last in `urls.lan` and are never the main address, even when no other is left. Where the routes cannot be
+  read, the system's order stays and the first one is taken.
 - Only the link goes to stdout, so `$(termote url)` gets just that; notes and warnings go to stderr
   (`server/cli_url.go#cli.cmdURL`).
 - The ids are URI-encoded as JavaScript does, so the link matches the one the PWA writes

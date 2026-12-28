@@ -331,6 +331,8 @@ Chạy native với `--lan`.
       Để sau, bấm Bỏ tin cậy thì banner hiện lại
 - [ ] Trên điện thoại, bật Chặn thiết bị khác ở mạng lạ sẽ hỏi trước nếu có thể làm điện thoại mất kết nối; kết nối bị
       đóng vì thay đổi đó được báo đúng như vậy, không báo lỗi
+- [ ] Khi đang bật chặn, bấm Tin cậy mạng này thì có thông báo nói thiết bị trong dải mạng nào vào được; Cài đặt → Mạng LAN và
+      `termote network` cũng nói vậy, máy đang ở nhiều mạng thì nêu từng dải; tắt chặn thì không nơi nào nói câu này
 - [ ] Không có `--lan`, trong container, hoặc trên thiết bị chỉ xem: không có cả banner lẫn nhóm này
 - [ ] Ứng dụng desktop: khi bật LAN, hộp thoại nói các mạng đang dùng sẽ được tin cậy, và sau đó không có banner
 
@@ -1792,6 +1794,10 @@ kiểm: issue #1143).
 - [ ] Khi truy cập web đang bật, **Mở trong trình duyệt** mở địa chỉ dùng trên chính máy này. Mục **Sao chép …** ghi sẵn địa chỉ sẽ
       sao chép: ưu tiên Tailscale, Cloudflare rồi LAN, không có thì lấy địa chỉ trên máy này. Tắt truy cập web hoặc dừng server thì
       cả hai mục mờ đi, không bấm được
+- [ ] Khi bật LAN mà không dùng Tailscale hay Cloudflare: chuyển máy sang mạng khác thì trong vòng một phút, mục **Sao chép …** và
+      **Sao chép liên kết** của trang dùng địa chỉ mới, không phải khởi động lại ứng dụng hay server; khi không còn mạng nào thì
+      dùng địa chỉ trên máy này
+- [ ] Thử lại như trên khi Docker đang chạy (cả WSL dùng mạng mirrored): địa chỉ đưa ra không bao giờ là của mạng Docker
 - [ ] Khi truy cập web đang bật, menu Tùy chọn khác của cửa sổ có mục **Sao chép liên kết**: liên kết gồm địa chỉ đó và pane đang
       xem (`…/#/s/…`, thêm `?machine=…` nếu đang mở một máy khác), mở được trên điện thoại. Tắt truy cập web thì mục này ẩn đi, bật
       lại thì hiện ra, không cần tải lại trang

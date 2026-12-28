@@ -290,13 +290,13 @@ func (c *cli) cmdPair(args []string) error {
 	c.heading("Pair a device")
 	fmt.Fprintf(c.out, "  Code: %s (%s, works once, until %s)\n", c.paint(ansiBold, res.Code), roleLabel(role(r)), res.ExpiresAt.Local().Format("15:04"))
 	fmt.Fprintf(c.out, "  The device: %s.\n", validityLabel(res.ValidFor))
-	if t.urls.primary() == "" {
+	if t.urls.Primary == "" {
 		// Web off: no link or QR code leads anywhere; the desktop app
 		// takes the code on its own pair page.
 		fmt.Fprintf(c.out, "  The web port is off, so there is no link: type the code in the desktop app.\n\n")
 		return nil
 	}
-	base := t.urls.primary() + pairPath
+	base := t.urls.Primary + pairPath
 	link := base + "?" + url.Values{"code": {res.Code}}.Encode()
 	fmt.Fprintf(c.out, "  Open on the new device: %s\n", link)
 	fmt.Fprintf(c.out, "  Or open %s and type the code.\n\n", base)

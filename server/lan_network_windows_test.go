@@ -31,7 +31,7 @@ func TestLANNetworkWindowsCards(t *testing.T) {
 		FirstUnicastAddress: &windows.IpAdapterUnicastAddress{Address: sockaddrOf("192.0.2.10"), OnLinkPrefixLength: 24},
 		FirstGatewayAddress: &windows.IpAdapterGatewayAddress{Address: sockaddrOf("192.0.2.1")}}
 	links := linksOf(windowsCards(wifi, func(luid uint64) bool { return luid == 5 }))
-	want := []lanLink{testLink(5, "Wi-Fi", "192.0.2.10/24", "192.0.2.1"), testLink(7, "VPN", "198.51.100.2/32", "")}
+	want := []lanLink{realLink(5, "Wi-Fi", "192.0.2.10/24", "192.0.2.1"), testLink(7, "VPN", "198.51.100.2/32", "")}
 	if !slices.Equal(links, want) {
 		t.Errorf("links: %v", links)
 	}

@@ -130,6 +130,8 @@ export default {
   'shell.lan.trust': 'Trust this network',
   'shell.lan.turnOff': 'Turn LAN off',
   'shell.lan.later': 'Later',
+  'shell.lan.trusted':
+    'Network trusted. Only devices in {subnets} can connect over the LAN.',
   'shell.lan.trustFailed':
     'Termote did not answer, so this network may not be trusted yet.',
   'shell.lan.offTitle': 'Turn LAN access off',

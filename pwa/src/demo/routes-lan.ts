@@ -33,6 +33,7 @@ const view: Handler = ({ state }) =>
     })),
     current: [{ subnet: DEMO_SUBNET, trusted: trusted(state) }],
     unidentified: [],
+    served: state.lan.block && trusted(state) ? [DEMO_SUBNET] : [],
   })
 
 export const LAN_ROUTES: Record<string, Handler> = {

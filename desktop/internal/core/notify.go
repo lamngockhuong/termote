@@ -55,6 +55,10 @@ type feedEvent struct {
 	WorkedMs  *int64 `json:"workedMs"`
 }
 
+// addressesKind is the event for new addresses of the server's computer
+// (desktopAddressesKind in server/desktop_events.go): it notifies of nothing.
+const addressesKind = "addresses"
+
 const feedPath = "/api/mux/desktop/events"
 
 // longTurn is a long turn (LONG_TURN_MS in pwa/src/utils/agent-notify.ts).
@@ -76,6 +80,11 @@ type Feed struct {
 	// OnTargetEvent, when set, runs with the kind of each event of the
 	// target's own server (no machine named), after OnEvent.
 	OnTargetEvent func(kind string)
+	// OnAddresses, when set, runs when the target's server says that its
+	// computer's addresses changed (addressesKind); no other hook does then.
+	// It runs too when the numbers show that events were lost, one of these
+	// maybe among them.
+	OnAddresses func()
 	// Answers, when set, gives a blocked notification its buttons and ends
 	// a pane's tokens on each of its events (notify_answer.go).
 	Answers *Answers
@@ -161,6 +170,8 @@ func (f *Feed) read(ctx context.Context, b *Backend) (connected bool, err error)
 	}
 	sc := bufio.NewScanner(res.Body)
 	sc.Buffer(make([]byte, 0, 4096), 64<<10)
+	// last is the number of the last event read.
+	var last uint64
 	for sc.Scan() {
 		var ev feedEvent
 		if json.Unmarshal(sc.Bytes(), &ev) != nil {
@@ -174,9 +185,18 @@ func (f *Feed) read(ctx context.Context, b *Backend) (connected bool, err error)
 				f.OnConnect()
 			}
 		}
-		connected = true
-		// hello carries the last number published; a gap after it only
-		// lost events, and each event reads the snapshot anew.
+		// hello carries the last number published, and OnConnect catches up
+		// with what came before it. A gap after it lost events: the addresses
+		// may have changed, and nothing else needs the lost ones, as each
+		// event reads the snapshot anew.
+		lost := connected && ev.Seq > last+1
+		connected, last = true, ev.Seq
+		if f.OnAddresses != nil && (lost || ev.Kind == addressesKind && ev.MachineID == "") {
+			f.OnAddresses()
+		}
+		if ev.Kind == addressesKind {
+			continue
+		}
 		if ev.Kind != "hello" {
 			if f.OnEvent != nil {
 				f.OnEvent(ev.Kind)

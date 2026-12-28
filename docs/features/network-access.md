@@ -108,6 +108,14 @@ moment. Until a second read agrees, there is no banner and no log line, and the 
   says `lan-network-refused`. Open connections close at once on an `unknown` network or
   when their source is in no network the machine is still on, and after five reads
   in a row (about a minute) on an `unidentified` or `offline` one (`server/lan_network_gate.go#lanMonitor.sweep`).
+- With blocking on and every network trusted, Termote names the subnets whose devices can connect
+  (`server/lan_network_monitor.go#lanStatus.served`), each network's when the machine is on several: in the notice
+  after **Trust this network**, under the switch in Settings > LAN network, and in `termote network`,
+  `termote network trust`, `termote network block on` and a `--lan` typed in a terminal
+  (`server/cli_network.go#servedSentence`). With blocking off it says nothing of the kind, as other subnets are
+  served too; nor when a card on a network not identified shares a part of one, since only some of its addresses
+  can connect. Settings reads the networks again every 30 seconds while that group is on screen
+  (`pwa/src/components/lan-network-section.tsx#LAN_READ_MS`).
 - With `--no-auth`, only the machine itself may trust a network or change blocking
   (`server/lan_network_routes.go#lanNetworkAPI.here`).
 - `update` refuses a release that does not know blocking while it is on with LAN access

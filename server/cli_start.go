@@ -2063,7 +2063,7 @@ func (c *cli) showAccessInfo(o startOptions, auth authResult) {
 		fmt.Fprintf(c.out, "Local: %s\n", c.paint(ansiCyan, fmt.Sprintf("http://127.0.0.1:%d", o.port)))
 	}
 	if o.lan {
-		for _, ip := range c.localIPv4s() {
+		for _, ip := range c.lanAddresses().ips {
 			fmt.Fprintf(c.out, "LAN: %s\n", c.paint(ansiCyan, fmt.Sprintf("http://%s:%d", ip, o.port)))
 		}
 	}

@@ -160,9 +160,9 @@ func TestLANNetworkLinksOf(t *testing.T) {
 		{Index: 6, Name: "ppp0", Prefixes: pre("198.51.100.9/32"), Gateways: []netip.Addr{gw}},
 	})
 	want := []lanLink{
-		testLink(2, "eth0", "192.0.2.10/24", "192.0.2.1"),
-		testLink(2, "eth0", "198.51.100.10/24", ""),
-		testLink(3, "wlan0", "203.0.113.5/24", ""),
+		realLink(2, "eth0", "192.0.2.10/24", "192.0.2.1"),
+		realLink(2, "eth0", "198.51.100.10/24", ""),
+		realLink(3, "wlan0", "203.0.113.5/24", ""),
 		testLink(4, "tun0", "198.51.100.77/32", ""),
 		testLink(6, "ppp0", "198.51.100.9/32", "192.0.2.1"),
 	}

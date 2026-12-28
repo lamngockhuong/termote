@@ -1141,6 +1141,8 @@ export default {
   'settings.lan.block': 'Chặn thiết bị khác ở mạng lạ',
   'settings.lan.blockDesc':
     'Khi bật, chỉ thiết bị cùng dải mạng với một mạng tin cậy mới vào được. Mọi thiết bị khác đều bị chặn, kể cả qua VPN hay một Wi-Fi khác. Máy này luôn vào được.',
+  'settings.lan.served':
+    'Hiện chỉ thiết bị trong dải mạng {subnets} vào được qua mạng LAN.',
   'settings.lan.noEffect':
     'Chưa có hiệu lực: hệ thống này không cho Termote biết máy đang ở mạng nào.',
   'settings.lan.fileUnusable':

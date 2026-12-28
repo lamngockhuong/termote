@@ -372,6 +372,10 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
     this machine's only by a list read after the connection arrived, or when it is the connection's own
     destination. A reading older than 2 s by the wall clock is made again first, shared by the connections
     waiting.
+  - While blocking holds and the state is `trusted`, the user is told which subnets can connect (`served` in the
+    API's view, `lanStatus.served`: subnets only, never a gateway or a MAC, and none that a card on a network not
+    identified covers; nothing where one covers a part, so no refused address is said to connect): the PWA after Trust this network and in Settings, the CLI in `trust`, `status` and
+    `block on`. It is empty with blocking off. Only a full client reads it; the refused machine is still told nothing.
   - A connection is listed, then judged, then let in only if the status is still the one it was judged by;
     the sweep of a new status closes the open ones it no longer allows (terminals too): at once when the
     network is not trusted, the source is in no network the machine is still on, or the user changed something, after 5 regular reads (15 s apart) when it cannot
@@ -441,7 +445,8 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   `GET /api/mux/desktop/events` answers on this socket only (404 elsewhere, the bridge and the CLI's
   socket included), GET only, for a full role: NDJSON, a `hello` line with the last sequence number
   then one line per push watcher event (`kind`, ids, `workedMs`; never a name or screen text, as a
-  Web Push carries), numbered so the app reads the snapshot again after a gap or a reconnect. Each
+  Web Push carries), and one of kind `addresses`, which names no address and is never pushed, when the LAN monitor
+  finds this machine's addresses changed (`lanMonitor.checkAddresses`), numbered so the app reads the snapshot again after a gap or a reconnect. Each
   reader has its own buffer (64, oldest dropped), apart from the Web Push queue; at most 8 readers
   (429 `desktop_feed_busy`). The handler clears the 60 s read deadline, gives each line a 10 s write
   deadline (a reader that stopped reading is dropped rather than holding the handler in a write) and

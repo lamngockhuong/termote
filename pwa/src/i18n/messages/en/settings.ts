@@ -1176,6 +1176,8 @@ export default {
   'settings.lan.block': 'Block other devices on unknown networks',
   'settings.lan.blockDesc':
     'With this on, only devices in the same subnet as a trusted network get in. Everything else on the network is refused, a VPN and another Wi-Fi included. This computer always gets in.',
+  'settings.lan.served':
+    'Only devices in {subnets} can connect over the LAN now.',
   'settings.lan.noEffect':
     'Not in effect: this system does not show Termote the networks it is on.',
   'settings.lan.fileUnusable':

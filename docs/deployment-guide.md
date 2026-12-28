@@ -294,7 +294,7 @@ The PWA shows a banner on a network you have not trusted, and has the same list 
 network.
 
 With blocking on, only addresses in the trusted network's subnet are served: phones on another VLAN, Docker
-containers and a direct Tailscale address are refused even at home when theirs is outside it, and so is IPv6.
+containers and a direct Tailscale address are refused even at home when theirs is outside it, and so is IPv6. `termote network` and Settings > LAN network name the subnets that can connect.
 After replacing the router, run `termote network trust` on the machine or over SSH. Under WSL 2's NAT networking none of this applies; mirrored networking has not been verified. What it protects from:
 [security-model.md](security-model.md#what-it-cannot-prevent).
 
@@ -748,8 +748,9 @@ and memory over the last 15 minutes.
 
 ## Links and the Herdr Plugin
 
-`termote url` prints the address to open, on Tailscale, else Cloudflare, else the first LAN address, else
-`127.0.0.1` (never with the password): `--group/--tab/--pane` (the ids of
+`termote url` prints the address to open, on Tailscale, else Cloudflare, else this machine's LAN address,
+else `127.0.0.1` (never with the password; a container bridge's address is left out where the system's routes can
+be read, else the first address in the system's order is taken): `--group/--tab/--pane` (the ids of
 `/api/mux/snapshot`) and `--view` make it a deep link, `--herdr` takes them from a Herdr plugin
 context, and `--open`, `--copy`, `--qr` open it, copy it or print a QR code. Only the link goes to
 stdout.

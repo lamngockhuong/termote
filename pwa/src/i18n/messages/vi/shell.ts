@@ -99,6 +99,8 @@ export default {
   'shell.lan.trust': 'Tin cậy mạng này',
   'shell.lan.turnOff': 'Tắt LAN',
   'shell.lan.later': 'Để sau',
+  'shell.lan.trusted':
+    'Đã tin cậy mạng này. Chỉ thiết bị trong dải mạng {subnets} vào được qua mạng LAN.',
   'shell.lan.trustFailed':
     'Termote không trả lời, nên có thể mạng này chưa được tin cậy.',
   'shell.lan.offTitle': 'Tắt truy cập LAN',

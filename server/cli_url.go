@@ -22,29 +22,22 @@ import (
 // config. They never carry the password. With web off there is none: Local
 // is "" and LAN empty.
 type accessURLs struct {
-	Local     string   `json:"local"`
+	// Primary is the URL another device most likely reaches, which `termote
+	// url` prints: Tailscale, else Cloudflare, else the LAN address of a
+	// network this machine is on, else this machine.
+	Primary string `json:"primary"`
+	Local   string `json:"local"`
+	// LAN are all the addresses, a container bridge's too, those another
+	// device most likely reaches first.
 	LAN       []string `json:"lan"`
 	Tailscale string   `json:"tailscale"`
 	// Cloudflare is the tunnel's https URL ("" without --cloudflare).
 	Cloudflare string `json:"cloudflare"`
 }
 
-// primary is the URL another device most likely reaches: Tailscale, else
-// Cloudflare, else the first LAN address, else this machine.
-func (u accessURLs) primary() string {
-	switch {
-	case u.Tailscale != "":
-		return u.Tailscale
-	case u.Cloudflare != "":
-		return u.Cloudflare
-	case len(u.LAN) > 0:
-		return u.LAN[0]
-	}
-	return u.Local
-}
-
 func (c *cli) accessURLs(saved *savedConfig, port int) accessURLs {
 	u := accessURLs{Local: fmt.Sprintf("http://127.0.0.1:%d", port), LAN: []string{}}
+	u.Primary = u.Local
 	if saved == nil {
 		return u
 	}
@@ -52,9 +45,18 @@ func (c *cli) accessURLs(saved *savedConfig, port int) accessURLs {
 		return accessURLs{LAN: []string{}}
 	}
 	if saved.LAN {
-		for _, ip := range c.localIPv4s() {
-			u.LAN = append(u.LAN, fmt.Sprintf("http://%s:%d", ip, port))
+		lanURL := func(ip string) string { return fmt.Sprintf("http://%s:%d", ip, port) }
+		addrs := c.lanAddresses()
+		for _, ip := range addrs.ips {
+			u.LAN = append(u.LAN, lanURL(ip))
 		}
+		if addrs.primary != "" {
+			u.Primary = lanURL(addrs.primary)
+		}
+	}
+	if saved.Cloudflare != "" {
+		u.Cloudflare = cloudflareURL(saved.Cloudflare)
+		u.Primary = u.Cloudflare
 	}
 	if saved.Tailscale != "" {
 		host, tsPort := splitTailscale(saved.Tailscale)
@@ -62,11 +64,14 @@ func (c *cli) accessURLs(saved *savedConfig, port int) accessURLs {
 		if tsPort != "443" {
 			u.Tailscale += ":" + tsPort
 		}
-	}
-	if saved.Cloudflare != "" {
-		u.Cloudflare = cloudflareURL(saved.Cloudflare)
+		u.Primary = u.Tailscale
 	}
 	return u
+}
+
+// lanAddresses are this machine's addresses in the order they are offered in.
+func (c *cli) lanAddresses() lanAddresses {
+	return orderLANAddresses(c.localIPv4s(), c.lanSystem())
 }
 
 // statusReport is `termote status --json`: what the running server says and
@@ -424,7 +429,7 @@ type linkInfo struct {
 func (c *cli) resolveLink(sel deepLink, fromHerdr bool) linkInfo {
 	saved, _ := c.loadConfig()
 	r := c.statusReport(saved, c.savedPort(saved))
-	info := linkInfo{report: r, url: r.URLs.primary() + "/"}
+	info := linkInfo{report: r, url: r.URLs.Primary + "/"}
 	foreignHerdr := fromHerdr && r.Backend != "" && r.Backend != "herdr"
 	switch {
 	case !r.Web:

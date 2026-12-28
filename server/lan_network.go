@@ -32,10 +32,11 @@ type lanNetwork struct {
 
 // lanLink is an address of a card another machine could reach the server on:
 // a real card, or any card with a default route. Gateway is invalid when the
-// card has none in that subnet.
+// card has none in that subnet. Real is as in lanCard.
 type lanLink struct {
 	Index   int
 	Name    string
+	Real    bool
 	Addr    netip.Addr
 	Subnet  netip.Prefix
 	Gateway netip.Addr
@@ -433,7 +434,7 @@ func linksOf(cards []lanCard) []lanLink {
 			gateways[i] = append(gateways[i], gw)
 		}
 		for i, p := range prefixes {
-			l := lanLink{Index: c.Index, Name: c.Name, Addr: p.Addr(), Subnet: p.Masked()}
+			l := lanLink{Index: c.Index, Name: c.Name, Real: c.Real, Addr: p.Addr(), Subnet: p.Masked()}
 			if len(gateways[i]) == 0 {
 				out = append(out, l)
 			}

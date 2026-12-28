@@ -19,6 +19,8 @@ export interface LanNetworkState {
   // They throw the server's refusal (RequestError)
   setBlock: (on: boolean) => Promise<LanChange>
   forget: (id: string) => Promise<LanChange>
+  // Reads them again; a failed read keeps what was shown
+  refresh: () => void
 }
 
 // The networks --lan is trusted on, read when enabled (Settings opens),
@@ -44,11 +46,14 @@ export function useLanNetwork(
     return v
   }, [])
 
+  const refresh = useCallback(() => {
+    read().catch(() => {})
+  }, [read])
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: version asks for another read
   useEffect(() => {
-    // A failed read keeps what was shown
-    if (enabled) read().catch(() => {})
-  }, [enabled, version, read])
+    if (enabled) refresh()
+  }, [enabled, version, refresh])
 
   const change = useCallback(
     async (
@@ -101,5 +106,5 @@ export function useLanNetwork(
       ),
     [change],
   )
-  return { view, setBlock, forget }
+  return { view, setBlock, forget, refresh }
 }

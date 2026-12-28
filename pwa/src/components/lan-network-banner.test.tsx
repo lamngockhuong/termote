@@ -68,7 +68,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   mock.desktop = false
   mock.overLan = false
-  mock.trust.mockResolvedValue({})
+  mock.trust.mockResolvedValue({ served: [] })
 })
 
 describe('LanNetworkBanner', () => {
@@ -141,6 +141,26 @@ describe('LanNetworkBanner', () => {
     expect(mock.trust).toHaveBeenCalledExactlyOnceWith('n1')
     expect(onRefresh).toHaveBeenCalledOnce()
     expect(onNotice).not.toHaveBeenCalled()
+  })
+
+  it('says which subnets can connect once trusted with blocking on', async () => {
+    mock.trust.mockResolvedValue({
+      served: ['192.0.2.0/24', '198.51.100.0/24'],
+    })
+    const { unmount } = render(element(ref({ blocking: true })))
+    await press('Trust this network')
+    expect(onNotice).toHaveBeenCalledExactlyOnceWith(
+      'Network trusted. Only devices in 192.0.2.0/24, 198.51.100.0/24 can connect over the LAN.',
+      'success',
+    )
+    expect(onRefresh).toHaveBeenCalledOnce()
+    unmount()
+    renderWithLocale(element(ref({ blocking: true })), 'vi')
+    await press('Tin cậy mạng này')
+    expect(onNotice).toHaveBeenLastCalledWith(
+      expect.stringContaining('Chỉ thiết bị trong dải mạng 192.0.2.0/24'),
+      'success',
+    )
   })
 
   it('shows the network the machine moved to, and does not trust it by itself', async () => {

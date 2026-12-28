@@ -348,6 +348,7 @@ describe('router', () => {
     expect((await call('POST', '/lan-network/block', {})).status).toBe(400)
     await call('POST', '/lan-network/block', { enabled: true })
     expect(await banner()).toBe(true)
+    expect((await lan()).served).toEqual([])
     const trust = (id: string) => call('POST', '/lan-network/trust', { id })
     expect((await trust('other')).body.code).toBe('network_changed')
     expect((await trust(body.id)).body).toMatchObject({

@@ -24,6 +24,7 @@ const view = (o: Partial<LanNetworkView> = {}): LanNetworkView => ({
   fileUnusable: false,
   networks: [NET],
   unidentified: [],
+  served: [],
   ...o,
 })
 const cut = () => new TypeError('Failed to fetch')
@@ -63,6 +64,18 @@ describe('useLanNetwork', () => {
     rerender({ on: false, version: 'n2' })
     await act(async () => {})
     expect(api.read).toHaveBeenCalledTimes(2)
+  })
+
+  it('reads again when asked, and keeps what was shown when that fails', async () => {
+    const { result } = await mount()
+    const moved = view({ block: true, served: ['198.51.100.0/24'] })
+    api.read.mockResolvedValue(moved)
+    await act(async () => result.current.refresh())
+    expect(result.current.view).toEqual(moved)
+    api.read.mockRejectedValue(cut())
+    await act(async () => result.current.refresh())
+    expect(api.read).toHaveBeenCalledTimes(3)
+    expect(result.current.view).toEqual(moved)
   })
 
   it('shows what the server says after a change', async () => {

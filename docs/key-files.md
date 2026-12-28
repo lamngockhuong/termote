@@ -120,6 +120,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/hooks/use-desktop-web-address.ts`        | Desktop: the web address Copy link puts the pane's link on          |
 | `desktop/main.go`                                 | Desktop app: Wails window, menu, dialogs, notifications             |
 | `desktop/windows.go`                              | Desktop: windows Go opens for the page, titles, file drops          |
+| `desktop/web_address.go`                          | Desktop: reads the web address again after a network change         |
 | `desktop/status_icon.go`                          | Desktop: macOS's status icon, its menu and tooltip                  |
 | `desktop/internal/core/windows.go`                | Desktop: window and title routes, link grammar, title filter        |
 | `desktop/internal/core/runtime_filter.go`         | Desktop: the Wails runtime calls the page may make                  |
@@ -602,6 +603,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/cli_agent_guide.go`, `agent-guide.md`     | `help agent`: the guide for coding agents (also `/agents.md`)       |
 | `server/listener_owner*.go`                       | Saved password sent only to the current user's listener             |
 | `server/peer_user_listener.go`                    | Refuses connections from other local OS users (`peer_user_*`)       |
+| `server/lan_addresses.go`                         | The order LAN addresses are offered in, and the one links name      |
 | `server/lan_network*.go`                          | The networks `--lan` is trusted on: reader per OS, store, gate, API |
 | `server/cli_network.go`                           | `network`: status, trust, forget, block; `--trust-network`          |
 | `pwa/src/components/lan-network-banner.tsx`       | Warns on a network that is not trusted: trust it, LAN off, Later    |

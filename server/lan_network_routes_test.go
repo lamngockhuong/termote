@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -100,11 +101,11 @@ func TestLANNetworkRoutes(t *testing.T) {
 	}
 	do(http.StatusConflict, http.MethodPost, lanNetworkRoute+"/trust", map[string]string{"id": "0"})
 	v = do(200, http.MethodPost, lanNetworkRoute+"/block", map[string]bool{"enabled": true})
-	if !v.Block || !v.Blocking || !snapshotLAN(t, h).Blocking {
+	if !v.Block || !v.Blocking || !snapshotLAN(t, h).Blocking || v.Served == nil || len(v.Served) != 0 {
 		t.Errorf("block: %+v", v)
 	}
 	v = do(200, http.MethodPost, lanNetworkRoute+"/trust", map[string]string{"id": ref.ID})
-	if v.State != "trusted" || v.LANNetworkRef != nil || len(v.Networks) != 1 || !v.Networks[0].InUse || v.Networks[0].Subnet != "192.0.2.0/24" || v.Networks[0].AddedAt.IsZero() {
+	if v.State != "trusted" || v.LANNetworkRef != nil || len(v.Networks) != 1 || !v.Networks[0].InUse || v.Networks[0].Subnet != "192.0.2.0/24" || v.Networks[0].AddedAt.IsZero() || !slices.Equal(v.Served, []string{"192.0.2.0/24"}) {
 		t.Errorf("trust: %+v", v)
 	}
 	if snapshotLAN(t, h) != nil {

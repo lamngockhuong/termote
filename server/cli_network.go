@@ -188,6 +188,9 @@ func (c *cli) printNetwork(v lanNetworkView) {
 		block = "on: only machines of a trusted network this one is on are served"
 	}
 	fmt.Fprintf(c.out, "  Blocking: %s\n", block)
+	if s := servedSentence(v.Served); s != "" {
+		fmt.Fprintf(c.out, "    %s\n", s)
+	}
 	if len(v.Networks) == 0 {
 		fmt.Fprintln(c.out, "  Trusted networks: none")
 	} else {
@@ -216,6 +219,22 @@ func (c *cli) printNetwork(v lanNetworkView) {
 	}
 }
 
+// servedSentence says which machines can connect while blocking is on; "" when
+// the server names no subnet (blocking off, none served, an older server).
+func servedSentence(subnets []string) string {
+	if len(subnets) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("Only machines in %s can connect over the LAN", stripUnsafeRunes(strings.Join(subnets, ", ")))
+}
+
+// sayServed prints servedSentence, when there is one.
+func (c *cli) sayServed(subnets []string) {
+	if s := servedSentence(subnets); s != "" {
+		c.infof("%s", s)
+	}
+}
+
 // networkTrust trusts the networks id stands for, as termote network showed
 // them: when the machine is on others by now, the server refuses. Without an
 // id, those it is on now.
@@ -231,6 +250,7 @@ func (c *cli) networkTrust(id string) error {
 	switch {
 	case v.State == string(lanTrusted):
 		c.infof("This network is trusted already")
+		c.sayServed(v.Served)
 		return nil
 	case v.State == "checking":
 		return errors.New("the server is still looking at the network; try again in a few seconds")
@@ -250,6 +270,7 @@ func (c *cli) networkTrust(id string) error {
 		}
 	}
 	c.infof("Trusted: %s", strings.Join(subnets, ", "))
+	c.sayServed(v.Served)
 	return nil
 }
 
@@ -274,6 +295,7 @@ func (c *cli) networkBlock(on bool) error {
 		return nil
 	}
 	c.infof("Blocking is on: only machines of a trusted network this one is on are served (not a VPN's, a container's or another VLAN's)")
+	c.sayServed(v.Served)
 	if v.State != string(lanTrusted) {
 		c.warnf("This machine is %s, so no other machine is served now", lanState(v.State).sentence())
 	}
@@ -334,6 +356,9 @@ func (c *cli) trustNetworkNow(cmd string) {
 		subnets = append(subnets, n.Subnet.String())
 	}
 	c.infof("This network is trusted for LAN access (%s); see: termote network", strings.Join(subnets, ", "))
+	if s, err := readLANFile(c.lanNetworksFile()); err == nil {
+		c.sayServed(lanStatus{reading: r, saved: s, state: concludeLAN(r, s.trusts)}.served())
+	}
 	if slices.ContainsFunc(r.Unidentified, func(l lanLink) bool { return l.Gateway.IsValid() }) {
 		c.warnf("This machine is on another network too, which could not be identified and is not trusted. %s", later)
 	}

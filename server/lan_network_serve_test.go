@@ -40,6 +40,9 @@ func TestLANNetworkRunServer(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- runServer(ctx, cfg, &fakeMux{snap: oneTabSnapshot()}, cfg.LANMonitor.listener(ln)) }()
 	lanWaitFor(t, func() bool { return cfg.LANMonitor.last().state == lanUnknown })
+	if cfg.LANMonitor.onAddresses == nil {
+		t.Error("the desktop app is not told of new addresses")
+	}
 	cancel()
 	if err := <-done; err != nil {
 		t.Error(err)
