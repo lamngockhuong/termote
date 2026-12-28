@@ -141,11 +141,13 @@ It exits 0 when the server answers. Read:
 - `running`: `true` when the server answers;
 - `status`: `"ok"` when healthy;
 - `lan`, `auth`, `backend`, `port`, `version`;
-- `web`: `false` when the port is off (`--web=false`); `urls.local` is then `""` and
-  `urls.lan` empty;
+- `web`: `false` when the port is off (`--web=false`); `urls.local` and
+  `urls.primary` are then `""` and `urls.lan` empty;
 - `appLink`: `true` when the port is off, so `termote url` prints a `termote://` link for the
   desktop app instead of an address;
-- `urls.local`, `urls.lan` (a list), `urls.tailscale`, `urls.cloudflare`;
+- `urls.primary`: the address another device most likely reaches, as `termote url` prints it;
+- `urls.local`, `urls.lan` (a list of every address, a container bridge's last),
+  `urls.tailscale`, `urls.cloudflare`;
 - `cloudflareAccess`: `"on"` is what you want; `"off"` means anyone on the Internet reaches the
   sign-in page, so tell the user.
 

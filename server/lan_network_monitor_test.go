@@ -335,31 +335,40 @@ func TestLANNetworkServed(t *testing.T) {
 // addresses alone tell it.
 func TestLANNetworkMonitorAddresses(t *testing.T) {
 	m := testMonitor(t, homeLAN(), false)
-	var ips []string
-	m.localIPs = func() []string { return ips }
+	addrs := func(ips ...string) lanAddresses {
+		a := lanAddresses{ips: ips}
+		if len(ips) > 0 {
+			a.primary = ips[0]
+		}
+		return a
+	}
+	var now lanAddresses
+	m.addresses = func() lanAddresses { return now }
 	var told int
 	m.onAddresses = func() { told++ }
-	last := m.checkAddresses(nil)
+	last := m.checkAddresses(now)
 	for _, c := range []struct {
-		now  []string
+		now  lanAddresses
 		want int
 	}{
-		{nil, 0},
-		{[]string{"192.0.2.10"}, 1},
-		{[]string{"192.0.2.10"}, 1},
-		{[]string{"198.51.100.7"}, 2},
+		{addrs(), 0},
+		{addrs("192.0.2.10"), 1},
+		{addrs("192.0.2.10"), 1},
+		{addrs("198.51.100.7"), 2},
 		// The first one is the one offered.
-		{[]string{"203.0.113.9", "198.51.100.7"}, 3},
-		{[]string{"198.51.100.7", "203.0.113.9"}, 4},
-		{nil, 5},
+		{addrs("203.0.113.9", "198.51.100.7"), 3},
+		{addrs("198.51.100.7", "203.0.113.9"), 4},
+		// The same list, but its card leads nowhere now.
+		{lanAddresses{ips: []string{"198.51.100.7", "203.0.113.9"}}, 5},
+		{addrs(), 6},
 	} {
-		ips = c.now
-		if last = m.checkAddresses(last); told != c.want || !slices.Equal(last, c.now) {
-			t.Errorf("%q: told %d times, want %d", c.now, told, c.want)
+		now = c.now
+		if last = m.checkAddresses(last); told != c.want || !last.equal(c.now) {
+			t.Errorf("%+v: told %d times, want %d", c.now, told, c.want)
 		}
 	}
 	m.onAddresses = nil
-	ips = []string{"192.0.2.10"}
+	now = addrs("192.0.2.10")
 	m.checkAddresses(last)
 }
 
@@ -369,11 +378,11 @@ func TestLANNetworkMonitorRunTellsAddresses(t *testing.T) {
 	f := homeLAN()
 	m := newLANMonitor(lanTestFile(t), f.system(), newMachineAddrs(), false)
 	var moved atomic.Bool
-	m.localIPs = func() []string {
+	m.addresses = func() lanAddresses {
 		if moved.Load() {
-			return []string{"198.51.100.7"}
+			return lanAddresses{ips: []string{"198.51.100.7"}, primary: "198.51.100.7"}
 		}
-		return []string{"192.0.2.10"}
+		return lanAddresses{ips: []string{"192.0.2.10"}, primary: "192.0.2.10"}
 	}
 	var told atomic.Int32
 	m.onAddresses = func() { told.Add(1) }

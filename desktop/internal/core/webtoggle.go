@@ -184,6 +184,9 @@ type ServerStatus struct {
 
 // ServerURLs is where the server is reached from (status --json's urls).
 type ServerURLs struct {
+	// Primary is the one another device most likely reaches, as `termote url`
+	// picks; "" from a Termote that does not say.
+	Primary    string   `json:"primary"`
 	Local      string   `json:"local"`
 	LAN        []string `json:"lan"`
 	Tailscale  string   `json:"tailscale"`
@@ -192,8 +195,9 @@ type ServerURLs struct {
 
 // WebLinks are the addresses the menu offers once web access is on, from
 // status: open is this computer's, which the browser opens; copy is the one
-// another device most likely reaches (Tailscale, else Cloudflare, else the
-// first LAN address, else this computer's, as `termote url` picks). Both are
+// another device most likely reaches, as `termote url` picks it. A Termote that
+// does not say which gets Tailscale, else Cloudflare, else the first LAN
+// address, else this computer's. Both are
 // "" while the server is not running or its web port is off, and either is
 // "" when it is not a plain http or https link. Neither carries the password
 // or a sign-in token: the browser signs in as any other.
@@ -206,7 +210,7 @@ func WebLinks(s ServerStatus) (open, copy string) {
 	if len(s.URLs.LAN) > 0 {
 		lan = s.URLs.LAN[0]
 	}
-	for _, u := range []string{s.URLs.Tailscale, s.URLs.Cloudflare, lan, s.URLs.Local} {
+	for _, u := range []string{s.URLs.Primary, s.URLs.Tailscale, s.URLs.Cloudflare, lan, s.URLs.Local} {
 		if l := webLink(u); l != "" {
 			return open, l
 		}

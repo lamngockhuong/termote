@@ -57,10 +57,11 @@ type lanMonitor struct {
 	// decided runs between a connection's verdict and its confirmation, in
 	// tests.
 	decided func()
-	// localIPs lists the addresses `termote url` and `status` name for other
-	// machines; onAddresses, when set before run, runs when they changed:
-	// a move between two trusted networks changes them, not the state.
-	localIPs    func() []string
+	// addresses are those `termote url` and `status` name for other machines,
+	// in their order; onAddresses, when set before run, runs when they
+	// changed: a move between two trusted networks changes them, not the
+	// state.
+	addresses   func() lanAddresses
 	onAddresses func()
 
 	// slot is held while the networks are read.
@@ -142,7 +143,7 @@ func (s lanStatus) unidentified(ip netip.Addr) bool {
 
 func newLANMonitor(path string, sys lanSystem, addrs *machineAddrs, noAuth bool) *lanMonitor {
 	m := &lanMonitor{reader: newLANReader(sys), store: &lanStore{path: path}, addrs: addrs, noAuth: noAuth,
-		now: time.Now, connWait: lanConnWait, localIPs: localIPv4s, slot: make(chan struct{}, 1), conns: map[*lanGatedConn]struct{}{},
+		now: time.Now, connWait: lanConnWait, addresses: func() lanAddresses { return orderLANAddresses(localIPv4s(), sys) }, slot: make(chan struct{}, 1), conns: map[*lanGatedConn]struct{}{},
 		refusals: rateLimitedLog{every: rejectLogEvery}}
 	rand.Read(m.key[:])
 	m.cur = lanStatus{reading: lanReading{Failed: true}, saved: m.store.load(), state: lanUnidentified}
@@ -155,10 +156,10 @@ func newLANMonitor(path string, sys lanSystem, addrs *machineAddrs, noAuth bool)
 func (m *lanMonitor) run(ctx context.Context) {
 	t := time.NewTicker(lanTickEvery)
 	defer t.Stop()
-	ips := m.localIPs()
+	addrs := m.addresses()
 	for {
 		m.refresh(ctx, false)
-		ips = m.checkAddresses(ips)
+		addrs = m.checkAddresses(addrs)
 		for last, due := m.now(), false; !due; {
 			select {
 			case <-ctx.Done():
@@ -171,10 +172,11 @@ func (m *lanMonitor) run(ctx context.Context) {
 }
 
 // checkAddresses tells onAddresses when this machine's addresses are no longer
-// last, in the order they are offered in, and returns those it has now.
-func (m *lanMonitor) checkAddresses(last []string) []string {
-	now := m.localIPs()
-	if m.onAddresses != nil && !slices.Equal(now, last) {
+// last, in the order they are offered in and with the one links name, and
+// returns those it has now.
+func (m *lanMonitor) checkAddresses(last lanAddresses) lanAddresses {
+	now := m.addresses()
+	if m.onAddresses != nil && !now.equal(last) {
 		m.onAddresses()
 	}
 	return now

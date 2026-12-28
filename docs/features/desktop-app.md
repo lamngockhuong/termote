@@ -99,9 +99,9 @@ Everything it changes on the server, it changes by running the server's own CLI.
   dialog that lists them (`desktop/internal/core/webtoggle.go#WebOffChange`,
   `desktop/main.go#desktop.webOffWithAccess`). While the port is on,
   **Open in Browser** opens `urls.local` of `status --json` with the system browser, and **Copy
-  &lt;address&gt;** copies the address another device most likely reaches (Tailscale, Cloudflare,
-  the first LAN address, else local), naming it in the item's label (`WebLinks` in
-  `desktop/internal/core/webtoggle.go`). With `--lan`, it follows the computer to another network, usually within
+  &lt;address&gt;** copies the address another device most likely reaches (`urls.primary`, the one
+  `termote url` prints; from a Termote that does not say, Tailscale, Cloudflare, the first LAN address, else local),
+  naming it in the item's label (`WebLinks` in `desktop/internal/core/webtoggle.go`). With `--lan`, it follows the computer to another network, usually within
   half a minute: the server compares its addresses each time it reads its networks, every 15 seconds
   (`server/lan_network_monitor.go#lanMonitor.checkAddresses`), and the app reads them once when told of a change
   (`desktop/web_address.go#desktop.webAddressesChanged`). The page gets that address too, and its **Copy link** (More

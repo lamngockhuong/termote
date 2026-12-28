@@ -207,12 +207,12 @@ func TestContainerUpCloudflare(t *testing.T) {
 func TestCloudflareURLs(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	u := tc.accessURLs(&savedConfig{LAN: true, Cloudflare: "term.example.com"}, 7680)
-	if u.Cloudflare != "https://term.example.com" || u.primary() != "https://term.example.com" {
-		t.Fatalf("%+v primary %q", u, u.primary())
+	if u.Cloudflare != "https://term.example.com" || u.Primary != "https://term.example.com" {
+		t.Fatalf("%+v primary %q", u, u.Primary)
 	}
 	// Tailscale stays first.
-	if u := tc.accessURLs(&savedConfig{Tailscale: "box.ts.net", Cloudflare: "term.example.com"}, 7680); u.primary() != "https://box.ts.net" {
-		t.Fatalf("primary %q", u.primary())
+	if u := tc.accessURLs(&savedConfig{Tailscale: "box.ts.net", Cloudflare: "term.example.com"}, 7680); u.Primary != "https://box.ts.net" {
+		t.Fatalf("primary %q", u.Primary)
 	}
 }
 

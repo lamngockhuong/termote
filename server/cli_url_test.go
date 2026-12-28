@@ -7,6 +7,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -88,14 +90,64 @@ func TestAccessURLs(t *testing.T) {
 		{nil, "http://127.0.0.1:7680", "", 0},
 		{&savedConfig{}, "http://127.0.0.1:7680", "", 0},
 		{&savedConfig{LAN: true}, "http://192.168.1.20:7680", "", 2},
+		{&savedConfig{LAN: true, Cloudflare: "term.example.com"}, "https://term.example.com", "", 2},
+		{&savedConfig{LAN: true, Cloudflare: "term.example.com", Tailscale: "box.ts.net"}, "https://box.ts.net", "https://box.ts.net", 2},
 		{&savedConfig{LAN: true, Tailscale: "box.ts.net"}, "https://box.ts.net", "https://box.ts.net", 2},
 		{&savedConfig{Tailscale: "box.ts.net:8443"}, "https://box.ts.net:8443", "https://box.ts.net:8443", 0},
 	}
 	for i, c := range cases {
 		u := tc.accessURLs(c.saved, 7680)
-		if u.primary() != c.primary || u.Tailscale != c.tsURL || len(u.LAN) != c.lan || u.Local != "http://127.0.0.1:7680" {
-			t.Errorf("case %d: %+v primary %q", i, u, u.primary())
+		if u.Primary != c.primary || u.Tailscale != c.tsURL || len(u.LAN) != c.lan || u.Local != "http://127.0.0.1:7680" {
+			t.Errorf("case %d: %+v primary %q", i, u, u.Primary)
 		}
+	}
+}
+
+// With a bridge made before the card, status, url and the access info name the
+// card's address first, and the bridge's is never the one to open. The
+// container's Host allowlist keeps every address.
+func TestAccessURLsBridge(t *testing.T) {
+	const bridge, card = "203.0.113.1", "192.0.2.10"
+	tc := newTestCLI(t, "linux")
+	tc.localIPv4s = func() []string { return []string{bridge, card} }
+	links := []lanLink{realLink(16, "eth0", card+"/24", "192.0.2.1")}
+	tc.lanSys = func() lanSystem { return linksSystem(links, nil) }
+	port, _ := serveHealth(t, "p", herdrHealth)
+	tc.saveConfig(savedConfig{Port: port, LAN: true, PasswordHash: testHash("p")})
+	url := func() string {
+		tc.stdout.Reset()
+		tc.main([]string{"url"})
+		return strings.TrimSpace(tc.stdout.String())
+	}
+	status := func() map[string]any {
+		tc.stdout.Reset()
+		tc.main([]string{"status", "--json", "--no-probe"})
+		var r struct{ URLs map[string]any }
+		if err := json.Unmarshal(tc.stdout.Bytes(), &r); err != nil {
+			t.Fatal(err)
+		}
+		return r.URLs
+	}
+	at := func(ip string) string { return fmt.Sprintf("http://%s:%d", ip, port) }
+	b, c, local := at(bridge), at(card), at("127.0.0.1")
+	want := map[string]any{"primary": c, "local": local, "lan": []any{c, b}, "tailscale": "", "cloudflare": ""}
+	if got := status(); !reflect.DeepEqual(got, want) || url() != c+"/" {
+		t.Errorf("status %v, url %q", got, url())
+	}
+	tc.stdout.Reset()
+	tc.showAccessInfo(startOptions{port: 7680, lan: true}, authResult{})
+	if out := tc.stdout.String(); strings.Index(out, card) < 0 || strings.Index(out, card) > strings.Index(out, bridge) {
+		t.Errorf("access info:\n%s", out)
+	}
+
+	tc.localIPv4s = func() []string { return []string{bridge} }
+	links = nil
+	want["primary"], want["lan"] = local, []any{b}
+	if got := status(); !reflect.DeepEqual(got, want) || url() != local+"/" {
+		t.Errorf("no network: status %v, url %q", got, url())
+	}
+	if got := computeAllowedHosts(true, "", "", nil, tc.localIPv4s()); !slices.Contains(got, bridge) {
+		t.Errorf("allowed hosts %q", got)
 	}
 }
 

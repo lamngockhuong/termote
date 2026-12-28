@@ -1797,6 +1797,7 @@ kiểm: issue #1143).
 - [ ] Khi bật LAN mà không dùng Tailscale hay Cloudflare: chuyển máy sang mạng khác thì trong vòng một phút, mục **Sao chép …** và
       **Sao chép liên kết** của trang dùng địa chỉ mới, không phải khởi động lại ứng dụng hay server; khi không còn mạng nào thì
       dùng địa chỉ trên máy này
+- [ ] Thử lại như trên khi Docker đang chạy (cả WSL dùng mạng mirrored): địa chỉ đưa ra không bao giờ là của mạng Docker
 - [ ] Khi truy cập web đang bật, menu Tùy chọn khác của cửa sổ có mục **Sao chép liên kết**: liên kết gồm địa chỉ đó và pane đang
       xem (`…/#/s/…`, thêm `?machine=…` nếu đang mở một máy khác), mở được trên điện thoại. Tắt truy cập web thì mục này ẩn đi, bật
       lại thì hiện ra, không cần tải lại trang

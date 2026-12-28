@@ -11,8 +11,8 @@ import (
 // desktop socket and raises a native notification for each event, with its
 // window hidden and no Web Push subscription. The push watcher feeds it the
 // same events it would push (pushEvent: ids only, never names or screen
-// text), and the LAN monitor one when this machine's addresses change; while a reader is connected the watcher reads the panes even without
-// a subscription.
+// text), and the LAN monitor one when this machine's addresses change; while a
+// reader is connected the watcher reads the panes even without a subscription.
 //
 // The answer is one JSON object per line. The first, kind "hello", carries
 // the sequence number of the last event published; every later one carries

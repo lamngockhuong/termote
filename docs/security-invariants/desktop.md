@@ -570,7 +570,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   as for the token) one of two fixed phase names with `ExecJS` (`pageProgress`); the page shows a notice
   only for a phase it knows (`pwa/src/utils/desktop-progress.ts`), never text the app sent.
   Open in Browser and Copy &lt;address&gt; (enabled only while status reports a healthy server with the web port
-  on) take the addresses from `status --json` `urls` through `WebLinks`, which keeps only a plain `http`/`https`
+  on) take the addresses from `status --json` `urls` (Copy: `primary`, which an older Termote lacks) through `WebLinks`, which keeps only a plain `http`/`https`
   link with a host, no user info and no control character; the app opens or copies that link as is, never
   with the password or a sign-in token, the clipboard written on the main thread. The addresses belong to
   the current backend: a target change and a failed check clear them, a status read for a replaced backend is
