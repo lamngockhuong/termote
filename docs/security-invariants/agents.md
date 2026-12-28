@@ -2817,4 +2817,6 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     agent. A prompt whose skill checks out the pull request, or that runs its tests or a build, runs the
     author's code with the user's rights, and with the worktree setup on, next to the secrets it copied. The
     PWA says these in the trigger's form whatever the mode, and neither `bypass` nor OpenCode's `auto` is
-    offered.
+    offered. Claude Code's `auto` (`--permission-mode auto`) is offered on purpose: it runs a command without
+    asking only when Claude Code's own checker allows it, so it is a loosening mode (`agentModesLoosen`), not a
+    bypass (`agentModesBypass`), and a trigger relies on that checker and the preamble against steered text.
