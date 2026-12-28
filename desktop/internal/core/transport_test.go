@@ -5,12 +5,16 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/hashicorp/yamux"
 )
 
 func TestLinkServesAndReportsVersion(t *testing.T) {
@@ -404,5 +408,71 @@ func TestLinkRunning(t *testing.T) {
 	b.Link.Close()
 	if b.Link.Running() {
 		t.Fatal("running after Close")
+	}
+}
+
+// A link outlives the server it reached: Check then says the server does
+// not run, with the link started again, and reaches it once it is back.
+func TestBackendCheckAsksTheServerBehindARunningLink(t *testing.T) {
+	ctx, dir := context.Background(), t.TempDir()
+	marker := filepath.Join(dir, "gone")
+	var starts atomic.Int32
+	link := NewLinkFunc(func() []string { starts.Add(1); return fakeLinkArgv(t) },
+		append(fakeLinkEnvFor("outlived"), "CORE_FAKE_APP_DIR="+dir))
+	b := NewBackend(NativeTarget(""), link, OpenCookieStore(filepath.Join(t.TempDir(), "cookies.json")))
+	t.Cleanup(b.Close)
+	for range 2 {
+		if err := b.Check(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := starts.Load(); n != 1 {
+		t.Fatalf("%d starts while the server answers, want 1", n)
+	}
+	if err := os.WriteFile(marker, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := link.Check(ctx); err != nil {
+		t.Fatalf("the link ended with the server: %v", err)
+	}
+	var le *LinkError
+	if err := b.Check(ctx); !errors.As(err, &le) || !le.NotRunning {
+		t.Fatalf("server gone: %v", err)
+	}
+	if err := os.Remove(marker); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Check(ctx); err != nil {
+		t.Fatalf("server back: %v", err)
+	}
+	// A request given up says nothing about the server: the link stays.
+	n := starts.Load()
+	done, cancel := context.WithCancel(ctx)
+	cancel()
+	if err := b.Check(done); !errors.Is(err, context.Canceled) || starts.Load() != n || !link.Running() {
+		t.Fatalf("cancelled: %v, %d starts, want %d", err, starts.Load(), n)
+	}
+}
+
+// restartIf leaves a session started since alone.
+func TestLinkRestartIfKeepsANewerSession(t *testing.T) {
+	ctx := context.Background()
+	b := newFakeBackend(t, "serve")
+	if err := b.Link.Check(ctx); err != nil {
+		t.Fatal(err)
+	}
+	old := b.Link.current()
+	b.Link.Restart()
+	if err := b.Link.Check(ctx); err != nil {
+		t.Fatal(err)
+	}
+	newer := b.Link.current()
+	b.Link.restartIf(func(s *yamux.Session) bool { return s == old })
+	if b.Link.current() != newer || !b.Link.Running() {
+		t.Fatal("the newer session was closed")
+	}
+	b.Link.restartIf(func(s *yamux.Session) bool { return s == newer })
+	if b.Link.Running() {
+		t.Fatal("still running")
 	}
 }

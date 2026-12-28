@@ -170,12 +170,7 @@ func (l *Link) Check(ctx context.Context) error {
 // Running reports a session that runs now: a Check then starts nothing.
 // A nil link runs none.
 func (l *Link) Running() bool {
-	if l == nil {
-		return false
-	}
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.sess != nil && !l.sess.IsClosed()
+	return l != nil && l.current() != nil
 }
 
 // Version is the version of the Termote the link runs, from its greeting;
@@ -190,11 +185,29 @@ func (l *Link) Version() string {
 // the command again (computed anew): after the target's Termote was
 // updated. Under the start lock, so no start runs meanwhile; the open
 // streams end with the process.
-func (l *Link) Restart() {
+func (l *Link) Restart() { l.restartIf(func(*yamux.Session) bool { return true }) }
+
+// current is the session that runs now, nil when none does.
+func (l *Link) current() *yamux.Session {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.sess == nil || l.sess.IsClosed() {
+		return nil
+	}
+	return l.sess
+}
+
+// restartIf is Restart when still says so of the session that runs once no
+// start does.
+func (l *Link) restartIf(still func(*yamux.Session) bool) {
 	l.startMu.Lock()
 	defer l.startMu.Unlock()
 	l.mu.Lock()
 	s := l.sess
+	if !still(s) {
+		l.mu.Unlock()
+		return
+	}
 	l.sess, l.version, l.failErr = nil, "", nil
 	l.mu.Unlock()
 	if s != nil {

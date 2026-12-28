@@ -137,7 +137,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   icon, a notification) only shows it. A link, like a title, is never logged.
   At the app's start and on a target change, the main window shows the PWA first; when the connection is not over and
   the link has not greeted after 400 ms, Go sends it to `/desktop/starting` (never while it shows the offline page),
-  and Go alone sends it on: to `/` once the target was reached, to `/desktop/offline` when it was not. The navigations
+  and Go alone sends it on: to `/` once the target was reached, to `/desktop/offline` when it was not. A link that runs
+  already is no proof of a server (desktop-link outlives it), so the server is asked, and a link nothing answers on
+  is started again, which tells why (`Backend.Check`). The navigations
   go through one lock (`navMu`, never taken on the main thread), and each carries the connection's number (`seq`),
   taken with the target under the lock where the target changes (`beginConnect`). Every effect of a connection's end
   (the offline page and state, closing the windows Go opened, the menu's version, the version watch, the web mode
