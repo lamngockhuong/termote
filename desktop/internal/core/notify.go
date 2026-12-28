@@ -82,6 +82,8 @@ type Feed struct {
 	OnTargetEvent func(kind string)
 	// OnAddresses, when set, runs when the target's server says that its
 	// computer's addresses changed (addressesKind); no other hook does then.
+	// It runs too when the numbers show that events were lost, one of these
+	// maybe among them.
 	OnAddresses func()
 	// Answers, when set, gives a blocked notification its buttons and ends
 	// a pane's tokens on each of its events (notify_answer.go).
@@ -168,6 +170,8 @@ func (f *Feed) read(ctx context.Context, b *Backend) (connected bool, err error)
 	}
 	sc := bufio.NewScanner(res.Body)
 	sc.Buffer(make([]byte, 0, 4096), 64<<10)
+	// last is the number of the last event read.
+	var last uint64
 	for sc.Scan() {
 		var ev feedEvent
 		if json.Unmarshal(sc.Bytes(), &ev) != nil {
@@ -181,15 +185,18 @@ func (f *Feed) read(ctx context.Context, b *Backend) (connected bool, err error)
 				f.OnConnect()
 			}
 		}
-		connected = true
+		// hello carries the last number published, and OnConnect catches up
+		// with what came before it. A gap after it lost events: the addresses
+		// may have changed, and nothing else needs the lost ones, as each
+		// event reads the snapshot anew.
+		lost := connected && ev.Seq > last+1
+		connected, last = true, ev.Seq
+		if f.OnAddresses != nil && (lost || ev.Kind == addressesKind && ev.MachineID == "") {
+			f.OnAddresses()
+		}
 		if ev.Kind == addressesKind {
-			if f.OnAddresses != nil && ev.MachineID == "" {
-				f.OnAddresses()
-			}
 			continue
 		}
-		// hello carries the last number published; a gap after it only
-		// lost events, and each event reads the snapshot anew.
 		if ev.Kind != "hello" {
 			if f.OnEvent != nil {
 				f.OnEvent(ev.Kind)

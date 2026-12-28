@@ -613,3 +613,28 @@ func TestFeedAddresses(t *testing.T) {
 	f.OnAddresses = nil
 	f.read(context.Background(), b)
 }
+
+// Events the server dropped for a reader that fell behind show as a gap in
+// the numbers: one may have told of new addresses.
+func TestFeedLostEventsReadAddresses(t *testing.T) {
+	for name, c := range map[string]struct {
+		lines string
+		want  int
+	}{
+		"none lost":            {`{"seq":4,"kind":"hello"}` + "\n" + `{"seq":5,"kind":"x"}` + "\n" + `{"seq":6,"kind":"x"}`, 0},
+		"before hello":         {`{"seq":70,"kind":"hello"}` + "\n" + `{"seq":71,"kind":"x"}`, 0},
+		"some lost":            {`{"seq":4,"kind":"hello"}` + "\n" + `{"seq":9,"kind":"x"}` + "\n" + `{"seq":10,"kind":"x"}`, 1},
+		"lost before a change": {`{"seq":4,"kind":"hello"}` + "\n" + `{"seq":9,"kind":"addresses"}`, 1},
+		"lost twice":           {`{"seq":4,"kind":"hello"}` + "\n" + `{"seq":6,"kind":"x"}` + "\n" + `{"seq":8,"kind":"x"}`, 2},
+	} {
+		f, b := newTestFeed(t, "serve")
+		b.client = &http.Client{Transport: handlerTransport{http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = io.WriteString(w, c.lines+"\n")
+		})}}
+		var told, events int
+		f.OnAddresses, f.OnEvent = func() { told++ }, func(string) { events++ }
+		if ok, err := f.read(context.Background(), b); !ok || err != nil || told != c.want || events != strings.Count(c.lines, `"x"`) {
+			t.Errorf("%s: read %v %v, told %d, want %d, %d events", name, ok, err, told, c.want, events)
+		}
+	}
+}

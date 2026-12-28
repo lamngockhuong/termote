@@ -227,3 +227,39 @@ func TestWebAddressFromTheFeed(t *testing.T) {
 	a.feedConnected()
 	a.offers(t, "missed", "http://203.0.113.9:7680")
 }
+
+// A newer read that failed took the address away: the older one, whatever it
+// found, does not bring it back, but the addresses are read again.
+func TestWebAddressReadAgainAfterANewerFailed(t *testing.T) {
+	for name, older := range map[string]error{"the older failed too": errors.New("no answer"), "the older was answered": nil} {
+		t.Run(name, func(t *testing.T) {
+			a := newAddressHarness(t, "http://192.0.2.10:7680")
+			a.refreshNow()
+			wait, release := releaser()
+			t.Cleanup(release)
+			entered := make(chan struct{}, 1)
+			a.set(func() {
+				a.reads, a.err = 0, older
+				a.onRead = func(read int) {
+					if read == 1 {
+						entered <- struct{}{}
+						<-wait
+					}
+				}
+			})
+			a.webAddressesChanged()
+			<-entered
+			a.set(func() { a.err = errors.New("no answer") })
+			a.refreshWeb(context.Background())
+			if _, link := a.webLinks(); link != "" {
+				t.Errorf("offers %q after a read that failed", link)
+			}
+			a.set(func() { a.lan, a.err = []string{"http://198.51.100.7:7680"}, nil })
+			release()
+			a.offers(t, "read again", "http://198.51.100.7:7680")
+			if n := a.readCount(); n != 3 {
+				t.Errorf("%d reads, want 3", n)
+			}
+		})
+	}
+}

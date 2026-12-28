@@ -343,10 +343,12 @@ type desktop struct {
 	webAgain   bool
 	// webReadMu orders what the reads of the web mode show: webReads (under
 	// mu) numbers them as they start, webReadShown (under webReadMu) is the
-	// latest shown. Never taken on the main thread, which it waits for.
+	// latest shown and webReadErr why that one failed. Never taken on the
+	// main thread, which it waits for.
 	webReadMu    sync.Mutex
 	webReads     uint64
 	webReadShown uint64
+	webReadErr   error
 	// The View menu and its items (zoom.go); nil with a tray.
 	viewItem       *application.MenuItem
 	zoomResetItem  *application.MenuItem
@@ -1758,7 +1760,8 @@ var readWebStatus = func(ctx context.Context, b *core.Backend) (core.ServerStatu
 // (seq not 0) it shows it under navMu, only while seq is still the current
 // connection to b: an older read never replaces what a newer connection,
 // or its failure, showed. Nor does one replace what a read begun after it
-// showed. The error is why the status could not be read.
+// showed. The error is why the status shown could not be read, this read's or
+// the one begun after it: with one, no address is offered.
 func (d *desktop) refreshWebFor(ctx context.Context, b *core.Backend, seq uint64) error {
 	if b == nil {
 		return nil
@@ -1782,9 +1785,9 @@ func (d *desktop) refreshWebFor(ctx context.Context, b *core.Backend, seq uint64
 	d.webReadMu.Lock()
 	defer d.webReadMu.Unlock()
 	if read < d.webReadShown {
-		return nil
+		return d.webReadErr
 	}
-	d.webReadShown = read
+	d.webReadShown, d.webReadErr = read, err
 	d.eachMenu(func(it *menuItems) {
 		if d.current() != b {
 			// The target changed while this waited for the main thread.

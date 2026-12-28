@@ -575,7 +575,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   with the password or a sign-in token, the clipboard written on the main thread. The addresses belong to
   the current backend: a target change and a failed check clear them, a status read for a replaced backend is
   dropped, and Copy copies the address its label names (both read on the main thread). They are read again when
-  the feed says the server's computer has new addresses (kind `addresses`) and when the feed connected again
+  the feed says the server's computer has new addresses (kind `addresses`), when its numbers show lost events and when it
+  connected again
   (`desktop/web_address.go`): one read at a time, at most 3 tries, only for the current connection, never at an
   interval. A read that fails offers none, and a read never replaces what one begun after it showed. The app also puts that
   address, "" for none, on each window's own page with `ExecJS` (`webAddressScript`, origin checked as for the
