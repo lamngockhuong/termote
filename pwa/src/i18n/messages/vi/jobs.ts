@@ -534,6 +534,9 @@ export default {
   'jobs.run.once':
     'Vì chế độ này nới quyền, mỗi lần duyệt chỉ dùng cho một lần khởi động, do Tự động hoặc orchestrator thực hiện.',
   'jobs.run.changed': 'Đã thay đổi sau khi bạn duyệt. Hãy duyệt lại',
+  'jobs.run.folder': 'Chạy trong {path}',
+  'jobs.run.folderApproved':
+    'Bạn đã duyệt để chạy trong {path}. Muốn chạy ở thư mục khác, bạn cần duyệt lại',
   'jobs.run.waiting': 'Đang chờ bạn duyệt',
   'jobs.run.lastError': 'Lỗi gần nhất: {code}',
   'jobs.run.loosens':
@@ -596,13 +599,15 @@ export default {
   'jobs.schedules.unsupported': 'Server này không tự khởi động được agent này',
   'jobs.schedules.repoClosed':
     'Chưa mở workspace nào của {repo}: các lượt sẽ bị lỡ cho tới khi mở một workspace',
+  'jobs.schedules.checkoutClosed':
+    'Lịch này chạy trong {path}, nhưng chưa có workspace nào mở ở đó: các lượt sẽ bị lỡ cho tới khi bạn mở một workspace',
   'jobs.schedules.loosens': 'Lịch chạy agent ở chế độ nới quyền',
   'jobs.schedules.stale_other':
     'Có {count} việc đã kết thúc của lịch này, vượt quá {keep} việc được giữ lại. Mở từng việc để xóa:',
   'jobs.schedules.missed.late_other':
     'Có {count} lượt chưa chạy, lượt cuối lúc {time}: máy đã ngủ hoặc Termote đang tắt',
   'jobs.schedules.missed.repoClosed_other':
-    'Có {count} lượt chưa chạy, lượt cuối lúc {time}: không có workspace nào của repository đang mở',
+    'Có {count} lượt chưa chạy, lượt cuối lúc {time}: không có workspace phù hợp nào đang mở',
   'jobs.schedules.missed.failed_other':
     'Có {count} lượt chưa chạy, lượt cuối lúc {time}: không tạo được việc',
   'jobs.schedules.missed.title_other': '{count} lịch có lượt bị lỡ',
@@ -632,7 +637,7 @@ export default {
   'jobs.schedules.form.workspacePick': 'Chọn một workspace đang mở',
   'jobs.schedules.form.workspaceKeep': 'Giữ {repo} (hiện chưa mở)',
   'jobs.schedules.form.workspaceHint':
-    'Một repository git. Lịch ghi nhớ repository, và mỗi lượt chạy trong một workspace của repository đang mở lúc đó.',
+    'Một repository git. Lịch ghi nhớ repository, và mỗi lượt chạy trong một workspace của repository đang mở lúc đó. Lịch không đặt nhánh cần workspace mở ở checkout chính.',
   'jobs.schedules.form.cronLabel': 'Thời điểm (cron)',
   'jobs.schedules.form.cronHint':
     'Năm trường: phút, giờ, ngày trong tháng, tháng, thứ trong tuần. 0 9 * * 1-5 là 9:00 các ngày thường.',
@@ -644,8 +649,10 @@ export default {
   'jobs.schedules.form.kindLabel': 'Agent',
   'jobs.schedules.form.modeLabel': 'Chế độ quyền',
   'jobs.schedules.form.branchLabel': 'Nhánh worktree (không bắt buộc)',
+  'jobs.schedules.form.hiddenChars_other':
+    'Prompt có {count} ký tự không hiện ra trong ô nhập nhưng vẫn được gửi cho agent. Các ký tự đó được đánh dấu ở đây:',
   'jobs.schedules.form.branchHint':
-    'Mỗi lượt tạo một worktree mang tên này kèm thời điểm của lượt. Để trống: chạy trong bản checkout của repository.',
+    'Mỗi lượt tạo một worktree mang tên này kèm thời điểm của lượt. Để trống: chạy trong checkout chính của repository, không bao giờ chạy trong worktree khác.',
   'jobs.schedules.form.baseLabel': 'Từ (không bắt buộc)',
   'jobs.schedules.form.setupLabel': 'Chạy thiết lập worktree',
   'jobs.schedules.form.keepLabel': 'Số việc giữ lại',
@@ -687,6 +694,8 @@ export default {
   'jobs.prTriggers.jobGone': 'việc đã bị xóa',
   'jobs.prTriggers.repoClosed':
     'Chưa mở workspace nào của {repo}: các việc sẽ chờ tới khi bạn mở một workspace',
+  'jobs.prTriggers.checkoutClosed':
+    'Các việc chạy trong {path}, nhưng chưa có workspace nào mở ở đó: chúng sẽ chờ tới khi bạn mở một workspace',
   'jobs.prTriggers.unapproved':
     'Bản hiện tại chưa được duyệt: hãy lưu lại để duyệt',
   'jobs.prTriggers.unsupported':
@@ -786,7 +795,7 @@ export default {
   'jobs.prTriggers.form.branchHint':
     'Mỗi việc tạo một worktree từ {base}, đặt tên bằng tên này thêm số pull request, số lượt và mã việc: {example}',
   'jobs.prTriggers.form.branchNone':
-    'Để trống: mỗi việc chạy ngay trong checkout của repository',
+    'Để trống: mỗi việc chạy trong checkout chính của repository, không bao giờ chạy trong worktree khác',
   'jobs.prTriggers.form.setupRisk':
     'Thiết lập có thể chép bí mật, như file .env, vào worktree, nơi agent đọc nội dung do người khác viết',
   'jobs.prTriggers.form.riskReads':

@@ -38,6 +38,8 @@ export interface SchedulesState {
   canGrant: boolean
   // Termote's preamble for the jobs a run makes, as the form shows it
   preamble?: ScheduleList['preamble']
+  // Each open workspace's main checkout, where a run without a worktree works
+  checkouts?: ScheduleList['checkouts']
   loaded: boolean
   // The last read failed; the schedules are the last ones read
   error: boolean

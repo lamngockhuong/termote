@@ -59,13 +59,17 @@ type prTriggerPRView struct {
 	JobState string `json:"jobState,omitempty"`
 }
 
-// prTriggerView is a trigger as a full client reads it: never its
-// repository's path, only its folder's name and the workspace open on it.
+// prTriggerView is a trigger as a full client reads it: its repository's
+// folder name, its main checkout, where a run without a worktree works, and
+// the workspace open on it.
 type prTriggerView struct {
 	ID        string `json:"id"`
 	Title     string `json:"title"`
 	RepoLabel string `json:"repoLabel"`
-	Workspace string `json:"workspace,omitempty"`
+	Checkout  string `json:"checkout"`
+	// CheckoutClosed: as a schedule's.
+	CheckoutClosed bool   `json:"checkoutClosed,omitempty"`
+	Workspace      string `json:"workspace,omitempty"`
 	// Workspaces: every one open on it, when there are several.
 	Workspaces   []string          `json:"workspaces,omitempty"`
 	GHRepo       string            `json:"ghRepo,omitempty"`
@@ -91,7 +95,8 @@ type prTriggerView struct {
 }
 
 func (a *agentAPI) viewPRTrigger(t prTrigger, jobs []job, repos []groupRepo) prTriggerView {
-	v := prTriggerView{ID: t.ID, Title: t.Title, RepoLabel: t.RepoLabel, Workspace: openRepoGroup(repos, t.Repo),
+	v := prTriggerView{ID: t.ID, Title: t.Title, RepoLabel: t.RepoLabel, Checkout: t.Repo,
+		CheckoutClosed: checkoutClosed(repos, t.Repo, t.Run), Workspace: openRepoGroup(repos, t.Repo),
 		Workspaces: openRepoGroups(repos, t.Repo), GHRepo: t.GHRepo,
 		Authors: slices.Clone(t.Authors), Reviewers: slices.Clone(t.Reviewers), Base: t.Base, Drafts: t.Drafts, Rereview: t.Rereview, QuietMinutes: t.QuietMinutes,
 		MaxRounds: t.MaxRounds, Prompt: t.Prompt, Run: runViewInput(t.Run), Enabled: t.Enabled, Approved: t.approved(),
@@ -160,7 +165,7 @@ func (a *agentAPI) handlePRTriggers(w http.ResponseWriter, r *http.Request) {
 			dropped = f.LegacyTriggersDropped
 		}
 		body := map[string]any{"triggers": out, "readOnly": newer, "canGrant": canGrant(r), "legacyDropped": dropped,
-			"preamble": preambleViewOf(true)}
+			"preamble": preambleViewOf(true), "checkouts": checkouts(repos)}
 		// Left out when they cannot be read, and by a Termote without them.
 		if props, ok := a.prProposalViews(list, repos); ok {
 			body["proposals"] = props

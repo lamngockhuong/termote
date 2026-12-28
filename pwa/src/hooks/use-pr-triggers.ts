@@ -39,6 +39,8 @@ export interface PRTriggersState {
   legacyDropped: boolean
   // Termote's preamble for a trigger's jobs (shown read only)
   preamble?: ScheduleList['preamble']
+  // Each open workspace's main checkout, where a run without a worktree works
+  checkouts?: ScheduleList['checkouts']
   // The triggers agents proposed, none saved yet; undefined when the server
   // sends none: it is older, or could not read them
   proposals?: PRTriggerProposal[]

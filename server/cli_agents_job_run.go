@@ -119,6 +119,8 @@ func printRun(w io.Writer, j jobView) {
 			line += " from " + plainText(r.Worktree.Base)
 		}
 		line += ", setup " + plainText(cmp.Or(r.Setup, runSetupFull))
+	} else if v := j.RunView; v != nil && v.Folder != "" {
+		line += ", in " + markHidden(v.Folder)
 	}
 	if r.Check {
 		line += ", checked once done"
@@ -142,6 +144,8 @@ func printRun(w io.Writer, j jobView) {
 			state = "the approval of its schedule or trigger was good for one start of it, made already"
 		case v.Used:
 			state = "its approval was good for one start, made already; waits for the user's approval in the PWA"
+		case v.ApprovedFolder != "":
+			state = "approved for " + markHidden(v.ApprovedFolder) + ", another folder; waits for the user's approval in the PWA"
 		case r.Approval != nil:
 			state = "changed since its approval; waits for the user's approval in the PWA"
 		}

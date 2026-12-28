@@ -178,7 +178,7 @@ func dispatchStartTest(t *testing.T) (*agentAPI, *dispatchFake, job) {
 	j, _ := store.create(job{Title: "a", Prompt: "fix it", State: "todo", Workspace: "g", Repo: dir,
 		Run: &jobRun{Kind: "claude", Mode: "plan", Setup: runSetupFull}})
 	j, _ = store.update(j.ID, "", func(j *job) error {
-		j.Run.Approval = &jobRunApproval{By: "password", Digest: runDigest(*j)}
+		j.Run.Approval = &jobRunApproval{By: "password", Digest: runDigest(*j), Folder: dir}
 		return nil
 	})
 	return a, f, j
@@ -470,8 +470,8 @@ func TestDispatchEndedByUser(t *testing.T) {
 }
 
 // A workspace whose panes are in different folders tells nothing of where
-// a new tab opens: no tab is opened there.
-func TestDispatchTabNeedsOneFolder(t *testing.T) {
+// the run would start: no tab is opened there.
+func TestDispatchNeedsOneFolder(t *testing.T) {
 	ctx := context.Background()
 	a, f, j := dispatchStartTest(t)
 	f.mu.Lock()
@@ -479,12 +479,14 @@ func TestDispatchTabNeedsOneFolder(t *testing.T) {
 	g.Tabs = append(g.Tabs, Tab{ID: "t2", Key: "g:t2", Panes: []Pane{{ID: "%5", Process: &ProcessInfo{Name: "zsh", Cwd: t.TempDir()}}}})
 	f.mu.Unlock()
 	snap, _ := a.freshSnapshot(ctx)
-	g2, ok := a.dispatchGroup(snap, j)
-	if !ok {
-		t.Skip("the group no longer shows the repository with a second folder")
+	if _, _, err := a.startGroup(snap, j); err != errRunNoFolder {
+		t.Errorf("err %v", err)
 	}
-	if _, err := a.dispatchTab(ctx, j, g2, askSelfClaim()); err == nil || len(f.newTabs) != 0 {
-		t.Errorf("err %v tabs %q", err, f.newTabs)
+	if _, _, ok := a.nextDispatch(snap); ok {
+		t.Error("picked")
+	}
+	if code, err := a.dispatchSteps(ctx, j, askSelfClaim()); err != errRunNoFolder || code != errRunNoFolder.code || len(f.newTabs) != 0 {
+		t.Errorf("%s %v tabs %q", code, err, f.newTabs)
 	}
 }
 
@@ -501,13 +503,13 @@ func TestDispatchTabWaitsForItsFolder(t *testing.T) {
 	if !ok {
 		t.Fatal("no group for the job")
 	}
-	p, err := a.dispatchTab(ctx, j, g, askSelfClaim())
+	p, err := a.dispatchTab(ctx, j, g, f.dir, askSelfClaim())
 	if err != nil || p.pane.ID != shellStartPane {
 		t.Fatalf("pane %q err %v", p.pane.ID, err)
 	}
 }
 
-// The tab is opened in the workspace's folder, not where the backend would
+// The tab is opened in the folder given, not where the backend would
 // open it (tmux and Zellij: this server's own folder).
 func TestDispatchTabOpensInWorkspaceFolder(t *testing.T) {
 	ctx := context.Background()
@@ -517,7 +519,7 @@ func TestDispatchTabOpensInWorkspaceFolder(t *testing.T) {
 	if !ok {
 		t.Fatal("no group for the job")
 	}
-	if _, err := a.dispatchTab(ctx, j, g, askSelfClaim()); err != nil {
+	if _, err := a.dispatchTab(ctx, j, g, f.dir, askSelfClaim()); err != nil {
 		t.Fatal(err)
 	}
 	if len(f.tabDirs) != 1 || f.tabDirs[0] != f.dir {
@@ -539,7 +541,7 @@ func TestDispatchTabWithoutTaskTabs(t *testing.T) {
 	if !ok {
 		t.Fatal("no group for the job")
 	}
-	p, err := a.dispatchTab(ctx, j, g, askSelfClaim())
+	p, err := a.dispatchTab(ctx, j, g, f.dir, askSelfClaim())
 	if err != nil || p.pane.ID != shellStartPane || len(f.newTabs) != 1 || len(f.tabDirs) != 0 {
 		t.Errorf("pane %q err %v tabs %q dirs %q", p.pane.ID, err, f.newTabs, f.tabDirs)
 	}
@@ -556,7 +558,7 @@ func TestDispatchTabInAnotherFolder(t *testing.T) {
 		t.Fatal("no group for the job")
 	}
 	start := time.Now()
-	_, err := a.dispatchTab(ctx, j, g, askSelfClaim())
+	_, err := a.dispatchTab(ctx, j, g, f.dir, askSelfClaim())
 	if err == nil || !strings.Contains(err.Error(), "another folder") {
 		t.Fatalf("err %v", err)
 	}

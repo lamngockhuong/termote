@@ -4851,6 +4851,11 @@ export interface JobRunView {
   used?: boolean
   // Its approval ended since, for a change to it or to what it waits on
   changed?: boolean
+  // Where a run without a worktree would start now, which an approval names
+  // (none while it cannot be told); approvedFolder: the one its approval
+  // names, when that is another
+  folder?: string
+  approvedFolder?: string
   unsupported?: boolean
   noResume?: boolean
   loosens?: boolean
@@ -5368,7 +5373,7 @@ export const FINISH_REQUEST_TIMEOUT_MS = 300_000
 
 // The user's approval of job id's run as read (digest; checkSum names the
 // check commands shown, for a run with check; after the jobs it waits on, for
-// one with afterCheck), or a start again after
+// one with afterCheck; folder where one without a worktree starts), or a start again after
 // Termote gave up (retry), on the server the page works on. Throws
 // RequestError (run_changed, client_too_old, check_missing, run_user_only,
 // run_unsupported, run_prompt, run_no_repo, run_remote, run_bound,
@@ -5380,13 +5385,14 @@ export async function jobRunAction(
   digest = '',
   checkSum?: string,
   after?: string[],
+  folder?: string,
 ): Promise<Job> {
   return (
     await jobRequest(
       `${apiBase()}/jobs/${encodeURIComponent(id)}/run/${op}`,
       'POST',
       op === 'approve'
-        ? { updated, ...runRead(digest, checkSum, after) }
+        ? { updated, ...runRead(digest, checkSum, after, folder) }
         : { updated },
     )
   ).job
@@ -5394,16 +5400,23 @@ export async function jobRunAction(
 
 // What an approval names of a run as read. shown: the parts beyond the first
 // ones the page showed; the server approves no part a page did not
-const runRead = (digest: string, checkSum?: string, after?: string[]) => {
+const runRead = (
+  digest: string,
+  checkSum?: string,
+  after?: string[],
+  folder?: string,
+) => {
   const shown = [
     ...(checkSum ? ['check'] : []),
     ...(after ? ['afterCheck'] : []),
+    ...(folder ? ['folder'] : []),
   ]
   return {
     digest,
     ...(shown.length > 0 ? { shown } : {}),
     ...(checkSum ? { checkSum } : {}),
     ...(after ? { after } : {}),
+    ...(folder ? { folder } : {}),
   }
 }
 
@@ -5422,6 +5435,7 @@ export async function approveJobRuns(jobs: readonly Job[]): Promise<Job[]> {
           j.runView?.digest ?? '',
           j.run?.check ? j.runView?.checkSum : undefined,
           j.run?.afterCheck ? (j.after ?? []) : undefined,
+          j.runView?.folder,
         ),
       })),
     })
@@ -5484,15 +5498,19 @@ export interface ScheduleJobRef {
   state: JobState
 }
 
-// A schedule as a full client reads it (server/schedule_routes.go): never
-// its repository's path, only its folder's name (repoLabel) and the
-// workspace open on it (none while no workspace of it is open)
+// A schedule as a full client reads it (server/schedule_routes.go): its
+// repository's folder name (repoLabel), its main checkout, where a run
+// without a worktree works (none from an older Termote), and the workspace
+// open on it (none while no workspace of it is open). checkoutClosed: its
+// runs work in checkout, and only other worktrees of the repository are open
 export interface Schedule {
   id: string
   title: string
   cron: string
   timezone: string
   repoLabel: string
+  checkout?: string
+  checkoutClosed?: boolean
   workspace?: string
   // Every workspace open on its repository, when there are several
   workspaces?: string[]
@@ -5548,6 +5566,9 @@ export interface ScheduleList {
   // Termote's preamble for the jobs a run makes (<job> for each job's id),
   // its version and the agents that take it as their instructions
   preamble?: { text: string; v: number; system: string[] }
+  // The main checkout of each open workspace's repository, by workspace:
+  // where a run without a worktree works
+  checkouts?: Record<string, string>
 }
 
 export interface ScheduleInput {
@@ -5593,7 +5614,18 @@ export async function fetchSchedules(): Promise<ScheduleList> {
     readOnly: body?.readOnly === true,
     canGrant: body?.canGrant === true,
     preamble: schedulePreamble(body?.preamble),
+    checkouts: checkoutsOf(body?.checkouts),
   }
+}
+
+// The checkouts of a list, when the server sent them
+function checkoutsOf(v: unknown): ScheduleList['checkouts'] {
+  if (!isRecord(v)) return undefined
+  return Object.fromEntries(
+    Object.entries(v).filter(
+      (e): e is [string, string] => typeof e[1] === 'string',
+    ),
+  )
 }
 
 // The preamble of a schedule list, when the server sent a well-formed one
@@ -5724,12 +5756,14 @@ export interface PRTriggerPR {
 }
 
 // A pull request trigger as a full client reads it
-// (server/pr_trigger_routes.go): never its repository's path, only its
-// folder's name and the workspace open on it
+// (server/pr_trigger_routes.go): its repository's folder name, its main
+// checkout and the workspace open on it, as a schedule's
 export interface PRTrigger {
   id: string
   title: string
   repoLabel: string
+  checkout?: string
+  checkoutClosed?: boolean
   workspace?: string
   // Every workspace open on its repository, when there are several
   workspaces?: string[]
@@ -5775,6 +5809,7 @@ export interface PRTriggerList {
   legacyDropped: boolean
   // Termote's preamble for a trigger's jobs, its safety sentence included
   preamble?: ScheduleList['preamble']
+  checkouts?: ScheduleList['checkouts']
   // The triggers agents proposed, none saved yet; undefined from an older
   // Termote, which has neither them nor the form's reads below, and when
   // they could not be read
@@ -5903,6 +5938,7 @@ export async function fetchPRTriggers(): Promise<PRTriggerList> {
     canGrant: body?.canGrant === true,
     legacyDropped: body?.legacyDropped === true,
     preamble: schedulePreamble(body?.preamble),
+    checkouts: checkoutsOf(body?.checkouts),
     proposals: Array.isArray(body?.proposals)
       ? (body.proposals.filter(isRecord) as unknown as PRTriggerProposal[]).map(
           (p) => ({

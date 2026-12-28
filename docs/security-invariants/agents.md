@@ -2196,19 +2196,33 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     sentence), kind, mode, worktree, setup and check; any change leaves the job unapproved. A
     job made by the server from an approved template carries `approvedFrom` and is approved only while
     `deriveJob` gives it back unchanged (its title and `runDigest`; not its workspace, which a schedule
-    takes per run from its repository, held in the digest) and the template's own approval holds
+    takes per run from its repository, held in the digest: One folder) and the template's own approval holds
     (`derivedApproved`, Schedules).
     Audits `job_run_approve` / `job_run_retry` (job, digest, kind, mode, by, via; `batch` for several).
+  - **One folder** (`server/job_run_folder.go`). A run without a worktree of its own starts only in the folder
+    approved, whatever starts it. The approval names the folder the panes of the job's workspace share
+    (`folderIn`: each pane's links resolved before they are compared) as the page showed it: `shown` holds `folder` and `folder` is that path (else 409
+    `client_too_old`; another than now is `run_changed`), only compared, never opened. No folder to name (the workspace closed,
+    its panes in different ones) is `run_no_folder`. A job whose workspace is in another folder, a linked
+    worktree of the same repository or a folder below the approved one included, is not approved while it is
+    (`folderMoved`); any workspace in the approved folder keeps it. A job a schedule or trigger made works in
+    the repository's main checkout, which the template's digest names, and only from a workspace in the main checkout: never a linked
+    worktree's, with no other open either (`openRunGroup`, `checkoutGroup`). While such a job is starting, its run is not approved for another folder (`job_dispatching`,
+    `approveRun`). `startGroup` checks it on a fresh
+    snapshot for Automation, for `start --job` and again under the lease, and gives the folder the tab opens in: the approved one,
+    never the workspace's own; a resume goes there too (`resumeRoot`). `runDigest` marks such a run (`inPlace`), so
+    an approval given before approvals named a folder, a schedule's or trigger's included, holds no more and is asked again; the digest of
+    a run with a worktree is as it was. Tests: `server/job_run_folder_test.go`.
   - **Several at once** (`POST /api/mux/jobs/runs/approve`, `handleRunsApprove`): 1 to 20 jobs, each its own
     approval under every rule of a single one (the same `approvable` and `approveRun`; each names its `updated`,
-    digest, `shown`, `checkSum` and `after`). One write of the ledger, all or none: one refused job approves
+    digest, `shown`, `checkSum`, `after` and `folder`). One write of the ledger, all or none: one refused job approves
     none; the sheet (`pwa/src/components/job-chain-approve-sheet.tsx`) approves only what the user read: a chain that
-    changed while it was open, its repository included, is read again first. It names above the button each job that cannot be
+    changed while it was open, its repository and folder included, is read again first. It names above the button each job that cannot be
     approved, with why (`runApproveBlock`). It shows for each job what its own card
     does, the warning of a mode that loosens, the start by an orchestrator and its one start included, with the whole prompt and
     the repository; and that the order of a job without `afterCheck` is no part of its approval. The answer (409 `runs_refused`) gives the id and code of each refused job only
     (`TestRunsApproveChain`, `TestRunsApproveRefusals`, `TestMachineRunsApproveSeveral`).
-  - **The approval card** (`pwa/src/components/job-run-section.tsx`) shows the agent, mode, worktree,
+  - **The approval card** (`pwa/src/components/job-run-section.tsx`) shows the agent, mode, worktree or the folder it starts in (and the one approved, when that is another),
     the start of the prompt with every line starting with `!` marked, those further down listed under it
     whole, and for a mode that loosens the
     agent's permissions (`modeLoosens`) the warning that a worktree is no boundary: the agent can write
@@ -2241,7 +2255,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     (`dispatchSpacing`), one at a time per job (`dispatcher.take`).
   - **A start** reads the panes itself every 15 s (`freshSnapshot`), takes the first ready job in the
     ledger's order (`jobStartBlock` empty, approved now, not failed, `checkRunStartable` again, its
-    workspace open and showing its repository), and writes a lease under the ledger's lock before its
+    workspace open, showing its repository and, without a worktree, in the folder approved), and writes a lease under the ledger's lock before its
     first step (`takeLease`, with the digest it read and the approval recorded: a job changed or
     unapproved since is not taken). The start runs beside the rounds. The lease names the process (pid
     and start time), the step and what it made. While it stands, `start --job`, a `DELETE` and any
@@ -2337,7 +2351,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     server only) and of the run's kind: an agent bound by `job set --pane`, or by a start in another mode,
     never runs with the approved mode, and one `start --job` started as approved is not resumed at all
     (`dispatch.manual`). It is resumed in a new tab of its worktree's workspace (of the job's
-    workspace, in its repository's checkout, for a run without a worktree) with the approved mode; the
+    workspace, in the folder approved and never one below it, for a run without a worktree) with the approved mode; the
     tab is recorded in the lease even when typing fails, so a failure closes it (`resumeInTab`,
     `findHistorySession`, `validTaskDir`; audit `agent-resume ... via=dispatcher` and `job_resumed`).
     Where the kind or backend cannot resume (`unattendedSupport`), the job goes back to `todo` with a
@@ -2352,7 +2366,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       `kind`, `mode`, `workspace`, `branch`, `base` and `prompt`, when given, must equal it (`run_mismatch`): they
       are compared, never used. The job must be to do, wait on nothing (`job_waits`, `job_open_ask`), be approved
       (`run_unapproved`), not stopped (`run_stopped`), startable (`checkRunStartable`: a trigger's job never in
-      bypass) and its repository open in a workspace (`run_no_workspace`). Digest and approval are checked again
+      bypass) and its repository open in a workspace (`run_no_workspace`), in the folder approved for a run without a worktree
+      (`run_unapproved`, or `run_no_folder` when it cannot be told). Digest and approval are checked again
       under the ledger's lock, and the approval again under the pane's lock before the line is typed. A refusal
       starts nothing and never falls back to another mode. The workspace named is compared again under
       the lease, before a tab or a worktree is made (`dispatchSteps`: the job moved, or that workspace closed): the start
@@ -2550,9 +2565,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     out keeps the schedule's own), so one kept off may name a kind this server does not start.
   - **A repository, never a workspace id.** The request names an open workspace; the server reads its
     repository's main checkout from the nester's cache (`workspaceMainRepo`, `schedule_no_repo`) and keeps
-    that path, which never reaches a client (only its folder name, `repoLabel`, and the workspace open on
-    it now). Each run takes a workspace open on that repository then (`openRepoGroup`: the main checkout's
-    before a linked worktree's), so a workspace tmux numbered again or another repository's never gets the
+    that path. A client of the write role reads it (`checkout`, and `checkouts` for each open workspace), for the form to name the
+    folder a run without a branch works in; a view-only one never does. Each run takes a workspace open on that repository then (`openRunGroup`: the main checkout's
+    before a linked worktree's, and only the main checkout's for a run without a branch), so a workspace tmux numbered again or another repository's never gets the
     run; with none open within the 2 minutes' grace, the run is missed as `repo_closed`.
   - **Runs.** The loop (every 30 s, wall clock) records a run due no more than 2 minutes ago as
     `pendingFire {at, job, missed}` under `schedules.lock`, then makes the job with that id
@@ -2585,6 +2600,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     when it does not): a claim shown to the user and in the audit, which no check reads, set from the connection and never
     from the body. One with the content and repository of a proposal still waiting answers that one's id and
     adds none, so a request sent again pushes no other out of the 10 (`TestScheduleProposalFromAndAgain`).
+    A prompt with characters its reader would not see is refused, as a trigger's (`hidesText`, 400
+    `schedule_proposal_hidden`, `TestScheduleProposalHiddenText`), since saving approves what the form shows. The
+    form also marks each such character of any prompt it holds (`markHidden` in `pwa/src/utils/unsafe-chars.ts`,
+    the same set), so one kept from before, or typed by the user, is seen before it is saved.
     A proposal never runs: the PWA shows it in the form for the user to edit and save
     (`POST /api/mux/schedules` with its id, which removes it in the same write, or refuses with
     `proposal_gone`: two tabs never make two schedules of it). Dismissing one takes the write role.
@@ -2704,7 +2723,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     but both, and the loop's reads, share the server's own `gh` budget (`ghRunner`) and the user's GitHub rate limit: under
     contention a proposal can delay them by those 30 calls at most. `from` is as a schedule's proposal's; `pane` is
     looked up in this server's own snapshot, from the id its local CLI names, never taken over the bridge. Both
-    are shown and nothing checks them. The repository's path never reaches a client. Dismissing one takes the write
+    are shown and nothing checks them. The proposal's own view holds no path of the repository; the lists' `checkouts` do, for the write role. Dismissing one takes the write
     role. A file that cannot be read is never overwritten, and leaves the triggers listed without `proposals`.
   - **Saving a proposal is the user's save.** `POST pr-triggers/{id}` with `proposal`, the same id, takes
     `canGrant` as any other, and the trigger takes the proposal's id, so two tabs or a save sent again never make
@@ -2761,7 +2780,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     oldest, and keeps at most 200 (`prForgetClosed`). Each round is a new job, recorded first by id under
     `schedules.lock`, then made (`createDerived`), its pull request pinned to it, then marked made, as a
     schedule's run (a pin not saved leaves the round to make again, on the same job); it waits for a workspace
-    open on the repository (`openRepoGroup`). The regular reads are spaced by `max(2 min, n × 6 s)` for `n`
+    open on the repository (`openRunGroup`: in its main checkout for a run without a branch). The regular reads are spaced by `max(2 min, n × 6 s)` for `n`
     triggers, aiming at half of gh's hourly budget; a save reads only that trigger sooner, and `ghRunner`'s
     budget bounds every read. Audit `pr_trigger_job`, `pr_trigger_created` (with the `proposal` it saves),
     `pr_trigger_updated`, `pr_trigger_removed`, `pr_trigger_proposed`, `pr_trigger_proposal_dismissed` (ids, digest,

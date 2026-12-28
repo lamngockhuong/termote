@@ -291,6 +291,20 @@ export function OverviewPRTriggers({
             <span>{t('jobs.prTriggers.repoClosed', { repo })}</span>
           </p>
         )}
+        {tr.checkoutClosed && tr.checkout && (
+          <p className={`${NOTE} text-warning`}>
+            <CircleAlert
+              size={14}
+              aria-hidden="true"
+              className="mt-px shrink-0"
+            />
+            <span className="break-words">
+              {t('jobs.prTriggers.checkoutClosed', {
+                path: visibleUnsafe(tr.checkout),
+              })}
+            </span>
+          </p>
+        )}
         {!tr.approved && (
           <p className={`${NOTE} text-warning`}>
             {t('jobs.prTriggers.unapproved')}
@@ -481,6 +495,7 @@ export function OverviewPRTriggers({
           canGrant={store.canGrant}
           readOnly={store.readOnly}
           preamble={store.preamble}
+          checkouts={store.checkouts}
           onClose={() => setEditing(undefined)}
         />
       )}

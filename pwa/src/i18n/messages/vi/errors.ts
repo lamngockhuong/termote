@@ -458,6 +458,8 @@ export default {
     'Việc này chỉ khởi động đúng như bạn đã duyệt, bằng termote agents start --job',
   'errors.run_no_workspace':
     'Không có workspace nào của repository này đang mở',
+  'errors.run_no_folder':
+    'Chưa xác định được thư mục để chạy việc này: hãy mở workspace của việc và để mọi pane ở cùng một thư mục',
   'errors.job_waits': 'Việc này đang chờ một việc khác',
   'errors.chain_work_changed':
     'Một việc phải chờ đã thay đổi sau khi đạt kiểm tra. Cần kiểm tra lại, hoặc bạn cho việc sau chạy tiếp',
@@ -494,7 +496,7 @@ export default {
     'Chạy bù vẫn đang tạo lượt này, nên chưa bỏ qua được',
   'errors.schedules_unreadable': 'Server không đọc được các lịch',
   'errors.schedule_repo_closed':
-    'Chưa mở workspace nào của repository mà lịch dùng. Hãy mở một workspace trước',
+    'Chưa có workspace nào để chạy lịch này. Hãy mở repository trước; lịch không đặt nhánh cần mở ở checkout chính',
   'errors.schedule_overlap':
     'Một lượt của lịch này vẫn đang chờ hoặc đang chạy',
   'errors.schedule_no_repo':
@@ -510,6 +512,8 @@ export default {
     'Repository không có nhánh này trên GitHub, hoặc gh không xem được repository',
   'errors.pr_author_changed':
     'Có login nay thuộc về một tài khoản GitHub khác với tài khoản đã hiện. Hãy xem lại các tài khoản rồi lưu lại',
+  'errors.schedule_proposal_hidden':
+    'Prompt có ký tự vô hình. Hãy viết lại, bỏ các ký tự đó',
   'errors.pr_proposal_hidden':
     'Prompt có ký tự vô hình. Hãy viết lại, bỏ các ký tự đó',
   'errors.too_many_pr_proposals':

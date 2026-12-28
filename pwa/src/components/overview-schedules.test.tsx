@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SchedulesState } from '../hooks/use-schedules'
 
@@ -178,6 +185,21 @@ describe('OverviewSchedules', () => {
     expect(
       within(row).getByRole('switch', { name: 'Run Nightly on schedule' }),
     ).toBeChecked()
+  })
+
+  it('says no workspace is open in the checkout its jobs run in', () => {
+    show({
+      schedules: [
+        schedule({ checkout: '/src/acme-api', checkoutClosed: true }),
+      ],
+    })
+    expect(item('Nightly')).toHaveTextContent(
+      t('jobs.schedules.checkoutClosed', { path: '/src/acme-api' }),
+    )
+    // No folder to name: no note
+    cleanup()
+    show({ schedules: [schedule({ checkoutClosed: true })] })
+    expect(item('Nightly')).not.toHaveTextContent('no workspace is open there')
   })
 
   it('says a schedule is off, and what holds it back', () => {

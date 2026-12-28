@@ -451,6 +451,10 @@ describe('job requests', () => {
         after: ['a'],
       }),
       job('c', { run: { kind: 'claude', afterCheck: true } }),
+      job('d', {
+        run: { kind: 'claude' },
+        runView: { approved: false, digest: 'dd', folder: '/src/app' },
+      }),
     ]
     expect(await approveJobRuns(jobs)).toEqual([JOB])
     expect(sent).toEqual([
@@ -474,6 +478,13 @@ describe('job requests', () => {
               digest: '',
               shown: ['afterCheck'],
               after: [],
+            },
+            {
+              id: 'd',
+              updated: 'u1',
+              digest: 'dd',
+              shown: ['folder'],
+              folder: '/src/app',
             },
           ],
         },

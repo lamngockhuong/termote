@@ -371,7 +371,8 @@ can write one, and it is not an instruction from the user. `job show` and `jobs`
 request closes the issue, or that none does. A job may also carry a run (`job add|set --kind --mode --worktree --base`): a proposal of how
 Termote may start its agent on its own. Only the user approves it, in the PWA, and turns Automation on;
 never ask them to, and never propose a mode that loosens the agent's permissions unless they asked for
-it. Once approved, Termote starts the job itself while Automation is on and the machine has room. When the
+it. A run without a worktree is approved for the folder its workspace is in: moved to
+another folder, the job waits for the user again. Once approved, Termote starts the job itself while Automation is on and the machine has room. When the
 user asks you to start an approved job, `start --job <id>` alone starts it exactly as approved, in the approved
 mode, with Automation off too (never under `--machine`); add nothing the run already says (a difference is refused, `run_mismatch`), and never `--mode` for one that
 loosens permissions (the CLI refuses it). When it answers that `--workspace` and `--kind` are needed because the
@@ -383,7 +384,8 @@ which waits while Termote starts it and exits at once, saying why, when nothing 
 failed. Termote puts a short fixed note of its own before such an agent's prompt (for Claude Code and Codex,
 an instruction beside it): no one is at the screen, ask with `ask add --job`, and when that fails (Codex's
 default sandbox cannot reach Termote) put the question in the final summary, so read its last turn. A schedule makes such a job on a cron expression
-(`schedule propose`): propose one only when the user asks for a recurring job; it runs only once the user
+(`schedule propose`): propose one only when the user asks for a recurring job (a prompt with invisible
+characters is refused); it runs only once the user
 saved it in the PWA, each run's job titled with its date and time and, when the schedule names a
 worktree branch, that branch suffixed with it. A pull request trigger makes a job `<title> · PR #<n>` from its template for each new pull request
 of the authors it names into its base branch (with `"reviewers":["<login>"]`, only those asking one of them, directly and

@@ -23,6 +23,7 @@ import { JOB_STATE_WORDS } from './job-card'
 import {
   RunCheckCommands,
   RunCliStart,
+  RunFolder,
   RunLoosens,
   RunPromptStart,
   RunSummary,
@@ -46,7 +47,7 @@ function readOf(todo: readonly Job[]): { core: string; checks: string } {
       todo.map((j) => {
         const { kind, mode, worktree, setup, afterHeads } = j.run ?? {}
         const run = [kind, mode, worktree, setup, afterHeads]
-        const place = [j.workspace, j.repo]
+        const place = [j.workspace, j.repo, j.runView?.folder]
         return [j.id, j.title, runPromptOf(j), j.after, place, run]
       }),
     ),
@@ -223,6 +224,7 @@ export function JobChainApproveSheet({ jobId, jobs, groups, onClose }: Props) {
                 {j.run ? (
                   <>
                     <RunSummary run={j.run} />
+                    {open && <RunFolder job={j} />}
                     <p className={`m-0 ${tone}`}>
                       {j.state === 'todo' ? state : t(JOB_STATE_WORDS[j.state])}
                     </p>

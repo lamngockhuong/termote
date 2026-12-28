@@ -169,6 +169,21 @@ func plainText(s string) string {
 	}, s)
 }
 
+// markHidden is s with each character plainText leaves out, and each other
+// that shows nothing, written ⟨U+XXXX⟩ as the PWA does: for a name the user
+// compares, where two must not read the same.
+func markHidden(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if unicode.IsControl(r) || hiddenRune(r) || showsNothing(r) {
+			fmt.Fprintf(&b, "⟨U+%04X⟩", r)
+		} else {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
 func (c *cli) printSettingsProblems(problems []settingsProblem) {
 	for _, p := range problems {
 		if p.Key == "" {

@@ -80,6 +80,10 @@ type jobRunApproval struct {
 	// After: the jobs a run with AfterCheck waited on as it was approved:
 	// the approval ends once they are others (approvedAfter).
 	After []string `json:"after,omitempty"`
+	// Folder: the folder the user saw, where a run without a worktree
+	// starts (job_run_folder.go). One without it was given before
+	// approvals named it, and starts nothing.
+	Folder string `json:"folder,omitempty"`
 }
 
 // jobRunSource is the approved template a server-made job came from: the
@@ -316,7 +320,10 @@ func runDigest(j job) string {
 		Check      bool     `json:"check,omitempty"`
 		AfterCheck bool     `json:"afterCheck,omitempty"`
 		AfterHeads []string `json:"afterHeads,omitempty"`
-	}{1, j.Repo, issue, runPrompt(j), j.Run.Kind, j.Run.Mode, tree, j.Run.Setup, "", j.Run.Check, j.Run.AfterCheck, j.Run.AfterHeads})
+		// InPlace: a run without a worktree, approved for one folder: an
+		// approval from before that names none, so its digest is another.
+		InPlace bool `json:"inPlace,omitempty"`
+	}{1, j.Repo, issue, runPrompt(j), j.Run.Kind, j.Run.Mode, tree, j.Run.Setup, "", j.Run.Check, j.Run.AfterCheck, j.Run.AfterHeads, j.inPlace()})
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
 }
@@ -324,7 +331,8 @@ func runDigest(j job) string {
 // templateDigest is the digest a template's approval names: its rule and
 // the fields of every job it makes. Not the workspace: a template is kept
 // by its repository's main checkout (in runDigest), and each run takes the
-// workspace open on that repository then (tmux numbers its ids again).
+// workspace open on that repository then (tmux numbers its ids again): in the
+// main checkout for a run without a worktree, which works there.
 func templateDigest(t runTemplate) string {
 	j := deriveJob(t, runParams{})
 	sum := sha256.Sum256([]byte(t.Rule + "\x00" + t.Title + "\x00" + runDigest(j)))
@@ -370,8 +378,11 @@ func deriveJob(t runTemplate, p runParams) job {
 // runApproved: j's run is approved as it is now. A server-made job is
 // checked against its template (derivedApproved) by the dispatcher, and a
 // run with Check against the check commands as they are now (checkSumHolds).
+// A run without a worktree is approved for one folder; whether it would start
+// there is folderMoved's and startGroup's.
 func runApproved(j job) bool {
-	return j.Run != nil && j.Run.ApprovedFrom == nil && j.Run.Approval != nil && j.Run.Approval.Digest == runDigest(j) && approvedAfter(j)
+	return j.Run != nil && j.Run.ApprovedFrom == nil && j.Run.Approval != nil && j.Run.Approval.Digest == runDigest(j) && approvedAfter(j) &&
+		(!j.inPlace() || j.Run.Approval.Folder != "")
 }
 
 // derivedApproved: server-made job j matches the job its template, as
@@ -399,7 +410,8 @@ func derivedApproved(sources map[string]runTemplateSource, j job) bool {
 	want := deriveJob(t, from.Params)
 	want.Run.ApprovedFrom = from
 	// The workspace is not compared: runDigest holds the repository, and
-	// the dispatcher starts the job only in a workspace showing it.
+	// the dispatcher starts the job only in a workspace showing it, and one
+	// without a worktree only in its main checkout (startGroup).
 	return want.Title == j.Title && runDigest(want) == runDigest(j)
 }
 
@@ -474,7 +486,8 @@ func (a *agentAPI) checkRunStartable(j job) error {
 // "check" and checkSum is the digest of those the page showed, so a client
 // that does not know them (another Termote's older page) approves none; so
 // does one of a run with AfterCheck, with "afterCheck" and the jobs it waits
-// on (runApproval, job_chain.go).
+// on, and of a run without a worktree, with "folder" and the folder it starts
+// in (runApproval, job_chain.go).
 func (a *agentAPI) handleJobRun(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) || !requireWriteRole(w, r) {
 		return
@@ -573,6 +586,11 @@ type runView struct {
 	// Loosens: the mode loosens the agent's permissions (bypass among
 	// them): the approval card warns that a worktree is no boundary.
 	Loosens bool `json:"loosens,omitempty"`
+	// Folder: where a run still to do without a worktree would start now,
+	// which its approval names; "" when it cannot be told.
+	// ApprovedFolder: the one its approval names, when that is another.
+	Folder         string `json:"folder,omitempty"`
+	ApprovedFolder string `json:"approvedFolder,omitempty"`
 	// Preamble: the text of Termote's own the dispatcher gives the agent
 	// besides the prompt, outside the approval (job_preamble.go), its
 	// version, and how it goes: as the start handed it or the prompt was
@@ -611,6 +629,16 @@ func (a *agentAPI) runViewOf(j job) *runView {
 		}
 	}
 	todo := j.State == "todo" && j.Agent == nil
+	if todo && j.inPlace() && !j.leasing() {
+		snap, _ := a.activity.lastSnapshot()
+		if v.Folder = a.runFolder(snap, j); v.Folder == "" && v.Blocked == "" {
+			v.Blocked = errRunNoFolder.code
+		}
+	}
+	moved := a.folderMoved(j)
+	if moved {
+		v.ApprovedFolder = j.approvedFolder()
+	}
 	v.Used = todo && !j.leasing() && runSpent(j)
 	v.Approved = a.dispatchApproved(j) && !v.Used
 	if v.Used && j.Run.ApprovedFrom != nil && v.Blocked == "" {
@@ -618,7 +646,7 @@ func (a *agentAPI) runViewOf(j job) *runView {
 		v.Blocked = errRunUsed.code
 	}
 	if todo {
-		v.Changed = approvalEnded(j)
+		v.Changed = approvalEnded(j) || moved && !v.Used
 		if ce := a.cliRunStart(j); ce != nil {
 			v.CLIStart = ce.code
 		}

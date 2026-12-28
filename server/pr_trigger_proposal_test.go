@@ -427,11 +427,11 @@ func TestPRProposalLeftBehind(t *testing.T) {
 	}
 }
 
-// slowly runs act in another goroutine, whose gh call args answers late, and
-// meanwhile once that call has begun.
+// slowly runs act in another goroutine, and meanwhile once act's gh call args
+// has begun: that call answers only after meanwhile is over.
 func (p *proposalTest) slowly(args string, reply fakeGhReply, act, meanwhile func()) {
 	p.t.Helper()
-	reply.SleepMS = 500
+	reply.Until = filepath.Join(p.t.TempDir(), "answer")
 	p.gh.reply(args, reply)
 	before := p.gh.callsOf(args)
 	done := make(chan struct{})
@@ -442,6 +442,9 @@ func (p *proposalTest) slowly(args string, reply fakeGhReply, act, meanwhile fun
 		}
 	}
 	meanwhile()
+	if err := os.WriteFile(reply.Until, nil, 0o600); err != nil {
+		p.t.Error(err)
+	}
 	<-done
 }
 

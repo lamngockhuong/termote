@@ -303,6 +303,19 @@ describe('useJobs', () => {
       ).then(() => {}),
     )
     expect(api.jobRunAction).toHaveBeenCalledWith('a', 'approve', 'a-3', 'd')
+    // A run without a worktree names the folder the page showed
+    await act(() =>
+      runJob(
+        job('a', {
+          updated: 'a-3',
+          runView: { approved: false, digest: 'd', folder: '/src/app' },
+        }),
+        'approve',
+      ).then(() => {}),
+    )
+    expect(api.jobRunAction).toHaveBeenLastCalledWith(
+      ...['a', 'approve', 'a-3', 'd', undefined, undefined, '/src/app'],
+    )
     // A run with a check names the commands the page showed
     await act(() =>
       runJob(

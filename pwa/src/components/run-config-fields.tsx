@@ -8,6 +8,7 @@ import {
   type AgentModeInfo,
   agentModeInfo,
 } from '../utils/agent-modes'
+import { visibleUnsafe } from '../utils/unsafe-chars'
 import { PreambleNote, schedulePreambleVia } from './preamble-note'
 
 export const RUN_KINDS: readonly StartAgentKind[] = [
@@ -40,6 +41,9 @@ interface Props {
   // The worktree's base, typed here; absent: the form sets it elsewhere
   base?: { value: string; onChange: (base: string) => void }
   branchHint: ReactNode
+  // The repository's main checkout, where a run without a branch works, when
+  // the server tells
+  folder?: string
   setup: boolean
   onSetup: (setup: boolean) => void
   // What the form says under the setup box, while a branch is named
@@ -63,6 +67,7 @@ export function RunConfigFields({
   onBranch,
   base,
   branchHint,
+  folder,
   setup,
   onSetup,
   setupNote,
@@ -169,6 +174,11 @@ export function RunConfigFields({
       <p id={`${ids}-branch-hint`} className={HINT}>
         {branchHint}
       </p>
+      {!branch.trim() && folder && (
+        <p className="m-0 break-all text-[12px]">
+          {t('jobs.run.folder', { path: visibleUnsafe(folder) })}
+        </p>
+      )}
       {branch.trim() && (
         <>
           <label className="flex items-center gap-2 text-sm">

@@ -15,9 +15,13 @@ import (
 // edit, approve and apply (POST /api/mux/schedules with its id, canGrant),
 // or dismiss. Its fields are checked as a schedule's, so what the user is
 // shown is a schedule this server could run; the workspace it names must
-// be open on a git repository. One proposed again while the first waits
+// be open on a git repository. A prompt with characters the form could not
+// show (hidesText) is refused, since saving approves what the form shows. One proposed again while the first waits
 // answers with that first one, so a request sent twice pushes no other
 // proposal out.
+
+// errScheduleProposalHidden: as errPRProposalHidden, for a schedule.
+var errScheduleProposalHidden = &codedError{"schedule_proposal_hidden", errPRProposalHidden.msg, http.StatusBadRequest}
 
 // proposalFrom names the Termote r's proposal comes from
 // (scheduleProposal.From).
@@ -59,6 +63,10 @@ func (a *agentAPI) handleScheduleProposals(w http.ResponseWriter, r *http.Reques
 	c, err := checkScheduleInput(in)
 	if err != nil {
 		writeJobError(w, err)
+		return
+	}
+	if hidesText(c.prompt) {
+		writeJobError(w, errScheduleProposalHidden)
 		return
 	}
 	repo := a.workspaceMainRepo(in.Workspace)

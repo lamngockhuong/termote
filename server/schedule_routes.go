@@ -65,15 +65,20 @@ type scheduleJobRef struct {
 	State string `json:"state"`
 }
 
-// scheduleView is a schedule as a full client reads it: never its
-// repository's path, only its folder's name and the workspace open on it.
+// scheduleView is a schedule as a full client reads it: its repository's
+// folder name, its main checkout, where a run without a worktree works, and
+// the workspace open on it.
 type scheduleView struct {
 	ID        string `json:"id"`
 	Title     string `json:"title"`
 	Cron      string `json:"cron"`
 	Timezone  string `json:"timezone"`
 	RepoLabel string `json:"repoLabel"`
-	Workspace string `json:"workspace,omitempty"`
+	Checkout  string `json:"checkout"`
+	// CheckoutClosed: its runs work in Checkout, and only other worktrees of
+	// the repository are open.
+	CheckoutClosed bool   `json:"checkoutClosed,omitempty"`
+	Workspace      string `json:"workspace,omitempty"`
 	// Workspaces: every one open on it, when there are several.
 	Workspaces []string        `json:"workspaces,omitempty"`
 	Prompt     string          `json:"prompt"`
@@ -99,6 +104,7 @@ type scheduleView struct {
 
 func (a *agentAPI) viewSchedule(sc schedule, jobs []job, repos []groupRepo) scheduleView {
 	v := scheduleView{ID: sc.ID, Title: sc.Title, Cron: sc.Cron, Timezone: sc.Timezone, RepoLabel: sc.RepoLabel,
+		Checkout: sc.Repo, CheckoutClosed: checkoutClosed(repos, sc.Repo, sc.Run),
 		Workspace: openRepoGroup(repos, sc.Repo), Workspaces: openRepoGroups(repos, sc.Repo), Prompt: sc.Prompt, Run: runViewInput(sc.Run), Keep: sc.Keep, Enabled: sc.Enabled,
 		Approved: sc.approved(), Loosens: sc.Run.Mode != "" && modeLoosens(sc.Run.Kind, sc.Run.Mode),
 		Unsupported: !a.unattendedSupport(sc.Run.Kind).start, Missed: sc.Missed, Busy: scheduleBusy(jobs, sc),
@@ -217,7 +223,7 @@ func (a *agentAPI) handleSchedules(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		jsonOK(w, map[string]any{"schedules": out, "proposals": pv, "readOnly": newer, "canGrant": canGrant(r),
-			"preamble": schedulePreambleView()})
+			"preamble": schedulePreambleView(), "checkouts": checkouts(repos)})
 	case http.MethodPost:
 		if !requireWriteRole(w, r) || !userOnly(w, r) {
 			return
@@ -577,7 +583,7 @@ func (a *agentAPI) handleScheduleMissed(w http.ResponseWriter, r *http.Request) 
 	}
 	snap, _ := a.activity.lastSnapshot()
 	repos := a.groupRepos(snap, true)
-	group := openRepoGroup(repos, cur.Repo)
+	group := openRunGroup(repos, cur.Repo, cur.Run)
 	if group == "" {
 		writeJobError(w, errScheduleRepoClosed)
 		return

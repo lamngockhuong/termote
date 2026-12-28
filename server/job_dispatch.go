@@ -511,7 +511,8 @@ func (a *agentAPI) dispatchRound(ctx context.Context) {
 	go a.dispatchJob(ctx, j)
 }
 
-// dispatchApproved: j's run is approved as j is now.
+// dispatchApproved: j's run is approved as j is now, in the folder it would
+// start in.
 func (a *agentAPI) dispatchApproved(j job) bool {
 	if j.Run == nil {
 		return false
@@ -519,7 +520,7 @@ func (a *agentAPI) dispatchApproved(j job) bool {
 	if j.Run.ApprovedFrom != nil {
 		return derivedApproved(a.runSources, j)
 	}
-	return runApproved(j) && a.checkSumHolds(j)
+	return runApproved(j) && a.checkSumHolds(j) && !a.folderMoved(j)
 }
 
 // nextDispatch is the job to start or resume next: a job whose agent is
@@ -547,7 +548,7 @@ func (a *agentAPI) nextDispatch(snap Snapshot) (job, bool, bool) {
 		if a.checkRunStartable(j) != nil {
 			continue
 		}
-		if _, ok := a.dispatchGroup(snap, j); !ok || !a.chainReady(snap, f, j) {
+		if _, _, err := a.startGroup(snap, j); err != nil || !a.chainReady(snap, f, j) {
 			continue
 		}
 		return j, false, true
@@ -578,12 +579,16 @@ func askPending(asks []ask, id string) bool {
 }
 
 // dispatchGroup is the open workspace j starts in: its own while it shows
-// j's repository, else the one workspaceNow finds for it.
+// j's repository, else the one workspaceNow finds for it; one in the main
+// checkout for a job that works there. Which folder it is in is startGroup's.
 func (a *agentAPI) dispatchGroup(snap Snapshot, j job) (Group, bool) {
 	repos := a.groupRepos(snap, true)
 	id := j.Workspace
 	if groupIndex(snap.Groups, id) < 0 {
 		id = workspaceNow(snap, repos, j)
+	}
+	if j.inCheckout() {
+		id = checkoutGroup(repos, j)
 	}
 	i := groupIndex(snap.Groups, id)
 	if i < 0 {
@@ -857,7 +862,13 @@ func (a *agentAPI) dispatchSteps(ctx context.Context, j job, self askClaim) (str
 	if err != nil {
 		return "snapshot", err
 	}
-	g, ok := a.dispatchGroup(snap, j)
+	// As the job is under its lease: since it was picked it may have moved to
+	// another workspace, or been approved for another folder.
+	if cur, ok := a.jobs.job(j.ID); ok {
+		j.Workspace, j.Run = cur.Workspace, cur.Run
+	}
+	g, dir, err := a.startGroup(snap, j)
+	ok := !errors.Is(err, errRunNoWorkspace)
 	// start --job compared the workspace it names before the lease: the job
 	// may have moved since, or that workspace closed.
 	if j.leasing() && j.Dispatch.Lease.group != "" && (!ok || j.Dispatch.Lease.group != g.ID) {
@@ -865,6 +876,12 @@ func (a *agentAPI) dispatchSteps(ctx context.Context, j job, self askClaim) (str
 	}
 	if !ok {
 		return "no_workspace", errors.New("the job's workspace is not open")
+	}
+	if errors.Is(err, errRunUnapproved) {
+		return unapprovedCode, err
+	}
+	if err != nil {
+		return codeOr(err, "tab"), err
 	}
 	var tree *jobTree
 	var p snapPane
@@ -887,7 +904,7 @@ func (a *agentAPI) dispatchSteps(ctx context.Context, j job, self askClaim) (str
 			return chainCode(err, "worktree"), err
 		}
 	} else {
-		if p, err = a.dispatchTab(ctx, j, g, self); err != nil {
+		if p, err = a.dispatchTab(ctx, j, g, dir, self); err != nil {
 			return "tab", err
 		}
 	}
@@ -1012,14 +1029,9 @@ func (a *agentAPI) recordLeaseAgent(id string, self askClaim, paneID, step strin
 	})
 }
 
-// dispatchTab opens a tab of g for j and returns its pane, in g's folder.
-func (a *agentAPI) dispatchTab(ctx context.Context, j job, g Group, self askClaim) (snapPane, error) {
-	// Only a workspace whose panes share its repository's folder tells
-	// where the agent is to work.
-	dir := groupCwd(g)
-	if dir == "" {
-		return snapPane{}, errors.New("the workspace's panes are in different folders")
-	}
+// dispatchTab opens a tab of g for j in dir, the folder its run is approved
+// for (startGroup), and returns its pane there.
+func (a *agentAPI) dispatchTab(ctx context.Context, j job, g Group, dir string, self askClaim) (snapPane, error) {
 	tctx, cancel := context.WithTimeout(ctx, muxTimeout)
 	tabID, err := a.newTabIn(tctx, g.ID, dir, j.startLabel())
 	cancel()
@@ -1650,7 +1662,7 @@ func (a *agentAPI) resumeSteps(ctx context.Context, tm taskMux, j job, self askC
 	if err != nil {
 		return "mode", err
 	}
-	dir := resumeDir(root, hs)
+	dir := resumeFolder(j, hs)
 	if !validTaskDir(dir) {
 		return "dir", errTaskInvalidRoot
 	}
@@ -1708,13 +1720,24 @@ func (a *agentAPI) jobBackToTodo(id, code string) {
 	}
 }
 
-// resumeRoot is the folder j's agent ran in: its worktree, else its
-// repository's main checkout (a run without a worktree starts there).
+// resumeRoot is the folder j's agent ran in: its worktree, else the folder
+// its run was approved for, "" when neither is known.
 func resumeRoot(j job) string {
 	if j.Worktree != nil {
 		return j.Worktree.Dir
 	}
-	return j.Repo
+	return j.approvedFolder()
+}
+
+// resumeFolder is where session hs of j's agent resumes: a run without a
+// worktree only in the folder approved, never one below it that the session
+// was in, which may be another worktree.
+func resumeFolder(j job, hs historySession) string {
+	root := resumeRoot(j)
+	if j.Worktree == nil {
+		return root
+	}
+	return resumeDir(root, hs)
 }
 
 func sleepCtx(ctx context.Context, d time.Duration) {

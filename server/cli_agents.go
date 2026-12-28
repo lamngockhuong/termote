@@ -356,6 +356,8 @@ func agentsRefusal(r agentsReply) error {
 		hint = "; see why: termote agents job show <id>"
 	case "run_no_workspace":
 		hint = "; open its repository in a workspace first"
+	case "run_no_folder":
+		hint = "; the user opens a workspace in the folder its run was approved for, with its panes in that folder (termote agents job show <id>)"
 	case "job_conflict":
 		hint = "; read it again: termote agents job show <id>"
 	}
@@ -669,28 +671,35 @@ func statusText(r agentRow) string {
 // groupCwd is the directory every pane of g that reports one is in, or ""
 // when they differ or none reports one.
 func groupCwd(g Group) string {
-	dir := ""
+	return oneFolder(g, func(dir string) string { return dir })
+}
+
+// oneFolder is the folder every pane of g is in, each as name gives it, ""
+// when they are in different ones or none tells its own.
+func oneFolder(g Group, name func(string) string) string {
+	var dirs []string
 	for _, t := range g.Tabs {
 		for _, p := range t.Panes {
-			if p.Process == nil || p.Process.Cwd == "" {
-				continue
+			if p.Process != nil {
+				dirs = append(dirs, p.Process.Cwd)
 			}
-			if dir != "" && dir != p.Process.Cwd {
-				return ""
-			}
-			dir = p.Process.Cwd
 		}
 		for _, p := range t.Processes {
-			if p.Cwd == "" {
-				continue
-			}
-			if dir != "" && dir != p.Cwd {
-				return ""
-			}
-			dir = p.Cwd
+			dirs = append(dirs, p.Cwd)
 		}
 	}
-	return dir
+	slices.Sort(dirs)
+	one := ""
+	for _, d := range slices.Compact(dirs) {
+		if d == "" {
+			continue
+		}
+		if d = name(d); one != "" && one != d {
+			return ""
+		}
+		one = d
+	}
+	return one
 }
 
 func writeJSON(w io.Writer, v any) error {

@@ -597,10 +597,10 @@ func prRunParams(t prTrigger, n int, st prTriggerPR) runParams {
 }
 
 // makePRJobs adds to the ledger the job of each round of t recorded and
-// not made yet, in a workspace open on t's repository (none open: they
-// wait), and marks it made.
+// not made yet, in a workspace open on t's repository, its main checkout for
+// a run without a worktree (none open: they wait), and marks it made.
 func (a *agentAPI) makePRJobs(t prTrigger, repos []groupRepo) {
-	ws := openRepoGroup(repos, t.Repo)
+	ws := openRunGroup(repos, t.Repo, t.Run)
 	if ws == "" || t.GHRepo == "" {
 		return
 	}

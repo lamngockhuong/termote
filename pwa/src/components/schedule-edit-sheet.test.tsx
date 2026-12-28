@@ -615,6 +615,25 @@ describe('ScheduleEditSheet', () => {
     ).toHaveTextContent('!rm -rf build !ls')
   })
 
+  it('marks the characters of the prompt nobody would see, on their lines', () => {
+    show({
+      source: {
+        proposal: {
+          ...PROPOSAL,
+          prompt: 'Sum up\nupdate\u200b deps\u{e0041}\u202e now\n❤\ufe0f ok',
+        },
+      },
+    })
+    expect(
+      screen.getByText(t('jobs.schedules.form.hiddenChars', { count: 3 })),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/U\+200B/, { selector: 'pre' }).textContent).toBe(
+      'update⟨U+200B⟩ deps⟨U+E0041⟩⟨U+202E⟩ now\n',
+    )
+    type('Prompt', 'update deps now')
+    expect(screen.queryByText(/U\+200B/)).not.toBeInTheDocument()
+  })
+
   it('refuses a keep out of bounds before sending, and sends once', async () => {
     let done: (s: Schedule) => void = () => {}
     api.save.mockReturnValue(
@@ -653,6 +672,22 @@ describe('ScheduleEditSheet', () => {
       expect(api.save).not.toHaveBeenCalled()
     },
   )
+
+  it('names the folder a schedule without a branch works in', () => {
+    const checkouts = { w1: '/src/acme-api', w2: '/src/web' }
+    show({
+      source: { schedule: { ...SCHEDULE, workspace: 'w1' } },
+      checkouts,
+    })
+    const text = (path: string) => t('jobs.run.folder', { path })
+    expect(screen.queryByText(text('/src/acme-api'))).toBeNull()
+    fireEvent.change(field('Worktree branch (optional)'), {
+      target: { value: '' },
+    })
+    expect(screen.getByText(text('/src/acme-api'))).toBeInTheDocument()
+    fireEvent.change(field('Workspace'), { target: { value: 'w2' } })
+    expect(screen.getByText(text('/src/web'))).toBeInTheDocument()
+  })
 
   it('closes on Cancel', () => {
     const onClose = show()
