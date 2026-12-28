@@ -782,6 +782,23 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   `gitRunner` (`for-each-ref --count=500`, heavy, no backoff, 160 KiB, the last line dropped when
   cut, names failing `validBranchName` dropped, `[]` when git refuses). A remove deletes ignored
   files too; the branch is kept.
+  - _Repositories in ignored folders_ (`GET /api/mux/worktrees/{id}/nested-repos` → `{repos, total, cut}`,
+    `server/worktree_nested_repos.go`): a git repository of its own in a folder git ignores goes with the
+    worktree, any history stored in it too (a linked worktree's stays in its own repository), and git's status does not show it, so neither Termote's `dirty` check
+    nor Herdr's (0.9.5 checked, with and without `force`) holds the remove back. The route is a same-site read
+    (`crossSiteRejection`, `no-store`) for a full client only (`requireWriteRole`: it names folders). The client
+    names the group, never a folder: the worktree is the linked one the backend lists for it, resolved again
+    by `repoInfo` (`not_linked`, `changed`). Names only, from `ls-files --others --ignored` through `gitRunner`
+    (filters off, 1 MiB, no backoff, so a slow list never fails the remove's own check), at most 20 with the
+    `total`; git does not enter such a repository and Termote opens nothing in it. A failure is an error (out of
+    time: 503 `busy`), and a list cut short, or one git gave with a warning (it skips a folder it cannot open and
+    exits 0, `gitCall.warned`; the text is logged only), says `cut`, never an empty list. The 15 s cover the
+    lookups before the list too: the caller gives up (`waitNestedRepos`), while a lookup shared with other callers
+    goes on for them under git's own timeout. It warns, it does not
+    guard: the DELETE neither needs it nor checks it, so an older PWA still removes, and one made after the
+    dialog opened goes unnamed. The PWA keeps Remove disabled until the read ends, in both questions, and says
+    it could not check on any failure, an older server's 404 included. Accepted gap: git lists a bare
+    repository there as plain ignored files, so it is not named.
   - _Herdr_ (`server/mux_herdr.go`): on Windows Herdr ends the panes before git runs even without
     `force`, and reports `dirty` itself. Herdr codes map to the list above (`unsupported` also for
     `invalid_request` naming a `worktree.` method). Herdr never gets `trust_repository`, `path`,

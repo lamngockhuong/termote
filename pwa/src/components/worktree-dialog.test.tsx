@@ -1,6 +1,10 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { RequestError, type WorktreeList } from '../hooks/use-mux-api'
+import {
+  type NestedRepos,
+  RequestError,
+  type WorktreeList,
+} from '../hooks/use-mux-api'
 import { tFor } from '../i18n/i18n-context'
 import {
   WorktreeDialog,
@@ -350,6 +354,8 @@ describe('WorktreeDialog — open', () => {
   })
 })
 
+const NO_REPOS: NestedRepos = { repos: [], total: 0, cut: false }
+
 describe('WorktreeRemoveDialog', () => {
   const renderRemove = (
     over: Partial<Parameters<typeof WorktreeRemoveDialog>[0]> = {},
@@ -360,6 +366,7 @@ describe('WorktreeRemoveDialog', () => {
       onConfirm: vi.fn(),
       onCancel: vi.fn(),
       load: vi.fn(async () => list),
+      loadRepos: vi.fn(async (): Promise<NestedRepos> => NO_REPOS),
       ...over,
     }
     render(<WorktreeRemoveDialog {...props} />)
@@ -531,19 +538,180 @@ describe('WorktreeRemoveDialog', () => {
     ).toBeDisabled()
   })
 
-  it('asks a second time with force, for the same checkout', () => {
+  it('asks a second time with force, for the same checkout', async () => {
     const p = renderRemove({
       force: { path: '/wt/repo/feat-x', branch: 'feat/x' },
     })
     expect(screen.getByText(/uncommitted or untracked changes/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
-    fireEvent.click(screen.getByRole('button', { name: 'Remove anyway' }))
+    const again = screen.getByRole('button', { name: 'Remove anyway' })
+    expect(again).toBeDisabled()
+    await waitFor(() => expect(again).toBeEnabled())
+    fireEvent.click(again)
     expect(p.onConfirm).toHaveBeenCalledWith({
       force: true,
       path: '/wt/repo/feat-x',
       branch: 'feat/x',
     })
     expect(p.load).not.toHaveBeenCalled()
+  })
+
+  const UNREAD = /^Termote could not check for other git repositories/
+
+  describe.each([
+    ['the first question', undefined, 'Remove worktree'],
+    [
+      'the second one',
+      { path: '/wt/repo/feat-x', branch: 'feat/x' },
+      'Remove anyway',
+    ],
+  ])('git repositories in ignored folders, in %s', (_, force, label) => {
+    const button = () => screen.getByRole('button', { name: label })
+
+    it('names them before Remove can be pressed', async () => {
+      let resolve!: (r: NestedRepos) => void
+      const p = renderRemove({
+        force,
+        loadRepos: vi.fn(() => new Promise<NestedRepos>((r) => (resolve = r))),
+      })
+      await act(async () => {})
+      expect(p.loadRepos).toHaveBeenCalledWith('w2')
+      expect(
+        screen.getByText(
+          'Looking for git repositories in folders git ignores…',
+        ),
+      ).toBeInTheDocument()
+      expect(button()).toBeDisabled()
+      await act(async () =>
+        resolve({
+          repos: ['plans/a\u202eb/', 'plans/demo/'],
+          total: 2,
+          cut: false,
+        }),
+      )
+      const note = screen.getByRole('alert')
+      expect(note).toHaveTextContent(
+        'It also deletes 2 other git repositories or linked worktrees, in folders git ignores: their files, and any git history stored inside the deleted folder, commits never pushed included.',
+      )
+      expect(note).toHaveTextContent('plans/a⟨U+202E⟩b/')
+      expect(note).toHaveTextContent('plans/demo/')
+      expect(note).not.toHaveTextContent('more')
+      // Enter does not answer it; a click does
+      expect(button()).toBeEnabled()
+      expect(button()).not.toHaveFocus()
+      fireEvent.click(button())
+      expect(p.onConfirm).toHaveBeenCalledWith({
+        force: !!force,
+        path: '/wt/repo/feat-x',
+        branch: 'feat/x',
+      })
+    })
+
+    it('says it is looking only once that is slow', async () => {
+      vi.useFakeTimers()
+      try {
+        renderRemove({
+          force,
+          loadRepos: vi.fn(() => new Promise<NestedRepos>(() => {})),
+        })
+        // The worktree itself is read by now
+        await act(async () => {})
+        const line = screen.getByRole('status')
+        expect(line).toHaveTextContent(
+          'Looking for git repositories in folders git ignores…',
+        )
+        expect(line).toHaveClass('invisible')
+        act(() => vi.advanceTimersByTime(149))
+        expect(line).toHaveClass('invisible')
+        act(() => vi.advanceTimersByTime(1))
+        expect(line).not.toHaveClass('invisible')
+        expect(button()).toBeDisabled()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('names ten and counts the others', async () => {
+      const repos = Array.from({ length: 20 }, (_, i) => `ig/${i}/`)
+      renderRemove({
+        force,
+        loadRepos: vi.fn(async () => ({ repos, total: 25, cut: false })),
+      })
+      expect(await screen.findByText('and 15 more')).toBeInTheDocument()
+      expect(screen.getAllByRole('listitem')).toHaveLength(10)
+    })
+
+    it('says when not every folder was checked', async () => {
+      renderRemove({
+        force,
+        loadRepos: vi.fn(async () => ({
+          repos: ['ig/a/'],
+          total: 1,
+          cut: true,
+        })),
+      })
+      const note = await screen.findByRole('alert')
+      expect(note).toHaveTextContent('It also deletes 1 other git repository')
+      expect(note).toHaveTextContent('there may be more')
+    })
+
+    it.each<[string, () => Promise<NestedRepos>]>([
+      [
+        'the read failed',
+        async () => {
+          throw new RequestError(404, 'not_found', 'an older server')
+        },
+      ],
+      [
+        'the list was cut before any name',
+        async () => ({ repos: [], total: 0, cut: true }),
+      ],
+    ])('says it does not know when %s, and still removes', async (_, load) => {
+      const p = renderRemove({ force, loadRepos: vi.fn(load) })
+      expect(await screen.findByText(UNREAD)).toBeInTheDocument()
+      await waitFor(() => expect(button()).toBeEnabled())
+      expect(button()).not.toHaveFocus()
+      fireEvent.click(button())
+      expect(p.onConfirm).toHaveBeenCalledTimes(1)
+    })
+
+    it('waits again when it turns to another worktree', async () => {
+      const loadRepos = vi.fn(
+        (id: string): Promise<NestedRepos> =>
+          id === 'w2' ? Promise.resolve(NO_REPOS) : new Promise(() => {}),
+      )
+      const load = async (): Promise<WorktreeList> => ({
+        ...LIST,
+        worktrees: [LIST.worktrees[1], { ...LIST.worktrees[2], groupId: 'w3' }],
+      })
+      const onConfirm = vi.fn()
+      const dialog = (groupId: string, path: string) => (
+        <WorktreeRemoveDialog
+          groupId={groupId}
+          force={force && { path, branch: 'b' }}
+          onConfirm={onConfirm}
+          onCancel={vi.fn()}
+          load={load}
+          loadRepos={loadRepos}
+        />
+      )
+      const { rerender } = render(dialog('w2', '/wt/repo/feat-x'))
+      await waitFor(() => expect(button()).toBeEnabled())
+      rerender(dialog('w3', '/wt/repo/old'))
+      expect(button()).toBeDisabled()
+      await act(async () => {})
+      expect(loadRepos).toHaveBeenLastCalledWith('w3')
+      expect(button()).toBeDisabled()
+      fireEvent.click(button())
+      expect(onConfirm).not.toHaveBeenCalled()
+    })
+
+    it('says nothing when there is none', async () => {
+      renderRemove({ force })
+      await waitFor(() => expect(button()).toBeEnabled())
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.queryByRole('status')).toBeNull()
+    })
   })
 })
 

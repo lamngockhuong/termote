@@ -425,6 +425,12 @@ describe('router', () => {
     expect(body.code).toBe('unsupported')
   })
 
+  it('looks for no repositories in a worktree: the demo removes none', async () => {
+    const { status, body } = await call('GET', '/worktrees/w1/nested-repos')
+    expect(status).toBe(501)
+    expect(body.code).toBe('unsupported')
+  })
+
   it('answers ?debug-ui as a server without the UI debug log', async () => {
     const { status, body } = await call('POST', '/debug/ui', {})
     expect(status).toBe(503)

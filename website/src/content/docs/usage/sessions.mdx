@@ -609,7 +609,11 @@ It works with Herdr 0.9.2 or later, tmux, Zellij and herdr-core, and on Windows 
   one is opened.
 - **Remove worktree**, on a worktree's own group, names its branch and folder and asks first.
   It ends the group's terminals, closes the group and deletes the folder, files git ignores
-  (`.env`, `node_modules`) included; the branch is kept. A worktree with uncommitted or untracked
+  (`.env`, `node_modules`) included; the branch is kept. Another git repository or linked worktree in a
+  folder git ignores (a clone, a demo) goes too: its files, and any git history stored inside the deleted
+  folder, commits never pushed included. The question names up to ten of those Termote finds and counts the
+  rest, or says that it could not check. It does not find bare repositories: look for them in the ignored
+  folders yourself before you remove. A worktree with uncommitted or untracked
   changes is asked about a second time: removing it then loses those changes. On tmux, Zellij and
   herdr-core the group closes first; if git still refuses then, the checkout stays and the group
   stays closed. On Windows (psmux, herdr-core) a folder cannot be deleted while a program still

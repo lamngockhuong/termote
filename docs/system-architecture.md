@@ -368,6 +368,7 @@ GET    /api/mux/worktrees?groupId=                              → {repoName, w
 POST   /api/mux/worktrees          body: {groupId, branch, base, label}  → {ok, id, setup?} | {error, code}
 POST   /api/mux/worktrees/open     body: {groupId, branch}      → {ok, id, alreadyOpen} | {error, code}
 DELETE /api/mux/worktrees/{id}     body: {force, path, branch}  → {ok, teardown?} | {error, code}
+GET    /api/mux/worktrees/{id}/nested-repos                     → {repos, total, cut} | {error, code}   (full client; repositories in ignored folders a remove deletes, names only)
 GET    /api/mux/worktree-setup?groupId=                     → {repoName, entry|null, readOnly, serverPath, herdrPlugin, canGrant, defaults}   (caps.worktreeSetup, full client)
 PUT    /api/mux/worktree-setup     body: {groupId, entry, updated}  → {ok, entry} | 409 worktree_setup_conflict {current}   (canGrant; DELETE: {groupId, updated})
 GET    /api/mux/worktree-setup/suggest?groupId=&q=          → {files, truncated}   (ignored files, names only)

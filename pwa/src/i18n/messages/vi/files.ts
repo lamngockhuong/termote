@@ -970,6 +970,16 @@ export default {
   'files.worktree.branchLine': 'Nhánh <name></name>',
   'files.worktree.deletes':
     'Dừng terminal của worktree, xóa <name></name> rồi đóng workspace này. File git bỏ qua (.env, node_modules) cũng bị xóa. Nhánh vẫn giữ nguyên.',
+  // Các repo git riêng nằm trong thư mục bị git bỏ qua, nêu tên bên dưới
+  'files.worktree.reposReading':
+    'Đang tìm repo git trong các thư mục bị git bỏ qua…',
+  'files.worktree.repos_other':
+    'Thao tác này cũng xóa {count} repo git hoặc linked worktree khác nằm trong thư mục bị git bỏ qua: các file của chúng và mọi lịch sử git lưu trong thư mục bị xóa, kể cả commit chưa push.',
+  'files.worktree.reposMore_other': 'và {count} mục khác',
+  'files.worktree.reposCut':
+    'Termote chưa kiểm tra được hết các thư mục: có thể còn mục khác, và chúng cũng bị xóa.',
+  'files.worktree.reposUnread':
+    'Termote chưa kiểm tra được có repo git hoặc linked worktree nào khác trong các thư mục bị git bỏ qua hay không. Nếu có, chúng cũng bị xóa: các file của chúng và mọi lịch sử git lưu trong thư mục bị xóa, kể cả commit chưa push.',
   // Đi tới định nghĩa (Ctrl/Cmd+click vào một tên trong file code)
   'files.definition.searching': 'Đang tìm định nghĩa…',
   'files.definition.notFound': 'Không tìm thấy định nghĩa của {name}',

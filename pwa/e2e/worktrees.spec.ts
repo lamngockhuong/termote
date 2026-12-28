@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { expect, type Page, test } from './fixtures'
@@ -249,6 +249,32 @@ test.describe('Worktrees from the PWA', () => {
       .click()
     await expect(sectionOf(page, branch)).toHaveCount(0, { timeout: 30000 })
     expect(existsSync(path)).toBe(false)
+  })
+
+  test('Remove names a git repository in an ignored folder first', async ({ page }) => {
+    await open(page)
+    const branch = fresh()
+    await createWorktree(page, branch)
+    const path = pathOf(branch)
+    // Ignored for this repository only, by no file of the worktree
+    const exclude = join(repo, '.git', 'info', 'exclude')
+    const before = existsSync(exclude) ? readFileSync(exclude, 'utf8') : ''
+    writeFileSync(exclude, `${before}\nnested-plans/\n`)
+    try {
+      git('init', '-q', join(path, 'nested-plans', 'demo'))
+      expect(git('-C', path, 'status', '--porcelain')).toBe('')
+
+      await askRemove(page, branch)
+      const dialog = page.getByRole('dialog', { name: `Remove worktree "${branch}"?` })
+      await expect(dialog.getByRole('listitem')).toHaveText(['nested-plans/demo/'])
+      await expect(dialog).toContainText('any git history stored inside the deleted folder')
+      expect(existsSync(path)).toBe(true)
+      await dialog.getByRole('button', { name: 'Remove worktree' }).click()
+      await expect(sectionOf(page, branch)).toHaveCount(0, { timeout: 30000 })
+      expect(existsSync(path)).toBe(false)
+    } finally {
+      writeFileSync(exclude, before)
+    }
   })
 
   test('Open worktree on one already open goes to its group', async ({ page, request }) => {

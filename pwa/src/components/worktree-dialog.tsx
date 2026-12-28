@@ -8,7 +8,9 @@ import {
   useState,
 } from 'react'
 import {
+  listNestedRepos,
   listWorktrees,
+  type NestedRepos,
   RequestError,
   type SetupRunRef,
   type Worktree,
@@ -99,6 +101,26 @@ function useWorktreeList(
     list,
     problem: refused === undefined ? undefined : worktreeProblem(refused, t),
   }
+}
+
+// Reads, on open, the git repositories of their own that removing groupId's
+// worktree deletes. 'unread' when that failed, undefined until it ends.
+function useNestedRepos(
+  groupId: string,
+  load: (groupId: string) => Promise<NestedRepos>,
+) {
+  const [found, setFound] = useState<NestedRepos | 'unread'>()
+  useEffect(() => {
+    let live = true
+    load(groupId).then(
+      (r) => live && setFound(r),
+      () => live && setFound('unread'),
+    )
+    return () => {
+      live = false
+    }
+  }, [groupId, load])
+  return found
 }
 
 interface Props {
@@ -530,10 +552,14 @@ interface RemoveProps {
   // What runs in the workspace, as the last snapshot named it
   children?: ReactNode
   load?: (groupId: string) => Promise<WorktreeList>
+  loadRepos?: (groupId: string) => Promise<NestedRepos>
   // The repository's worktree setup can be read (caps.worktreeSetup): its
   // teardown, which runs first, is named
   setup?: boolean
 }
+
+// The repositories named one by one; the rest are counted
+const MAX_REPOS_SHOWN = 10
 
 // How long the worktree may take to read before the dialog says it is reading
 const READING_DELAY_MS = 150
@@ -551,44 +577,89 @@ function useAfter(ms: number) {
 // Asks before removing a worktree workspace, naming the checkout Herdr
 // reports for it (with unsafe characters shown), which the request then
 // carries: the server removes nothing else. With force, asks the second time.
-export function WorktreeRemoveDialog({
+// Both name the git repositories in its ignored folders, which git's status
+// does not show, and offer Remove only once they were looked for. The key
+// starts each worktree afresh: nothing read for one answers for another.
+export function WorktreeRemoveDialog({ force, ...props }: RemoveProps) {
+  return force ? (
+    <ForceConfirm
+      key={`${props.groupId}\n${force.path}`}
+      force={force}
+      {...props}
+    />
+  ) : (
+    <RemoveConfirm key={props.groupId} {...props} />
+  )
+}
+
+// Read again here: the teardown may have run since the first question.
+function ForceConfirm({
   groupId,
   force,
   onConfirm,
   onCancel,
-  children,
-  load = listWorktrees,
-  setup = false,
-}: RemoveProps) {
+  loadRepos = listNestedRepos,
+}: RemoveProps & { force: Omit<WorktreeRemoval, 'force'> }) {
   const { t } = useT()
-  if (force) {
+  const found = useNestedRepos(groupId, loadRepos)
+  return (
+    <ConfirmDialog
+      isOpen
+      title={t('files.worktree.askForce', {
+        name: visibleUnsafe(force.branch),
+      })}
+      confirmLabel={t('files.worktree.removeAnyway')}
+      destructive
+      // A second ask never defaults to the destructive button
+      defaultAction="cancel"
+      onConfirm={found && (() => onConfirm({ force: true, ...force }))}
+      onCancel={onCancel}
+    >
+      <p className="m-0">{t('files.worktree.forceBody')}</p>
+      <NestedReposNote found={found} />
+    </ConfirmDialog>
+  )
+}
+
+// The git repositories a remove deletes: named, being looked for, or not
+// known. Nothing when the server found none.
+function NestedReposNote({ found }: { found?: NestedRepos | 'unread' }) {
+  const { t } = useT()
+  const slow = useAfter(READING_DELAY_MS)
+  if (!found) {
     return (
-      <ConfirmDialog
-        isOpen
-        title={t('files.worktree.askForce', {
-          name: visibleUnsafe(force.branch),
-        })}
-        confirmLabel={t('files.worktree.removeAnyway')}
-        destructive
-        // A second ask never defaults to the destructive button
-        defaultAction="cancel"
-        onConfirm={() => onConfirm({ force: true, ...force })}
-        onCancel={onCancel}
-      >
-        <p className="m-0">{t('files.worktree.forceBody')}</p>
-      </ConfirmDialog>
+      <p role="status" className={`m-0 mt-2 ${slow ? '' : 'invisible'}`}>
+        {t('files.worktree.reposReading')}
+      </p>
     )
   }
+  if (found === 'unread' || (found.cut && found.total === 0)) {
+    return (
+      <p role="alert" className="m-0 mt-2 text-warning">
+        {t('files.worktree.reposUnread')}
+      </p>
+    )
+  }
+  if (found.total === 0) return null
+  const shown = found.repos.slice(0, MAX_REPOS_SHOWN)
+  const more = found.total - shown.length
   return (
-    <RemoveConfirm
-      groupId={groupId}
-      onConfirm={onConfirm}
-      onCancel={onCancel}
-      load={load}
-      setup={setup}
-    >
-      {children}
-    </RemoveConfirm>
+    <div role="alert" className="mt-2 text-warning">
+      <p className="m-0">{t('files.worktree.repos', { count: found.total })}</p>
+      <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0 font-term text-[12px] text-fg">
+        {shown.map((r) => (
+          <li key={r} className="break-all">
+            {visibleUnsafe(r)}
+          </li>
+        ))}
+      </ul>
+      {more > 0 && (
+        <p className="m-0 mt-1">
+          {t('files.worktree.reposMore', { count: more })}
+        </p>
+      )}
+      {found.cut && <p className="m-0 mt-1">{t('files.worktree.reposCut')}</p>}
+    </div>
   )
 }
 
@@ -598,10 +669,12 @@ function RemoveConfirm({
   onCancel,
   children,
   load = listWorktrees,
+  loadRepos = listNestedRepos,
   setup = false,
 }: Omit<RemoveProps, 'force'>) {
   const { t } = useT()
   const { list, problem } = useWorktreeList(groupId, load)
+  const found = useNestedRepos(groupId, loadRepos)
   const { info, problem: setupProblem } = useWorktreeSetupInfo(groupId, setup)
   const teardown = teardownMs(info?.entry ?? null)
   // Confirmed before the setup was read: allow the longest teardown
@@ -634,9 +707,16 @@ function RemoveConfirm({
       }
       confirmLabel={t('files.worktree.remove')}
       destructive
-      // Nothing to remove until the worktree is read: Remove stays disabled
+      // Enter deletes no repository, nor what nobody could look for
+      defaultAction={
+        found && (found === 'unread' || found.cut || found.total > 0)
+          ? 'cancel'
+          : 'confirm'
+      }
+      // Nothing to remove until the worktree is read, and its repositories
+      // looked for: Remove stays disabled
       onConfirm={
-        entry
+        entry && found
           ? () =>
               onConfirm({
                 force: false,
@@ -654,7 +734,9 @@ function RemoveConfirm({
           branch={branch}
           teardown={teardown}
           t={t}
-        />
+        >
+          <NestedReposNote found={found} />
+        </RemoveDetails>
       ) : problem || list ? (
         <p role="alert" className="m-0">
           {problem ?? worktreeProblem('not_linked', t)}
@@ -673,11 +755,13 @@ function RemoveDetails({
   path,
   branch,
   teardown,
+  children,
   t,
 }: {
   path: string
   branch: string
   teardown: number
+  children: ReactNode
   t: Translate<MessageKey>
 }) {
   return (
@@ -708,6 +792,7 @@ function RemoveDetails({
           }}
         />
       </p>
+      {children}
       {teardown > 0 && (
         <p className="m-0 mt-2 text-warning">
           {t('worktree.remove.teardown', { count: teardown / 60_000 })}
