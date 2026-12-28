@@ -343,10 +343,14 @@ describe('the git dialogs in Vietnamese', () => {
     await act(async () => {})
     expect(screen.getByText('Xóa worktree "feat/x"?')).toBeTruthy()
     const repos = screen.getByRole('alert')
-    expect(repos).toHaveTextContent('cũng xóa 3 repo git riêng')
-    expect(repos).toHaveTextContent('kể cả commit chưa push')
-    expect(repos).toHaveTextContent('và 2 repo khác')
-    expect(repos).toHaveTextContent('Danh sách bị cắt bớt')
+    expect(repos).toHaveTextContent(
+      'cũng xóa 3 repo git hoặc linked worktree khác',
+    )
+    expect(repos).toHaveTextContent(
+      'lịch sử git lưu trong thư mục bị xóa, kể cả commit chưa push',
+    )
+    expect(repos).toHaveTextContent('và 2 mục khác')
+    expect(repos).toHaveTextContent('chưa kiểm tra được hết các thư mục')
     expect(screen.getByText('feat/x').parentElement).toHaveTextContent(
       'Nhánh feat/x',
     )

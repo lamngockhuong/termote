@@ -1078,19 +1078,20 @@ export default {
   // terminals first even without force; elsewhere closing the workspace does
   'files.worktree.deletes':
     'Ends its terminals, deletes <name></name> and closes this workspace. Files ignored by git (.env, node_modules) are deleted too. The branch is kept.',
-  // Git repositories of their own in folders git ignores, named under it
+  // Git repositories of their own in folders git ignores, named under it. One
+  // may be a linked worktree, whose history stays in its own repository
   'files.worktree.reposReading':
     'Looking for git repositories in folders git ignores…',
   'files.worktree.repos_one':
-    'It also deletes {count} git repository of its own, in a folder git ignores, with all its commits, pushed or not:',
+    'It also deletes {count} other git repository or linked worktree, in a folder git ignores: its files, and any git history stored inside the deleted folder, commits never pushed included.',
   'files.worktree.repos_other':
-    'It also deletes {count} git repositories of their own, in folders git ignores, with all their commits, pushed or not:',
+    'It also deletes {count} other git repositories or linked worktrees, in folders git ignores: their files, and any git history stored inside the deleted folder, commits never pushed included.',
   'files.worktree.reposMore_one': 'and {count} more',
   'files.worktree.reposMore_other': 'and {count} more',
   'files.worktree.reposCut':
-    'The list was cut short: there may be more, and they are deleted too.',
+    'Termote could not check every folder: there may be more, and they are deleted too.',
   'files.worktree.reposUnread':
-    'Termote could not check for other git repositories in folders git ignores. Any there are deleted too, with all their commits, pushed or not.',
+    'Termote could not check for other git repositories or linked worktrees in folders git ignores. Any there are deleted too: their files, and any git history stored inside the deleted folder, commits never pushed included.',
   // Go to definition (Ctrl/Cmd+click a name in a code file): searching,
   // nothing found, the list of several. Not checked: a line the search
   // found that was not read again to check it declares the name.

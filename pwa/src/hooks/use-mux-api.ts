@@ -1394,7 +1394,7 @@ export const NESTED_REPOS_TIMEOUT_MS = 20_000
 
 // The git repositories of their own in the ignored folders of a worktree,
 // which a remove deletes with it: some of their folders, and how many there
-// are. cut: the server's list was cut short, so there may be more.
+// are. cut: the server could not list them all, so there may be more.
 export interface NestedRepos {
   repos: string[]
   total: number

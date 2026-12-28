@@ -267,7 +267,7 @@ test.describe('Worktrees from the PWA', () => {
       await askRemove(page, branch)
       const dialog = page.getByRole('dialog', { name: `Remove worktree "${branch}"?` })
       await expect(dialog.getByRole('listitem')).toHaveText(['nested-plans/demo/'])
-      await expect(dialog).toContainText('with all its commits, pushed or not')
+      await expect(dialog).toContainText('any git history stored inside the deleted folder')
       expect(existsSync(path)).toBe(true)
       await dialog.getByRole('button', { name: 'Remove worktree' }).click()
       await expect(sectionOf(page, branch)).toHaveCount(0, { timeout: 30000 })

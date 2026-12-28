@@ -262,6 +262,10 @@ type gitCall struct {
 	// it takes one, and never waits (errGitBusy), so a background read
 	// never holds up a client's.
 	tryOnly bool
+	// warned, when not nil, is set when git succeeded but wrote to stderr:
+	// ls-files skips a folder it cannot open with a warning and exits 0.
+	// The text is logged, never answered.
+	warned *bool
 	// stdin is fed to git (cat-file --batch); nil gives it none.
 	stdin []byte
 	// write: the command writes the index (add, apply --cached, restore
@@ -561,6 +565,10 @@ func (g *gitRunner) exec(ctx context.Context, c gitCall, o repoOverrides, args .
 	}
 	if err != nil {
 		return stdout.buf.Bytes(), false, &gitError{err: err, stderr: stderr.String()}
+	}
+	if c.warned != nil && stderr.Len() > 0 {
+		*c.warned = true
+		log.Printf("git %s in %s: %s", strings.Join(args, " "), c.root, strings.TrimSpace(stderr.String()))
 	}
 	return stdout.buf.Bytes(), false, nil
 }

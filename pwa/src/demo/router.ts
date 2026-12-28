@@ -39,6 +39,7 @@ const REFUSED: Record<string, Handler> = {
   'POST /worktrees': unsupported,
   'POST /worktrees/open': unsupported,
   'DELETE /worktrees/{id}': unsupported,
+  'GET /worktrees/{id}/nested-repos': unsupported,
   // No worktree setup either: the snapshot never offers it (caps.worktreeSetup)
   'GET /worktree-setup': unsupported,
   'PUT /worktree-setup': unsupported,

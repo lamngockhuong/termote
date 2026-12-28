@@ -578,12 +578,17 @@ function useAfter(ms: number) {
 // reports for it (with unsafe characters shown), which the request then
 // carries: the server removes nothing else. With force, asks the second time.
 // Both name the git repositories in its ignored folders, which git's status
-// does not show, and offer Remove only once they were looked for.
+// does not show, and offer Remove only once they were looked for. The key
+// starts each worktree afresh: nothing read for one answers for another.
 export function WorktreeRemoveDialog({ force, ...props }: RemoveProps) {
   return force ? (
-    <ForceConfirm force={force} {...props} />
+    <ForceConfirm
+      key={`${props.groupId}\n${force.path}`}
+      force={force}
+      {...props}
+    />
   ) : (
-    <RemoveConfirm {...props} />
+    <RemoveConfirm key={props.groupId} {...props} />
   )
 }
 

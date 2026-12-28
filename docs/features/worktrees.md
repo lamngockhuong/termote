@@ -110,17 +110,20 @@ create or remove and the mux timeout for an open (`server/mux_worktrees.go#workt
   (`server/git_worktree_mux.go#gitWorktreeMux.RemoveWorktree`).
 
 - Before the user can press Remove, the dialog names the git repositories of their own in the worktree's
-  ignored folders (a clone, a demo, another linked worktree) and says they are deleted with all their
-  commits, pushed or not: git calls the worktree clean, and Herdr removes them without a word too. The
+  ignored folders (a clone, a demo, another linked worktree) and says they are deleted: their files, and any
+  git history stored inside the deleted folder, commits never pushed included (a linked worktree's history
+  stays in its own repository, when that one is elsewhere). git calls the worktree clean, and Herdr removes them without a word too. The
   second question, for a worktree with changes, names them again
   (`pwa/src/components/worktree-dialog.tsx#NestedReposNote`, `#RemoveConfirm`, `#ForceConfirm`,
   `server/worktree_nested_repos.go#worktreeAPI.handleNestedRepos`, `#listNestedRepos`).
 - It shows ten names and counts the rest; the server sends at most 20 and the total
   (`pwa/src/components/worktree-dialog.tsx#MAX_REPOS_SHOWN`,
   `server/worktree_nested_repos.go#nestedReposShown`). Nothing inside a repository is read.
-- When the read fails, runs out of time, is cut short, or the server is too old to answer it, the dialog
+- When the read fails, runs out of time, is cut short, meets a folder git cannot open, or the server is too
+  old to answer it, the dialog
   says it could not check (or that there may be more), and Remove works all the same
-  (`pwa/src/hooks/use-mux-api.ts#listNestedRepos`, `server/worktree_nested_repos.go#nestedReposTimeout`).
+  (`pwa/src/hooks/use-mux-api.ts#listNestedRepos`, `server/worktree_nested_repos.go#nestedReposTimeout`,
+  `#worktreeAPI.waitNestedRepos`, `server/files_root.go#gitCall.warned`).
   When there is something to warn about, Enter does not press Remove.
 
 ### Worktree setup: what it holds

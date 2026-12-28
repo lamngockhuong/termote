@@ -11,7 +11,8 @@ import (
 
 // The git repositories of their own that a remove of a worktree deletes with
 // it (GET /api/mux/worktrees/{id}/nested-repos): a clone, a demo or another
-// linked worktree in a folder git ignores. git's status calls the worktree
+// linked worktree (whose history stays where its own repository is) in a
+// folder git ignores. git's status calls the worktree
 // clean, so neither Termote's own check nor Herdr's holds the remove back; the
 // Remove dialog names them before the user says yes. Names only, as git lists
 // them (envRepo): nothing inside one is read. The client names the group, never
@@ -26,13 +27,15 @@ const (
 	nestedReposPathspec = ":(glob)**/.git"
 )
 
-// nestedReposTimeout bounds the whole read, the waits for git included. The
+// nestedReposTimeout bounds the whole read, the lookups before git's list
+// and the waits for git included. The
 // PWA waits longer (NESTED_REPOS_TIMEOUT_MS). Tests shorten it.
 var nestedReposTimeout = 15 * time.Second
 
 // nestedRepos is the answer: the first nestedReposShown folders, relative to
 // the worktree, each with a slash at the end, and how many there are. Cut:
-// git's list was cut short, so there may be more than Total.
+// git's list was cut short, or it could not read every folder, so there may
+// be more than Total.
 type nestedRepos struct {
 	Repos []string `json:"repos"`
 	Total int      `json:"total"`
@@ -51,12 +54,15 @@ func newNestedRepos(out []byte, truncated bool) nestedRepos {
 // work tree. Without backoff: a slow list must not fail the remove's own
 // check of the worktree right after it.
 func listNestedRepos(ctx context.Context, git *gitRunner, repo gitRepoInfo) (nestedRepos, error) {
-	c := gitCall{root: repo.Top, safeDir: repo.SafeDir, heavy: true, noBackoff: true, noFilters: true, limit: 1 << 20}
+	var warned bool
+	c := gitCall{root: repo.Top, safeDir: repo.SafeDir, heavy: true, noBackoff: true, noFilters: true, limit: 1 << 20, warned: &warned}
 	out, truncated, err := git.output(ctx, c, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", nestedReposPathspec)
 	if err != nil {
 		return nestedRepos{}, err
 	}
-	return newNestedRepos(out, truncated), nil
+	found := newNestedRepos(out, truncated)
+	found.Cut = found.Cut || warned
+	return found, nil
 }
 
 // handleNestedRepos answers for the linked worktree group id shows, on every
@@ -87,7 +93,7 @@ func (a *worktreeAPI) handleNestedRepos(w http.ResponseWriter, r *http.Request) 
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), nestedReposTimeout)
 	defer cancel()
-	found, err := a.nestedRepos(ctx, id)
+	found, err := a.waitNestedRepos(ctx, id)
 	if err != nil {
 		// Nothing was changed: out of time is busy, not unknown. A git
 		// stopped by ctx says only that it was killed.
@@ -98,6 +104,28 @@ func (a *worktreeAPI) handleNestedRepos(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	jsonOK(w, found)
+}
+
+// waitNestedRepos is nestedRepos given up once ctx ends. The lookups it
+// shares with other callers (rootResolver.resolve, gitRunner.repoOverrides)
+// outlive ctx on purpose, so they are left to finish for those callers, each
+// git bounded by its own timeout, rather than cut short.
+func (a *worktreeAPI) waitNestedRepos(ctx context.Context, id string) (nestedRepos, error) {
+	type answer struct {
+		found nestedRepos
+		err   error
+	}
+	done := make(chan answer, 1)
+	go func() {
+		found, err := a.nestedRepos(ctx, id)
+		done <- answer{found, err}
+	}()
+	select {
+	case r := <-done:
+		return r.found, r.err
+	case <-ctx.Done():
+		return nestedRepos{}, ctx.Err()
+	}
 }
 
 func (a *worktreeAPI) nestedRepos(ctx context.Context, id string) (nestedRepos, error) {

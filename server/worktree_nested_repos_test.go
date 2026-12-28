@@ -7,7 +7,9 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -160,6 +162,85 @@ func TestNestedReposUnread(t *testing.T) {
 	a.roots, a.git = newTestRoots(), newTestRoots().git
 	if status, code := get(); status != 503 || code != "busy" {
 		t.Errorf("out of time = %d %s", status, code)
+	}
+}
+
+// git skips a folder it cannot open and still exits 0: what it did list is
+// named, and the answer says there may be more, never git's own words.
+func TestNestedReposUnreadableFolder(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("every folder can be read")
+	}
+	x, wt := nestedReposFixture(t)
+	nestedRepo(t, x.repo, wt, "plans/locked/demo", true)
+	locked := filepath.Join(wt, "plans", "locked")
+	get := func() string {
+		t.Helper()
+		rec := serve(x.h, apiRequest("GET", nestedReposRoute, ""))
+		if rec.Code != 200 {
+			t.Fatalf("%d %s", rec.Code, rec.Body)
+		}
+		return strings.TrimSpace(rec.Body.String())
+	}
+	if got := get(); got != `{"repos":["plans/locked/demo/"],"total":1,"cut":false}` {
+		t.Errorf("readable: %s", got)
+	}
+	if err := os.Chmod(locked, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(locked, 0o700) })
+	if got := get(); got != `{"repos":[],"total":0,"cut":true}` {
+		t.Errorf("unreadable: %s", got)
+	}
+	nestedRepo(t, x.repo, wt, "plans/open", false)
+	if got := get(); got != `{"repos":["plans/open/"],"total":1,"cut":true}` {
+		t.Errorf("one unreadable: %s", got)
+	}
+}
+
+// The bound holds over the lookups shared with other callers, which go on
+// for them after this caller gave up.
+func TestNestedReposTimeoutLeavesSharedLookups(t *testing.T) {
+	x, wt := nestedReposFixture(t)
+	f := newWorktreeFake(x.repo)
+	f.list.Worktrees[1].Path = wt
+	rr := newTestRoots()
+	entered, release := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	rr.git.checkRoot = func(string) error {
+		once.Do(func() { close(entered) })
+		<-release
+		return nil
+	}
+	a := &worktreeAPI{m: f, wm: f, git: rr.git, roots: rr}
+	ctx, cancel := context.WithCancel(context.Background())
+	gaveUp := make(chan error, 1)
+	go func() {
+		_, err := a.waitNestedRepos(ctx, "w13")
+		gaveUp <- err
+	}()
+	<-entered
+	cancel()
+	select {
+	case err := <-gaveUp:
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("gave up with %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("still waiting for the shared lookup")
+	}
+	// Another caller of the same lookup gets its answer.
+	other := make(chan error, 1)
+	go func() {
+		root, err := rr.resolve(context.Background(), wt)
+		if err == nil && !root.IsRepo {
+			err = errors.New("no repository")
+		}
+		other <- err
+	}()
+	close(release)
+	if err := <-other; err != nil {
+		t.Errorf("the other caller: %v", err)
 	}
 }
 

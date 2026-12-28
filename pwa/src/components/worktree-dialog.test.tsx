@@ -591,7 +591,7 @@ describe('WorktreeRemoveDialog', () => {
       )
       const note = screen.getByRole('alert')
       expect(note).toHaveTextContent(
-        'It also deletes 2 git repositories of their own, in folders git ignores, with all their commits, pushed or not:',
+        'It also deletes 2 other git repositories or linked worktrees, in folders git ignores: their files, and any git history stored inside the deleted folder, commits never pushed included.',
       )
       expect(note).toHaveTextContent('plans/a⟨U+202E⟩b/')
       expect(note).toHaveTextContent('plans/demo/')
@@ -617,7 +617,7 @@ describe('WorktreeRemoveDialog', () => {
       expect(screen.getAllByRole('listitem')).toHaveLength(10)
     })
 
-    it('says when the list was cut short', async () => {
+    it('says when not every folder was checked', async () => {
       renderRemove({
         force,
         loadRepos: vi.fn(async () => ({
@@ -627,7 +627,7 @@ describe('WorktreeRemoveDialog', () => {
         })),
       })
       const note = await screen.findByRole('alert')
-      expect(note).toHaveTextContent('It also deletes 1 git repository')
+      expect(note).toHaveTextContent('It also deletes 1 other git repository')
       expect(note).toHaveTextContent('there may be more')
     })
 
@@ -649,6 +649,37 @@ describe('WorktreeRemoveDialog', () => {
       expect(button()).not.toHaveFocus()
       fireEvent.click(button())
       expect(p.onConfirm).toHaveBeenCalledTimes(1)
+    })
+
+    it('waits again when it turns to another worktree', async () => {
+      const loadRepos = vi.fn(
+        (id: string): Promise<NestedRepos> =>
+          id === 'w2' ? Promise.resolve(NO_REPOS) : new Promise(() => {}),
+      )
+      const load = async (): Promise<WorktreeList> => ({
+        ...LIST,
+        worktrees: [LIST.worktrees[1], { ...LIST.worktrees[2], groupId: 'w3' }],
+      })
+      const onConfirm = vi.fn()
+      const dialog = (groupId: string, path: string) => (
+        <WorktreeRemoveDialog
+          groupId={groupId}
+          force={force && { path, branch: 'b' }}
+          onConfirm={onConfirm}
+          onCancel={vi.fn()}
+          load={load}
+          loadRepos={loadRepos}
+        />
+      )
+      const { rerender } = render(dialog('w2', '/wt/repo/feat-x'))
+      await waitFor(() => expect(button()).toBeEnabled())
+      rerender(dialog('w3', '/wt/repo/old'))
+      expect(button()).toBeDisabled()
+      await act(async () => {})
+      expect(loadRepos).toHaveBeenLastCalledWith('w3')
+      expect(button()).toBeDisabled()
+      fireEvent.click(button())
+      expect(onConfirm).not.toHaveBeenCalled()
     })
 
     it('says nothing when there is none', async () => {
