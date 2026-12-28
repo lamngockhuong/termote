@@ -171,8 +171,9 @@ type Proxy struct {
 	// Releases checks the target for a newer Termote (nil: never).
 	Releases *ReleaseChecker
 	// OnChecked runs after each update check the page asked for, with its
-	// answer, in the background (the answer never waits for it): the app
-	// may download its own new version then (nil: nothing).
+	// result, before the page is answered: the app may start to download its
+	// own new version then, and the page reads that right after the answer.
+	// It must only start work, never wait for it (nil: nothing).
 	OnChecked func(info ReleaseInfo)
 	// Updates holds the app's own updates of a target (nil: none).
 	Updates *Updater

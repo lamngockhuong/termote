@@ -132,8 +132,9 @@ func (p *Proxy) serveUpdateCheck(w http.ResponseWriter, r *http.Request) {
 	if b := p.backend(); b != nil && p.Releases != nil {
 		info = p.Releases.Check(r.Context(), b.Target, r.URL.Query().Get("force") == "1")
 	}
+	// Before the answer: the page reads the app's update once it has it.
 	if p.OnChecked != nil {
-		go p.OnChecked(info)
+		p.OnChecked(info)
 	}
 	var app *AppUpdateInfo
 	if p.AppInfo != nil {

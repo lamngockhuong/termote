@@ -948,8 +948,8 @@ func TestUpdaterClear(t *testing.T) {
 	}
 }
 
-// Each check the page asks for is told once, in the background, with its
-// answer; a failed one too.
+// Each check the page asks for is told once, before the page is answered (it
+// reads the app's update right after), with its result; a failed one too.
 func TestProxyUpdateCheckOnChecked(t *testing.T) {
 	r := &checkRunner{out: `{"current":"2.39.0","latest":"2.40.0","install":"release","updateAvailable":true,"command":"termote update"}`}
 	p, h := newTestProxy(t, nil)
@@ -960,8 +960,8 @@ func TestProxyUpdateCheckOnChecked(t *testing.T) {
 		select {
 		case info := <-told:
 			return info
-		case <-time.After(5 * time.Second):
-			t.Fatal("not told")
+		default:
+			t.Fatal("not told before the answer")
 		}
 		return ReleaseInfo{}
 	}
