@@ -223,6 +223,20 @@ export function OverviewSchedules({
         {s.busy && (
           <p className={`${NOTE} text-fg-muted`}>{t('jobs.schedules.busy')}</p>
         )}
+        {s.checkoutClosed && (
+          <p className={`${NOTE} text-warning`}>
+            <CircleAlert
+              size={14}
+              aria-hidden="true"
+              className="mt-px shrink-0"
+            />
+            <span className="break-words">
+              {t('jobs.schedules.checkoutClosed', {
+                path: visibleUnsafe(s.checkout ?? ''),
+              })}
+            </span>
+          </p>
+        )}
         {!s.approved && (
           <p className={`${NOTE} text-warning`}>
             {t('jobs.schedules.unapproved')}
@@ -374,6 +388,7 @@ export function OverviewSchedules({
           canGrant={store.canGrant}
           readOnly={store.readOnly}
           preamble={store.preamble}
+          checkouts={store.checkouts}
           onClose={() => setEditing(undefined)}
         />
       )}

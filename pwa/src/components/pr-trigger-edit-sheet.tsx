@@ -54,6 +54,8 @@ interface Props {
   readOnly: boolean
   // Termote's preamble for the trigger's jobs (shown read only)
   preamble?: ScheduleList['preamble']
+  // Each open workspace's main checkout, where a run without a worktree works
+  checkouts?: ScheduleList['checkouts']
   onClose: () => void
 }
 
@@ -149,6 +151,7 @@ export function PRTriggerEditSheet({
   canGrant,
   readOnly,
   preamble,
+  checkouts,
   onClose,
 }: Props) {
   const { t } = useT()
@@ -770,6 +773,9 @@ export function PRTriggerEditSheet({
                 <span>{t('jobs.prTriggers.form.setupRisk')}</span>
               </p>
             )
+          }
+          folder={
+            pickedWorkspace ? checkouts?.[pickedWorkspace] : trigger?.checkout
           }
           preamble={preamble}
           prompt={prompt}

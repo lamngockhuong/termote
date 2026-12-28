@@ -673,6 +673,22 @@ describe('ScheduleEditSheet', () => {
     },
   )
 
+  it('names the folder a schedule without a branch works in', () => {
+    const checkouts = { w1: '/src/acme-api', w2: '/src/web' }
+    show({
+      source: { schedule: { ...SCHEDULE, workspace: 'w1' } },
+      checkouts,
+    })
+    const text = (path: string) => t('jobs.run.folder', { path })
+    expect(screen.queryByText(text('/src/acme-api'))).toBeNull()
+    fireEvent.change(field('Worktree branch (optional)'), {
+      target: { value: '' },
+    })
+    expect(screen.getByText(text('/src/acme-api'))).toBeInTheDocument()
+    fireEvent.change(field('Workspace'), { target: { value: 'w2' } })
+    expect(screen.getByText(text('/src/web'))).toBeInTheDocument()
+  })
+
   it('closes on Cancel', () => {
     const onClose = show()
     fireEvent.click(screen.getByRole('button', { name: t('common.cancel') }))

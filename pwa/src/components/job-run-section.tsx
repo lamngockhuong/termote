@@ -49,7 +49,7 @@ interface Props {
 
 // A job's run: what Termote starts for it on its own and how that stands.
 // The card shows what an approval covers before the button: the agent and
-// its mode, the worktree, the start of the prompt with any line that would
+// its mode, the worktree or the folder, the start of the prompt with any line that would
 // run as a shell command, and a warning for a mode that loosens the agent's
 // permissions. Approve sends the digest the server gave for that, so a
 // change made meanwhile is refused (run_changed), never approved unseen.
@@ -151,6 +151,26 @@ export function RunSummary({ run }: { run: Run }) {
         <span className="block text-warning">
           {t('jobs.chain.keptFrom', {
             shas: visibleUnsafe(heads.map((h) => h.slice(0, 12)).join(', ')),
+          })}
+        </span>
+      )}
+    </p>
+  )
+}
+
+// Where a run without a worktree starts: an approval is for that folder. The
+// one approved too, when the job would start in another now
+export function RunFolder({ job }: { job: Job }) {
+  const { t } = useT()
+  const { folder, approvedFolder } = job.runView ?? {}
+  if (job.run?.worktree || !folder) return null
+  return (
+    <p className="m-0 break-all">
+      {t('jobs.run.folder', { path: visibleUnsafe(folder) })}
+      {approvedFolder && (
+        <span className="block text-warning">
+          {t('jobs.run.folderApproved', {
+            path: visibleUnsafe(approvedFolder),
           })}
         </span>
       )}
@@ -327,6 +347,7 @@ export function JobRunSection({
         {t('jobs.run.title')}
       </h4>
       <RunSummary run={run} />
+      <RunFolder job={job} />
       <p role="status" className={`m-0 ${tone}`}>
         {state}
       </p>

@@ -274,11 +274,14 @@ termote agents jobs --auto        # the jobs with a run
 ```
 
 Nothing starts from a proposal. Open the job in the Plan tab: **Run on its own** shows the agent and
-mode, the worktree, the start of the prompt (a line starting with `!` is marked, since an agent may
+mode, the worktree (or the folder it starts in, when it makes none), the start of the prompt (a line starting with `!` is marked, since an agent may
 run it as a shell command) and, for a mode that loosens the agent's permissions, a warning that a
 worktree is no boundary: the agent can still write outside it, read `~/.ssh`, change the job list or
 type into other panes. **Approve** covers exactly that; any later change to the prompt, issue, agent,
-mode or worktree asks for your approval again. Only a signed-in browser approves, never
+mode or worktree asks for your approval again. A run without a worktree starts only in the folder you approved:
+move the job to a workspace in another folder, another worktree of the same repository included, and it asks
+again, while another workspace in the same folder keeps the approval. Such runs approved before Termote showed
+the folder ask once more. Only a signed-in browser approves, never
 an agent or the CLI: one signed in to this server, or to the Termote that reaches it as one of its
 [machines](/usage/machines/). A job another Termote's orchestrator made is started by that orchestrator, so it
 cannot be approved.
@@ -381,7 +384,7 @@ termote agents schedule propose '{"title":"Nightly deps","cron":"0 3 * * *","tim
 
 Each run adds a job titled with its date and time, in a workspace open on that repository; with
 none open the run is missed. A schedule with a worktree branch makes each run's worktree on branch
-`<branch>-<yyyymmdd-hhmm>`; one without works in the workspace's checkout. A run is skipped while the job
+`<branch>-<yyyymmdd-hhmm>`; one without works in the repository's main checkout, so a workspace has to be open there. A run is skipped while the job
 before it is still to do or under way (in review does not count). A run more than 2 minutes late,
 because the computer slept or Termote was off, makes no job: the schedule shows it as missed and
 notifies you, and **Run now** or **Skip** settles it. On the day daylight saving starts, a time the
@@ -440,7 +443,7 @@ comments on the pull request and a mode that asks before each change:
 ```
 
 Automation starts each job like any approved job, titled `<title> · PR #<n>`. The run is a schedule's: the
-agent, its mode, and either the workspace's checkout or a worktree on branch
+agent, its mode, and either the repository's main checkout or a worktree on branch
 `<branch>-pr<n>-r<round>-<id>`, made from the base branch, which Termote fetches first over https with your
 `gh`'s credential. The worktree setup is off unless you turn it on: it may copy secrets, such as a `.env`
 file, where the agent reads other people's text. The agent never runs in bypass, nor in OpenCode's auto mode.

@@ -155,8 +155,9 @@ func TestDerivedApproval(t *testing.T) {
 	if err != nil || !made || fixed.ID != "00000000000000ab" {
 		t.Fatalf("fixed id = %v %v %v", fixed.ID, made, err)
 	}
-	// The workspace is not part of the approval: a run moved to another
-	// workspace of the same repository stays approved
+	// The workspace is not part of the approval of a run that makes its own
+	// worktree: moved to another workspace of the same repository, it stays
+	// approved. One without works in one folder (TestScheduleRunsInCheckout).
 	moved := j.clone()
 	moved.Workspace = "w9"
 	if j.Run.Worktree.Branch != "deps-20261218" || j.Run.Approval != nil || j.Run.ApprovedFrom == nil || j.CreatedBy != "schedule:s1" {

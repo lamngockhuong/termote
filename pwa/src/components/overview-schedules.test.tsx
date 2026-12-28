@@ -180,6 +180,17 @@ describe('OverviewSchedules', () => {
     ).toBeChecked()
   })
 
+  it('says no workspace is open in the checkout its jobs run in', () => {
+    show({
+      schedules: [
+        schedule({ checkout: '/src/acme-api', checkoutClosed: true }),
+      ],
+    })
+    expect(item('Nightly')).toHaveTextContent(
+      t('jobs.schedules.checkoutClosed', { path: '/src/acme-api' }),
+    )
+  })
+
   it('says a schedule is off, and what holds it back', () => {
     show({
       schedules: [

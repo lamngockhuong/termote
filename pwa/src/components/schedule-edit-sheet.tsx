@@ -44,6 +44,8 @@ interface Props {
   readOnly: boolean
   // Termote's preamble for the jobs a run makes (shown read only)
   preamble?: ScheduleList['preamble']
+  // Each open workspace's main checkout, where a run without a worktree works
+  checkouts?: ScheduleList['checkouts']
   onClose: () => void
 }
 
@@ -106,6 +108,7 @@ export function ScheduleEditSheet({
   canGrant,
   readOnly,
   preamble,
+  checkouts,
   onClose,
 }: Props) {
   const { t, locale } = useT()
@@ -464,6 +467,9 @@ export function ScheduleEditSheet({
           branchHint={t('jobs.schedules.form.branchHint')}
           setup={setup}
           onSetup={setSetup}
+          folder={
+            pickedWorkspace ? checkouts?.[pickedWorkspace] : schedule?.checkout
+          }
           preamble={preamble}
           prompt={prompt}
         />

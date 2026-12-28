@@ -356,6 +356,8 @@ func agentsRefusal(r agentsReply) error {
 		hint = "; see why: termote agents job show <id>"
 	case "run_no_workspace":
 		hint = "; open its repository in a workspace first"
+	case "run_no_folder":
+		hint = "; the user opens a workspace in the folder its run was approved for, with its panes in that folder (termote agents job show <id>)"
 	case "job_conflict":
 		hint = "; read it again: termote agents job show <id>"
 	}

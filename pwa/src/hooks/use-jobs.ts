@@ -716,7 +716,12 @@ export async function runJob(job: Job, op: 'approve' | 'retry'): Promise<Job> {
                 digest,
                 job.runView?.checkSum,
               )
-            : jobRunAction(job.id, op, job.updated, digest),
+            : job.runView?.folder && op === 'approve'
+              ? jobRunAction(
+                  ...([job.id, op, job.updated, digest] as const),
+                  ...([undefined, undefined, job.runView.folder] as const),
+                )
+              : jobRunAction(job.id, op, job.updated, digest),
       ),
     )
   } catch (err) {

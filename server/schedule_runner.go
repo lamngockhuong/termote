@@ -266,7 +266,7 @@ func (a *agentAPI) scheduleDue(sc schedule, now, last time.Time, repos []groupRe
 	if !ok {
 		return
 	}
-	group := openRepoGroup(repos, sc.Repo)
+	group := openRunGroup(repos, sc.Repo, sc.Run)
 	if now.Sub(latest) > scheduleGrace {
 		reason := missedLate
 		// A round ran while the run was due: the server was up and found
@@ -414,7 +414,7 @@ func (a *agentAPI) completeFireLocked(id string, p schedulePending, repos []grou
 	t := sc.template()
 	// Never a workspace id recorded before: tmux may have given it to
 	// another repository's workspace since.
-	t.Workspace = openRepoGroup(repos, sc.Repo)
+	t.Workspace = openRunGroup(repos, sc.Repo, sc.Run)
 	var (
 		j      job
 		made   bool

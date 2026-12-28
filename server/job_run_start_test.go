@@ -44,7 +44,7 @@ func (rt runStartTest) edit(op func(j *job)) {
 
 func (rt runStartTest) approve() {
 	rt.t.Helper()
-	code, out := rt.runOp("full", rt.id, "approve", map[string]any{"digest": runDigest(rt.stored(rt.id))})
+	code, out := rt.approveShown(rt.id)
 	if code != http.StatusOK {
 		rt.t.Fatalf("approve = %d %v", code, out)
 	}
@@ -573,7 +573,8 @@ func TestFailLeaseUsedApproval(t *testing.T) {
 		t.Errorf("not its lease: %v", err)
 	}
 	// No approval while that start is under way.
-	if code, out := rt.runOp("full", rt.id, "approve", map[string]any{"digest": runDigest(rt.stored(rt.id))}); code != http.StatusConflict || out["code"] != "job_dispatching" {
+	if code, out := rt.runOp("full", rt.id, "approve", map[string]any{"digest": runDigest(rt.stored(rt.id)),
+		"shown": []string{"folder"}, "folder": rt.stored(rt.id).Run.Approval.Folder}); code != http.StatusConflict || out["code"] != "job_dispatching" {
 		t.Errorf("approve = %d %v", code, out)
 	}
 	failed, err := rt.a.jobs.failLease(rt.id, "start")

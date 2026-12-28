@@ -13,7 +13,8 @@ import "cmp"
 // workspace is gone is shown under the first open group of the same
 // repository (workspaceNow), and moved there at its next write.
 
-// groupRepo is a group's repository as cached.
+// groupRepo is a group's repository as cached. linked: the group is in a
+// linked worktree of repo, not in repo itself.
 type groupRepo struct {
 	id, repo string
 	linked   bool
@@ -34,7 +35,7 @@ func (a *agentAPI) groupRepos(snap Snapshot, start bool) []groupRepo {
 		}
 		if info, ok := a.nester.info(dir, start); ok {
 			if repo := cmp.Or(info.Main, info.Top); repo != "" {
-				out = append(out, groupRepo{id: g.ID, repo: repo, linked: info.Linked})
+				out = append(out, groupRepo{id: g.ID, repo: repo, linked: info.Linked && info.Main != ""})
 			}
 		}
 	}

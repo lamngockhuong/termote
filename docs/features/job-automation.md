@@ -56,7 +56,17 @@ agent's permissions, a warning that a worktree is no boundary
 job with `start --job`, and that such a mode's approval is good for one start. Approve sends the digest the server gave
 (`server/job_run.go#runDigest`), which covers the repository, issue, prompt, kind, mode, worktree
 and setup; a change made meanwhile is refused with `run_changed`, and any later change leaves the
-job unapproved (`server/job_run.go#agentAPI.handleJobRun`, `#runApproved`). An approval is refused
+job unapproved (`server/job_run.go#agentAPI.handleJobRun`, `#runApproved`).
+
+A run without a worktree is approved for one folder, the one its workspace is in, which the PWA shows and
+the approval names. However it is started, it starts there and nowhere else: a job moved to a workspace in
+another folder, a linked worktree of the same repository included, waits for another approval, and another
+workspace in the same folder keeps it (`server/job_run_folder.go#agentAPI.startGroup`, `#agentAPI.folderMoved`).
+While the folder cannot be told (the workspace closed, its panes in different folders) nothing is approved or
+started (`run_no_folder`). A run of this kind approved by a Termote from before approvals named the folder has to
+be approved again, and a schedule or trigger without a branch saved again.
+
+An approval is refused
 while the job could not run on its own here (`server/job_run.go#agentAPI.checkRunStartable`): no
 repository, a worktree bound to the job outside its run, a job of another Termote's orchestrator, an
 empty, too long or shell prompt, or a backend that cannot start the kind unattended
@@ -174,8 +184,8 @@ An agent started this way is not resumed when it is gone.
 ### Resuming
 
 When a job's agent is gone while an answer to one of its questions waits to be typed, the dispatcher
-resumes the agent's session in a new tab of its worktree's workspace (the job's workspace, in its
-repository's checkout, for a run without a worktree) with the approved mode, only for the agent it
+resumes the agent's session in a new tab of its worktree's workspace (the job's workspace, in the
+folder approved, for a run without a worktree) with the approved mode, only for the agent it
 bound itself, of the run's kind (`server/job_dispatch.go#agentAPI.needsResume`,
 `#agentAPI.resumeJob`, `#agentAPI.resumeSteps`). Where the kind or the backend cannot resume, the
 job goes back to To do with a note and keeps its worktree, so it is not started again until the user
@@ -306,8 +316,7 @@ When the branch before is squash-merged, the job after keeps its old base: Termo
 
 A schedule adds a job to the ledger on a cron expression, and the dispatcher starts it like any
 approved job (`server/schedule_runner.go`). It keeps a title, a five-field cron expression, an IANA
-time zone, its repository (the main checkout, read by the server from the workspace the user picked,
-never shown to a client), the prompt, the run (kind, mode, worktree branch and base, setup), how
+time zone, its repository (the main checkout, read by the server from the workspace the user picked), the prompt, the run (kind, mode, worktree branch and base, setup), how
 many of its jobs to keep (5) and whether it is on (`server/schedule_store.go#schedule`).
 
 ### Cron expressions
@@ -334,7 +343,7 @@ time zone does not), and the dispatcher derives each job again from the schedule
 starts it (`server/job_run.go#derivedApproved`, `#deriveJob`). Each run's job is titled
 `<title> <yyyy-mm-dd hh:mm>` in the schedule's zone; the prompt is the schedule's. Only a schedule
 with a worktree branch makes a worktree, on branch `<branch>-<yyyymmdd-hhmm>`; one without works in
-the workspace's checkout. An agent proposes one with `termote agents schedule propose`; the proposal
+the repository's main checkout, which the form names. An agent proposes one with `termote agents schedule propose`; the proposal
 waits 7 days in the Plan, where the user edits and saves it, or dismisses it
 (`server/schedule_proposal.go#agentAPI.handleScheduleProposals`). With `--machine <m>` and that machine's
 `--workspace`, the proposal waits in that machine's Plan, marked as another Termote's; the same proposal
@@ -357,7 +366,7 @@ Every 30 seconds the loop compares the wall clock with each schedule's next run 
   (`server/schedule_runner.go#agentAPI.completeFire`, `#agentAPI.completeFireLocked`,
   `server/job_run.go#jobStore.createDerived`).
 - It runs in a workspace open on the schedule's repository, the main checkout's first
-  (`server/schedule_runner.go#openRepoGroup`). With none open it waits within the 2 minutes, then
+  (`server/job_run_folder.go#openRunGroup`); a schedule without a branch only in the main checkout's. With none open it waits within the 2 minutes, then
   the run is missed as `repo_closed`; it never runs in another repository. A run recorded before a
   restart waits the same 2 minutes after the server starts, while the workspaces' repositories are
   looked up.

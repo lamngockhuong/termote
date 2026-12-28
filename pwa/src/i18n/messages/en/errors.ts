@@ -459,6 +459,8 @@ export default {
   'errors.run_approved':
     'This job starts only as you approved it, with termote agents start --job',
   'errors.run_no_workspace': "No workspace of this job's repository is open",
+  'errors.run_no_folder':
+    'The folder this job runs in is not known: open its workspace, with every pane in the same folder',
   'errors.job_waits': 'This job waits on another job',
   'errors.chain_work_changed':
     'The work of a job it waits on changed since its check passed. It has to be checked again, or you let the next jobs go on',
@@ -497,7 +499,7 @@ export default {
   'errors.schedules_unreadable':
     'The schedules could not be read on the server',
   'errors.schedule_repo_closed':
-    "No workspace of the schedule's repository is open. Open one first",
+    'No workspace this schedule can run in is open. Open its repository first, in the main checkout when the schedule has no branch',
   'errors.schedule_overlap':
     'A run of this schedule is still to do or under way',
   'errors.schedule_no_repo':

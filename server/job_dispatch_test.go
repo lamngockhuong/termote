@@ -20,7 +20,7 @@ func approvedJob(t *testing.T, s *jobStore, title, priority string) job {
 		t.Fatal(err)
 	}
 	j, err = s.update(j.ID, "", func(j *job) error {
-		j.Run.Approval = &jobRunApproval{By: "password", Digest: runDigest(*j)}
+		j.Run.Approval = &jobRunApproval{By: "password", Digest: runDigest(*j), Folder: "/src/app"}
 		return nil
 	})
 	if err != nil {
@@ -695,10 +695,17 @@ func TestDispatcherHoldAndOff(t *testing.T) {
 	none.hold("j", time.Minute)
 }
 
-// A run without a worktree resumes in its repository's checkout.
+// A run without a worktree resumes in the folder it was approved for: a
+// template's in its repository's checkout.
 func TestResumeRoot(t *testing.T) {
-	if got := resumeRoot(job{Repo: "/src/app"}); got != "/src/app" {
+	if got := resumeRoot(job{Repo: "/src/app", Run: &jobRun{Approval: &jobRunApproval{Folder: "/src/app-wt"}}}); got != "/src/app-wt" {
 		t.Errorf("no worktree = %q", got)
+	}
+	if got := resumeRoot(job{Repo: "/src/app", Run: &jobRun{Approval: &jobRunApproval{}}}); got != "" {
+		t.Errorf("no folder approved = %q", got)
+	}
+	if got := resumeRoot(job{Repo: "/src/app", Run: &jobRun{ApprovedFrom: &jobRunSource{}}}); got != "/src/app" {
+		t.Errorf("a template's = %q", got)
 	}
 	if got := resumeRoot(job{Repo: "/src/app", Worktree: &jobTree{Dir: "/src/app-wt"}}); got != "/src/app-wt" {
 		t.Errorf("worktree = %q", got)

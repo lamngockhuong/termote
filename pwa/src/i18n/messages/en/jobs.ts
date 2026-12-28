@@ -644,6 +644,10 @@ export default {
   'jobs.run.once':
     'As the mode loosens permissions, each approval is good for one start, by Automation or an orchestrator.',
   'jobs.run.changed': 'Changed since you approved it. Approve it again',
+  // {path}: the folder a run without a worktree works in
+  'jobs.run.folder': 'Runs in {path}',
+  'jobs.run.folderApproved':
+    'You approved it for {path}. It starts only there, unless you approve it again',
   'jobs.run.waiting': 'Waits for your approval',
   // {code}: the failure's code, as the server recorded it
   'jobs.run.lastError': 'Last failure: {code}',
@@ -716,6 +720,9 @@ export default {
     'This server cannot start this agent on its own',
   'jobs.schedules.repoClosed':
     'No workspace of {repo} is open: its runs are missed until one is',
+  // Only other worktrees of its repository are open
+  'jobs.schedules.checkoutClosed':
+    'Its runs work in {path}, and no workspace is open there: they are missed until one is',
   'jobs.schedules.loosens': "Its mode loosens the agent's permissions",
   'jobs.schedules.stale_one':
     '{count} finished job of this schedule is past the {keep} it keeps. Open it to remove it:',
@@ -726,9 +733,9 @@ export default {
   'jobs.schedules.missed.late_other':
     '{count} runs did not start, the last at {time}: the machine slept or Termote was off',
   'jobs.schedules.missed.repoClosed_one':
-    '{count} run did not start ({time}): no workspace of its repository was open',
+    '{count} run did not start ({time}): no workspace it can run in was open',
   'jobs.schedules.missed.repoClosed_other':
-    '{count} runs did not start, the last at {time}: no workspace of its repository was open',
+    '{count} runs did not start, the last at {time}: no workspace they can run in was open',
   'jobs.schedules.missed.failed_one':
     '{count} run did not start ({time}): its job could not be made',
   'jobs.schedules.missed.failed_other':
@@ -764,7 +771,7 @@ export default {
   // {repo}: the folder of the schedule's repository, open nowhere now
   'jobs.schedules.form.workspaceKeep': 'Keep {repo} (not open now)',
   'jobs.schedules.form.workspaceHint':
-    'A git repository. The schedule keeps the repository, and runs in a workspace of it open then.',
+    'A git repository. The schedule keeps the repository, and runs in a workspace of it open then: one in its main checkout, for a schedule without a branch.',
   'jobs.schedules.form.cronLabel': 'When (cron)',
   'jobs.schedules.form.cronHint':
     'Five fields: minute, hour, day of month, month, day of week. 0 9 * * 1-5 is 9:00 on weekdays.',
@@ -783,7 +790,7 @@ export default {
   'jobs.schedules.form.hiddenChars_other':
     'The prompt has {count} characters you cannot see in the field. The agent would get them too; they are marked here:',
   'jobs.schedules.form.branchHint':
-    "Each run makes a worktree on this name with the run's time added. Empty: runs in the repository's checkout.",
+    "Each run makes a worktree on this name with the run's time added. Empty: runs in the repository's main checkout, never in another worktree.",
   'jobs.schedules.form.baseLabel': 'From (optional)',
   'jobs.schedules.form.setupLabel': 'Run the worktree setup',
   'jobs.schedules.form.keepLabel': 'Jobs to keep',
@@ -828,6 +835,8 @@ export default {
   'jobs.prTriggers.jobGone': 'its job was removed',
   'jobs.prTriggers.repoClosed':
     'No workspace of {repo} is open: its jobs wait until one is',
+  'jobs.prTriggers.checkoutClosed':
+    'Its jobs run in {path}, and no workspace is open there: they wait until one is',
   'jobs.prTriggers.unapproved':
     'Not approved as it is: save it again to approve it',
   'jobs.prTriggers.unsupported':
@@ -929,7 +938,7 @@ export default {
   'jobs.prTriggers.form.branchHint':
     'Each job makes a worktree from {base}, on this name with the pull request, the round and the job added: {example}',
   'jobs.prTriggers.form.branchNone':
-    "Empty: each job runs in the repository's checkout",
+    "Empty: each job runs in the repository's main checkout, never in another worktree",
   'jobs.prTriggers.form.setupRisk':
     'The setup may copy secrets, such as .env files, into the worktree, where the agent reads text of other people',
   'jobs.prTriggers.form.riskReads':

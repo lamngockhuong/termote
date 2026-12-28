@@ -744,6 +744,9 @@ type runApproval struct {
 	After    []string `json:"after"`
 	Shown    []string `json:"shown"`
 	CheckSum string   `json:"checkSum"`
+	// Folder: where the page said a run without a worktree starts; only
+	// compared with the workspace's own.
+	Folder string `json:"folder"`
 }
 
 // approvable is what an approval checks of cur, the job as the ledger holds
@@ -752,12 +755,22 @@ func (a *agentAPI) approvable(cur job, in runApproval) error {
 	if err := a.checkRunStartable(cur); err != nil {
 		return err
 	}
+	folder := ""
+	if cur.inPlace() {
+		snap, _ := a.activity.lastSnapshot()
+		if folder = a.runFolder(snap, cur); folder == "" {
+			return errRunNoFolder
+		}
+	}
 	switch {
 	case cur.Run.Check && (!slices.Contains(in.Shown, "check") || in.CheckSum == ""),
-		cur.Run.AfterCheck && !slices.Contains(in.Shown, "afterCheck"):
+		cur.Run.AfterCheck && !slices.Contains(in.Shown, "afterCheck"),
+		cur.inPlace() && !slices.Contains(in.Shown, "folder"):
 		return errClientTooOld
 	case cur.Run.Check && in.CheckSum != a.setup.checkSum(cur.Repo),
 		cur.Run.AfterCheck && !sameJobs(in.After, cur.After):
+		return errRunChanged
+	case cur.inPlace() && in.Folder != folder:
 		return errRunChanged
 	}
 	return nil
@@ -787,6 +800,9 @@ func (s *jobStore) approveRun(list []job, j *job, cur job, in runApproval, by st
 	}
 	if j.Run.AfterCheck {
 		j.Run.Approval.After = slices.Clone(j.After)
+	}
+	if j.inPlace() {
+		j.Run.Approval.Folder = in.Folder
 	}
 	if d := j.Dispatch; d != nil && d.Used {
 		// The one start of the approval before is over: this one is good for

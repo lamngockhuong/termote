@@ -222,9 +222,9 @@ func (a *agentAPI) startRun(r *http.Request, in runStartInput) (job, error) {
 	if err != nil {
 		return job{}, err
 	}
-	g, ok := a.dispatchGroup(snap, j)
-	if !ok {
-		return job{}, errRunNoWorkspace
+	g, _, err := a.startGroup(snap, j)
+	if err != nil {
+		return job{}, err
 	}
 	if what := in.differs(j, g.ID); what != "" {
 		return job{}, runMismatch(what)

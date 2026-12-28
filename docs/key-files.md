@@ -728,6 +728,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/job_finish_git.go`                        | A job's worktree: clean, pushed or merged; branch delete            |
 | `server/job_finish_tabs.go`                       | Idle shell tabs a confirmed finish closes with the worktree         |
 | `server/job_run.go`                               | A job's run: proposal, digest, `run/approve` and `run/retry`        |
+| `server/job_run_folder.go`                        | The one folder an approved run without a worktree starts in         |
 | `server/job_run_start.go`                         | `start --job` of an approved run: `run/start`, one start each       |
 | `server/job_dispatch.go`                          | The dispatcher: leases, start, prompt at rest, resume, failures     |
 | `server/job_chain.go`                             | Jobs that go on from checked ones: waits, base, several approvals   |

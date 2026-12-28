@@ -403,6 +403,42 @@ describe('JobRunSection', () => {
     )
   })
 
+  it('shows the folder a run without a worktree starts in, and the one approved', () => {
+    const { container, rerender } = render(
+      <JobRunSection
+        job={job({
+          runView: { approved: false, digest: 'd1', folder: '/src/a\u202epp' },
+        })}
+        canApprove
+      />,
+    )
+    expect(screen.getByText('Runs in /src/a⟨U+202E⟩pp')).toBeInTheDocument()
+    expect(container).not.toHaveTextContent('You approved it for')
+    expect(approve()).toBeInTheDocument()
+    const moved = {
+      approved: false,
+      changed: true,
+      digest: 'd1',
+      folder: '/src/app-wt',
+      approvedFolder: '/src/app',
+    }
+    rerender(<JobRunSection job={job({ runView: moved })} canApprove />)
+    expect(container).toHaveTextContent('Runs in /src/app-wt')
+    expect(container).toHaveTextContent('You approved it for /src/app.')
+    expect(screen.getByRole('status')).toHaveTextContent(/^Changed since/)
+    // A folder that cannot be told: nothing to approve
+    rerender(
+      <JobRunSection
+        job={job({
+          runView: { approved: false, digest: 'd1', blocked: 'run_no_folder' },
+        })}
+        canApprove
+      />,
+    )
+    expect(container).not.toHaveTextContent('Runs in')
+    expect(approve()).toBeNull()
+  })
+
   it('cuts a long prompt and shows the default mode', () => {
     render(
       <JobRunSection

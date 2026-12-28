@@ -25,7 +25,10 @@ termote agents trigger propose '<json>'       # {title, workspace, authors, revi
   mode (bypass too), with Automation off as well; name nothing the run already says (a difference is
   refused, `run_mismatch`). When it says the job waits for the user's approval (`run_unapproved`,
   `run_used`), tell them and stop: never start that task in another mode instead, nor add
-  `--workspace` and `--kind` when it says the job has no run the user approved. Under `--machine` it
+  `--workspace` and `--kind` when it says the job has no run the user approved. A run without a
+  worktree is approved for one folder (`job show` names it): moving the job to a workspace in another
+  one, or to another worktree, takes the user's approval again; `run_no_folder` means that no open
+  workspace of it is in one folder. Under `--machine` it
   is never an approved start: with `--workspace` and `--kind` the job starts as one without a run,
   in the usual mode, and a warning says so; do not use that in place of the approved run.
   `job_dispatching` means Termote starts it now; follow it with `wait --job <id>`, which waits while
@@ -47,7 +50,8 @@ termote agents trigger propose '<json>'       # {title, workspace, authors, revi
 - Schedules: when the user asks for a recurring job, `schedule propose` one (five-field cron, an
   IANA time zone, the workspace, the prompt, the run). A prompt with invisible characters is refused. Nothing runs until the user saves it in the
   PWA; each run adds a job titled `<title> <date time>` (on branch `<branch>-<yyyymmdd-hhmm>` when
-  the schedule names a worktree branch), started like any approved job. A run is skipped while the
+  the schedule names a worktree branch, else in the repository's main checkout, which has to be open
+  in a workspace), started like any approved job. A run is skipped while the
   one before is to do or under way. On a machine (`--machine <m> schedule propose --workspace <its
   workspace>`), the user saves it in the PWA with that machine open.
 - Pull request triggers: when the user asks for a job on each new pull request, `trigger propose`
