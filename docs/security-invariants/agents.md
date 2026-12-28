@@ -2585,6 +2585,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     when it does not): a claim shown to the user and in the audit, which no check reads, set from the connection and never
     from the body. One with the content and repository of a proposal still waiting answers that one's id and
     adds none, so a request sent again pushes no other out of the 10 (`TestScheduleProposalFromAndAgain`).
+    A prompt with characters its reader would not see is refused, as a trigger's (`hidesText`, 400
+    `schedule_proposal_hidden`, `TestScheduleProposalHiddenText`), since saving approves what the form shows. The
+    form also marks each such character of any prompt it holds (`markHidden` in `pwa/src/utils/unsafe-chars.ts`,
+    the same set), so one kept from before, or typed by the user, is seen before it is saved.
     A proposal never runs: the PWA shows it in the form for the user to edit and save
     (`POST /api/mux/schedules` with its id, which removes it in the same write, or refuses with
     `proposal_gone`: two tabs never make two schedules of it). Dismissing one takes the write role.

@@ -45,7 +45,7 @@ termote agents trigger propose '<json>'       # {title, workspace, authors, revi
   the check passed) or another `chain_` code, tell the user what it waits for and leave its
   dependency as it is.
 - Schedules: when the user asks for a recurring job, `schedule propose` one (five-field cron, an
-  IANA time zone, the workspace, the prompt, the run). Nothing runs until the user saves it in the
+  IANA time zone, the workspace, the prompt, the run). A prompt with invisible characters is refused. Nothing runs until the user saves it in the
   PWA; each run adds a job titled `<title> <date time>` (on branch `<branch>-<yyyymmdd-hhmm>` when
   the schedule names a worktree branch), started like any approved job. A run is skipped while the
   one before is to do or under way. On a machine (`--machine <m> schedule propose --workspace <its

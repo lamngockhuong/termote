@@ -373,7 +373,8 @@ repository mà lịch làm việc trên đó, năm trường cron (phút, giờ,
 `@daily`, `@weekly`...) kèm múi giờ, prompt và cấu hình chạy. Biểu mẫu hiện năm lần chạy kế tiếp. Lưu
 lịch là duyệt lịch, nên chỉ trình duyệt đã đăng nhập vào server này mới lưu được, còn lịch của một
 [máy](/vi/usage/machines/) thì cần trình duyệt đã đăng nhập vào Termote đang mở máy đó; agent chỉ đề xuất,
-và đề xuất nằm trong danh sách chờ bạn sửa rồi lưu:
+và đề xuất nằm trong danh sách chờ bạn sửa rồi lưu. Termote từ chối đề xuất có ký tự vô hình trong prompt, và
+biểu mẫu đánh dấu mọi ký tự như vậy nếu prompt có:
 
 ```bash
 termote agents schedule list

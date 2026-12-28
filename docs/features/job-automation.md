@@ -338,7 +338,9 @@ the workspace's checkout. An agent proposes one with `termote agents schedule pr
 waits 7 days in the Plan, where the user edits and saves it, or dismisses it
 (`server/schedule_proposal.go#agentAPI.handleScheduleProposals`). With `--machine <m>` and that machine's
 `--workspace`, the proposal waits in that machine's Plan, marked as another Termote's; the same proposal
-sent again while the first waits adds none.
+sent again while the first waits adds none. A proposal whose prompt has characters its reader would not see
+(invisible, or changing how the text reads) is refused (`server/pr_trigger_proposal.go#hidesText`), and the form
+marks any in the prompt it holds (`pwa/src/utils/unsafe-chars.ts#markHidden`).
 
 The form gives a new schedule or trigger its id, kept for every try. When a save gets no answer (a slow
 link to a machine), the PWA reads the list again before it says anything: the entry is there, or it is not

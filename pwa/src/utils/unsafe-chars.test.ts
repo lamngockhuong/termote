@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   markAllUnsafe,
+  markHidden,
   splitUnsafe,
   UNSAFE_CHARS,
   visibleUnsafe,
@@ -122,5 +123,50 @@ describe('splitUnsafe', () => {
     ])
     expect(splitUnsafe('plain')).toEqual([{ text: 'plain' }])
     expect(splitUnsafe('')).toEqual([])
+  })
+})
+
+// The same cases as the server's TestHidesText
+describe('markHidden', () => {
+  it.each([
+    '\u202e',
+    '\u{e0041}',
+    '\u{e0158}',
+    '\u200b',
+    '\u2028',
+    '\u3164',
+    '\ufe01',
+    '\u034f',
+    '\u17b4',
+    '\u180b',
+    '\u2065',
+    '\ufff0',
+    '\u{e0fff}',
+    '\u0600',
+    '\u{13430}',
+  ])('marks and counts %j', (c) => {
+    const at = `⟨U+${c.codePointAt(0)?.toString(16).toUpperCase().padStart(4, '0')}⟩`
+    expect(markHidden(`a${c}b`)).toEqual({ text: `a${at}b`, count: 1 })
+  })
+
+  it('marks a joiner or a variation selector after another one', () => {
+    expect(markHidden('a\u200d\u200cb').text).toBe('a\u200d⟨U+200C⟩b')
+    expect(markHidden('a\ufe0f\ufe0fb').text).toBe('a\ufe0f⟨U+FE0F⟩b')
+    expect(markHidden('a\u200d\ufe0f\u200cb')).toEqual({
+      text: 'a\u200d⟨U+FE0F⟩\u200cb',
+      count: 1,
+    })
+  })
+
+  it('leaves ordinary text, emoji and joiners in scripts', () => {
+    for (const text of [
+      '',
+      'Review {pr}\n\tđọc kỹ',
+      'a\u0301b',
+      '\u2764\ufe0f\u200d\u{1f525}',
+      '👩\u200d💻',
+      'می\u200cخواهم',
+    ])
+      expect(markHidden(text)).toEqual({ text, count: 0 })
   })
 })

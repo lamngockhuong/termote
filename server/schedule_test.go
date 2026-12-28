@@ -750,3 +750,35 @@ func TestScheduleEditAfterViewOnlyRead(t *testing.T) {
 		sc = out["schedule"].(map[string]any)
 	}
 }
+
+// An agent's schedule holds nothing its reader does not see, since saving it
+// approves what the form shows: it is refused, and nothing is kept.
+func TestScheduleProposalHiddenText(t *testing.T) {
+	s := newScheduleTest(t)
+	body := func(prompt string) map[string]any {
+		return map[string]any{"title": "Nightly", "cron": "0 3 * * *", "timezone": "UTC", "workspace": "w1", "prompt": prompt,
+			"run": map[string]any{"kind": "claude"}}
+	}
+	for name, hidden := range map[string]string{
+		"tags":       "\U000e0041\U000e0042",
+		"zero width": "\u200b",
+		"bidi":       "\u202e",
+		"selectors":  "\ufe01",
+		"joiners":    "\u200d\u200c",
+	} {
+		in := body("update deps" + hidden + " now")
+		for _, as := range []string{"socket", "bridge-full:socket"} {
+			if code, out := s.do(as, http.MethodPost, scheduleProposalRoute, in); code != http.StatusBadRequest || out["code"] != "schedule_proposal_hidden" {
+				t.Errorf("%s from %s = %d %v", name, as, code, out)
+			}
+		}
+	}
+	if _, props, _, err := s.agent.schedules.list(); err != nil || len(props) != 0 || len(s.takeAlerts()) != 0 {
+		t.Errorf("kept %+v %v", props, err)
+	}
+	// Emoji and the scripts that need a joiner stay.
+	in := body("cập nhật \u2764\ufe0f\u200d\U0001f525 \u0645\u200c\u0634")
+	if code, out := s.do("socket", http.MethodPost, scheduleProposalRoute, in); code != http.StatusOK {
+		t.Errorf("ordinary text = %d %v", code, out)
+	}
+}

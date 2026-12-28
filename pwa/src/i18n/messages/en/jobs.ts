@@ -777,6 +777,11 @@ export default {
   'jobs.schedules.form.kindLabel': 'Agent',
   'jobs.schedules.form.modeLabel': 'Permission mode',
   'jobs.schedules.form.branchLabel': 'Worktree branch (optional)',
+  // Above the prompt's lines that have them, each one marked as ⟨U+XXXX⟩
+  'jobs.schedules.form.hiddenChars_one':
+    'The prompt has {count} character you cannot see in the field. The agent would get it too; it is marked here:',
+  'jobs.schedules.form.hiddenChars_other':
+    'The prompt has {count} characters you cannot see in the field. The agent would get them too; they are marked here:',
   'jobs.schedules.form.branchHint':
     "Each run makes a worktree on this name with the run's time added. Empty: runs in the repository's checkout.",
   'jobs.schedules.form.baseLabel': 'From (optional)',

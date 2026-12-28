@@ -75,3 +75,36 @@ export function splitUnsafe(
   if (last < value.length) parts.push({ text: value.slice(last) })
   return parts
 }
+
+// What the server refuses in an agent's proposal, one character at a time
+// (hidesText in server/pr_trigger_proposal.go): every format character but
+// the joiners, those above, and the variation selectors no emoji uses
+const HIDDEN = new RegExp(
+  `[\\p{Cf}\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\ufe00-\\ufe0d${INVISIBLE}${SHAPING}]`,
+  'u',
+)
+
+// The joiners and variation selectors
+const QUIET = /^(?:\u200c|\u200d|[\ufe00-\ufe0f])$/
+
+// value with every character its reader would not see written as ⟨U+XXXX⟩,
+// and how many there are: visibleUnsafe's, and the joiners and variation
+// selectors that no emoji or script needs, right after another one (but for
+// a joiner after U+FE0F), since runs of them can spell out hidden words. Line
+// breaks and tabs stay. For a text the user approves in a field, which shows
+// none of them.
+export function markHidden(value: string): { text: string; count: number } {
+  let text = ''
+  let count = 0
+  let last = ''
+  for (const c of value) {
+    const joiner = c === '\u200c' || c === '\u200d'
+    const hidden =
+      (!joiner && HIDDEN.test(c)) ||
+      (QUIET.test(c) && QUIET.test(last) && !(joiner && last === '\ufe0f'))
+    text += hidden ? mark(c) : c
+    if (hidden) count++
+    last = c
+  }
+  return { text, count }
+}

@@ -615,6 +615,25 @@ describe('ScheduleEditSheet', () => {
     ).toHaveTextContent('!rm -rf build !ls')
   })
 
+  it('marks the characters of the prompt nobody would see, on their lines', () => {
+    show({
+      source: {
+        proposal: {
+          ...PROPOSAL,
+          prompt: 'Sum up\nupdate\u200b deps\u{e0041}\u202e now\n❤\ufe0f ok',
+        },
+      },
+    })
+    expect(
+      screen.getByText(t('jobs.schedules.form.hiddenChars', { count: 3 })),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/U\+200B/, { selector: 'pre' }).textContent).toBe(
+      'update⟨U+200B⟩ deps⟨U+E0041⟩⟨U+202E⟩ now\n',
+    )
+    type('Prompt', 'update deps now')
+    expect(screen.queryByText(/U\+200B/)).not.toBeInTheDocument()
+  })
+
   it('refuses a keep out of bounds before sending, and sends once', async () => {
     let done: (s: Schedule) => void = () => {}
     api.save.mockReturnValue(

@@ -513,6 +513,8 @@ export default {
     'The repository has no such branch on GitHub, or gh cannot see the repository',
   'errors.pr_author_changed':
     'A login names another GitHub account than the one shown. Check the accounts, then save again',
+  'errors.schedule_proposal_hidden':
+    'The prompt has characters you would not see. Write it without them',
   'errors.pr_proposal_hidden':
     'The prompt has characters you would not see. Write it without them',
   'errors.too_many_pr_proposals':

@@ -510,6 +510,8 @@ export default {
     'Repository không có nhánh này trên GitHub, hoặc gh không xem được repository',
   'errors.pr_author_changed':
     'Có login nay thuộc về một tài khoản GitHub khác với tài khoản đã hiện. Hãy xem lại các tài khoản rồi lưu lại',
+  'errors.schedule_proposal_hidden':
+    'Prompt có ký tự vô hình. Hãy viết lại, bỏ các ký tự đó',
   'errors.pr_proposal_hidden':
     'Prompt có ký tự vô hình. Hãy viết lại, bỏ các ký tự đó',
   'errors.too_many_pr_proposals':

@@ -371,7 +371,8 @@ whose repository it works on, five cron fields (minute, hour, day of month, mont
 `@daily`, `@weekly`...) with a time zone, the prompt and the run. The form shows the next five runs.
 Saving approves it, so only a browser signed in to this server can, or, for a [machine's](/usage/machines/)
 schedules, one signed in to the Termote that opens it; an agent only proposes one, which
-waits in the list for you to edit and save:
+waits in the list for you to edit and save. A proposed prompt with invisible characters is refused, and the form
+marks any that a prompt holds:
 
 ```bash
 termote agents schedule list

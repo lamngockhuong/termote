@@ -383,7 +383,8 @@ which waits while Termote starts it and exits at once, saying why, when nothing 
 failed. Termote puts a short fixed note of its own before such an agent's prompt (for Claude Code and Codex,
 an instruction beside it): no one is at the screen, ask with `ask add --job`, and when that fails (Codex's
 default sandbox cannot reach Termote) put the question in the final summary, so read its last turn. A schedule makes such a job on a cron expression
-(`schedule propose`): propose one only when the user asks for a recurring job; it runs only once the user
+(`schedule propose`): propose one only when the user asks for a recurring job (a prompt with invisible
+characters is refused); it runs only once the user
 saved it in the PWA, each run's job titled with its date and time and, when the schedule names a
 worktree branch, that branch suffixed with it. A pull request trigger makes a job `<title> · PR #<n>` from its template for each new pull request
 of the authors it names into its base branch (with `"reviewers":["<login>"]`, only those asking one of them, directly and

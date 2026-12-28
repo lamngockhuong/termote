@@ -644,6 +644,8 @@ export default {
   'jobs.schedules.form.kindLabel': 'Agent',
   'jobs.schedules.form.modeLabel': 'Chế độ quyền',
   'jobs.schedules.form.branchLabel': 'Nhánh worktree (không bắt buộc)',
+  'jobs.schedules.form.hiddenChars_other':
+    'Prompt có {count} ký tự không hiện ra trong ô nhập nhưng vẫn được gửi cho agent. Các ký tự đó được đánh dấu ở đây:',
   'jobs.schedules.form.branchHint':
     'Mỗi lượt tạo một worktree mang tên này kèm thời điểm của lượt. Để trống: chạy trong bản checkout của repository.',
   'jobs.schedules.form.baseLabel': 'Từ (không bắt buộc)',
