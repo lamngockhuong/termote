@@ -224,6 +224,7 @@ func registerWorktreeRoutes(mux *http.ServeMux, m Mux, wm worktreeMux, rr *rootR
 	mux.HandleFunc("/api/mux/worktrees", a.handleWorktrees)
 	mux.HandleFunc("/api/mux/worktrees/open", a.handleOpen)
 	mux.HandleFunc("/api/mux/worktrees/{id}", a.handleRemove)
+	mux.HandleFunc("/api/mux/worktrees/{id}/nested-repos", a.handleNestedRepos)
 }
 
 // supported: the backend manages worktrees and says so now (its version).

@@ -194,6 +194,7 @@ func TestViewRefusedByEveryWriteHandler(t *testing.T) {
 		{"POST", "/api/mux/worktrees", `{"groupId":"main","branch":"b"}`},
 		{"POST", "/api/mux/worktrees/open", `{"groupId":"main","branch":"b"}`},
 		{"DELETE", "/api/mux/worktrees/w1", `{"force":false,"path":"/x","branch":"b"}`},
+		{"GET", "/api/mux/worktrees/w1/nested-repos", ""},
 		{"POST", "/api/mux/push/subscribe", "{}"},
 		{"DELETE", "/api/mux/push/subscribe", "{}"},
 		{"PUT", "/api/mux/panes/0/files/content?root=/x", `{"path":"a"}`},

@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-28
 ---
 
 # Worktrees
@@ -25,6 +25,7 @@ the user applies it, in the PWA.
 | **Setup** in the worktree dialog: read the form, Suggest ignored files, Log                       | Any full client                              | `server/worktree_setup_routes.go#worktreeSetupAPI.readGuard`                                                                           |
 | **Setup**: save the form, Rerun setup, apply a proposal                                           | Password sign-in or full paired device       | `server/worktree_setup_routes.go#worktreeSetupAPI.changeGuard`                                                                         |
 | `GET`/`POST /api/mux/worktrees`, `POST /api/mux/worktrees/open`, `DELETE /api/mux/worktrees/{id}` | Same, through the API                        | `server/mux_worktrees.go#registerWorktreeRoutes`                                                                                       |
+| `GET /api/mux/worktrees/{id}/nested-repos`, read by the Remove dialog                             | Full-access device                           | `server/worktree_nested_repos.go#worktreeAPI.handleNestedRepos`                                                                        |
 | `termote worktree-setup show [--workspace <id>] [--json]`                                         | An agent or the user on the server's machine | `server/cli_worktree_setup.go#worktreeSetupUsage`                                                                                      |
 | `termote worktree-setup propose [--workspace <id>] <json \| ->`                                   | Same                                         | Proposal applied in the PWA (`server/worktree_setup_proposal.go`)                                                                      |
 | `termote agents start --worktree <branch>` and `agents job finish --remove-worktree`              | Orchestrator agent                           | Make and remove worktrees too; see [Orchestrator agents CLI](orchestrator-agents-cli.md) and [Orchestrator jobs](orchestrator-jobs.md) |
@@ -107,6 +108,20 @@ create or remove and the mux timeout for an open (`server/mux_worktrees.go#workt
   ignored files included; the branch stays. On Windows the delete waits for the closed group's
   programs to let go of the folder, else `in_use` and nothing is deleted
   (`server/git_worktree_mux.go#gitWorktreeMux.RemoveWorktree`).
+
+- Before the user can press Remove, the dialog names the git repositories of their own in the worktree's
+  ignored folders (a clone, a demo, another linked worktree) and says they are deleted with all their
+  commits, pushed or not: git calls the worktree clean, and Herdr removes them without a word too. The
+  second question, for a worktree with changes, names them again
+  (`pwa/src/components/worktree-dialog.tsx#NestedReposNote`, `#RemoveConfirm`, `#ForceConfirm`,
+  `server/worktree_nested_repos.go#worktreeAPI.handleNestedRepos`, `#listNestedRepos`).
+- It shows ten names and counts the rest; the server sends at most 20 and the total
+  (`pwa/src/components/worktree-dialog.tsx#MAX_REPOS_SHOWN`,
+  `server/worktree_nested_repos.go#nestedReposShown`). Nothing inside a repository is read.
+- When the read fails, runs out of time, is cut short, or the server is too old to answer it, the dialog
+  says it could not check (or that there may be more), and Remove works all the same
+  (`pwa/src/hooks/use-mux-api.ts#listNestedRepos`, `server/worktree_nested_repos.go#nestedReposTimeout`).
+  When there is something to warn about, Enter does not press Remove.
 
 ### Worktree setup: what it holds
 
@@ -223,6 +238,11 @@ Worktree codes: `unsupported`, `invalid_name`, `invalid_request`, `not_found`, `
   (`server/worktree_setup_herdr.go`, `website/src/content/docs/usage/sessions.mdx` "Setup and teardown").
 - Setup commands run the branch's own code with the user's rights
   (`website/src/content/docs/usage/sessions.mdx#setup-and-teardown`).
+
+- The Remove dialog names no bare repository in an ignored folder (git lists its files as plain ignored
+  ones), and none made after the dialog looked. One in a folder git does not ignore counts as an untracked
+  change, so it is asked about a second time, but not named
+  (`server/worktree_nested_repos.go#listNestedRepos`).
 
 ## Open questions
 

@@ -451,6 +451,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/mux_hc_seen.go`                           | Viewers per terminal and the shared `herdr.seen` label              |
 | `server/mux_hc_opencode.go`                       | OpenCode sessions from 7501 records (`termote.opencode`)            |
 | `server/mux_worktrees.go`                         | `/api/mux/worktrees*`: list, create, open, remove; name check       |
+| `server/worktree_nested_repos.go`                 | Git repositories in a worktree's ignored folders, named on remove   |
 | `server/herdr_worktree_branches.go`               | Each worktree workspace's branch, read in the background            |
 | `server/git_worktrees.go`                         | tmux, Zellij, hc: repo info, worktree list/add/remove, slug         |
 | `server/git_worktree_acl_unlock_windows.go`       | Windows: worktree folder ACL, wait for a held folder on remove      |

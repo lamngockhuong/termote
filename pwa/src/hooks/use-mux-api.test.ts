@@ -67,6 +67,7 @@ import {
   getPushKey,
   importTemplates,
   interruptAgent,
+  listNestedRepos,
   listRecentGroups,
   listWorktrees,
   logout,
@@ -1119,6 +1120,34 @@ describe('worktree API client', () => {
         '{"force":false,"path":"/wt/x","branch":"feat/x"}',
       ],
     ])
+  })
+
+  it('reads the repositories a remove deletes, and takes only a whole answer', async () => {
+    const { calls } = mockFetch({
+      body: { repos: ['ig/a/'], total: 3, cut: true },
+    })
+    expect(await listNestedRepos('$1')).toEqual({
+      repos: ['ig/a/'],
+      total: 3,
+      cut: true,
+    })
+    expect(calls[0].url).toBe('/api/mux/worktrees/%241/nested-repos')
+    // Never fewer than it names
+    mockFetch({ body: { repos: ['ig/a/'], total: 0, cut: false } })
+    expect((await listNestedRepos('w2')).total).toBe(1)
+    for (const body of [
+      null,
+      {},
+      { repos: [1], total: 1, cut: false },
+      { repos: [], cut: false },
+      { repos: [], total: 0 },
+    ]) {
+      mockFetch({ body })
+      await expect(listNestedRepos('w2')).rejects.toThrow('unexpected answer')
+    }
+    // A server older than the route
+    mockFetch({ body: { error: 'not found' }, status: 404 })
+    await expect(listNestedRepos('w2')).rejects.toBeInstanceOf(RequestError)
   })
 
   it('answers an empty id when the server sends none', async () => {

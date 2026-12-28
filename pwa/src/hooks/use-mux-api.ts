@@ -1389,6 +1389,43 @@ export async function listWorktrees(groupId: string): Promise<WorktreeList> {
   return res.json()
 }
 
+// Above the server's own bound for the read (nestedReposTimeout)
+export const NESTED_REPOS_TIMEOUT_MS = 20_000
+
+// The git repositories of their own in the ignored folders of a worktree,
+// which a remove deletes with it: some of their folders, and how many there
+// are. cut: the server's list was cut short, so there may be more.
+export interface NestedRepos {
+  repos: string[]
+  total: number
+  cut: boolean
+}
+
+// Reads them for the worktree groupId shows. Throws on any failure, an answer
+// of another shape and a server that does not know the route included: none
+// found is only what a server said.
+export async function listNestedRepos(groupId: string): Promise<NestedRepos> {
+  const res = await fetch(
+    `${apiBase()}/worktrees/${encodeURIComponent(groupId)}/nested-repos`,
+    { signal: AbortSignal.timeout(NESTED_REPOS_TIMEOUT_MS) },
+  )
+  if (!res.ok) throw await requestError(res)
+  const body = await res.json()
+  if (
+    !Array.isArray(body?.repos) ||
+    !body.repos.every((r: unknown) => typeof r === 'string') ||
+    typeof body.total !== 'number' ||
+    typeof body.cut !== 'boolean'
+  ) {
+    throw new Error('unexpected answer')
+  }
+  return {
+    repos: body.repos,
+    total: Math.max(body.total, body.repos.length),
+    cut: body.cut,
+  }
+}
+
 // A worktree change that ran out of time may still finish in Herdr: the
 // client cannot tell, so it is reported as the server's unknown.
 async function worktreeWrite(

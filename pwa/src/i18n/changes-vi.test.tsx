@@ -332,11 +332,21 @@ describe('the git dialogs in Vietnamese', () => {
         onConfirm={() => {}}
         onCancel={() => {}}
         load={async () => LIST}
+        loadRepos={async () => ({
+          repos: ['plans/demo/'],
+          total: 3,
+          cut: true,
+        })}
       />,
       'vi',
     )
     await act(async () => {})
     expect(screen.getByText('Xóa worktree "feat/x"?')).toBeTruthy()
+    const repos = screen.getByRole('alert')
+    expect(repos).toHaveTextContent('cũng xóa 3 repo git riêng')
+    expect(repos).toHaveTextContent('kể cả commit chưa push')
+    expect(repos).toHaveTextContent('và 2 repo khác')
+    expect(repos).toHaveTextContent('Danh sách bị cắt bớt')
     expect(screen.getByText('feat/x').parentElement).toHaveTextContent(
       'Nhánh feat/x',
     )
@@ -345,15 +355,22 @@ describe('the git dialogs in Vietnamese', () => {
     )
   })
 
-  it('asks a second time before removing changes', () => {
+  it('asks a second time before removing changes', async () => {
     renderWithLocale(
       <WorktreeRemoveDialog
         groupId="w2"
         force={{ path: '/wt/repo/feat-x', branch: 'feat/x' }}
         onConfirm={() => {}}
         onCancel={() => {}}
+        loadRepos={async () => {
+          throw new Error('unread')
+        }}
       />,
       'vi',
+    )
+    await act(async () => {})
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Termote chưa kiểm tra được',
     )
     expect(screen.getByText('Vẫn xóa worktree "feat/x"?')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Vẫn xóa' })).toBeTruthy()

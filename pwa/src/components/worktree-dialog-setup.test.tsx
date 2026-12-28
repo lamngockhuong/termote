@@ -161,6 +161,8 @@ describe('WorktreeDialog worktree setup', () => {
   })
 })
 
+const noRepos = async () => ({ repos: [], total: 0, cut: false })
+
 describe('WorktreeRemoveDialog teardown', () => {
   const remove = (setup: boolean) => {
     const onConfirm = vi.fn()
@@ -170,6 +172,7 @@ describe('WorktreeRemoveDialog teardown', () => {
         onConfirm={onConfirm}
         onCancel={vi.fn()}
         load={vi.fn(async () => LIST)}
+        loadRepos={noRepos}
         setup={setup}
       />,
     )
@@ -234,7 +237,7 @@ describe('WorktreeRemoveDialog teardown', () => {
     expect(onConfirm.mock.calls[0][0]).not.toHaveProperty('teardownMs')
   })
 
-  it('carries the time into the second ask, with force', () => {
+  it('carries the time into the second ask, with force', async () => {
     const onConfirm = vi.fn()
     render(
       <WorktreeRemoveDialog
@@ -242,8 +245,10 @@ describe('WorktreeRemoveDialog teardown', () => {
         force={{ path: '/wt/x', branch: 'feat/x', teardownMs: 60_000 }}
         onConfirm={onConfirm}
         onCancel={vi.fn()}
+        loadRepos={noRepos}
       />,
     )
+    await act(async () => {})
     fireEvent.click(screen.getByRole('button', { name: 'Remove anyway' }))
     expect(onConfirm).toHaveBeenCalledWith({
       force: true,
