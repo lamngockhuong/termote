@@ -2585,7 +2585,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     its next round, in a workspace open on the repository then (never the id seen before: it waits 2
     minutes after the start while repositories are looked up, then the run is missed as `repo_closed`),
     unless the job with that id, made by the schedule, is already in the ledger: then that is the run's.
-    A schedule's jobs are told by `createdBy` `schedule:<id>`, which the CLI cannot give a job it adds,
+    A schedule's jobs are told by `createdBy` `schedule:<id>`, and a trigger's by `pr:<id>`, which the CLI cannot
+    give a job it adds (`newJob`, `TestScheduleJobWithoutRun`, `TestPRTriggerJobNotFromTheCLI`),
     never by their run (`job set --no-run` takes that away).
     Whether a job of the schedule is busy is read under the same in-memory lock the missed route takes
     (`scheduleRun.fire`), so the loop and Run now never make two. `schedules.lock` is never held while the job ledger is called, nor the ledger's while
