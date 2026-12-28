@@ -15,6 +15,7 @@ vi.mock('../utils/desktop-update', async (orig) => ({
 }))
 
 import { POLL_MS, useDesktopUpdateStatus } from './use-desktop-update-status'
+import { resetUpdateCheck, useUpdateCheck } from './use-update-check'
 
 const at = (s: DesktopUpdateStatus) => mockRead.mockResolvedValue(s)
 
@@ -87,6 +88,41 @@ describe('useDesktopUpdateStatus', () => {
     act(() => result.current.kick())
     await settle()
     expect(result.current.status.state).toBe('server')
+  })
+
+  // The app starts to download its new version on its own during the check,
+  // after the read at mount: its bar shows without a kick
+  it.each([
+    ['answered', () => Promise.resolve(Response.json({ latest: '2.46.0' }))],
+    ['failed', () => Promise.reject(new Error('offline'))],
+  ])('reads again once a check for a release %s', async (_, answer) => {
+    resetUpdateCheck()
+    let release = () => {}
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        await new Promise<void>((r) => (release = r))
+        return answer()
+      }),
+    )
+    at({ state: 'idle' })
+    const { result } = renderHook(() => ({
+      update: useDesktopUpdateStatus(),
+      check: useUpdateCheck().check,
+    }))
+    await settle()
+    act(() => void result.current.check())
+    await settle()
+    expect(mockRead).toHaveBeenCalledTimes(1)
+    at({ state: 'app', done: 1, total: 10 })
+    await act(async () => release())
+    await settle()
+    expect(result.current.update.status.state).toBe('app')
+    at({ state: 'ready', to: '2.46.0' })
+    await act(() => vi.advanceTimersByTimeAsync(POLL_MS))
+    expect(result.current.update.status.state).toBe('ready')
+    vi.unstubAllGlobals()
+    resetUpdateCheck()
   })
 
   it('stops while the page is hidden and reads again once shown', async () => {

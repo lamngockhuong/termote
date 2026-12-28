@@ -7,6 +7,7 @@ import {
   readUpdateStatus,
   restartForUpdate,
 } from '../utils/desktop-update'
+import { useUpdateCheck } from './use-update-check'
 
 // The states that change on their own: read again every POLL_MS.
 const ACTIVE = new Set([
@@ -32,7 +33,8 @@ export interface DesktopUpdate {
 }
 
 // The desktop app's update, read once at mount (an update started before a
-// reload) and every second while it changes; nothing while the page is
+// reload), after each check for a newer release (the app may start to download
+// its own on it) and every second while it changes; nothing while the page is
 // hidden, read again once it shows.
 export function useDesktopUpdateStatus(): DesktopUpdate {
   const desktop = isDesktop()
@@ -82,6 +84,14 @@ export function useDesktopUpdateStatus(): DesktopUpdate {
   }, [status.state])
 
   const kick = useCallback(() => setKicks((k) => k + 1), [])
+
+  const { checking } = useUpdateCheck()
+  const wasChecking = useRef(checking)
+  useEffect(() => {
+    if (wasChecking.current && !checking) kick()
+    wasChecking.current = checking
+  }, [checking, kick])
+
   const restart = useCallback(async () => {
     await restartForUpdate()
     kick()

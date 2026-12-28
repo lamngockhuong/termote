@@ -967,7 +967,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   Restart (below) or its quit, for a version staged on its own or after a native dialog a page cannot click.
   On its own (`BeginAuto`, `AutoStageVersion`, `desktop/main.go:autoStage`) it only stages, never replaces and
   never touches the server: after each update check the page asks for (`/desktop/update-check`, its answer
-  never waiting for it), only while `autoDownloadUpdates` is on (default), where the app can update itself
+  waiting only for the download to start, so the page then reads it and shows its bar), only while `autoDownloadUpdates` is on (default), where the app can update itself
   (`installer.Supported`: never a Store copy, the `.deb`/`.rpm` install, a copy run from the DMG or a `dev`
   build), only to a signed release newer than the app (1.10.0 or later) that the target's own check reports,
   the version "App only" would take, and only a stable release while the app runs one (`preRelease`: a
