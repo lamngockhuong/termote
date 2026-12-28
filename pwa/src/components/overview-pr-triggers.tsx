@@ -72,7 +72,10 @@ export function OverviewPRTriggers({
   const machine = useOpenMachine()
   // undefined: no editor; null: a new trigger
   const [editing, setEditing] = useState<
-    PRTrigger | { proposal: PRTriggerProposal } | null | undefined
+    | { trigger: PRTrigger; enable?: boolean }
+    | { proposal: PRTriggerProposal }
+    | null
+    | undefined
   >()
   const [deleting, setDeleting] = useState<PRTrigger | null>(null)
   // The trigger being changed, one at a time
@@ -230,13 +233,18 @@ export function OverviewPRTriggers({
             label={t('jobs.prTriggers.switch', { title })}
             checked={tr.enabled}
             disabled={!canChange || busy !== null}
-            onChange={(on) => void act(tr.id, () => enablePRTrigger(tr, on))}
+            onChange={(on) => {
+              // Saving approves: what is not approved as it is, the user
+              // sees first
+              if (tr.approved) void act(tr.id, () => enablePRTrigger(tr, on))
+              else setEditing({ trigger: tr, enable: on })
+            }}
           />
           {canWrite && (
             <>
               <IconButton
                 size="sm"
-                onClick={() => setEditing(tr)}
+                onClick={() => setEditing({ trigger: tr })}
                 aria-label={t('jobs.prTriggers.editLabel', { title })}
                 title={t('jobs.prTriggers.editLabel', { title })}
               >
@@ -487,7 +495,8 @@ export function OverviewPRTriggers({
       )}
       {editing !== undefined && (
         <PRTriggerEditSheet
-          trigger={editing && 'proposal' in editing ? null : editing}
+          trigger={editing && 'trigger' in editing ? editing.trigger : null}
+          enable={editing && 'trigger' in editing ? editing.enable : undefined}
           proposal={
             editing && 'proposal' in editing ? editing.proposal : undefined
           }

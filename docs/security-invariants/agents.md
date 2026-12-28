@@ -2572,6 +2572,11 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     `bypass` is allowed, with the PWA's warning that a worktree is no boundary. A `PUT` naming no
     workspace keeps the schedule's repository; the kind check follows the state it saves (`enabled` left
     out keeps the schedule's own), so one kept off may name a kind this server does not start.
+    Every `PUT` approves the template, one that only turns it on or off too. So the PWA's switch on a row saves at
+    once only while the schedule is approved as it is; otherwise it opens the form, which shows what the save
+    approves (the prompt with its hidden characters marked, the agent and mode, the worktree, whether its setup
+    runs, else the folder) and which way the save turns it. Closed without a save, nothing is sent. The same for
+    a pull request trigger (`overview-schedules.tsx`, `overview-pr-triggers.tsx`).
   - **A repository, never a workspace id.** The request names an open workspace; the server reads its
     repository's main checkout from the nester's cache (`workspaceMainRepo`, `schedule_no_repo`) and keeps
     that path. A client of the write role reads it (`checkout`, and `checkouts` for each open workspace), for the form to name the
@@ -2612,7 +2617,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     adds none, so a request sent again pushes no other out of the 10 (`TestScheduleProposalFromAndAgain`).
     A prompt with characters its reader would not see is refused, as a trigger's (`hidesText`, 400
     `schedule_proposal_hidden`, `TestScheduleProposalHiddenText`), since saving approves what the form shows. The
-    form also marks each such character of any prompt it holds (`markHidden` in `pwa/src/utils/unsafe-chars.ts`,
+    form, a trigger's too, also marks each such character of any prompt it holds (`markHidden` in `pwa/src/utils/unsafe-chars.ts`,
     the same set), so one kept from before, or typed by the user, is seen before it is saved.
     A proposal never runs: the PWA shows it in the form for the user to edit and save
     (`POST /api/mux/schedules` with its id, which removes it in the same write, or refuses with

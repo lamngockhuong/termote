@@ -438,6 +438,77 @@ describe('ScheduleEditSheet', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
+  it.each([
+    [true, 'turnOn'],
+    [false, 'turnOff'],
+  ] as const)(
+    'opened by the switch of an unapproved one, shows all it approves and saves it as switched (%s)',
+    async (enable, hint) => {
+      const unapproved = {
+        ...SCHEDULE,
+        enabled: !enable,
+        approved: false,
+        checkout: '/src/api',
+      }
+      api.save.mockResolvedValueOnce(unapproved)
+      const onClose = show({ source: { schedule: unapproved, enable } })
+      expect(
+        screen.getByText(t(`jobs.schedules.form.${hint}`)),
+      ).toBeInTheDocument()
+      expect(field('Prompt')).toHaveValue(SCHEDULE.prompt)
+      expect(field('Permission mode')).toHaveValue(SCHEDULE.run.mode)
+      expect(field(t('jobs.schedules.form.branchLabel'))).toHaveValue(
+        SCHEDULE.run.branch,
+      )
+      expect(field(t('jobs.schedules.form.setupLabel'))).not.toBeChecked()
+      expect(api.save).not.toHaveBeenCalled()
+      fireEvent.click(save()!)
+      expect(api.save).toHaveBeenCalledWith(
+        expect.objectContaining({ prompt: SCHEDULE.prompt, enabled: enable }),
+        unapproved,
+      )
+      await act(async () => {})
+      expect(onClose).toHaveBeenCalled()
+    },
+  )
+
+  it('saves as switched over one that changed meanwhile', async () => {
+    const now = { ...SCHEDULE, enabled: true, approved: false, updated: 'u2' }
+    api.byId.mockReturnValue(now)
+    api.save
+      .mockRejectedValueOnce(new RequestError(409, 'schedule_changed', 'x'))
+      .mockResolvedValueOnce(now)
+    const unapproved = { ...SCHEDULE, enabled: true, approved: false }
+    show({ source: { schedule: unapproved, enable: false } })
+    fireEvent.click(save()!)
+    await act(async () => {})
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: t('jobs.schedules.form.changedReplace'),
+      }),
+    )
+    fireEvent.click(save()!)
+    expect(api.save).toHaveBeenLastCalledWith(
+      expect.objectContaining({ enabled: false }),
+      now,
+    )
+    await act(async () => {})
+  })
+
+  it('names the folder one without a branch works in, its workspace closed', () => {
+    const unapproved = {
+      ...SCHEDULE,
+      workspace: undefined,
+      approved: false,
+      checkout: '/src/api',
+      run: { kind: 'claude', setup: 'none' as const },
+    }
+    show({ source: { schedule: unapproved, enable: true } })
+    expect(
+      screen.getByText(t('jobs.run.folder', { path: '/src/api' })),
+    ).toBeInTheDocument()
+  })
+
   it('tells a stale refusal plainly when the schedule read again is the same, or off', async () => {
     api.byId.mockReturnValue({ ...SCHEDULE, enabled: false })
     api.save.mockRejectedValue(new RequestError(409, 'schedule_changed', 'x'))

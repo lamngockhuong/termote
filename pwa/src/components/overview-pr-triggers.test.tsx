@@ -380,6 +380,30 @@ describe('OverviewPRTriggers', () => {
     )
   })
 
+  it.each([true, false])(
+    'opens the editor instead of saving when an unapproved trigger is switched (on: %s)',
+    (enabled) => {
+      show({ triggers: [trigger({ approved: false, enabled })] })
+      const toggle = screen.getByRole('switch')
+      fireEvent.click(toggle)
+      expect(store.sheet.at(-1)).toMatchObject({
+        trigger: store.state.triggers[0],
+        enable: !enabled,
+      })
+      // Closed without a save: nothing was sent, the switch is as it was
+      fireEvent.click(screen.getByRole('button', { name: 'sheet-stub' }))
+      expect(screen.queryByRole('button', { name: 'sheet-stub' })).toBeNull()
+      expect(store.enable).not.toHaveBeenCalled()
+      expect(toggle).toHaveAttribute('aria-checked', String(enabled))
+      // The pencil asks for neither
+      fireEvent.click(screen.getByRole('button', { name: 'Edit Team reviews' }))
+      expect(store.sheet.at(-1)).toMatchObject({
+        trigger: store.state.triggers[0],
+        enable: undefined,
+      })
+    },
+  )
+
   it('opens the editor on a new trigger and on one listed', () => {
     show({ preamble: { text: 'No one is at the screen.', v: 1, system: [] } })
     fireEvent.click(

@@ -459,6 +459,77 @@ describe('PRTriggerEditSheet', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
+  it.each([
+    [true, 'turnOn'],
+    [false, 'turnOff'],
+  ] as const)(
+    'opened by the switch of an unapproved one, shows all it approves and saves it as switched (%s)',
+    async (enable, hint) => {
+      const unapproved = {
+        ...TRIGGER,
+        enabled: !enable,
+        approved: false,
+        checkout: '/src/api',
+      }
+      api.save.mockResolvedValueOnce(unapproved)
+      const onClose = show({ trigger: unapproved, enable })
+      expect(
+        screen.getByText(t(`jobs.prTriggers.form.${hint}`)),
+      ).toBeInTheDocument()
+      expect(field('Prompt')).toHaveValue(TRIGGER.prompt)
+      expect(field('Permission mode')).toHaveValue(TRIGGER.run.mode)
+      expect(field(t('jobs.schedules.form.branchLabel'))).toHaveValue(
+        TRIGGER.run.branch,
+      )
+      expect(field(t('jobs.schedules.form.setupLabel'))).not.toBeChecked()
+      expect(api.save).not.toHaveBeenCalled()
+      fireEvent.click(save()!)
+      expect(api.save).toHaveBeenCalledWith(
+        expect.objectContaining({ prompt: TRIGGER.prompt, enabled: enable }),
+        unapproved,
+      )
+      await act(async () => {})
+      expect(onClose).toHaveBeenCalled()
+    },
+  )
+
+  it('saves as switched over one that changed meanwhile', async () => {
+    const now = { ...TRIGGER, enabled: true, approved: false, updated: 'u2' }
+    api.byId.mockReturnValue(now)
+    api.save
+      .mockRejectedValueOnce(new RequestError(409, 'pr_trigger_changed', 'x'))
+      .mockResolvedValueOnce(now)
+    const unapproved = { ...TRIGGER, enabled: true, approved: false }
+    show({ trigger: unapproved, enable: false })
+    fireEvent.click(save()!)
+    await act(async () => {})
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: t('jobs.prTriggers.form.changedReplace'),
+      }),
+    )
+    fireEvent.click(save()!)
+    expect(api.save).toHaveBeenLastCalledWith(
+      expect.objectContaining({ enabled: false }),
+      now,
+    )
+    await act(async () => {})
+  })
+
+  it('names the folder one without a branch works in, its workspace closed', () => {
+    const unapproved = {
+      ...TRIGGER,
+      workspace: undefined,
+      approved: false,
+      checkout: '/src/api',
+      run: { kind: 'claude', setup: 'none' as const },
+    }
+    show({ trigger: unapproved, enable: true })
+    expect(
+      screen.getByText(t('jobs.run.folder', { path: '/src/api' })),
+    ).toBeInTheDocument()
+  })
+
   it('tells a stale refusal plainly when the trigger read again is the same, or off', async () => {
     api.byId.mockReturnValue(TRIGGER)
     api.save.mockRejectedValue(new RequestError(409, 'pr_trigger_changed', 'x'))
@@ -720,6 +791,26 @@ describe('PRTriggerEditSheet', () => {
     expect(
       screen.getByRole('region', { name: t('jobs.prTriggers.form.preview') }),
     ).toHaveTextContent('!rm -rf build')
+  })
+
+  it('marks the characters of the prompt nobody would see, on their lines', () => {
+    const prompt = 'Review\nupdate@@200b deps@@fe01@@202e now\nok'
+    show({
+      trigger: {
+        ...TRIGGER,
+        prompt: prompt.replace(/@@([0-9a-f]{4})/g, (_, h: string) =>
+          String.fromCharCode(Number.parseInt(h, 16)),
+        ),
+      },
+    })
+    const note = screen.getByText(
+      t('jobs.schedules.form.hiddenChars', { count: 3 }),
+    )
+    expect(note.nextElementSibling?.textContent).toBe(
+      'update⟨U+200B⟩ deps⟨U+FE01⟩⟨U+202E⟩ now\n',
+    )
+    type('Prompt', 'update deps now')
+    expect(screen.queryByText(/U\+200B/)).not.toBeInTheDocument()
   })
 
   it.each([

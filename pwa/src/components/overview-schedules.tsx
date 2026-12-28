@@ -158,7 +158,12 @@ export function OverviewSchedules({
             label={t('jobs.schedules.switch', { title })}
             checked={s.enabled}
             disabled={!canChange || busy !== null}
-            onChange={(on) => void act(s.id, () => enableSchedule(s, on))}
+            onChange={(on) => {
+              // Saving approves: what is not approved as it is, the user
+              // sees first
+              if (s.approved) void act(s.id, () => enableSchedule(s, on))
+              else setEditing({ schedule: s, enable: on })
+            }}
           />
           {canWrite && (
             <>

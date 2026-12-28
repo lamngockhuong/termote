@@ -29,7 +29,7 @@ import {
   samplePRValues,
 } from '../utils/pr-trigger-prompt'
 import { newEntryId, UnansweredSave } from '../utils/settled-save'
-import { visibleUnsafe } from '../utils/unsafe-chars'
+import { markHidden, visibleUnsafe } from '../utils/unsafe-chars'
 import { PRTriggerMatches } from './pr-trigger-matches'
 import { isRunKind, RunConfigFields } from './run-config-fields'
 import { Button } from './ui/button'
@@ -38,6 +38,9 @@ import { Sheet } from './ui/sheet'
 interface Props {
   // The trigger to change; none: a new one
   trigger: PRTrigger | null
+  // The switch of a trigger not approved as it is was turned: the save turns
+  // it on or off too
+  enable?: boolean
   // An agent's proposal to look at, edit and save as a new trigger
   proposal?: PRTriggerProposal
   // The server reads accounts and matching pull requests for the form: an
@@ -144,6 +147,7 @@ const names = (list: readonly PRTriggerAuthor[]) =>
 // one names, and as those accounts; so is any trigger that names reviewers.
 export function PRTriggerEditSheet({
   trigger: opened,
+  enable,
   proposal,
   looks,
   groups,
@@ -298,6 +302,8 @@ export function PRTriggerEditSheet({
 
   const lines = prompt.split('\n')
   const bang = lines.filter((l) => l.trimStart().startsWith('!')).length
+  // The field shows none of these, yet saving approves them too
+  const hidden = lines.map(markHidden).filter((l) => l.count > 0)
   const promptOK = prPromptValid(prompt)
   const b = branch.trim()
 
@@ -357,7 +363,7 @@ export function PRTriggerEditSheet({
       maxRounds: roundsN,
       prompt,
       run: r,
-      ...(trigger && { enabled: trigger.enabled }),
+      ...(trigger && { enabled: enable ?? trigger.enabled }),
       ...(holds &&
         found && {
           accounts: all?.map(({ login, id, host }) => ({ login, id, host })),
@@ -449,6 +455,15 @@ export function PRTriggerEditSheet({
         className="flex flex-col gap-2 overflow-y-auto p-4"
         noValidate
       >
+        {enable !== undefined && (
+          <p role="status" className="m-0 text-[12px] text-warning">
+            {t(
+              enable
+                ? 'jobs.prTriggers.form.turnOn'
+                : 'jobs.prTriggers.form.turnOff',
+            )}
+          </p>
+        )}
         {machine.label && (
           <p className={HINT}>
             {t('jobs.prTriggers.form.onMachine', {
@@ -734,6 +749,18 @@ export function PRTriggerEditSheet({
                 .filter((l) => l.trimStart().startsWith('!'))
                 .map((l) => `${visibleUnsafe(l)}\n`)
                 .join('')}
+            </pre>
+          </div>
+        )}
+        {hidden.length > 0 && (
+          <div className="flex flex-col gap-1 text-[12px]">
+            <span className="text-danger">
+              {t('jobs.schedules.form.hiddenChars', {
+                count: hidden.reduce((n, l) => n + l.count, 0),
+              })}
+            </span>
+            <pre className="m-0 max-h-24 overflow-y-auto whitespace-pre-wrap break-words rounded-control bg-surface-raised px-2.5 py-1.5 font-term text-[11px] text-danger ui-terminal:bg-bg">
+              {hidden.map((l) => `${l.text}\n`).join('')}
             </pre>
           </div>
         )}
