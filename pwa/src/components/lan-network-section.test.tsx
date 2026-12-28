@@ -11,7 +11,7 @@ vi.mock('../utils/lan-network', async (orig) => ({
   opensOverLan: () => mock.cuts,
 }))
 
-import { LanNetworkSection } from './lan-network-section'
+import { LAN_READ_MS, LanNetworkSection } from './lan-network-section'
 
 const HOME = {
   id: 'a',
@@ -29,7 +29,7 @@ const view = (o: Partial<LanNetworkView> = {}): LanNetworkView => ({
   served: [],
   ...o,
 })
-const state = { setBlock: vi.fn(), forget: vi.fn() }
+const state = { setBlock: vi.fn(), forget: vi.fn(), refresh: vi.fn() }
 const show = (v = view()) =>
   render(<LanNetworkSection view={v} state={state} />)
 const toggle = () =>
@@ -57,6 +57,7 @@ beforeEach(() => {
   mock.cuts = false
   state.setBlock.mockReset().mockResolvedValue('done')
   state.forget.mockReset().mockResolvedValue('done')
+  state.refresh.mockReset()
 })
 
 describe('LanNetworkSection', () => {
@@ -114,6 +115,32 @@ describe('LanNetworkSection', () => {
     expect(screen.getByRole('note')).toHaveTextContent(
       'Hiện chỉ thiết bị trong dải mạng 192.0.2.0/24, 198.51.100.0/24 vào được',
     )
+  })
+
+  it('reads the networks again while it is on screen, slowly', () => {
+    vi.useFakeTimers()
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+    try {
+      const { unmount } = show()
+      // Settings read them as it opened
+      expect(state.refresh).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(LAN_READ_MS)
+      expect(state.refresh).toHaveBeenCalledTimes(1)
+      visibility.mockReturnValue('hidden')
+      fireEvent(document, new Event('visibilitychange'))
+      vi.advanceTimersByTime(4 * LAN_READ_MS)
+      expect(state.refresh).toHaveBeenCalledTimes(1)
+      visibility.mockReturnValue('visible')
+      fireEvent(document, new Event('visibilitychange'))
+      expect(state.refresh).toHaveBeenCalledTimes(2)
+      unmount()
+      fireEvent(document, new Event('visibilitychange'))
+      vi.advanceTimersByTime(4 * LAN_READ_MS)
+      expect(state.refresh).toHaveBeenCalledTimes(2)
+    } finally {
+      visibility.mockRestore()
+      vi.useRealTimers()
+    }
   })
 
   it('names none with blocking off', () => {

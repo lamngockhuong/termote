@@ -374,7 +374,7 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
     waiting.
   - While blocking holds and the state is `trusted`, the user is told which subnets can connect (`served` in the
     API's view, `lanStatus.served`: subnets only, never a gateway or a MAC, and none that a card on a network not
-    identified covers): the PWA after Trust this network and in Settings, the CLI in `trust`, `status` and
+    identified covers; nothing where one covers a part, so no refused address is said to connect): the PWA after Trust this network and in Settings, the CLI in `trust`, `status` and
     `block on`. It is empty with blocking off. Only a full client reads it; the refused machine is still told nothing.
   - A connection is listed, then judged, then let in only if the status is still the one it was judged by;
     the sweep of a new status closes the open ones it no longer allows (terminals too): at once when the

@@ -119,15 +119,24 @@ func (s lanStatus) inTrusted(ip netip.Addr) bool {
 // served are the subnets other machines are held to now, for the user: empty
 // while blocking is off (any machine is served) and while none is served. One
 // that a card on a network not identified covers is left out, as in inTrusted.
+// Where such a card covers a part of one, only some of its addresses are
+// served: nothing is said rather than something wrong.
 func (s lanStatus) served() []string {
 	out := []string{}
 	if !s.blocking() || s.state != lanTrusted {
 		return out
 	}
 	for _, n := range s.reading.Networks {
-		covered := slices.ContainsFunc(s.reading.Unidentified, func(l lanLink) bool {
-			return l.Subnet.Bits() <= n.Subnet.Bits() && l.Subnet.Contains(n.Subnet.Addr())
-		})
+		covered, part := false, false
+		for _, l := range s.reading.Unidentified {
+			if l.Subnet.Overlaps(n.Subnet) {
+				covered = covered || l.Subnet.Bits() <= n.Subnet.Bits()
+				part = true
+			}
+		}
+		if part && !covered {
+			return []string{}
+		}
 		if subnet := n.Subnet.String(); !covered && !slices.Contains(out, subnet) {
 			out = append(out, subnet)
 		}
