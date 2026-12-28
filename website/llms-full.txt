@@ -782,7 +782,11 @@ One change runs at a time on a target: while Web access, an update or a start is
 
 [Section titled “Changing the start options”](#changing-the-start-options)
 
-**Settings → Termote on this computer** also lists the options the server runs with, as `termote start` saved them: access (port, web port, LAN, Tailscale, Cloudflare, proxy client header, sign-in), the terminal backend, Places in Files, allowed hosts, local users and the account, in one card per group. A changed option gets a dot and a button that puts that one back; a bar at the bottom counts the changes and applies them all with one restart. A switch Termote would refuse with the others is held, with the reason under it: web access stays on while the LAN, Tailscale, Cloudflare or a proxy client header is set, and sign-in stays on behind a Cloudflare Tunnel. Press **Apply and restart**:
+**Settings → Termote on this computer** also lists the options the server runs with, as `termote start` saved them: access (port, web port, LAN, Tailscale, Cloudflare, proxy client header, sign-in), the terminal backend, Places in Files, allowed hosts, local users and the account, in one card per group. A changed option gets a dot and a button that puts that one back; a bar at the bottom counts the changes and applies them all with one restart. A switch Termote would refuse with the others is held, with the reason under it: sign-in stays on behind a Cloudflare Tunnel, for example.
+
+Tailscale, the Cloudflare Tunnel and the client address header each have a switch beside their name. While it is off, the name is only kept there (the last one the app applied) and nothing opens; while it is on, the name must be filled in. Turning web access off turns these switches and the LAN off too; turn it on again before you apply, and they come back as they were. Once applied, they stay off until you turn on the ones you want.
+
+Press **Apply and restart**:
 
 1. The app has the target’s own CLI check the change first (`termote restart <options> --dry-run --json`, which changes nothing), and shows what it refused.
 2. A dialog lists what the change does. Cancel is the default button when it lets more people in (sign-in off, LAN, Tailscale, Cloudflare, a new allowed host or local user, a proxy client header) or signs the devices out.
@@ -832,7 +836,7 @@ The **Termote** menu holds the waiting agents, Target, Web access, the server’
 
 * **Windows**: right-click the Termote icon in the notification area; a left click brings the window forward. The window has no menu bar.
 * **Linux**: the same tray icon when the desktop shows tray icons (KDE, or GNOME with the AppIndicator extension); otherwise the window keeps a **Termote** menu bar.
-* **macOS**: **Termote** in the menu bar at the top of the screen.
+* **macOS**: **Termote** in the menu bar at the top of the screen while the app is in front, and at any time the Termote icon at the right of that bar: a click opens the same menu, with **Open Termote** and **Quit Termote**.
 
 Reload is `Ctrl+Shift+R` (`Cmd+Shift+R` on macOS) and Quit is `Ctrl+Shift+Q`: `Ctrl+R` and `Ctrl+Q` stay with the terminal. On macOS, and on Linux without a tray icon, a **View** menu holds Actual Size, Zoom In, Zoom Out and Toggle Full Screen.
 
@@ -840,9 +844,9 @@ Reload is `Ctrl+Shift+R` (`Cmd+Shift+R` on macOS) and Quit is `Ctrl+Shift+Q`: `C
 
 [Section titled “Waiting agents”](#waiting-agents)
 
-The menu lists the agents of this Termote that wait for you: those that need you first, then those that finished their turn, in the sidebar’s order (at most 10 by name, then a line with how many more). With a tray icon they sit right under **Open Termote**; on macOS, and on Linux without a tray icon, they are in the **Waiting Agents** submenu. A click opens that pane in the main window, even while it is hidden. A row reads like a notification, `reviewer · my-project / main — needs you`, and never shows the agent’s question. An agent in a workspace you hid on this device has no row, only a count, and right after the app starts or reloads the menu only counts until the page has said which workspaces are hidden. Agents on [Machines](/usage/machines/) are not listed.
+The menu lists the agents of this Termote that wait for you: those that need you first, then those that finished their turn, in the sidebar’s order (at most 10 by name, then a line with how many more). In the menu of the tray icon, or of the icon in the macOS menu bar, they sit right under **Open Termote**; in the menu bar’s **Termote** menu (macOS, and Linux without a tray icon) they are in the **Waiting Agents** submenu. A click opens that pane in the main window, even while it is hidden. A row reads like a notification, `reviewer · my-project / main — needs you`, and never shows the agent’s question. In both, a tab nobody named goes by the title of its [Claude Code or Codex conversation](/usage/sessions/#tabs-named-by-their-agent). An agent in a workspace you hid on this device has no row, only a count, and right after the app starts or reloads the menu only counts until the page has said which workspaces are hidden. Agents on [Machines](/usage/machines/) are not listed.
 
-The list follows the agents within 15 seconds, and at once when one stops. The tray icon’s tooltip shows the count too. It can differ from the number on the app’s icon, which counts the Termote the page shows (a machine’s too) and follows its own setting.
+The list follows the agents within 15 seconds, and at once when one stops. The tooltip of the tray icon, or of the icon in the macOS menu bar, shows the count too. It can differ from the number on the app’s icon, which counts the Termote the page shows (a machine’s too) and follows its own setting.
 
 ## Interface size and full screen
 
@@ -879,7 +883,7 @@ Your message is not sent when the agent’s input box already holds a draft (Ter
 
 [Section titled “Running in the background”](#running-in-the-background)
 
-Closing the main window does not quit the app: the window hides, and notifications and the count of waiting agents go on. The tray icon (a click, or **Open Termote** at the top of its menu) or, on macOS, the Dock icon shows the window again, as does a click on a notification. To quit for good, choose **Quit Termote** in the tray icon’s menu, press `Ctrl+Shift+Q` in a window, or on macOS press `Cmd+Q` or choose Quit in the Dock icon’s menu. The first time the window hides, a notification tells you once.
+Closing the main window does not quit the app: the window hides, and notifications and the count of waiting agents go on. The tray icon (a click, or **Open Termote** at the top of its menu) or, on macOS, the Dock icon and **Open Termote** in the menu bar icon’s menu show the window again, as does a click on a notification. To quit for good, choose **Quit Termote** in the menu of the tray icon or of the macOS menu bar icon, press `Ctrl+Shift+Q` in a window, or on macOS press `Cmd+Q` or choose Quit in the Dock icon’s menu. The first time the window hides, a notification tells you once.
 
 Turn this off in **Settings > Desktop app**: closing the window then quits the app, as before. On Linux without a tray icon (GNOME without the AppIndicator extension) nothing could show the window again, so closing it always quits there and the switch is locked.
 
@@ -936,7 +940,7 @@ The app also holds on while no agent works but more work is about to run by itse
 
 It does so for at most about an hour after the last agent worked, so a development server left running does not keep the computer awake all night. An agent that waits for your answer does not count. If your plan’s limit takes longer than that to reset, the computer may sleep; the approved jobs start once it is awake again. This needs a Termote server that is as new as the app.
 
-Turn it on or off in **Settings > Desktop app** or in the **Termote** menu. While it holds, the menu shows a line such as “Keeping this computer awake: 2 agents working”, or “more work is about to run”, as does the tray icon’s tooltip; Settings says why it does not hold otherwise (on battery, no agent working, not available on this desktop).
+Turn it on or off in **Settings > Desktop app** or in the **Termote** menu. While it holds, the menu shows a line such as “Keeping this computer awake: 2 agents working”, or “more work is about to run”, as does the tooltip of the tray icon or the macOS menu bar icon; Settings says why it does not hold otherwise (on battery, no agent working, not available on this desktop).
 
 To check it with the system’s own tools: `pmset -g assertions` on macOS, `powercfg /requests` in an administrator terminal on Windows, `systemd-inhibit --list` on Linux. Each shows `Termote: coding agents are working`. On Linux this needs the desktop portal (GNOME, KDE) or logind; WSLg has neither.
 
@@ -1020,6 +1024,14 @@ The app runs `termote desktop-link` inside the distro through `wsl.exe` and a lo
 * no Termote TCP listener exists; only the CLI and the desktop app can reach the server;
 * browsers and phones cannot, and sign-in links say the web port is off; `termote url` prints a `termote://` link for a session instead, which opens in this app (see [Opening a pane from a link](#opening-a-pane-from-a-link));
 * the CLI refuses `--web=false` while LAN, Tailscale, Cloudflare or a proxy client header is saved. When one is, the app asks first, listing each with the addresses other devices use now (the LAN addresses, for example), and **Turn all off** turns them off together with web access (`termote restart --web=false --lan=false`, and so on); the devices that reached Termote through them lose access. Cancel is the default and changes nothing. With Cloudflare or a proxy client header, the question also asks you to stop the tunnel or proxy that points at the port.
+
+The app remembers, for each target, what was on when it turned web access off, here or in [Settings](#changing-the-start-options). The next time you turn web access on from this menu, it lists them and asks:
+
+* **As before** opens them again. The app does not trust the network this computer is on now: if you have not, Termote warns you, or refuses other devices when you block them on such networks (`termote network`). With Cloudflare or a proxy client header, start your tunnel or proxy again too.
+* **This computer only** leaves them off. Settings still shows their names, to turn on one by one.
+* **Cancel**, the default, changes nothing.
+
+If Termote refuses to open them again, the app says why and offers to turn web access on for this computer only.
 
 While the app checks the server before its question, and while the server restarts after it, the window shows a notice saying so.
 
@@ -1817,7 +1829,7 @@ With an MTU below 1280, Linux removes the IPv6 address from `tailscale0`: this m
 
 > What the Termote website, server, PWA and desktop app collect, what leaves your machine and to whom, what stays on it, and how to reach the maintainer.
 
-**Effective date:** 2026-12-23
+**Effective date:** 2026-12-26
 
 Termote is self-hosted: the server, the PWA and the desktop app run on your own machines, and the maintainer receives nothing from your Termote. There is no account with the maintainer, no telemetry and no crash reporting. Your password, sessions, paired devices, files, settings and logs stay on the machine that runs the server.
 
@@ -1847,7 +1859,16 @@ The server and the command connect out only for the following:
 * **Jobs:** a job’s GitHub issue, pull requests and CI status are read with your own `gh` command, as your GitHub account. A pull request trigger reads its repository’s open pull requests the same way, and the GitHub accounts of the authors you name; a job it starts in a worktree first fetches the trigger’s base branch from GitHub over https with your `gh`’s credential. Termote posts nothing on GitHub for it: what the agent posts, with your `gh`, is up to your prompt.
 * **Machines:** another computer in **Machines** is reached over your own `ssh`, with keys on your machine. Adding one can install Termote there with the online installer, which downloads from GitHub.
 * **Cache cleaning:** `termote gate caches` runs your own tools (Go, npm, Docker and others) to ask where their caches are, and `termote gate caches clean` has them clean the ones you agree to. Termote sends nothing. It turns off Homebrew’s analytics and automatic update for these runs, but Homebrew may still download its list of packages from its own servers when it has none.
+* **Your router:** with `--lan`, the server sends your router an empty UDP packet now and then, to tell which local network the machine is on. It keeps the router’s addresses (IP and MAC) of the networks you trust on your machine, and sends nothing past the router.
 * **Tailscale and Cloudflare:** only when you start Termote with `--tailscale` or `--cloudflare`. With Cloudflare, `termote start`, `status`, `url` and `panel` request your tunnel’s hostname from outside, without a password or cookie, to see whether Cloudflare Access stands in front of it.
+
+## Command History
+
+[Section titled “Command History”](#command-history)
+
+Commands run through [`termote gate`](/usage/command-gate/), and the checks of jobs, leave one line each in a file on the machine they ran on, in `gate/history.jsonl` of Termote’s state folder. A line that cannot be written is left out, and a gate inside another one writes none. A line says when the command ended, how long it waited, for what, and ran, how it ended for the gate, the limit it ran under, the machine’s CPUs and memory, and how loaded the machine was. The command is named only when it is a known tool, such as `go test`; any other is “a command”. Its other arguments, output, label, folder and agent are not in it.
+
+`termote gate advise` reads them, on the same machine, to say whether more or fewer commands should run at once. Nothing sends this file anywhere. It is always kept and there is no setting to turn it off. It takes at most 2 MB. Lines over 30 days old are no longer used. They are removed when a command goes through the gate once the oldest line is over 31 days old or the file is over 1 MB, so they can stay longer when you do not use the gate. You can delete the file at any time. `termote uninstall` removes it, unless a command still runs or waits in the gate, or a watcher still uses the folder: it then says which folder it kept, and you can delete that yourself.
 
 ## Plan Limits
 
@@ -1955,6 +1976,24 @@ Setting it up from scratch? Follow [Control Claude Code from your phone](/guides
 * File paths as links to the pane’s [Files view](/usage/files/): the path on a tool card, inline code that names a file (`src/app.ts`, `./run.sh`, `src/app.ts:42`, `src/app.ts#L42`) and a relative Markdown link. Tapping one opens that file in Files, at the line when one is given; a range (`src/app.ts:42-50`, `src/app.ts#L42-L50`) opens at its first line with the whole range highlighted, and a list (`src/app.ts:42,57`) with each line in it highlighted, as in [Quick Open](/usage/keyboard-shortcuts/#going-to-a-file). A relative path is taken from the pane’s directory, then from its root. A file named alone (`menu.tsx`, `menu.tsx:42`, as agents often write it) is a link when it ends in a code, docs or config extension; when it is in neither place, Files looks for that name under the root: one file opens at its line, and several are listed in Files’ file search, with the line kept, to pick one. An absolute path outside the root, such as a note the agent wrote in its scratchpad under `/tmp`, opens read only in a Files tab of its own, beside the pane’s files, when the agent’s own conversation names it: the server checks the path is in that pane’s transcript and then serves that one file alone (no folder listing, no other file beside it, no edit, its links not followed). The tab is kept open (pinned), so a second such file opens beside it; its title is the whole path, the tree stays on the pane’s folder, and the tab stays open when the pane moves, until you close it or reload the page. The same works from an old session in the History: the path is looked up in that session’s transcript. A path the agent never wrote says it is outside the pane’s folder. A view-only device, and a pane without a Files view, get plain text. On desktop the file opens in the side panel and the Chat stays where it is. A single name under `/`, such as `/clear`, is a slash command, not a file.
 * Images in a reply as text links. They are never loaded, so a reply cannot make your browser contact another site.
 * Your own messages exactly as you typed them, line breaks kept and never read as markdown. An `http`/`https` link in one opens in a new tab, and a command or skill the agent knows (`/model`, `/my-skill`, a Codex `$skill`) shows as a chip, its description on hover. A word naming none, such as a path, stays plain text.
+
+### Finding in the Conversation
+
+[Section titled “Finding in the Conversation”](#finding-in-the-conversation)
+
+Press **Ctrl+F** (**Cmd+F** on a Mac) in the Chat view or its message box, or the magnifier in its header, and type what to look for. It finds your messages and the agent’s replies, and starts at the newest message that has the words, which are highlighted.
+
+| Keys                    | What they do                |
+| ----------------------- | --------------------------- |
+| Ctrl+F (Cmd+F on a Mac) | Open find, or go back to it |
+| Enter or F3             | Older message               |
+| Shift+Enter or Shift+F3 | Newer message               |
+| Escape                  | Close find                  |
+
+* `Message 3 of 12` counts messages, however many times each one has the words.
+* To search what the agent ran too, press the wrench in the find bar: commands, file names, output and changed lines. Each step found unfolds as you reach it, and folds again when you go on, unless you pressed something in it. A long output is shortened before it reaches Chat, so what was cut is not found. A view-only device has no wrench, as it is not sent these steps.
+* Earlier messages not loaded yet are read as you search, up to 2,000 entries (messages and tool steps). In a longer conversation, **Search older messages** goes on from there.
+* It works the same in an old session opened from the history and in a subagent’s conversation, and on a view-only device.
 
 ## Sending a Message
 
@@ -2213,6 +2252,8 @@ Every pane can list the Claude Code, Codex and OpenCode sessions that ran in its
 
 Each row shows the agent, a title, when it was last active, its git branch and its folder under the root; an OpenCode session also shows the model of its last answer (`provider/model`). The title is the one you gave it with `/rename`, else the one the agent made (Codex: the thread name; OpenCode: the title it made), else its first prompt, shown in italics. Search filters by title and branch; when the folder has sessions of more than one agent, a menu picks one and lists only its sessions, page by page.
 
+To find something that was said in an old session, type the words in the search box and choose **Find “…” in what was said** (or press Ctrl+Enter, Cmd+Enter on a Mac; Enter does the same when no title matches). It looks through your messages and the agent’s answers, not through tool calls and their output. Each session found shows how many messages match and its three newest; tap one to open the conversation at that message. Upper and lower case do not matter, accents do. Termote stops at 20 sessions found: **Search older sessions** goes on from there. OpenCode sessions are searched by title only, and a view-only device cannot search what was said.
+
 Tap a session to read it, drawn as the Chat view draws a running one; **Show earlier messages** loads older parts. Its title shows the tokens the session used and their estimated cost, and the top of the list adds up the folder’s sessions today and over the last 7 days (see [Tokens and cost](/usage/overview/#tokens-and-cost)). **Files changed**, under the title, lists the files the session changed, each opening its diff or the file (see [Files a Session Changed](/usage/changes/#files-a-session-changed)). Under it:
 
 * **Resume in a new tab** opens a tab in the pane’s group, in the folder the session ran in, and types `claude --resume <id>`, `codex resume --no-daemon <id>` or `opencode --session <id>` there. The new tab’s Chat view shows the old conversation, and what you send goes on in the same session.
@@ -2405,7 +2446,7 @@ If your agent asks before it runs a command, a rule that allows `pnpm test` does
 
 | Reason                          | Default                                                 |
 | ------------------------------- | ------------------------------------------------------- |
-| Every slot is in use            | 2 commands at once                                      |
+| Every slot is in use            | 2 to 6 commands at once, by the CPUs and memory         |
 | CPU                             | 95% busy, unless another command of the gate is running |
 | Memory                          | 92% used                                                |
 | Disk                            | 90% busy, or 100 ms for a request                       |
@@ -2469,9 +2510,11 @@ What could not be measured is shown as not known, with the reason. In `--json` i
 
 Open the **Host** sheet: press the CPU and memory chip in the header, or on a phone the gauge button and then its Host row. **Heavy commands** shows how busy the machine is, the slots in use, and each command that runs or waits, with its worktree, its agent and why it waits. It lists up to 50 commands and says how many more there are. **Other machines** shows the same for each of your [machines](/usage/machines/); press one for its commands. The sheet asks again every 5 seconds while it is open. What could not be read is named with the reason, not shown as 0.
 
-A view-only device sees how busy the machine is and how many commands run and wait, not which ones. Nothing can be started or stopped from the sheet.
+To change how many commands run at once, press the slots in use, choose a number and save it. It is for the whole machine: commands that wait follow it by themselves, and those that run are not stopped. To go back to the machine’s own number, press **Use the default** and save. When the last two weeks speak for another number, the sheet says so and why; it changes only when you save. This needs a browser signed in with the password or a paired device with full access; another client with full access sees the command to run instead. With another machine open, you change that machine’s number.
 
-`--machine` and `--all-machines` go through your running Termote server and only read. To run a command through the gate of another machine, or to change its settings, use a terminal on that machine.
+A view-only device sees how busy the machine is and how many commands run and wait, not which ones, and cannot change the slots. Nothing can be started or stopped from the sheet.
+
+`--machine` and `--all-machines` go through your running Termote server and only read. To run a command through the gate of another machine, or to change its other settings, use a terminal on that machine.
 
 ## Free Some Space
 
@@ -2526,6 +2569,25 @@ termote gate config unset memoryHold
 termote gate config set memoryHold 80 --project
 ```
 
+Unless you set `slots`, Termote takes one for every 4 CPUs and every 6 GB of memory, whichever is less, from 2 to 6: 3 on a machine with 12 CPUs and 24 GB. It is 2 where Termote cannot read either. `termote gate config get slots` shows the number a new command gets.
+
+### How many slots?
+
+[Section titled “How many slots?”](#how-many-slots)
+
+```bash
+termote gate advise          # raise, lower or keep, and the numbers behind it
+termote gate advise --json   # the same for a script or an agent
+```
+
+After some days of use Termote can tell whether another number would suit this machine better. It looks at the commands of the last two weeks: raise when many waited although the machine had room, lower when memory was often short with every slot in use. It changes nothing: it prints the command, and you decide.
+
+It needs at least 30 commands on 3 days with the same number of slots, and counts only those since the last command that asked for a slot under another number. A command does not count when the number changed while it waited for a slot. Keep the Termote server or `termote gate watch` running meanwhile: they measure how busy the machine is. Memory that other programs use counts too.
+
+### Where they are kept
+
+[Section titled “Where they are kept”](#where-they-are-kept)
+
 Your settings are in `gate.json` in Termote’s config folder. With `--project` they go into `.termote/gate.json` of the repository, for everybody who works on it. A project can only be more careful than your own settings, free space included, and never sets `slots` or `runAnyway`. Each setting but `slots` also has a variable, such as `TERMOTE_GATE_MAX_WAIT=20m`, and most have an option; the option wins.
 
 ## Good to Know
@@ -2536,7 +2598,10 @@ Your settings are in `gate.json` in Termote’s config folder. With `--project` 
 * Ctrl-C reaches the command. To end it from another terminal, send SIGTERM to the gate (`kill <pid>`): `kill -INT` on a gate that runs in the foreground of a terminal does not reach the command.
 * The [check of a job](/usage/orchestrator/) that Automation runs takes a slot too, so it never adds to the commands you allow at once. It waits for a slot only, not for the machine’s load. The one exception: when Termote’s state folder cannot be used, the check runs without a slot, and its log says so.
 * On Linux and macOS a process you may not end, such as one started with `sudo`, keeps its slot until it ends by itself, also when the job’s check that started it is over or the gate was killed. The check’s log says so.
+* Termote keeps a short [history](/privacy/#command-history) of the commands that went through the gate on this machine: how long each waited and ran, never its arguments beyond a known first word such as `test`.
 * WSL, Windows and a container count their commands separately.
+* A container does not see a CPU or memory limit set above it, such as one for a whole pod. Set `slots` yourself there.
+* After you change the machine’s CPUs or memory, run `termote restart` (for a container, `termote container up`), so that the server counts with the new default too. A gate that waits already keeps the old one.
 * In a sandbox that cannot write to Termote’s state folder, such as Codex’s default one, the gate warns once: it cannot limit how many commands run, but still waits while the machine is overloaded.
 * On Windows, `npm`, `pnpm` and other `.cmd` files work. A line break in their arguments is refused.
 * `termote gate` does not run a program it finds only in the current folder on Windows. Write `.\` before it.
@@ -3880,7 +3945,7 @@ These keys are fixed, not listed in **Settings > Shortcuts**. A view-only device
 **Help > Shortcuts** in the ⋯ menu, or `?` while you are not typing in the terminal, a text box or the editor, lists every key of the app in one place:
 
 * each command with the key it answers to now, the same as in **Settings > Shortcuts**: a key you set is marked **changed**, with its default after it, and a command without a key says so;
-* the fixed keys of the palette, the terminal, the session tabs, finding in a file, going to a definition and the editor, every key of the editor’s own keymap included (not Vim mode’s).
+* the fixed keys of the palette, the terminal, the session tabs, finding in a file and in a conversation, going to a definition and the editor, every key of the editor’s own keymap included (not Vim mode’s).
 
 Type in its box to filter by name or by key. The list is read only: **Change keys in Settings** opens **Settings > Shortcuts**. On a desktop it is the guide’s first tab; on a touch device it comes after Gestures and lists only the fixed keys.
 
@@ -3992,7 +4057,7 @@ termote machine status                  # what the running server sees: online, 
 | Disabled                | You [disabled it](#disable-a-machine)                 | `termote machine enable`                                                                                               |
 | Another Termote release | The two Termotes speak different API versions         | Update both to the same release ([`termote machine update`](#update-a-machine))                                        |
 
-After a failure the server waits before trying again (5 seconds, doubling up to 5 minutes); `Termote machine status` and the sidebar show why. To try at once, without that wait (the computer is back on, or the VPN connected again), press **Retry** under the machine in the sidebar, or beside it in **Settings > Machines** of the desktop app. While a machine keeps failing, the server log repeats why at most every 10 minutes, and after each Retry: `termote logs server`.
+After a failure the server waits before trying again (5 seconds, doubling up to 5 minutes); `Termote machine status` and the sidebar show why. To try at once, without that wait (the computer is back on, or the VPN connected again), press **Retry** under the machine in the sidebar, or beside it in **Settings > Machines**. While a machine keeps failing, the server log repeats why at most every 10 minutes, and after each Retry: `termote logs server`.
 
 ## Update a machine
 
@@ -4020,7 +4085,7 @@ termote machine disable pi              # by label or id
 termote machine enable pi
 ```
 
-A machine you do not need for now can stay in the list without costing anything: once disabled, this Termote closes its SSH connection, polls nothing there and leaves it out of the sidebar (unless it is the one open), and no notification comes from its agents. Its key, host key and jobs are kept, so enabling it needs no new setup. Each machine is disabled on its own; the desktop app has **Disable** and **Enable** beside each one in **Settings > Machines**.
+A machine you do not need for now can stay in the list without costing anything: once disabled, this Termote closes its SSH connection, polls nothing there and leaves it out of the sidebar (unless it is the one open), and no notification comes from its agents. Its key, host key and jobs are kept, so enabling it needs no new setup. Each machine is disabled on its own; the desktop app has **Disable** and **Enable** beside each one in **Settings > Machines**, which in a browser only lists the machines and their status.
 
 Nothing stops on the machine itself: its agents go on, and so does its Automation.
 
@@ -4091,7 +4156,29 @@ termote skills status                  # installed, and does it match this Termo
 termote skills uninstall
 ```
 
-It writes `~/.claude/skills/termote-orchestrator/` (or under `CLAUDE_CONFIG_DIR`) and `~/.codex/skills/termote-orchestrator/` (or under `CODEX_HOME`), and only for an agent whose directory exists. A folder of that name you made yourself is left alone. After `termote update`, Termote tells you when the installed skill is from another version; run `termote skills install` again. `termote skills status` compares the installed file with the one in the binary too, so a skill left from an earlier build of the same version is reported as out of date; `--json` gives the SHA-256 of the skill this Termote carries (`sha256`) and of each installed one.
+It writes `~/.claude/skills/termote-orchestrator/` (or under `CLAUDE_CONFIG_DIR`) and `~/.codex/skills/termote-orchestrator/` (or under `CODEX_HOME`), and only for an agent whose directory exists. A folder of that name you made yourself is left alone.
+
+The skill is a `SKILL.md`, loaded when the skill starts, and a `references/` folder: one file for each kind of task (starting an agent, finishing a job, schedules, machines and so on), read only before that task.
+
+An update refreshes the installed skill for you: `termote update`, or with Homebrew the `termote restart` after `brew upgrade termote`. It rewrites only a skill that Termote installed and that you did not change; otherwise it says so, and `termote skills install` replaces it. A skill installed before Termote could do this needs that command once. An agent session that is already open keeps the skill it loaded: start a new one. When `CLAUDE_CONFIG_DIR` or `CODEX_HOME` is set, update from a terminal where it is set too.
+
+`termote skills status` compares every installed file with the ones in the binary, so a skill left from an earlier build of the same version is reported as out of date; `--json` gives the SHA-256 of the `SKILL.md` this Termote carries (`sha256`) and of each installed one.
+
+### When Claude Code asks to read a reference
+
+[Section titled “When Claude Code asks to read a reference”](#when-claude-code-asks-to-read-a-reference)
+
+Outside the skill’s own folder, Claude Code asks before it reads a file of `references/` in the `default` and `acceptEdits` permission modes. It does not ask in `auto` or `plan` (measured with Claude Code 2.1.358). To stop the question, add this rule to `~/.claude/settings.json`:
+
+```json
+{
+  "permissions": {
+    "allow": ["Read(~/.claude/skills/termote-orchestrator/**)"]
+  }
+}
+```
+
+With `CLAUDE_CONFIG_DIR` set, write that folder’s absolute path after two slashes instead: `Read(//home/me/claude/skills/termote-orchestrator/**)`. If you refuse the question, the agent tells you which file it could not read instead of guessing. Codex can read these files in its default sandbox.
 
 **As a plugin**, from the small `termote-plugins` marketplace (it never downloads the Termote repository):
 
@@ -4379,10 +4466,10 @@ termote agents job finish <id> --close --remove-worktree   # --close alone for a
 
 It closes the job’s tab and removes the worktree, through the same calls as the PWA’s close and remove, and moves the job from review to done, which can make the jobs waiting on it ready. Termote checks everything first and closes nothing when one check fails:
 
-* the job was started from the orchestrator’s own pane, or made by a schedule or a pull request trigger (never from the pane of such a job’s own agent), and is in review or finished. A job whose check still waits for a free slot is active: move it to review first, which ends the wait;
+* the job was started from the orchestrator’s own pane, or made by a schedule or a pull request trigger (never from the pane of such a job’s own agent), or the panes that made and started it are all closed, and it is in review or finished. A job whose check still waits for a free slot is active: move it to review first, which ends the wait;
 * its agent is at rest (not working, no dialog, nothing in the background) and its last turn was read; an agent that exited leaves a shell, which closes too;
 * nothing else runs in the tab, and no other workspace works in the worktree (other tabs of the worktree’s own workspace are below);
-* the job’s start made the worktree (one you had before is left to you);
+* the job’s start made the worktree (one that was there before is left to you, see below);
 * the worktree has no uncommitted or untracked change (a symlink its worktree setup made does not count), its commits are on the remote (the pushed branch or any other branch of that remote, so a branch with no commit of its own passes) or are the head of a merged pull request, and every `.env` file git ignores there is the same, byte for byte, as the one at the same path in the repository’s main checkout.
 
 When the worktree’s workspace has other tabs, the command is refused and names them. Termote offers to close a tab only when every pane in it is a shell waiting at an empty prompt; a tab that runs a program or an agent, or whose prompt holds a typed command (or one Termote cannot read as empty, such as a prompt that starts with its mark), refuses the cleanup and is yours to close. The orchestrator asks you about the tabs it named and, with your yes, runs the command again with exactly those:
@@ -4395,9 +4482,33 @@ A tab opened or replaced after your yes refuses the cleanup and nothing closes, 
 
 When a `.env` file is only in the worktree, or differs from the main checkout’s, the command is refused and names the files (never their contents). The job’s details in the PWA then show them: with **Review files** you confirm that they are deleted, and the job is cleaned up there as the orchestrator asked (**Review tabs and files** when tabs wait too, answering both at once); **Dismiss** drops the request. Only a browser signed in with the password or a paired device can confirm; the orchestrator’s own command has no way to skip the check.
 
+A worktree the job did not make, for example one from `git worktree add` that `start --worktree` opened, is never removed: `--remove-worktree` is refused. Close the job’s tab alone:
+
+```bash
+termote agents job finish <id> --close   # the worktree stays
+```
+
+The same checks on the agent and the tab apply. When it is the last tab, the workspace closes with it; the worktree’s folder, its uncommitted files and its branch stay as they are, and the command prints which worktree is left. When an earlier job made that worktree, finishing that job with `--close --remove-worktree` still removes it; otherwise keeping or removing it is up to you.
+
 Files git ignores in the worktree (local databases, `node_modules`, build output) are removed with it. The branch is deleted only when a merged pull request of the job has the worktree’s head; otherwise it stays and the command says why. A remove that fails after the tab closed says so; the same command run again removes the rest. On psmux, Termote cannot tell which pane the command runs in, so it refuses: close the tab and remove the worktree in the PWA.
 
 Termote also removes finished jobs on its own: one not changed for 30 days goes at the next change to the ledger (changing it keeps it), and when the ledger holds 200 jobs, adding one removes the oldest finished job first. `job remove` and `jobs prune` remove them sooner.
+
+### Clean up a job yourself
+
+[Section titled “Clean up a job yourself”](#clean-up-a-job-yourself)
+
+An orchestrator closed before it cleaned up leaves its jobs’ tabs and worktrees behind. In the PWA, open the job’s details in the Plan and choose **Finish and clean up**. The button shows for a job in review or finished that still has its agent’s tab or the worktree the job made, whichever pane made the job, in an app signed in with the password or a full paired device.
+
+The dialog names the tab that closes, the worktree that is deleted (with every file in it git ignores) and its branch, and says when the orchestrator has not read the agent’s last answer. A job in review is then done. Termote makes the same checks as for the command, except for three: who started the job, which pane the request comes from, and whether the orchestrator has read the last answer (you are only warned). It also refuses:
+
+* when the agent answered again after the dialog opened: read that answer, then try again;
+* when the agent left after the dialog opened: look at the job again, then try again;
+* when another job uses the same agent, or may own the worktree to delete.
+
+When the job did not make its worktree, only its tab closes, even if another job made that worktree or still works in it: the dialog names the worktree that stays.
+
+If `.env` files or other tabs hold the cleanup back, the job’s details list them and ask once more. Setting a job to done yourself only changes its state; it closes and deletes nothing.
 
 ## Stop
 
@@ -4411,7 +4522,9 @@ Termote also removes finished jobs on its own: one not changed for 30 days goes 
 
 Without `--worktree`, `start` opens a new tab in the workspace (`--name` names it) and starts the agent there with the prompt as its first message. `list` shows each workspace’s folder, or `-` when its panes are in different folders. When the new tab would open in another folder than that one (a tmux tab opens in the folder its session was created in), `start` closes it and starts nothing; it prints the folder the agent started in.
 
-With `--worktree <new branch>`, `start` makes a git worktree of the workspace’s repository on a new branch (from `--base`, else its current commit), and starts the agent in the first pane of a new workspace of its own, so agents working side by side never share a checkout. The workspace you name only says which repository: the agent does not run there, and `--name` names the new workspace. With Herdr the worktree goes under `~/.herdr/worktrees/<repo>/`, not beside the repository. When the repository has a [worktree setup](/usage/sessions/#setup-and-teardown) with setup commands, `start` waits for them to end (at most their timeout) before it starts the agent, printing a line every 30 seconds; a setup that fails or runs out of time still starts the agent, and `start` prints its state and where its log is. Without setup commands, a new worktree has no `node_modules`, so its git hooks (lefthook, husky) are skipped until its dependencies are installed there; when the repository has a lockfile, `start` reminds you with the command to run. Run the same command again after a failure and it goes on in the worktree it made, and with its job: when the agent of that worktree still runs there and is idle, it gets the prompt; while it works or waits on a dialog, `start` names its pane and job instead. A branch that exists without a worktree is refused, so an agent never works in a branch you left half done. Termote never removes a worktree it made: remove it from the workspace menu (Remove worktree) or with git.
+With `--worktree <branch>`, `start` makes a git worktree of the workspace’s repository on a new branch (from `--base`, else its current commit), and starts the agent in the first pane of a new workspace of its own, so agents working side by side never share a checkout. The workspace you name only says which repository: the agent does not run there, and `--name` names the new workspace. With Herdr the worktree goes under `~/.herdr/worktrees/<repo>/`, not beside the repository. When the repository has a [worktree setup](/usage/sessions/#setup-and-teardown) with setup commands, `start` waits for them to end (at most their timeout) before it starts the agent, printing a line every 30 seconds; a setup that fails or runs out of time still starts the agent, and `start` prints its state and where its log is. Without setup commands, a new worktree has no `node_modules`, so its git hooks (lefthook, husky) are skipped until its dependencies are installed there; when the repository has a lockfile, `start` reminds you with the command to run. Run the same command again after a failure and it goes on in the worktree it made, and with its job: when the agent of that worktree still runs there and is idle, it gets the prompt; while it works or waits on a dialog, `start` names its pane and job instead.
+
+`--worktree` also takes a branch checked out in a linked worktree that is there already, whoever made it (`git worktree add`, another tool): `start` opens that worktree as it is. `--base` is not used then, and a line on stderr says so. A branch that exists without a worktree is refused, so an agent never works in a branch you left half done. For the next task in the same worktree, name the worktree’s own workspace (`--workspace <id>`, from `list`) instead of `--worktree` again. Termote never removes a worktree it made: remove it from the workspace menu (Remove worktree) or with git.
 
 Claude Code, Codex and OpenCode all take the prompt as they start, so a new agent gets its task without anyone typing in the terminal; `-` reads a long prompt from stdin. Termote never types the prompt into the shell: it writes it to a private file and the command line it types reads that file back, so quotes, `$(...)`, backticks and line breaks reach the agent as written. That works in `bash`, `zsh`, `sh` and `fish` on Linux and macOS; a tab whose shell is PowerShell, and any tab on Windows, refuses a prompt (`prompt_unsupported_shell`) and nothing starts. The prompt is the agent’s command-line argument, which other users of the machine can see, so keep secrets out of it.
 
@@ -4551,7 +4664,7 @@ Beside each agent the bar then says **Sent**, **Queued** (the agent was working 
 
 ![The Plan tab on a desktop: a question waiting on you, a missed schedule run, and the jobs in columns by state](/_astro/desktop-plan.-Pr01oJr_1kcY8O.webp)
 
-When an [orchestrator](/usage/orchestrator/) hands out work, the **Plan** tab shows its job ledger in columns by what needs you: **Waiting for you** (the agent is on a dialog), which always shows, then done and not read yet, running, to review and to do. The line above the columns counts the open jobs and names the groups with no job. On a phone the columns stack. Each column is sorted by priority; in **To do** the jobs that wait on nothing come first. A job’s card shows its title and state, what its agent does, its pane and branch, and its last diff and grants in force. It also shows a mark for a high or low priority, **Waits on** with the number of jobs it still waits on (red when one of them failed or was abandoned, muted once the job is under way, where it only notes the order), **Unlocks** with the number of unfinished jobs waiting on it, and its workspace. Hover either chip for the names of those jobs. A card also names the orchestrator’s pane that assigned the job in a chip beside its workspace. That chip, like the mark beside an orchestrator in the sidebar or the pane strip, opens the Plan with only its jobs and questions, until you clear the chip above them ([Which pane orchestrates](/usage/orchestrator/#which-pane-orchestrates)). Above the columns, a filter shows the jobs of one workspace (or of none), and **Group by workspace** splits each column by workspace; this browser remembers both. Beside it, **Find a job** keeps the jobs of that workspace that hold every word typed, any case and with or without accents: in the title, id, prompt, note, workspace, branch, pane, agent, issue or pull request number (`#123`). A view-only device does not receive the prompt, note, agent or issue, so it does not search them. Esc clears it; while it has text, the finished jobs it matches show too, and nothing of it is remembered. **Finished** unfolds the finished jobs as a table: job, state, worktree, changes and when it last changed.
+When an [orchestrator](/usage/orchestrator/) hands out work, the **Plan** tab shows its job ledger in columns by what needs you: **Waiting for you** (the agent is on a dialog), which always shows, then done and not read yet, running, to review and to do. The line above the columns counts the open jobs and names the groups with no job. On a wide screen the columns keep one width in one row, and the row scrolls sideways when there is no room for all of them; on a phone they stack. Each column is sorted by priority; in **To do** the jobs that wait on nothing come first. A job’s card shows its title and state, what its agent does, its pane and branch, and its last diff and grants in force. It also shows a mark for a high or low priority, **Waits on** with the number of jobs it still waits on (red when one of them failed or was abandoned, muted once the job is under way, where it only notes the order), **Unlocks** with the number of unfinished jobs waiting on it, and its workspace. Hover either chip for the names of those jobs. A card also names the orchestrator’s pane that assigned the job in a chip beside its workspace. That chip, like the mark beside an orchestrator in the sidebar or the pane strip, opens the Plan with only its jobs and questions, until you clear the chip above them ([Which pane orchestrates](/usage/orchestrator/#which-pane-orchestrates)). Above the columns, a filter shows the jobs of one workspace (or of none), and **Group by workspace** splits each column by workspace; this browser remembers both. Beside it, **Find a job** keeps the jobs of that workspace that hold every word typed, any case and with or without accents: in the title, id, prompt, note, workspace, branch, pane, agent, issue or pull request number (`#123`). A view-only device does not receive the prompt, note, agent or issue, so it does not search them. Esc clears it; while it has text, the finished jobs it matches show too, and nothing of it is remembered. **Finished** unfolds the finished jobs as a table: job, state, worktree, changes and when it last changed.
 
 **Columns / Graph**, beside the filter, shows the open jobs as a graph of what waits on what instead; this browser remembers it with the filter. Each connected group of jobs gets its own frame, read left to right from the jobs that wait on nothing, each column by priority then age. A job shows only when it waits on another or another waits on it, and a finished job only while an open one still waits on it. An edge from a done job is faint, from a failed or abandoned one red; a job whose agent is on a dialog says so. A job the filter or the search leaves out shows dimmed where a shown one connects to it, one of a hidden workspace as **Hidden**. A line below counts the jobs with no dependency, and those of them waiting for you, with a link back to the columns. On a phone the graph is an indented outline: a job waiting on two shows once, the other place says *see above*. The graph only reads: what a job waits on is changed in **Edit**.
 
@@ -4559,7 +4672,7 @@ Finished jobs do not stay forever. One not changed for 30 days is removed at the
 
 The **?** button at the top of the tab (and the hint of an empty Plan) opens how to [install the orchestrator skill](/usage/orchestrator/#install-the-skill), with each command ready to copy. Without the skill, **New job** still adds jobs by hand.
 
-Tap a job (its card, or its title in the table) to open its details: beside the columns on a wide screen, in place of the Activity column (opening Activity closes them), a sheet on a phone. They hold a button that opens the job’s pane, **Grants** and **Edit**, then the job’s state, agent, branch, worktree folder, last diff, priority, workspace, the jobs it waits on and those that wait on it (each opens its details), prompt, note, grants in force, the dialogs answered under a grant and its history. Each grant in force says when it ends and how often it was used, and **End** revokes it after you confirm (only where you can give grants, see below).
+Tap a job (its card, or its title in the table) to open its details. On a wide screen they float over the right of the columns, which stay where they are: scroll the row sideways to bring a covered column out, or go to the job before or after it in its column with the arrows at the top of the details. **Esc**, the close button and a click on an empty part of the Plan close them, and so does opening Activity. On a phone they are a sheet. They hold a button that opens the job’s pane, **Grants** and **Edit**, then the job’s state, agent, branch, worktree folder, last diff, priority, workspace, the jobs it waits on and those that wait on it (each opens its details), prompt, note, grants in force, the dialogs answered under a grant and its history. Each grant in force says when it ends and how often it was used, and **End** revokes it after you confirm (only where you can give grants, see below).
 
 * **New job** adds a job to do, with a title, a prompt and a note: the orchestrator takes it up with `termote agents start --job <id>` when you ask it to.
 * **Edit** changes the title, prompt, note, state, priority, the jobs it waits on (a job that already waits on this one is not offered, so no circle can be made), its workspace (only while no agent or worktree has the job: then it is the one the job started in) or the agent the job is given to. Giving it to another agent ends its grants. When the orchestrator changed the job meanwhile, the form loads the job as it is now and tells you.
@@ -4755,6 +4868,8 @@ No setting turns a full-access client into something less. The real boundary is 
 [Section titled “What the server enforces”](#what-the-server-enforces)
 
 * It listens on `127.0.0.1` unless started with `--lan`.
+
+* With `--lan` (native), Termote warns you with a banner when the machine is on a network you have not trusted. Settings > LAN network lists the networks you trust and can block other devices everywhere else (off by default); `termote network` does the same in a terminal.
 
 * On Linux and Windows (native), a connection made from this machine (any loopback address, or the machine’s own LAN address with `--lan`) is closed before its first byte is read unless the process at the other end runs as the server’s OS user, root/SYSTEM, or a user named with `--allow-local-user` (a reverse proxy). A connection whose owner cannot be found, or that is no longer established, is refused too. On by default; refusals leave `local-user-refused` audit lines (at most one per user every 10 s).
 
@@ -5077,7 +5192,7 @@ To keep the list short, or to keep a project’s name out of a screenshot, choos
 * A line under the list says how many are hidden. **Show** brings them back in their places, each marked with a struck-through eye, until you choose **Hide again** or reload the page. **Unhide** in the menu of one shown that way keeps it shown for good.
 * The workspace on screen stays open: the header names it **Hidden** instead.
 * **Hide** is offered on a view-only device too, and moving the other workspaces still keeps the hidden ones where they are.
-* Agents in a hidden workspace still notify, but neither the page’s notification nor a Web Push names the workspace, even while it is shown; a notification of it already on screen is closed when you hide it. A Web Push or a desktop app notification about one of its jobs says a job needs a look, without the job’s title.
+* Agents in a hidden workspace still notify, but neither the page’s notification, a Web Push nor a desktop app notification names the workspace or shows the title of its agent’s conversation, even while it is shown; a notification of it already on screen is closed when you hide it. A Web Push or a desktop app notification about one of its jobs says a job needs a look, without the job’s title.
 
 Hiding is a setting of this browser, not of the server: each browser and device keeps its own list, and on iOS a Safari tab and the app added to the Home Screen keep separate ones.
 
@@ -5360,7 +5475,7 @@ A group shows only where it can do something: the desktop app’s own groups are
 
 | Group              | What it holds                                                                                                                                                                                                                                                                                                                                                |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Appearance**     | [Interface style](#interface-style), [accent color](#accent-color), the color mode and the [language](#language)                                                                                                                                                                                                                                             |
+| **Appearance**     | [Interface style](#interface-style), the color mode, [color themes](#color-themes), [accent color](#accent-color) and the [language](#language)                                                                                                                                                                                                              |
 | **Sidebar & tabs** | [Sidebar layout](#sidebar-layout-desktop-only), [session tabs](#show-session-tabs-desktop-only), [tab groups](#tab-groups-desktop-only), [toolbar position](#toolbar-position-desktop-only), [blocked sessions first](#blocked-sessions-first), [new tabs open on](#new-tabs-open-on), the host chip and the [session poll interval](#session-poll-interval) |
 | **Chat**           | [Chat width](#chat-width), [Chat layout](#chat-layout), [Markdown](#markdown), [running work in the composer](#running-work-in-the-composer), [show the reply being written](#show-the-reply-being-written) and, on desktop, the key that sends a message                                                                                                    |
 | **Terminal**       | [Terminal font](#terminal-font), [right-click menu](#disable-right-click-menu), [copy on select](#copy-on-select), [the GPU](#draw-the-terminal-with-the-gpu) and the Herdr and herdr-core rows                                                                                                                                                              |
@@ -5415,13 +5530,32 @@ Settings → Appearance → **Interface style** changes how the whole app looks.
 | Terminal | Monospace labels, small corner radius, green default accent |         |
 | Native   | Large corner radius, system-app feel, blue default accent   |         |
 
-The style is independent of the **theme** (Light, Dark, System), which you pick right below it in Settings → Appearance → **Theme**, or with the command palette (Theme: light, dark or follow the system). Any style works with any theme. If you have turned on reduced motion in your operating system, Termote skips its animations.
+The style is independent of the **color mode** (Light, Dark, System), which you pick right below it in Settings → Appearance → **Color mode**, or with the command palette (Color mode: light, dark or follow the system). Any style works with any color mode. If you have turned on reduced motion in your operating system, Termote skips its animations.
+
+## Color Themes
+
+[Section titled “Color Themes”](#color-themes)
+
+Settings → Appearance → **Light theme** and **Dark theme** each pick one of the color themes that come with Termote: one for light mode, one for dark mode. The app, the terminal, code and Mermaid diagrams take its colors; corners and fonts stay those of the interface style. **Follow style** (the default) keeps the style’s own colors.
+
+| Mode  | Themes                                                                                                                                 |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Light | Amber, Charcoal, Codex, Catppuccin Latte, Tokyo Night Day, Gruvbox Light, One Light, Solarized Light, Kanagawa Lotus, Rosé Pine Dawn   |
+| Dark  | Amber, Charcoal, Codex, Black, Catppuccin Mocha, Tokyo Night, Gruvbox, One Dark, Solarized, Kanagawa, Rosé Pine, Dracula, Nord, Vesper |
+
+* The theme of the mode on screen comes first, marked **In use now**. The other one shows once the app is in that mode, so picking it changes nothing on screen. On a phone it is folded to its name: tap the name to open it.
+* Picking a theme for one mode never changes the other, even when both have a version of it.
+* In a light theme, terminal colors that would be hard to read on its background are darkened.
+* **Sources and licenses** lists where each palette comes from.
+* **Your themes**, below them, imports themes of your own, from a file or pasted JSON: see [Color Themes](/usage/themes/).
+
+The change applies at once and is saved in this browser.
 
 ## Accent Color
 
 [Section titled “Accent Color”](#accent-color)
 
-Settings → Appearance → **Accent color**, right below the style, picks the color of buttons, links, the selected item and the terminal cursor. **Follow style** (the default) keeps each style’s own accent; the other seven (Indigo, Blue, Teal, Green, Orange, Pink, Violet) apply to every style, in light and dark alike. With one of them chosen, the terminal’s cursor and the background of selected text take it too. Each dot shows the color in light (left half) and dark (right half), and the name of the chosen one is written below the dots. The change applies at once and is saved in this browser.
+Settings → Appearance → **Accent color**, below the themes, picks the color of buttons, links, the selected item and the terminal cursor. **Follow style** (the default) keeps each style’s own accent. While the mode on screen has a [color theme](#color-themes), it is called **Follow theme** and takes the theme’s accent. The other seven (Indigo, Blue, Teal, Green, Orange, Pink, Violet) apply to every style and theme, in light and dark alike. With one of them chosen, the terminal’s cursor and the background of selected text take it too. Each dot shows the color in light (left half) and dark (right half), and the name of the chosen one is written below the dots. The change applies at once and is saved in this browser.
 
 ## Markdown
 
@@ -5701,7 +5835,7 @@ Shows what an agent’s tokens would cost at API list prices beside the token co
 
 [Section titled “Notify When an Agent Needs Me”](#notify-when-an-agent-needs-me)
 
-Settings → Notifications → **Notify when an agent needs me** shows a notification when an agent’s dialog waits for an answer, or when it finishes a turn. Tapping the notification opens that pane. While you look at the app, an agent of another pane shows the in-app banner instead (see [Alert in the App](#alert-in-the-app)), and the pane you are looking at never alerts. With Web Push, the push for a pane shows no notification while a window of the app is on screen and takes it as a banner, or wants no alert for it; Safari (iPhone, iPad, Mac) always shows the notification too, as it turns off the push of a site whose push shows nothing. The notification names the agent, the group and the tab, and never holds screen or transcript text.
+Settings → Notifications → **Notify when an agent needs me** shows a notification when an agent’s dialog waits for an answer, or when it finishes a turn. Tapping the notification opens that pane. While you look at the app, an agent of another pane shows the in-app banner instead (see [Alert in the App](#alert-in-the-app)), and the pane you are looking at never alerts. With Web Push, the push for a pane shows no notification while a window of the app is on screen and takes it as a banner, or wants no alert for it; Safari (iPhone, iPad, Mac) always shows the notification too, as it turns off the push of a site whose push shows nothing. The notification names the agent, the group and the tab, and never holds screen or transcript text. A tab nobody named goes by the title of its [Claude Code or Codex conversation](/usage/sessions/#tabs-named-by-their-agent), except in a hidden workspace, where it keeps its own name.
 
 Turning it on asks the browser for permission to show notifications. If the browser blocks them, the row reads **Blocked in browser settings**. Allow notifications for the site there, then turn it on again. If the row reads **Reload to turn on**, the page is still running an older version of the app: reload it first.
 
@@ -5755,7 +5889,7 @@ Settings → Notifications → **When a turn finishes** picks which finished tur
 
 Settings → Notifications → **Also send to** makes the server send its alerts to another service too: [ntfy](https://ntfy.sh), Slack, Discord, Telegram, or JSON to any URL. It works with the app closed and on every device, as the server sends them, for this server’s agents and for those of the [machines](/usage/machines/) it reaches. One destination per server; any device or browser with full rights sees and changes it, and a view-only device does not see it.
 
-Choosing a destination always shows a warning: **a message carries the names of the machine, its workspaces, tabs and panes, and job titles, to that service in plain text**, hidden workspaces included. It never carries what the agent asked or answered. Send the messages only to a private channel or chat of yours.
+Choosing a destination always shows a warning: **a message carries the names of the machine, its workspaces, tabs and panes, and job titles, to that service in plain text**, hidden workspaces included. It never carries what the agent asked or answered, nor the title of its conversation: a tab nobody named goes by its own name there, such as a number. Send the messages only to a private channel or chat of yours.
 
 | Service  | What to enter                                                                                                  |
 | -------- | -------------------------------------------------------------------------------------------------------------- |
@@ -6073,6 +6207,98 @@ The same group sets how many lines of a task’s tab are read to find its output
 Tasks run commands, so only a device with full access has the Tasks view and the Tasks group in Settings. A [view-only device](/usage/devices/) sees neither. Tasks need a backend that reports a pane’s folder: tmux, Herdr or Zellij, not psmux on Windows. Not using Tasks? Turn off **Show Tasks** in Settings > Tasks to hide the view on this device.
 
 The tasks you saved are kept in the server’s state folder, next to the [prompt templates](/usage/prompt-templates/): `~/.local/state/termote/tasks/tasks.json` on Linux and macOS (under `$XDG_STATE_HOME` when it is set), `%LOCALAPPDATA%\termote\state\tasks` on Windows, and the `termote-state-<uid>` volume in a container. `termote uninstall --purge` deletes them with the rest of the state folder.
+
+# Color Themes
+
+> Import your own color theme into Termote from a JSON file or a Windows Terminal color scheme, share it, or have a coding agent make one.
+
+Termote comes with 24 color themes, picked in [Settings → Appearance](/usage/settings/#color-themes). You can add up to 12 of your own. A theme changes colors only: the app, the terminal, code and Mermaid diagrams.
+
+Looking for one? The [theme library](/themes/) has more themes to preview, copy or download, some of them made for Termote. **More themes** under **Your themes** opens it.
+
+## Import a Theme
+
+[Section titled “Import a Theme”](#import-a-theme)
+
+1. Open **Settings → Appearance → Your themes**.
+2. Choose **Import a file…**, or **Paste JSON** and then **Preview**.
+3. The preview draws the theme and its 16 terminal colors, and names those that are hard to read.
+4. **Save and use** saves the theme and turns it on for each mode it has colors for.
+
+Nothing is saved before that button. If you already have a theme of the same name, the preview says so and the button becomes **Replace and use**. A mode that used the old theme and has no colors in the new one goes back to **Follow style**.
+
+Your themes come first under **Light theme** and **Dark theme**. They stay in this browser; to move them to another one, export each theme, or all your settings under [Settings → Data](/usage/settings/#export-and-import).
+
+## Export or Delete a Theme
+
+[Section titled “Export or Delete a Theme”](#export-or-delete-a-theme)
+
+Each theme in the list has a button to export it as a file and one to delete it. Deleting asks first. A mode that used the deleted theme goes back to **Follow style**.
+
+## File Format
+
+[Section titled “File Format”](#file-format)
+
+**Download a sample** gives you a file with every field, ready to edit. The shortest theme looks like this:
+
+```json
+{
+  "termote": "theme",
+  "v": 1,
+  "name": "Dusk",
+  "dark": {
+    "background": "#181613",
+    "foreground": "#d8d0c3",
+    "accent": "#f0a830",
+    "red": "#ff7b70"
+  }
+}
+```
+
+A theme has a `name` of 1 to 40 characters, and `dark`, `light` or both. Each side takes these fields:
+
+| Field                                                                | Colors                                  | Without it                 |
+| -------------------------------------------------------------------- | --------------------------------------- | -------------------------- |
+| `background`, `foreground`                                           | The background and the text             | Required                   |
+| `accent`                                                             | Buttons, links, the selected item       | Made from the other colors |
+| `surface`, `surfaceRaised`, `border`                                 | Bars, panels and lines                  | Made from the background   |
+| `cursorColor`, `selectionBackground`                                 | The terminal’s cursor and selected text | Made from the other colors |
+| `black`, `red`, `green`, `yellow`, `blue`, `purple`, `cyan`, `white` | Terminal colors                         | Termote’s own              |
+| `brightBlack` … `brightWhite`                                        | The bright terminal colors              | Termote’s own              |
+
+Every color is written `#rrggbb`. Other keys in the file are ignored.
+
+### Windows Terminal Color Schemes
+
+[Section titled “Windows Terminal Color Schemes”](#windows-terminal-color-schemes)
+
+One color scheme from Windows Terminal, a flat object with `name`, `background`, `foreground` and the terminal colors, imports as it is. It becomes a dark or a light theme by its background.
+
+## What Is Refused
+
+[Section titled “What Is Refused”](#what-is-refused)
+
+Termote says which field is wrong and why. It refuses:
+
+* a file over 64 KB, or a color not written `#rrggbb`;
+* a name that is empty, too long or has hidden characters;
+* a `dark` side whose background is lighter than its text, or a `light` side whose background is darker;
+* dark text with a contrast under 3:1 against its background;
+* a light background so dark that black text on it has a contrast under 4.5:1 (darker than about `#757575`).
+
+Terminal colors under 4.5:1 on a dark background are kept, and the preview names them. In a light theme they are darkened until they are readable. Text and accents of the app are made lighter or darker where needed.
+
+## Have an Agent Make One
+
+[Section titled “Have an Agent Make One”](#have-an-agent-make-one)
+
+A coding agent on the server’s machine can propose a theme with `termote settings propose`. Ask for it in plain words, such as “make me a Termote theme with the colors of this logo”. `termote settings schema` tells the agent the fields and the rules.
+
+Each browser then shows the proposal. **Review** lists every theme with its colors before and after, and nothing changes until you choose **Apply**. A proposal adds themes or replaces the ones it names; it never deletes one. See [Settings an agent proposes](/usage/settings/#settings-an-agent-proposes).
+
+Note
+
+The container install has no way for an agent to propose. Ask the agent for the JSON instead, and import it.
 
 # Termote
 <span class="text-accent">Terminal + Remote</span>
