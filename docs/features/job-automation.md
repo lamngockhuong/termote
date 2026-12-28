@@ -150,7 +150,21 @@ seen blocked; one waiting on its session, or on a failed write, is never read as
 Ending a job waits for a start already past its last check to type its line
 (`server/job_routes.go#agentAPI.handleJob`). A start the server's stop cut short, or whose process
 died or is older than 5 minutes, is settled at the next round
-(`server/job_dispatch.go#agentAPI.settleLeases`). After 3 failures in a row the job waits for the
+(`server/job_dispatch.go#agentAPI.settleLeases`).
+
+The ledger keeps why the last start or resume failed as a code (`dispatch.error`). A start that got no pane
+says which way: `run_no_folder` (the workspace's panes are in different folders), `tab_open_failed`,
+`pane_other_folder` or `pane_not_shown` (`server/job_run_folder.go#errRunNoFolder`, `server/job_failure.go#tabOpenFailed`); an older Termote kept them all
+as `tab`. When a tab or a worktree was left (`tab_left`, `worktree_left`), `dispatch.cause` keeps the code of
+what failed before that (`server/job_dispatch.go#jobDispatch.Cause`). Each code has a sentence with the reason
+and what to do about it, in the PWA (`pwa/src/utils/job-failure.ts#failureText`) and in `job show`,
+`wait --job` and `start --job` (`server/job_failure.go#startFailureText`); a code a version does not know is
+shown as it is. What the system, git or the backend said is in the server's log only. While the job still
+waits to start, its card in the Plan and its pull request's row in a trigger show **Start failed** with the
+reason (`pwa/src/components/job-start-failed.tsx#JobStartFailed`, `server/job_failure.go#job.startFailed`); a
+view-only device does not get it.
+
+After 3 failures in a row the job waits for the
 user's Try again, and a push and the alert webhook say so
 (`server/job_dispatch.go#dispatchMaxFails`,
 `server/push_watch.go#pushWatcher.notifyJobDispatchFailed`,

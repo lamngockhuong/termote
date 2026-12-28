@@ -543,6 +543,47 @@ describe('JobRunSection', () => {
       />,
     )
     expect(screen.getByRole('status')).toHaveTextContent('may still be open')
+    // Said once, by the state
+    expect(screen.queryByText(/Last failure/)).toBeNull()
+  })
+
+  it('says what failed before its tab was left, the approval used or not', () => {
+    const dispatch = {
+      failed: true,
+      fails: 1,
+      error: 'tab_left',
+      cause: 'pane_not_shown',
+    }
+    const { rerender } = render(
+      <JobRunSection job={job({ dispatch })} canApprove />,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('may still be open')
+    expect(
+      screen.getByText(/^Last failure:.*did not show in time/),
+    ).toBeTruthy()
+    rerender(
+      <JobRunSection
+        job={job({
+          runView: { approved: false, used: true },
+          dispatch: { ...dispatch, cause: undefined },
+        })}
+        canApprove
+      />,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('look at your tabs')
+    expect(screen.queryByText(/Last failure/)).toBeNull()
+  })
+
+  it('says why a start failed that Termote tries again', () => {
+    render(
+      <JobRunSection
+        job={job({ dispatch: { fails: 1, error: 'run_no_folder' } })}
+        canApprove
+      />,
+    )
+    expect(
+      screen.getByText(/^Last failure:.*cannot tell where it starts/),
+    ).toBeInTheDocument()
   })
 
   it('says the run stopped with its worktree left', () => {
@@ -579,7 +620,11 @@ describe('JobRunSection', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       'Termote stopped after 3 failed starts',
     )
-    expect(screen.getByText('Last failure: start')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /^Last failure: Termote could not type.*then try again$/,
+      ),
+    ).toBeInTheDocument()
     const retry = screen.getByRole('button', { name: 'Try again' })
     await act(async () => fireEvent.click(retry))
     expect(mockRun).toHaveBeenCalledWith(expect.anything(), 'retry')

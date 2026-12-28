@@ -1,7 +1,6 @@
 package main
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"net/http"
@@ -143,17 +142,14 @@ func (c *cli) startAsApproved(port int, s Snapshot, j jobView, given map[string]
 			return fmt.Errorf("job %s was set to %s while its agent was starting; a tab or an agent of it may be left: termote agents list", id, plainText(now.State))
 		case d == nil || d.Lease == nil:
 			why := "unknown"
-			if d != nil {
-				why = cmp.Or(d.Error, why)
-			}
-			if why == errRunMismatch {
-				why = "the job is no longer in the workspace asked for (" + why + ")"
+			if d != nil && d.Error != "" {
+				why = startFailureText(d.Error)
 			}
 			again := "; try again once the cause is fixed"
 			if d != nil && (d.Failed || d.Used) {
 				again = "; the user looks at it in the PWA"
 			}
-			return fmt.Errorf("%s did not start for job %s: %s%s", what, id, plainText(why), again)
+			return fmt.Errorf("%s did not start for job %s: %s%s", what, id, why, again)
 		case d.Lease.Step == leaseDialog && d.Lease.Pane != "":
 			c.infof("%s runs in pane %s and waits on a dialog: termote agents answer %s; then Termote gives it job %s", what, plainText(d.Lease.Pane), shellArg(d.Lease.Pane), id)
 			return &exitError{code: agentsExitDialog}

@@ -2344,7 +2344,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     than 5 minutes is settled at the next round the same way, or bound when its pane runs an agent. After 3 failures in
     a row the job is failed for the dispatcher until the user retries (`run/retry`), with a push
     (`job_dispatch_failed`, sent to the alert webhook too under its own switch, the job id and title
-    only) and audit `job_dispatch_failed`.
+    only) and audit `job_dispatch_failed`. Why a start failed reaches a client only as a code of the server's own
+    (`dispatch.error`, `dispatch.cause`, a trigger's `startError`; `server/job_failure.go`), never the system's,
+    git's or the backend's text, which is logged only; the PWA and the CLI word the code. View-only clients get
+    none of them.
   - **Resume.** A job whose agent is gone while an answer to one of its asks waits to be typed, or once
     before a checked job was done, is
     resumed only when that agent is the one the dispatcher bound (`dispatch.agentKey`, written by the

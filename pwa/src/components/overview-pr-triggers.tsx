@@ -30,6 +30,7 @@ import { prTriggerErrorText } from '../utils/pr-trigger-error'
 import { errorKey } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { JOB_STATE_WORDS } from './job-card'
+import { JobStartFailed } from './job-start-failed'
 import { PRTriggerEditSheet } from './pr-trigger-edit-sheet'
 import { PRTriggerMatches } from './pr-trigger-matches'
 import { Button, FOCUS_RING, IconButton } from './ui/button'
@@ -164,6 +165,7 @@ export function OverviewPRTriggers({
           {pr.jobState && (
             <span>{`· ${t(JOB_STATE_WORDS[pr.jobState] ?? 'jobs.state.todo')}`}</span>
           )}
+          <JobStartFailed code={pr.startError} />
         </>
       ) : (
         <span>{t('jobs.prTriggers.jobGone')}</span>

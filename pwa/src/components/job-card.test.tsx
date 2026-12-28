@@ -51,6 +51,30 @@ describe('JobCard', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
+  it('says its start failed and why, until it starts again', () => {
+    const failed = (dispatch: Job['dispatch']) =>
+      job({ state: 'todo', live: {}, dispatch })
+    const { rerender } = render(
+      <JobCard job={failed({ fails: 1, error: 'run_no_folder' })} now={NOW} />,
+    )
+    const said = within(card()).getByTestId('job-start-failed')
+    expect(said).toHaveTextContent(/^Start failed: .*cannot tell where it starts/)
+    rerender(
+      <JobCard job={failed({ fails: 1, error: 'brand_new' })} now={NOW} />,
+    )
+    expect(said).toHaveTextContent('Start failed: code brand_new')
+    rerender(
+      <JobCard
+        job={failed({
+          error: 'run_no_folder',
+          lease: { at: ago(0), step: 'tab' },
+        })}
+        now={NOW}
+      />,
+    )
+    expect(screen.queryByTestId('job-start-failed')).toBeNull()
+  })
+
   it('shows its pull requests as a chip, to a view-only device too', () => {
     render(
       <JobCard

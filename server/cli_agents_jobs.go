@@ -1480,7 +1480,7 @@ func noAgentToWait(j jobView) error {
 	id := plainText(j.ID)
 	switch {
 	case j.Dispatch != nil && j.Dispatch.Failed:
-		return fmt.Errorf("job %s has no agent to wait for: Termote could not start it (%s); the user retries it in the PWA", id, plainText(j.Dispatch.Error))
+		return fmt.Errorf("job %s has no agent to wait for: Termote could not start it: %s; the user retries it in the PWA", id, startFailureText(j.Dispatch.Error))
 	case j.Run != nil && j.State == "todo":
 		why := "Automation is off, its workspace is not open, or it waits on another job"
 		if j.chained() && len(j.AutoWaits) > 0 {

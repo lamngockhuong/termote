@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -93,6 +94,9 @@ type jobDispatch struct {
 	Fails  int    `json:"fails,omitempty"`
 	Failed bool   `json:"failed,omitempty"`
 	Error  string `json:"error,omitempty"`
+	// Cause: with Error worktree_left or tab_left, the code of what failed
+	// before that was left.
+	Cause string `json:"cause,omitempty"`
 	// Prompt: the approved prompt still to send to the agent it started;
 	// PromptTries: sends that failed.
 	Prompt      bool `json:"prompt,omitempty"`
@@ -671,8 +675,9 @@ func (s *jobStore) stepLease(id string, self askClaim, op func(l *jobLease)) err
 // approval (spendRun) may have run an agent, seen or not: the approval stays
 // used and the job stops, for the user to approve it again. One refused for
 // its workspace (errRunMismatch) opened nothing and counts for nothing. It
-// returns whether the job stopped for good.
-func (s *jobStore) failLease(id, code string) (bool, error) {
+// returns whether the job stopped for good. cause: what failed before code
+// (jobDispatch.Cause), when there is more to tell than code.
+func (s *jobStore) failLease(id, code string, cause ...string) (bool, error) {
 	failed := false
 	err := s.changeFile(func(f *jobFile) error {
 		i := slices.IndexFunc(f.Jobs, func(j job) bool { return j.ID == id })
@@ -682,7 +687,7 @@ func (s *jobStore) failLease(id, code string) (bool, error) {
 		j := &f.Jobs[i]
 		d := j.Dispatch
 		spent := !d.Lease.Resume && runSpent(*j)
-		d.Lease, d.Error = nil, code
+		d.Lease, d.Error, d.Cause = nil, code, strings.Join(cause, "")
 		switch code {
 		case errRunMismatch:
 			s.addEvent(j, "run", "not started: the job is no longer in the workspace asked for")
@@ -901,11 +906,11 @@ func (a *agentAPI) dispatchSteps(ctx context.Context, j job, self askClaim) (str
 		}
 		tree, p, err = a.dispatchWorktree(ctx, j, g, base, self)
 		if err != nil {
-			return chainCode(err, "worktree"), err
+			return chainCode(err, startCode(err, "worktree")), err
 		}
 	} else {
 		if p, err = a.dispatchTab(ctx, j, g, dir, self); err != nil {
-			return "tab", err
+			return startCode(err, "tab"), err
 		}
 	}
 	// The user may have ended the job meanwhile (its lease gone): no agent
@@ -1036,7 +1041,7 @@ func (a *agentAPI) dispatchTab(ctx context.Context, j job, g Group, dir string, 
 	tabID, err := a.newTabIn(tctx, g.ID, dir, j.startLabel())
 	cancel()
 	if err != nil {
-		return snapPane{}, err
+		return snapPane{}, failedAs(tabOpenFailed, err)
 	}
 	a.jobs.stepLease(j.ID, self, func(l *jobLease) { l.Step, l.Tab, l.Dir = leaseTab, tabID, dir })
 	p, err := a.awaitPane(ctx, func(sp snapPane) bool { return sp.group.ID == g.ID && sp.tab.ID == tabID }, dir)
@@ -1096,9 +1101,9 @@ func (a *agentAPI) awaitPane(ctx context.Context, match func(snapPane) bool, dir
 		}
 		if time.Now().After(until) || ctx.Err() != nil {
 			if elsewhere {
-				return snapPane{}, errors.New("the new pane opened in another folder")
+				return snapPane{}, failedAs(paneOtherFolder, errors.New("the new pane opened in another folder"))
 			}
-			return snapPane{}, errors.New("the new pane did not show in time")
+			return snapPane{}, failedAs(paneNotShown, errors.New("the new pane did not show in time"))
 		}
 		sleepCtx(ctx, dispatchPoll)
 	}
@@ -1231,7 +1236,7 @@ func (a *agentAPI) failDispatch(ctx context.Context, id, code string) {
 		// A failure is logged; the branch is the job's own.
 		_ = a.untrackTriggerBranch(ctx, j, j.Run.Worktree.Branch)
 	}
-	lost := j.Dispatch.Lease.Lost
+	lost, cause := j.Dispatch.Lease.Lost, ""
 	switch a.undoLease(ctx, *j.Dispatch.Lease) {
 	case undoAgent:
 		a.holdLease(id, false)
@@ -1241,11 +1246,11 @@ func (a *agentAPI) failDispatch(ctx context.Context, id, code string) {
 	case undoDone:
 		a.dropChainBranch(ctx, j)
 	case undoLeft:
-		code = worktreeLeft
+		code, cause = worktreeLeft, code
 	case undoTabLeft:
-		code = tabLeft
+		code, cause = tabLeft, code
 	}
-	failed, err := a.jobs.failLease(id, code)
+	failed, err := a.jobs.failLease(id, code, cause)
 	if err != nil && !errors.Is(err, errNoChange) {
 		log.Printf("dispatch %s: record the failure: %v", id, err)
 		return
@@ -1615,7 +1620,7 @@ func (a *agentAPI) resumeJob(ctx context.Context, j job) {
 			a.stopCheck(j.ID, checkAgentGone)
 			return
 		}
-		a.jobBackToTodo(j.ID, "resume_unsupported")
+		a.jobBackToTodo(j.ID, resumeUnsupported)
 		return
 	}
 	self := askSelfClaim()

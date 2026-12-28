@@ -11,6 +11,7 @@ import type { Job, JobLiveStatus, JobState } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
+import { startFailed } from '../utils/job-failure'
 import {
   activeGrants,
   jobAssignedBy,
@@ -22,6 +23,7 @@ import {
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { JobChainWait, JobCheckMark } from './job-chain'
 import { JobPRChip } from './job-pr-chip'
+import { JobStartFailed } from './job-start-failed'
 import { OrchestratorChip } from './orchestrator-icon'
 import { FOCUS_RING } from './ui/button'
 import { SetupRunChip } from './worktree-setup-status'
@@ -327,6 +329,7 @@ export function JobCard({
             <JobOwnerChip job={job} onFilter={onFilterOwner} />
           </span>
         )}
+        <JobStartFailed code={startFailed(job)} />
         <JobCheckMark job={job} />
         <JobChainWait job={job} jobs={jobs} hidden={hidden} />
         {status && live && <span className={LIVE_TONE[status]}>{live}</span>}

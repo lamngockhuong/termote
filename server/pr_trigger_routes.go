@@ -57,6 +57,9 @@ type prTriggerPRView struct {
 	Waiting  bool   `json:"waiting,omitempty"`
 	JobTitle string `json:"jobTitle,omitempty"`
 	JobState string `json:"jobState,omitempty"`
+	// StartError: the code of the job's last start, when it failed and the
+	// job still waits to start (job.startFailed).
+	StartError string `json:"startError,omitempty"`
 }
 
 // prTriggerView is a trigger as a full client reads it: its repository's
@@ -117,7 +120,7 @@ func (a *agentAPI) viewPRTrigger(t prTrigger, jobs []job, repos []groupRepo) prT
 	for n, st := range t.PRs {
 		pv := prTriggerPRView{Number: n, Event: st.Event, Round: st.Round, Head: st.Head[:min(12, len(st.Head))], Job: st.Job, Waiting: !st.Made}
 		if j, ok := byID[st.Job]; ok {
-			pv.JobTitle, pv.JobState = j.Title, j.State
+			pv.JobTitle, pv.JobState, pv.StartError = j.Title, j.State, j.startFailed()
 		}
 		v.PRs = append(v.PRs, pv)
 	}

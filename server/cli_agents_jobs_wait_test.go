@@ -22,7 +22,7 @@ func TestJobEndsWithoutAgent(t *testing.T) {
 		want string
 	}{
 		{jobView{job: job{ID: "b1", State: "todo", Run: &jobRun{Kind: "claude"}, Dispatch: &jobDispatch{Failed: true, Error: "start"}}},
-			"Termote could not start it (start)"},
+			"Termote could not start it: " + startFailureText("start") + "; the user retries it"},
 		{jobView{job: job{ID: "c1", State: "todo", Run: &jobRun{Kind: "claude"}}}, "Automation is off"},
 		{jobView{job: job{ID: "d1", State: "todo", Run: &jobRun{Kind: "claude"}}, BlockedBy: blockOpenAsk}, "it is blocked (open_ask)"},
 		{jobView{job: job{ID: "f1", State: "todo", Run: &jobRun{Kind: "claude"}}, RunView: &runView{Blocked: "prompt_too_long"}}, "it cannot start as it is (prompt_too_long)"},

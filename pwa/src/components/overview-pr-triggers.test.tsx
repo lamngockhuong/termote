@@ -303,6 +303,28 @@ describe('OverviewPRTriggers', () => {
     expect(onOpenJob).toHaveBeenCalledWith('j8')
   })
 
+  it('says why the job of a pull request did not start', () => {
+    const pr = (number: number, startError?: string) => ({
+      number,
+      round: 1,
+      head: '0123456789ab',
+      job: `j${number}`,
+      jobTitle: `Review #${number}`,
+      jobState: 'todo' as const,
+      startError,
+    })
+    show({ triggers: [trigger({ prs: [pr(9, 'base_fetch_failed'), pr(8)] })] })
+    const [failed, waits] = within(
+      screen.getByRole('list', {
+        name: 'Pull requests Team reviews added jobs for',
+      }),
+    ).getAllByRole('listitem')
+    expect(failed).toHaveTextContent(
+      /Start failed: The base branch could not be fetched/,
+    )
+    expect(waits).not.toHaveTextContent('Start failed')
+  })
+
   it('names the jobs without links where they cannot be opened', () => {
     show(
       {
