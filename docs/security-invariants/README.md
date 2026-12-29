@@ -20,6 +20,7 @@ Covers who gets in and as what: config, sign-in, cookies, guards, devices, roles
 - Service reads the saved config, ignoring the environment
 - Logout
 - Sign-in form
+- Basic challenge
 - Host allowlist
 - Write/CSRF guard
 - Terminal stream

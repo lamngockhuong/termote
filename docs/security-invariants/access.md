@@ -26,9 +26,8 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
 - Basic auth over HTTPS required for production
 - **Sign-in form** (`/login`, `server/login.go`): a browser page load without a session gets
   a 401 with a plain HTML form (no script) and no `WWW-Authenticate`, since an iOS home-screen
-  app never shows the Basic prompt and the prompt would otherwise sit on top of the form; only a
-  client without `Sec-Fetch-Mode` (curl) is still challenged. The form POST must be urlencoded,
-  at most 8 KB, not cross-site (`Sec-Fetch-Site`, or an `Origin` off the allowlist other than
+  app never shows the Basic prompt and the prompt would otherwise sit on top of the form. The form
+  POST must be urlencoded, at most 8 KB, not cross-site (`Sec-Fetch-Site`, or an `Origin` off the allowlist other than
   `null`), shares the Basic auth rate limiter and sets
   the same session cookie; `next` is kept only as a path on this server. Every page that draws the
   sign-in or the pairing form (`writeLoginPage`, `writePairPage`: the 401 of any address included)
@@ -45,6 +44,18 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   HTTP; the message names HTTPS and `termote url --open`. The PWA opens `/login`
   when the snapshot or health read answers 401, and the service worker never serves its shell
   for `/login`
+- **Basic challenge** (`challenge` in `server/serve.go`, `fromBrowser` in `server/login.go`): only a
+  client that shows no sign of a browser (curl `--anyauth`, wget, PowerShell's `-Credential`) gets
+  `WWW-Authenticate` with its 401. Never send it to a browser, on any path or method: only its user
+  signs it in, with the form. A sign is `Sec-Fetch-Mode`, `Accept-Language` or `Origin`, present at
+  all, whatever the value: over plain HTTP a browser sends no `Sec-Fetch-*` (but to loopback), and
+  `Accept-Language` on every request, which a page can change but not leave out. Not the
+  `User-Agent`: PowerShell's names a browser. These headers decide the challenge only: credentials a
+  request carries are checked and counted whatever it says it is, so a guesser gains no try by
+  setting one. Measured on Chrome 158, Firefox 162 and WebKit 27.2 on Linux; not on a real iPhone or
+  an old Safari. Accepted: a client that sends one of these headers and waits for a challenge gets
+  none, and must send its credentials up front; credentials a browser saved from the challenge of an
+  older version are still taken until it forgets them
 - Termote binds to `127.0.0.1` by default; only `--lan` makes it listen on `0.0.0.0`
 - **Host allowlist** (`hostGuard`): requests with an unrecognised `Host` header get a 403; the
   allowed set is loopback + (with `--lan`) the address the request arrived on, so it keeps

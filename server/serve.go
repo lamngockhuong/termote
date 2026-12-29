@@ -1746,14 +1746,14 @@ func newBasicAuth(user string, pass passwordVerifier, dev *deviceAuth, sessions 
 	// challenge asks for credentials. A browser gets the sign-in form on a
 	// page load and no Basic auth challenge: its prompt would sit on top of
 	// the form (two logins at once), and an iOS home-screen app never shows
-	// it. Other clients (curl --anyauth) still get the challenge; the CLI
-	// sends its credentials up front.
+	// it. Its other requests get none either (fromBrowser). Other clients
+	// (curl --anyauth, wget) still get the challenge.
 	challenge := func(w http.ResponseWriter, r *http.Request) {
 		if isNavigation(r) {
 			writeLoginPage(w, http.StatusUnauthorized, loginForm{Next: safeNext(r.URL.RequestURI()), Pairing: dev != nil})
 			return
 		}
-		if r.Header.Get("Sec-Fetch-Mode") == "" {
+		if !fromBrowser(r) {
 			w.Header().Set("WWW-Authenticate", `Basic realm="Terminal Access"`)
 		}
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)

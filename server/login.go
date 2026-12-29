@@ -112,6 +112,22 @@ func isNavigation(r *http.Request) bool {
 	return strings.Contains(r.Header.Get("Accept"), "text/html")
 }
 
+// fromBrowser reports whether r shows a sign of a browser, which signs in
+// with the form and is never asked for Basic credentials. A browser sends no Sec-Fetch-Mode over plain HTTP
+// (but to loopback), and Accept-Language on every request; a page can change
+// its value, empty included, not leave it out. The User-Agent does not count:
+// PowerShell's names a browser, and its -Credential waits for the challenge.
+// It decides the challenge alone, never whether credentials are checked or
+// counted: anyone can send these headers.
+func fromBrowser(r *http.Request) bool {
+	for _, k := range []string{"Sec-Fetch-Mode", "Accept-Language", "Origin"} {
+		if len(r.Header.Values(k)) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // safeNext returns p when it is a path on this server to go back to after
 // signing in, else "/": never another host ("//evil", "/\evil"), a scheme,
 // the sign-in page itself, the pairing page (a code never rides in next) or
