@@ -1,0 +1,16 @@
+ [2m   [0m  2. Blue, as the sea
+ [2m 3 [0m   1. Green
+ [2m 4 [0m❯ 1. Yellow
+ [2m 5 [0m╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ [2m 6 [0m────────────────
+ [2m 7 [0mDo you want to create quiz.md?
+ [2m 8 [0m  1. Orange
+[38;5;239m╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+[39m Do you want to create [1mquiz.md[0m?
+ [38;5;153m❯[39m [38;5;248m1. [38;5;153mYes[39m
+   [38;5;248m2. [39mYes, and switch to [1maccept edits (auto-approve file [0m
+      [1medits and common file commands)[0m for this session
+      [1m(shift+tab)[0m
+   [38;5;248m3. [39mNo
+[38;5;220m ↑ 8 more lines [39m
+ [38;5;248mtab to amend · esc to cancel[39m

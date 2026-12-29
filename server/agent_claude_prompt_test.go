@@ -507,6 +507,10 @@ func TestDialogSignatureHasTheOpenTab(t *testing.T) {
 	if a.prompt == nil || a.prompt.Kind != "select" || b.prompt == nil || a.sig == b.sig {
 		t.Errorf("a=%+v b=%+v", a.prompt, b.prompt)
 	}
+	// One wrapped right after its arrow is a tab row still, not read whole.
+	if p := readClaudeScreen(tab("←\n" + on + "☐ Q" + off + "  ✔ Submit  →")).prompt; p == nil || p.Kind != "unsupported" {
+		t.Errorf("tab row wrapped after the arrow = %+v", p)
+	}
 	// Without a tab drawn open the tab to answer is unknown.
 	if p := readClaudeScreen(tab("←  ☐ Q  ☐ Q  ✔ Submit  →")).prompt; p == nil || p.Kind != "unsupported" {
 		t.Errorf("no open tab = %+v", p)
@@ -865,12 +869,17 @@ func TestReadClaudeScreenAdversarial(t *testing.T) {
 	})
 	t.Run("more than nine options", func(t *testing.T) {
 		var opts strings.Builder
-		for i := 1; i <= 10; i++ {
+		opts.WriteString(" ❯ 1. option\n")
+		for i := 2; i <= 11; i++ {
 			opts.WriteString(" " + strings.Repeat(" ", 2) + itoa10(i) + ". option\n")
 		}
 		s := rule + "\n Bash command\n Do you want to proceed?\n" + opts.String() + " Esc to cancel\n"
 		if p := readClaudeScreen(s).prompt; p == nil || p.Kind != "unsupported" {
 			t.Errorf("%+v", p)
+		}
+		question := strings.Replace(s, " Bash command\n Do you want to proceed?", " ☐ Size\n Which one?", 1)
+		if p := readClaudeScreen(question).prompt; p == nil || p.Kind != "unsupported" {
+			t.Errorf("question: %+v", p)
 		}
 	})
 	// The card carries the whole command and every option's whole detail
@@ -1155,9 +1164,9 @@ func TestRefusalLabel(t *testing.T) {
 	rule := strings.Repeat("─", 40)
 	for opts, want := range map[string]string{
 		// Not the last option.
-		"   1. Yes\n      to this dir\n   2. Not now, ask later\n   3. No\n": "1. Yes | 2. Not now, ask later | 3. No",
+		" ❯ 1. Yes\n      to this dir\n   2. Not now, ask later\n   3. No\n": "1. Yes | 2. Not now, ask later | 3. No",
 		// The option above does not wrap.
-		"   1. Yes\n   2. Notify me\n": "1. Yes | 2. Notify me",
+		" ❯ 1. Yes\n   2. Notify me\n": "1. Yes | 2. Notify me",
 	} {
 		s := rule + "\n Bash command\n Do you want to proceed?\n" + opts + " Esc to cancel\n"
 		p := readClaudeScreen(s).prompt

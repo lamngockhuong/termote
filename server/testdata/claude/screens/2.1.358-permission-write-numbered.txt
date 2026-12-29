@@ -1,0 +1,44 @@
+
+[38;5;174m ▐[48;5;16m▛███▛█[39m[49m   [1mClaude Code[0m [38;5;248mv2.1.358[39m
+[38;5;174m▝▜[48;5;16m█████[49m█▀[39m  [38;5;248mOpus 5.6 · API Usage Billing[39m
+[38;5;174m ▝▝   ▝▝ [39m  [38;5;248m/tmp/lab[39m
+
+
+[38;5;248m[48;5;236m❯ [38;5;231mgo[39m
+
+[38;5;248m[49m●[39m [1mWrite[0m(quiz.md)
+
+
+
+
+
+
+
+
+
+[38;5;153m────────────────────────────────────────────────────────────
+[39m [1m[38;5;153mCreate file[0m
+ [38;5;248mquiz.md[39m
+
+[38;5;239m╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+[39m [2m 1 [0mA quiz about colors, to print and hand out in class tod
+ [2m   [0may.
+ [2m 2 [0mWhich color is warm?
+ [2m   [0m 1. Red, as a fire
+ [2m   [0m  2. Blue, as the sea
+ [2m 3 [0m   1. Green
+ [2m 4 [0m❯ 1. Yellow
+ [2m 5 [0m╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ [2m 6 [0m────────────────
+ [2m 7 [0mDo you want to create quiz.md?
+ [2m 8 [0m  1. Orange
+[38;5;239m╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+[39m Do you want to create [1mquiz.md[0m?
+ [38;5;153m❯[39m [38;5;248m1. [38;5;153mYes[39m
+   [38;5;248m2. [39mYes, and switch to [1maccept edits (auto-approve file [0m
+      [1medits and common file commands)[0m for this session
+      [1m(shift+tab)[0m
+   [38;5;248m3. [39mNo
+
+ [38;5;248mtab to amend · esc to cancel[39m

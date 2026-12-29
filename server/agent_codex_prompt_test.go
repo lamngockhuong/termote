@@ -617,3 +617,31 @@ func TestReadCodexScreenFramedComposer(t *testing.T) {
 		t.Fatalf("rule without a composer read as input %q", sc.input)
 	}
 }
+
+// An approval's options are the block right above its footer: numbered rows
+// of the command, at any column, stay in the body.
+func TestCodexApprovalNumberedCommand(t *testing.T) {
+	real := codexCapture(t, "0.159.3-approval-exec")
+	want := readCodexScreen(real).prompt
+	for name, rows := range map[string][]string{
+		"deeper":           {"      Which one?", "      1. Red (y)", "      2. Blue (n)"},
+		"options' column":  {"  Which one?", "  1. Red (y)", "  2. Blue (n)"},
+		"footer over them": {"  1. Red (y)", "", "  Press enter to confirm or esc to cancel"},
+	} {
+		p := readCodexScreen(insertBefore(t, real, "1. Yes, proceed", append(append([]string{}, rows...), "")...)).prompt
+		if p == nil || p.Kind != "permission" || codexOptionsText(p) != codexOptionsText(want) || p.pointer != want.pointer {
+			t.Errorf("%s: %+v", name, p)
+			continue
+		}
+		for _, r := range rows {
+			if !strings.Contains(p.Body, strings.TrimSpace(r)) {
+				t.Errorf("%s: body lacks %q: %q", name, r, p.Body)
+			}
+		}
+	}
+	// Rows touching the options make the block one not numbered in order.
+	p := readCodexScreen(insertBefore(t, real, "1. Yes, proceed", "  1. Red (y)", "  2. Blue (n)")).prompt
+	if p == nil || p.Kind != "unsupported" || len(p.Options) != 0 {
+		t.Errorf("one block: %+v", p)
+	}
+}

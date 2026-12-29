@@ -792,15 +792,9 @@ func findDialog(lines []screenLine) agentScreen {
 	if n == 0 {
 		return agentScreen{}
 	}
-	// A narrow pane wraps the footer onto two rows ("… · Esc to" / "cancel").
-	// Only the end of the hint may move to the last row: a row of its own
-	// below a whole footer is not part of the dialog.
-	footer := n - 1
-	if !isDialogFooter(lines[footer].text) {
-		if n < 2 || !wrappedFooter(lines[n-2].text, lines[n-1].text) {
-			return findSubmitTab(lines)
-		}
-		footer = n - 2
+	footer, ok := dialogFooter(lines)
+	if !ok {
+		return findSubmitTab(lines)
 	}
 	// The dialog's top edge is the first rule above the footer whose next
 	// row is not an option: AskUserQuestion draws a rule between its
@@ -819,13 +813,10 @@ func findDialog(lines []screenLine) agentScreen {
 			break
 		}
 	}
-	// Claude Code 2.1.353 draws "↑ 97 more lines" right above the footer of
-	// a dialog whose text it scrolled: not an option's text, and the card
-	// does not hold that text whole.
-	end, scrolled := footer, false
-	if end > 0 && moreLinesRe.MatchString(strings.TrimSpace(lines[end-1].text)) {
-		end, scrolled = end-1, true
-	}
+	// A dialog whose text Claude Code scrolled: the card does not hold that
+	// text whole.
+	end := aboveMoreLines(lines, footer)
+	scrolled := end < footer
 	if top < 0 {
 		sc := findCutDialog(lines, end)
 		if sc.prompt != nil && scrolled {
@@ -859,6 +850,31 @@ func findDialog(lines []screenLine) agentScreen {
 		p.Cut = true
 	}
 	return agentScreen{sig: dialogSig(lines[top:]), prompt: notAlwaysDeliver(p)}
+}
+
+// dialogFooter is the row the footer ending lines starts at. A narrow pane
+// wraps it onto two rows ("… · Esc to" / "cancel"). Only the end of the hint
+// may move to the last row: a row of its own below a whole footer is not part
+// of the dialog.
+func dialogFooter(lines []screenLine) (int, bool) {
+	n := len(lines)
+	if n > 0 && isDialogFooter(lines[n-1].text) {
+		return n - 1, true
+	}
+	if n > 1 && wrappedFooter(lines[n-2].text, lines[n-1].text) {
+		return n - 2, true
+	}
+	return 0, false
+}
+
+// aboveMoreLines is the row a dialog's options end above: its footer, or the
+// "↑ 97 more lines" Claude Code 2.1.353 draws right over the footer of a
+// dialog whose text it scrolled, which is no option's text.
+func aboveMoreLines(lines []screenLine, footer int) int {
+	if footer > 0 && moreLinesRe.MatchString(strings.TrimSpace(lines[footer-1].text)) {
+		return footer - 1
+	}
+	return footer
 }
 
 // menuAbove reads a select menu Claude Code draws right above its input box
@@ -1221,52 +1237,215 @@ var blockCountdownRe = regexp.MustCompile(`^(?:⚠\x{FE0F}?\s*)?Claude Code will
 // refusing the dialog. Its time changes every second: left in, each poll would
 // read another dialog, so the promptId a client holds is refused as changed
 // before it can be answered and the card is drawn anew (its scroll back at the
-// top). Only the countdown right above the question is dropped, never a row of
-// the command that reads the same, which the card must show. found reports a countdown dropped.
+// top). Only the countdown right above the dialog's own question is dropped
+// (one blank row or more between them, the question up to three rows, right
+// above the option block), never a row of the command that reads the same,
+// which the card must show. rows may end with the dialog's footer. found
+// reports a countdown dropped.
 func withoutBlockCountdown(rows []screenLine) (kept []screenLine, found bool) {
-	for i, l := range rows {
-		if !strings.Contains(l.text, "Claude Code will automatically block") {
-			continue
-		}
-		joined := strings.TrimSpace(l.text)
-		for end := i; end < len(rows) && end < i+4; end++ {
-			if end > i {
-				joined += " " + strings.TrimSpace(rows[end].text)
-			}
-			if blockCountdownRe.MatchString(joined) && questionNext(rows[end+1:]) {
-				return append(append([]screenLine(nil), rows[:i]...), rows[end+1:]...), true
-			}
-		}
+	end := len(rows)
+	if footer, ok := dialogFooter(rows); ok {
+		end = aboveMoreLines(rows, footer)
+	}
+	start, _, _, ok := optionBlock(rows[:end])
+	if !ok || !asksAbove(rows, start) {
 		return rows, false
+	}
+	blank := func(i int) bool { return strings.TrimSpace(rows[i].text) == "" }
+	q := start
+	for q > 0 && !blank(q-1) {
+		q--
+	}
+	last := q - 1
+	for last >= 0 && blank(last) {
+		last--
+	}
+	if q == start || start-q > 3 || last < 0 {
+		return rows, false
+	}
+	joined := ""
+	for i := last; i >= 0 && i > last-4; i-- {
+		joined = strings.TrimSpace(strings.TrimSpace(rows[i].text) + " " + joined)
+		if blockCountdownRe.MatchString(joined) {
+			return append(append([]screenLine(nil), rows[:i]...), rows[last+1:]...), true
+		}
 	}
 	return rows, false
 }
 
-// questionNext reports whether rows hold one blank row or more, the question
-// of a dialog (up to three rows, the last ending in "?") and then its first
-// option.
-func questionNext(rows []screenLine) bool {
-	var question []string
-	for i, l := range rows {
-		t := strings.TrimSpace(l.text)
-		switch {
-		case t == "" && len(question) == 0:
-		case i == 0:
-			return false
-		case optionRowRe.MatchString(t):
-			n := len(question)
-			return n > 0 && strings.HasSuffix(question[n-1], "?") && optionRowRe.FindStringSubmatch(t)[1] == "1"
-		case t == "" || isBareRule(t) || isDashedRule(t) || len(question) == 3:
-			return false
-		default:
-			question = append(question, t)
+// optionAt is the option a row reads as: its number and label, the column the
+// number starts at, and whether the ❯ is on it.
+func optionAt(l screenLine) (o PromptOption, col int, pointer, ok bool) {
+	t := strings.TrimSpace(l.text)
+	m := optionRowRe.FindStringSubmatch(t)
+	if m == nil {
+		return o, 0, false, false
+	}
+	o.Index, _ = strconv.Atoi(m[1])
+	o.Label = strings.TrimSpace(m[2])
+	return o, optionColumn(l.text), strings.HasPrefix(t, "❯"), true
+}
+
+// optionBlock reads the options that end a permission dialog or a menu, region
+// being its rows above the footer: the rows from option 1 down to the last row
+// with text, each an option numbered in order at the column of the one under
+// the pointer, or a row of an option's detail, deeper than that, with no blank
+// row between them and one ❯ in all. What the dialog asks about (a command, a
+// file) can hold rows that read the same, at any column, but only above the
+// question, so they are never in that block. start is the row of option 1,
+// pointer the number under the ❯; ok is false when the rows are not such a
+// block, and which options the dialog has is then not known.
+func optionBlock(region []screenLine) (start int, opts []PromptOption, pointer int, ok bool) {
+	end := len(region)
+	for end > 0 && strings.TrimSpace(region[end-1].text) == "" {
+		end--
+	}
+	col := -1
+	for i := end - 1; i >= 0 && col < 0; i-- {
+		if _, c, pointed, _ := optionAt(region[i]); pointed {
+			col = c
+		}
+	}
+	if col < 0 {
+		return 0, nil, 0, false
+	}
+	pointers := 0
+	var detail []string // the rows under the option above, the last first
+	for i := end - 1; i >= 0; i-- {
+		t := strings.TrimSpace(region[i].text)
+		if strings.HasPrefix(t, "❯") {
+			pointers++
+		}
+		o, c, pointed, isOption := optionAt(region[i])
+		if !isOption || c != col {
+			if t == "" || optionColumn(region[i].text) <= col {
+				return 0, nil, 0, false
+			}
+			detail = append(detail, t)
+			continue
+		}
+		slices.Reverse(detail)
+		o.Detail = strings.Join(detail, " ")
+		detail = nil
+		opts = append(opts, o)
+		if pointed {
+			pointer = o.Index
+		}
+		if o.Index == 1 {
+			start = i
+			break
+		}
+	}
+	slices.Reverse(opts)
+	for i, o := range opts {
+		if o.Index != i+1 {
+			return 0, nil, 0, false
+		}
+	}
+	return start, opts, pointer, len(opts) > 0 && pointers == 1
+}
+
+// asksAbove reports whether a question ends right above the option block that
+// starts at row start, blank rows aside: a row less deep than the options that
+// ends in "?".
+func asksAbove(rows []screenLine, start int) bool {
+	q := start - 1
+	for q >= 0 && strings.TrimSpace(rows[q].text) == "" {
+		q--
+	}
+	return q >= 0 && strings.HasSuffix(rows[q].text, "?") && optionColumn(rows[q].text) < optionColumn(rows[start].text)
+}
+
+// isQuestionDialog: the first row of a dialog is AskUserQuestion's: a
+// question's header ("☐ Size", "Ask · Size") or its tab row, or the start of
+// one a narrow pane wrapped. Only that row tells: what a permission dialog
+// asks about can hold one that reads the same.
+func isQuestionDialog(region []screenLine) bool {
+	for _, l := range region {
+		if t := strings.TrimSpace(l.text); t != "" && !isDashedRule(t) {
+			return t == "←" || isQuestionTabs(t) || isAskTabs(t) || strings.HasPrefix(t, askOnePrefix) || strings.HasPrefix(t, "☐")
 		}
 	}
 	return false
 }
 
+// parseDialog reads a dialog from its rows between the top edge and the
+// footer. preview: the footer offers notes on a question's previews. menu: it
+// is a select menu's (isMenuFooter).
 func parseDialog(region []screenLine, preview, menu bool) *AgentPrompt {
+	if isQuestionDialog(region) {
+		return parseQuestion(region, preview)
+	}
+	return parsePermission(region, preview, menu)
+}
+
+// parsePermission reads a permission dialog or a menu: its options are the
+// block that ends it (optionBlock), and every row above that block is its
+// title and body, those that read as options, a pointer or a tab row too.
+// Without such a block, or with one that no question or menu footer explains,
+// it is unsupported.
+func parsePermission(region []screenLine, preview, menu bool) *AgentPrompt {
 	region, autoBlock := withoutBlockCountdown(region)
+	p := &AgentPrompt{Kind: "unsupported", AutoBlock: autoBlock}
+	start, opts, pointer, ok := optionBlock(region)
+	ok = ok && !preview && len(opts) <= 9
+	headEnd := start
+	if !ok {
+		// Nothing is answered from this card: it shows the rows down to the
+		// last one that reads as option 1, all of them without one.
+		headEnd = len(region)
+		for i, l := range region {
+			if o, _, _, isOption := optionAt(l); isOption && o.Index == 1 {
+				headEnd = i
+			}
+		}
+	}
+	var head []string
+	for _, l := range region[:headEnd] {
+		// The dialog's own ╌ rules are drawn from column 0, what they frame
+		// is not.
+		if t := strings.TrimSpace(l.text); t != "" && !(isDashedRule(t) && atColumnZero(l)) {
+			head = append(head, t)
+		}
+	}
+	// The body and option details are kept whole, never cut: the card must
+	// show all a dialog asks before it is answered. The dialog search bounds
+	// them (claudeMaxDialogRows).
+	if len(head) > 0 {
+		p.Title = head[0]
+		p.Body = strings.Join(head[1:], "\n")
+	}
+	if !ok {
+		return p
+	}
+	p.pointer = pointer
+	switch {
+	case len(head) > 1 && asksAbove(region, start):
+		// A permission dialog asks "Do you want to …?" right above its
+		// options; a picker (/model) states what it does instead.
+		p.Kind = "permission"
+	case menu && len(head) > 0:
+		// Any other menu with a footer of the keys that pick (isMenuFooter):
+		// picked with the arrows, the pointer seen on each row, and Enter,
+		// whatever its digits do.
+		p.Kind, p.menu, p.arrowSelect = "select", true, true
+	default:
+		return p
+	}
+	// Only the last option is drawn over a row of the one above it, and only
+	// when that one wraps; the row it lost is marked as cut.
+	if n := len(opts); p.Kind == "permission" && n > 1 && opts[n-2].Detail != "" {
+		if label := refusalLabel(opts[n-1].Label); label != opts[n-1].Label {
+			opts[n-1].Label = label
+			opts[n-2].Detail += " …"
+		}
+	}
+	p.Options = opts
+	return p
+}
+
+// parseQuestion reads a dialog of AskUserQuestion.
+func parseQuestion(region []screenLine, preview bool) *AgentPrompt {
 	type opt struct {
 		PromptOption
 		row     int
@@ -1361,7 +1540,7 @@ func parseDialog(region []screenLine, preview, menu bool) *AgentPrompt {
 			head = append(head, t)
 		}
 	}
-	p := &AgentPrompt{Kind: "unsupported", Steps: steps, AutoBlock: autoBlock}
+	p := &AgentPrompt{Kind: "unsupported", Steps: steps}
 	// The body and option details are kept whole, never cut: the card must
 	// show all a dialog asks before it is answered. The dialog search bounds
 	// them (claudeMaxDialogRows).
@@ -1370,7 +1549,6 @@ func parseDialog(region []screenLine, preview, menu bool) *AgentPrompt {
 		p.Body = strings.Join(head[1:], "\n")
 		p.titleAsks = wizard
 	}
-	question := wizard || askOne || (len(head) > 0 && strings.HasPrefix(head[0], "☐"))
 	for _, o := range opts {
 		if o.pointer {
 			p.pointer = o.Index
@@ -1391,7 +1569,7 @@ func parseDialog(region []screenLine, preview, menu bool) *AgentPrompt {
 	// the text. With the pointer on it a digit is typed into that text, so
 	// the question needs the terminal. The Submit tab has none.
 	free := -1
-	if question && !preview && !submitOpen(steps) && len(opts) > 0 {
+	if !preview && !submitOpen(steps) && len(opts) > 0 {
 		free = len(opts) - 1
 		if opts[free].Label == "Chat about this" {
 			free--
@@ -1458,30 +1636,9 @@ func parseDialog(region []screenLine, preview, menu bool) *AgentPrompt {
 		return p
 	}
 	p.moveThenEnter = preview && !multi
-	switch {
-	case multi:
+	p.Kind = "select"
+	if multi {
 		p.Kind = "multiselect"
-	case question:
-		p.Kind = "select"
-	case len(head) > 1 && strings.HasSuffix(head[len(head)-1], "?"):
-		// A permission dialog asks "Do you want to …?" right above its
-		// options; a picker (/model) states what it does instead.
-		p.Kind = "permission"
-	case menu && len(head) > 0 && p.pointer > 0:
-		// Any other menu with a footer of the keys that pick (isMenuFooter):
-		// picked with the arrows, the pointer seen on each row, and Enter,
-		// whatever its digits do.
-		p.Kind, p.menu, p.arrowSelect = "select", true, true
-	default:
-		return p
-	}
-	// Only the last option is drawn over a row of the one above it, and only
-	// when that one wraps; the row it lost is marked as cut.
-	if n := len(keep); p.Kind == "permission" && n > 1 && keep[n-2].Detail != "" {
-		if label := refusalLabel(keep[n-1].Label); label != keep[n-1].Label {
-			keep[n-1].Label = label
-			keep[n-2].Detail += " …"
-		}
 	}
 	p.Options = keep
 	// A multiSelect tab is typed into by moving the pointer down to the
