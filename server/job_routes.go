@@ -433,6 +433,9 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 		if err := applyRunInput(j, run, clearRun); err != nil {
 			return err
 		}
+		if err := checkRunPrompt(*j, in, run); err != nil {
+			return err
+		}
 		if err := a.applyJobOrder(list, j, order); err != nil {
 			return err
 		}
@@ -749,6 +752,9 @@ func (a *agentAPI) newJob(r *http.Request, in jobInput) (job, error) {
 	}
 	if run != nil {
 		if err := applyRunInput(&j, run, false); err != nil {
+			return job{}, err
+		}
+		if err := checkRunPrompt(j, in, run); err != nil {
 			return job{}, err
 		}
 		if run.AfterCheck && len(j.After) == 0 {

@@ -105,8 +105,13 @@ func checkTransferEntry(e jobTransferEntry) (jobTransferEntry, error) {
 	if e.Title, err = validJobTitle(e.Title); err != nil {
 		return fail(err)
 	}
-	if e.Prompt, err = validJobPrompt(e.Prompt); err != nil {
+	raw := e.Prompt
+	if e.Prompt, err = validJobPrompt(raw); err != nil {
 		return fail(err)
+	}
+	if e.Run != nil && (hidesText(raw) || hidesText(e.Prompt)) {
+		// As the server refuses it (checkRunPrompt), before any job is made.
+		return fail(errRunPromptHidden)
 	}
 	if e.Note, err = validJobNote(e.Note); err != nil {
 		return fail(err)

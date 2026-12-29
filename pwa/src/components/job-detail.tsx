@@ -32,7 +32,7 @@ import {
   workspaceName,
 } from '../utils/jobs'
 import { serverErrorText } from '../utils/server-error'
-import { markAllUnsafe, visibleUnsafe } from '../utils/unsafe-chars'
+import { markAllUnsafe, markHidden, visibleUnsafe } from '../utils/unsafe-chars'
 import {
   JOB_STATE_WORDS,
   jobBranch,
@@ -498,7 +498,7 @@ export function JobDetail({
       {job.prompt && (
         <Section label={t('jobs.card.prompt')}>
           <p className="m-0 max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-control bg-surface-raised px-3 py-2.5 leading-normal ui-terminal:bg-bg">
-            {visibleUnsafe(job.prompt, true)}
+            {markHidden(job.prompt).text}
           </p>
         </Section>
       )}

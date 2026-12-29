@@ -219,11 +219,11 @@ func scheduleJobs(list []job, id string) []job {
 	return out
 }
 
-// neverStarts: j, a job of sc, waits with a prompt too long to ever start, so
-// it does not hold up sc's runs. While sc's own prompt is too long as well, it
-// does, to say why: the next job could not start either.
+// neverStarts: j, a job of sc, waits with a prompt no job starts with
+// (promptBar), so it does not hold up sc's runs. While sc's own prompt is one
+// as well, it does, to say why: the next job could not start either.
 func (sc schedule) neverStarts(j job) bool {
-	return prRoundUnstarted(j) && runOverRoom(j) && !promptOverRoom(sc.Prompt, len(sc.Prompt), "")
+	return prRoundUnstarted(j) && promptBar(j) != nil && templateBar(sc.Prompt, len(sc.Prompt), "") == nil
 }
 
 // scheduleBusy: a job of sc is to do or under way, and holds up its next run.
@@ -234,13 +234,13 @@ func scheduleBusy(list []job, sc schedule) bool {
 }
 
 // scheduleHeld says why a run of sc cannot be made now, nil when it can: the
-// jobs that never start are ended first (endOverRoomJobs). errScheduleOverlap:
+// jobs that never start are ended first (endBarredJobs). errScheduleOverlap:
 // a job of it is to do or under way; errJobsBusy: only one that never starts
 // is left, which the ledger could not end, so another try may do.
 func (a *agentAPI) scheduleHeld(sc schedule) error {
 	list, _ := a.jobs.jobs()
 	if slices.ContainsFunc(scheduleJobs(list, sc.ID), sc.neverStarts) {
-		a.endOverRoomJobs(sc.ID)
+		a.endBarredJobs(sc.ID)
 		list, _ = a.jobs.jobs()
 	}
 	switch {

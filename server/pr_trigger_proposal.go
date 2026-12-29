@@ -51,6 +51,13 @@ func showsNothing(r rune) bool {
 	return r >= 0xFFF0 && r <= 0xFFF8 || r >= 0xE0000 && r <= 0xE0FFF
 }
 
+// plainRune: r is in a range of letters with no character hidesText looks for
+// (TestPlainRune), so most text is read fast: Latin, Vietnamese, Han, kana and
+// Hangul. Every list of the jobs reads all their prompts.
+func plainRune(r rune) bool {
+	return r < 0x034F && r != 0x00AD || r >= 0x1E00 && r < 0x2000 || r >= 0x3165 && r < 0xD800
+}
+
 // hidesText reports text with a character its reader does not see: hiddenRune's
 // and showsNothing's, and the joiners and variation
 // selectors where no emoji or script needs them (two in a row, but for U+FE0F
@@ -59,6 +66,10 @@ func showsNothing(r rune) bool {
 func hidesText(s string) bool {
 	var last rune
 	for _, r := range s {
+		if plainRune(r) {
+			last = r
+			continue
+		}
 		joiner := r == '\u200c' || r == '\u200d'
 		selector := r >= 0xFE00 && r <= 0xFE0F
 		wasQuiet := last == 0x200C || last == 0x200D || last >= 0xFE00 && last <= 0xFE0F

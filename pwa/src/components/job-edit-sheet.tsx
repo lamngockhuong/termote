@@ -25,6 +25,7 @@ import {
 } from '../utils/jobs'
 import { serverErrorText } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
+import { HiddenCharsNote } from './hidden-chars-note'
 import { JOB_STATE_WORDS } from './job-card'
 import { JobIssuePicker } from './job-issue-picker'
 import { Button, IconButton } from './ui/button'
@@ -325,6 +326,7 @@ export function JobEditSheet({
         <p id={`${ids}-prompt-hint`} className="m-0 text-[12px] text-fg-muted">
           {t('jobs.edit.promptHint')}
         </p>
+        <HiddenCharsNote text={prompt} />
         <label htmlFor={`${ids}-note`} className="text-sm text-fg-muted">
           {t('jobs.edit.noteLabel')}
         </label>

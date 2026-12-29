@@ -16,7 +16,11 @@ import { runApprovable, runOpen } from '../utils/jobs'
 import { refusedByOlderMachine } from '../utils/machine-version'
 import { errorKey, serverErrorText } from '../utils/server-error'
 import { unanswered } from '../utils/settled-save'
-import { visibleUnsafe } from '../utils/unsafe-chars'
+import {
+  markHidden,
+  markHiddenLine,
+  visibleUnsafe,
+} from '../utils/unsafe-chars'
 import { JobAutoWaits } from './job-chain'
 import { MachineTooOld } from './machine-too-old'
 import { PreambleNote } from './preamble-note'
@@ -143,19 +147,19 @@ export function RunSummary({ run }: { run: Run }) {
   return (
     <p className="m-0">
       {t('jobs.run.summary', {
-        kind: kind === 'agent' ? visibleUnsafe(run.kind) : kind,
-        mode: visibleUnsafe(run.mode || 'default'),
+        kind: kind === 'agent' ? markHiddenLine(run.kind) : kind,
+        mode: markHiddenLine(run.mode || 'default'),
       })}
       {run.worktree && (
         <>
           {' · '}
           <span className="break-all font-term text-[11px]">
-            {visibleUnsafe(run.worktree.branch)}
+            {markHiddenLine(run.worktree.branch)}
           </span>
           {run.worktree.base && (
             <span className="text-fg-muted">
               {' '}
-              {t('jobs.run.from', { base: visibleUnsafe(run.worktree.base) })}
+              {t('jobs.run.from', { base: markHiddenLine(run.worktree.base) })}
             </span>
           )}
           {run.setup === 'none' && (
@@ -169,7 +173,7 @@ export function RunSummary({ run }: { run: Run }) {
       {heads.length > 0 && (
         <span className="block text-warning">
           {t('jobs.chain.keptFrom', {
-            shas: visibleUnsafe(heads.map((h) => h.slice(0, 12)).join(', ')),
+            shas: markHiddenLine(heads.map((h) => h.slice(0, 12)).join(', ')),
           })}
         </span>
       )}
@@ -185,11 +189,11 @@ export function RunFolder({ job }: { job: Job }) {
   if (job.run?.worktree || !folder) return null
   return (
     <p className="m-0 break-all">
-      {t('jobs.run.folder', { path: visibleUnsafe(folder) })}
+      {t('jobs.run.folder', { path: markHiddenLine(folder) })}
       {approvedFolder && (
         <span className="block text-warning">
           {t('jobs.run.folderApproved', {
-            path: visibleUnsafe(approvedFolder),
+            path: markHiddenLine(approvedFolder),
           })}
         </span>
       )}
@@ -226,7 +230,8 @@ export function RunCliStart({ job }: { job: Job }) {
 }
 
 // The start of the prompt Termote sends, and every line of it that may run
-// as a shell command; whole where nothing else shows the rest
+// as a shell command or has a character its reader would not see; whole where
+// nothing else shows the rest
 export function RunPromptStart({ job, whole }: { job: Job; whole?: boolean }) {
   const { t } = useT()
   const prompt = runPromptOf(job)
@@ -234,8 +239,11 @@ export function RunPromptStart({ job, whole }: { job: Job; whole?: boolean }) {
   const lines = prompt.split('\n')
   const shown = whole ? lines : lines.slice(0, 6)
   const bang = lines.filter(isBang).length
+  const hidden = lines.reduce((n, l) => n + markHidden(l).count, 0)
   // Those past the start shown: listed too, so none is approved unseen
-  const late = lines.slice(shown.length).filter(isBang)
+  const late = lines
+    .slice(shown.length)
+    .filter((l) => isBang(l) || markHidden(l).count > 0)
   return (
     <div className="flex flex-col gap-1">
       <span className="text-fg-muted">
@@ -248,7 +256,7 @@ export function RunPromptStart({ job, whole }: { job: Job; whole?: boolean }) {
             key={i}
             className={isBang(l) ? 'text-danger' : undefined}
           >
-            {visibleUnsafe(l)}
+            {markHiddenLine(l)}
             {'\n'}
           </span>
         ))}
@@ -259,12 +267,17 @@ export function RunPromptStart({ job, whole }: { job: Job; whole?: boolean }) {
           {t('jobs.run.bangLines', { count: bang })}
         </span>
       )}
+      {hidden > 0 && (
+        <span className="text-danger">
+          {t('jobs.run.hiddenChars', { count: hidden })}
+        </span>
+      )}
       {late.length > 0 && (
         <pre
           data-testid="job-run-late-commands"
           className="m-0 max-h-32 overflow-y-auto whitespace-pre-wrap break-words rounded-control bg-surface-raised px-2.5 py-2 font-term text-[11px] text-danger ui-terminal:bg-bg"
         >
-          {late.map((l) => `${visibleUnsafe(l)}\n`).join('')}
+          {late.map((l) => `${markHiddenLine(l)}\n`).join('')}
         </pre>
       )}
     </div>
@@ -285,7 +298,7 @@ export function RunCheckCommands({ view }: { view: Job['runView'] }) {
         data-testid="job-run-check"
         className="m-0 max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-control bg-surface-raised px-2.5 py-2 font-term text-[11px] ui-terminal:bg-bg"
       >
-        {commands.map((l) => `${visibleUnsafe(l)}\n`).join('')}
+        {commands.map((l) => `${markHiddenLine(l)}\n`).join('')}
       </pre>
       <span className="text-warning">{t('jobs.run.checkWarning')}</span>
     </div>

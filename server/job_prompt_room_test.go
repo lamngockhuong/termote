@@ -304,7 +304,7 @@ func TestEndOverRoomJobsReadsThePromptAgain(t *testing.T) {
 		}
 	}})
 	defer log.SetOutput(os.Stderr)
-	s.agent.endOverRoomJobs(id)
+	s.agent.endBarredJobs(id)
 	if shortened == "" {
 		t.Fatalf("neither job ended (the first is %s)", first)
 	}

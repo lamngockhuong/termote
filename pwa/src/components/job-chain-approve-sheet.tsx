@@ -18,7 +18,7 @@ import {
   workspaceName,
 } from '../utils/jobs'
 import { errorKey, serverErrorText } from '../utils/server-error'
-import { visibleUnsafe } from '../utils/unsafe-chars'
+import { markHiddenLine, visibleUnsafe } from '../utils/unsafe-chars'
 import { JOB_STATE_WORDS } from './job-card'
 import {
   RunCheckCommands,
@@ -218,7 +218,7 @@ export function JobChainApproveSheet({ jobId, jobs, groups, onClose }: Props) {
                 )}
                 {open && j.repo && (
                   <p className="m-0 break-all text-fg-muted">
-                    {t('jobs.chain.repo', { path: visibleUnsafe(j.repo) })}
+                    {t('jobs.chain.repo', { path: markHiddenLine(j.repo) })}
                   </p>
                 )}
                 {j.run ? (

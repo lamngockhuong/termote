@@ -87,6 +87,17 @@ describe('JobEditSheet', () => {
     })
   })
 
+  it('marks the characters of the prompt its field does not show', () => {
+    open()
+    type('Prompt', 'fix 👩\u200d💻')
+    expect(screen.queryByText(/you cannot see in the field/)).toBeNull()
+    type('Prompt', 'fix\ufe00 it\nthen this')
+    expect(
+      screen.getByText(/^The prompt has 1 character you cannot see/),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/^fix⟨U\+FE00⟩ it$/)).toBeInTheDocument()
+  })
+
   it('checks the title first', async () => {
     open()
     await click('Add')

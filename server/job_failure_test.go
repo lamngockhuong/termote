@@ -173,7 +173,7 @@ func TestStartFailureTexts(t *testing.T) {
 	codes := []string{"tab", "worktree", "start_" + startExited, "start_" + startTimeout, "abandoned", "resume_unsupported",
 		unapprovedCode, errRunMismatch, dialogClosed, worktreeLeft, tabLeft, chainBaseMissing, chainBranchExists, chainBaseOther,
 		errRunNoFolder.code, tabOpenFailed, paneOtherFolder, paneNotShown, errBaseFetchFailed.code, errBaseFetchConfig.code,
-		errGhMissing.code, errGhAuth.code, errNoRepo.code, errPromptTooLong.code, promptUnsure}
+		errGhMissing.code, errGhAuth.code, errNoRepo.code, errPromptTooLong.code, errRunPromptHidden.code, promptUnsure}
 	for _, m := range regexp.MustCompile(`return "([a-z_]+)", err`).FindAllStringSubmatch(string(src), -1) {
 		codes = append(codes, m[1])
 	}

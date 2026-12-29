@@ -329,6 +329,10 @@ func (a *agentAPI) respondSchedule(w http.ResponseWriter, sc schedule) {
 // this server starts on its own.
 func (a *agentAPI) checkedSchedule(in scheduleInput, keep string, enabled bool) (schedule, error) {
 	c, err := checkScheduleInput(in)
+	if err == nil {
+		// Its length is checked above, a proposal's too
+		err = templateBar(c.prompt, 0, in.offPrompt)
+	}
 	if err != nil {
 		return schedule{}, err
 	}
@@ -483,23 +487,33 @@ func (a *agentAPI) handleSchedule(w http.ResponseWriter, r *http.Request) {
 	}
 	auditf("schedule_updated", "schedule", id, "digest", sc.Run.Approval.Digest, "kind", sc.Run.Kind,
 		"mode", cmp.Or(sc.Run.Mode, "default"), "enabled", sc.Enabled, "by", by, "via", via)
-	a.endOverRoomJobs(id)
+	a.endBarredJobs(id)
 	// Another waiting job of the schedule, made before, is unapproved now
 	// unless it derives the same; the dispatcher reads that itself.
 	a.dispatch.wake()
 	a.respondSchedule(w, sc)
 }
 
-// endOverRoomJobs ends the jobs of schedule id, saved since, that wait to start
-// with a prompt too long for the preamble. They never could, and nobody can
+// barredWhy is the event of a schedule's job ended for its prompt's bar
+// (promptBar).
+var barredWhy = map[*codedError]string{
+	errPromptTooLong:   "its prompt was too long to start, and its schedule was saved again",
+	errRunPromptHidden: "its prompt had characters its reader would not see, and its schedule was saved again",
+}
+
+// endBarredJobs ends the jobs of schedule id, saved since, that wait to start
+// with a prompt no job starts with (promptBar). They never could, and nobody can
 // approve them again: the schedule would skip every run for them. One the
 // ledger could not end is ended at the schedule's next run (scheduleHeld), and
 // does not show the schedule as busy until then (scheduleBusy).
-func (a *agentAPI) endOverRoomJobs(id string) {
+func (a *agentAPI) endBarredJobs(id string) {
 	jobs, _ := a.jobs.jobs()
 	for _, j := range scheduleJobs(jobs, id) {
-		if prRoundUnstarted(j) && runOverRoom(j) {
-			a.endUnstartedJob(j.ID, "its prompt was too long to start, and its schedule was saved again", errPromptTooLong.code, runOverRoom)
+		if !prRoundUnstarted(j) {
+			continue
+		}
+		if bar := promptBar(j); bar != nil {
+			a.endUnstartedJob(j.ID, barredWhy[bar], bar.code, func(j job) bool { return promptBar(j) == bar })
 		}
 	}
 }

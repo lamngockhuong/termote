@@ -481,6 +481,8 @@ export default {
     'Only you do this, from a browser signed in to the Termote that opened this page',
   'errors.run_prompt':
     'A job that runs on its own needs a prompt: not empty, and not a shell command',
+  'errors.run_prompt_hidden':
+    'The prompt has characters you would not see. Write it without them',
   'errors.run_remote':
     "Another Termote's orchestrator made or started this job: it starts it",
   'errors.job_dispatching': "Termote is starting this job's agent now",
