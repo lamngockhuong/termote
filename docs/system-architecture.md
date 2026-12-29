@@ -2439,7 +2439,8 @@ termote update --force           # Force reinstall current version
     name or IPv4 address) and `https://api.github.com` (update check);
     `worker-src`/`manifest-src 'self'`;
     `object-src 'none'`, `base-uri`/`form-action 'self'`, `frame-ancestors 'none'`. With it go
-    `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and
+    `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` (`same-origin` on the
+    sign-in and pairing form pages, so their POST carries its Origin) and
     `X-Frame-Options: DENY`. Every E2E spec fails on a CSP violation (`pwa/e2e/fixtures.ts`).
     `isolationHeaders` wraps `hostGuard`, so every response, its 403 included, also carries
     `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin` and a

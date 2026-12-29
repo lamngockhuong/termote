@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-19
+updated: 2026-12-29
 ---
 
 # Authentication
@@ -153,6 +153,13 @@ right or sent no credentials, so a burst of parallel guesses cannot all pass
   the image and file upload routes (`server/guard.go#writeGuard`, `#crossSiteRejection`). The
   `/login`, `/pair` and sign-in link POSTs are checked for a foreign Origin before the rate limiter
   counts them (`server/guard.go#writeGuard`, `server/login.go#foreignLoginOrigin`).
+- **A form whose page is not known:** a `/login` or `/pair` POST with `Origin: null` and no
+  `Sec-Fetch-Site` gets the form again, HTTP 403, with a line saying nothing was checked, to try
+  again, and what to use if it comes back (HTTPS, `termote url --open`). No password or code is
+  checked and nothing is counted (`server/login.go#unknownFormPage`, `#unknownPageMsg`). A page left
+  open from before an update may show it once. The forms' pages are sent with
+  `Referrer-Policy: same-origin`, so a browser names their Origin, and are never cached
+  (`server/login.go#setFormPageHeaders`).
 - The guards run outside sign-in, so a refused Host never reaches the password check
   (`server/serve.go#buildServerWith`).
 
@@ -216,6 +223,7 @@ A role left empty or unknown on a record reads as view, never full
 | Too many failures              | any                         | Form error text, HTTP 429 (`server/serve.go#newBasicAuth`)             |
 | Form body not form-encoded     | Content-Type                | 415 (`server/serve.go#newBasicAuth`)                                   |
 | Cross-site form POST           | Origin                      | 403 "cross-site request rejected" (`server/serve.go#newBasicAuth`)     |
+| Form's page not known          | Origin                      | 403, `unknownPageMsg` (`server/login.go#unknownPageMsg`)               |
 | Expired or used sign-in link   | `t`                         | `linkExpiredMsg` (`server/login_link.go#linkExpiredMsg`)               |
 | Revoke a sign-in from a device | caller                      | `full_needs_password` (`server/signin_routes.go#registerSigninRoutes`) |
 | Unknown sign-in id             | `{id}`                      | `unknown_session` (`server/signin_routes.go#errUnknownSession`)        |
@@ -240,6 +248,9 @@ A role left empty or unknown on a record reads as view, never full
 - Behind a proxy that sets no client header, every client shares one rate-limit key
   (`server/serve.go#authMaxProxiedFailures`).
 - There is one username per server; there are no per-user accounts.
+- Over plain HTTP, a browser or extension that always sends `Origin: null` cannot sign in with the form;
+  HTTPS or `termote url --open` can (`server/login.go#unknownFormPage`). The forms were tried on
+  Chrome, Firefox and WebKit on Linux, not on a real iPhone or a Safari before 16.4.
 
 ## Open questions
 

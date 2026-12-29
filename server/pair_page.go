@@ -79,7 +79,7 @@ type pairForm struct {
 }
 
 func writePairPage(w http.ResponseWriter, code int, f pairForm) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	setFormPageHeaders(w.Header())
 	w.WriteHeader(code)
 	_ = pairPage.Execute(w, f)
 }
