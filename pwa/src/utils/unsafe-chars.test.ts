@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   markAllUnsafe,
   markHidden,
+  markHiddenLine,
   splitUnsafe,
   UNSAFE_CHARS,
   visibleUnsafe,
@@ -127,6 +128,13 @@ describe('splitUnsafe', () => {
 })
 
 // The same cases as the server's TestHidesText
+describe('markHiddenLine', () => {
+  it('marks them on one line', () => {
+    expect(markHiddenLine('a\ufe00\nb\u202e')).toBe('a⟨U+FE00⟩↵b⟨U+202E⟩')
+    expect(markHiddenLine('/src/ứng dụng')).toBe('/src/ứng dụng')
+  })
+})
+
 describe('markHidden', () => {
   it.each([
     '\u202e',

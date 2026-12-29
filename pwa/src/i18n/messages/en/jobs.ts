@@ -756,6 +756,8 @@ export default {
     'Its agent left before the prompt was sent. Start the job again',
   'jobs.run.error.prompt_not_approved':
     'The run changed after its approval, so the prompt was not sent. Look at the job and approve it again',
+  'jobs.run.error.run_prompt_hidden':
+    'The prompt has characters you would not see. Write it without them, then approve the job again',
   'jobs.run.error.prompt_too_long':
     "The prompt is too long with Termote's note in front of it. Shorten it",
   'jobs.run.error.delivered_not_submitted':
@@ -781,6 +783,10 @@ export default {
   'jobs.run.noResume':
     'If its agent exits while an answer waits for it, the job goes back to To do: this server cannot resume it',
   'jobs.run.promptStart': 'The prompt Termote sends begins with:',
+  'jobs.run.hiddenChars_one':
+    'The prompt has {count} character you would not see. It is marked here with its code',
+  'jobs.run.hiddenChars_other':
+    'The prompt has {count} characters you would not see. They are marked here with their codes',
   'jobs.run.bangLines_one':
     '{count} line starts with "!": an agent may run such a line as a shell command',
   'jobs.run.bangLines_other':

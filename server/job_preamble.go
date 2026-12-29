@@ -99,6 +99,31 @@ func runOverRoom(j job) bool {
 	return j.Run != nil && len(runPrompt(j)) > runPromptMaxFor(j.Run)
 }
 
+// promptBar is why no server with these rules starts j with the prompt it has,
+// approved or not; nil when it may start.
+func promptBar(j job) *codedError {
+	switch {
+	case runOverRoom(j):
+		return errPromptTooLong
+	case j.Run != nil && hidesText(runPrompt(j)):
+		return errRunPromptHidden
+	}
+	return nil
+}
+
+// templateBar is promptBar for a template's prompt, at most n bytes long once
+// filled in. Turning its template off (off, the prompt it was saved with)
+// keeps one saved before the rule.
+func templateBar(prompt string, n int, off string) error {
+	switch {
+	case promptOverRoom(prompt, n, off):
+		return errPromptTooLong
+	case (off == "" || prompt != off) && hidesText(prompt):
+		return errRunPromptHidden
+	}
+	return nil
+}
+
 // preambleSep goes between the preamble and the prompt typed after it.
 const preambleSep = "\n\n"
 

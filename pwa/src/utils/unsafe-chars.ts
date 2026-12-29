@@ -87,13 +87,17 @@ const HIDDEN = new RegExp(
 // The joiners and variation selectors
 const QUIET = /^(?:\u200c|\u200d|[\ufe00-\ufe0f])$/
 
+// Nothing to mark: most prompts, and one is read again at each render
+const PLAIN = /^[\t\n -~]*$/
+
 // value with every character its reader would not see written as ⟨U+XXXX⟩,
 // and how many there are: visibleUnsafe's, and the joiners and variation
 // selectors that no emoji or script needs, right after another one (but for
 // a joiner after U+FE0F), since runs of them can spell out hidden words. Line
-// breaks and tabs stay. For a text the user approves in a field, which shows
-// none of them.
+// breaks and tabs stay. For a text the user approves, and for one in a field,
+// which shows none of them.
 export function markHidden(value: string): { text: string; count: number } {
+  if (PLAIN.test(value)) return { text: value, count: 0 }
   let text = ''
   let count = 0
   let last = ''
@@ -107,4 +111,10 @@ export function markHidden(value: string): { text: string; count: number } {
     last = c
   }
   return { text, count }
+}
+
+// markHidden for a name, a path or a command approved with the prompt, on one
+// line: a line break is ↵
+export function markHiddenLine(value: string): string {
+  return visibleUnsafe(markHidden(value).text)
 }

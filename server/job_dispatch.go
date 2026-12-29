@@ -1493,6 +1493,11 @@ func (a *agentAPI) sendDispatchPrompt(ctx context.Context, snap Snapshot, j job)
 	// preamble is the server's own text, put in front of it only when the
 	// agent did not get it at its start and the prompt is no command.
 	user := runPrompt(j)
+	if hidesText(user) {
+		// Approved before such a prompt was refused (checkRunStartable).
+		a.promptDone(j.ID, false, errRunPromptHidden.code, "")
+		return
+	}
 	if !a.dispatchApproved(j) || cleanText(user) != user || shellEscape([]string{user}) {
 		// Changed since its approval: never sent.
 		a.promptDone(j.ID, false, "prompt_not_approved", "")
@@ -1584,6 +1589,8 @@ func (a *agentAPI) promptDone(id string, sent bool, code, via string) {
 			refused(j, "the run changed since its approval")
 		case code == errPromptTooLong.code:
 			refused(j, "too long with Termote's preamble in front of it")
+		case code == errRunPromptHidden.code:
+			refused(j, "it has characters its reader would not see")
 		case code == "agent_gone":
 			refused(j, "its agent left before it")
 		default:

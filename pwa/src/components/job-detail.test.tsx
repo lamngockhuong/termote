@@ -505,6 +505,19 @@ describe('JobDetail', () => {
     expect(screen.getByText('c⟨U+2066⟩d')).toBeInTheDocument()
   })
 
+  it('marks a run of variation selectors in the prompt of a job without a run', () => {
+    render(
+      <JobDetail
+        job={job({ prompt: 'a\ufe00\ufe01\nb 👩\u200d💻', run: undefined })}
+        now={NOW}
+        onEdit={vi.fn()}
+      />,
+    )
+    expect(screen.getByText(/^a⟨U\+FE00⟩⟨U\+FE01⟩/).textContent).toBe(
+      'a⟨U+FE00⟩⟨U+FE01⟩\nb 👩\u200d💻',
+    )
+  })
+
   describe('ending a grant', () => {
     beforeEach(() => {
       mockRevoke.mockReset()

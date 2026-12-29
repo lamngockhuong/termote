@@ -161,7 +161,24 @@ var (
 	errRunUserOnly    = &codedError{"run_user_only", "only you approve a run, from a browser signed in with the password or as a paired device", http.StatusForbidden}
 	errRunRemote      = &codedError{"run_remote", "another Termote's orchestrator made or started this job: it starts it", http.StatusConflict}
 	errRunPrompt      = &codedError{"run_prompt", "a job that runs on its own needs a prompt the CLI could send: not empty, never a shell command", http.StatusBadRequest}
+	// errRunPromptHidden: the user approves the prompt as it is shown, so one
+	// with characters its reader would not see (hidesText) is no run's.
+	errRunPromptHidden = &codedError{"run_prompt_hidden", errPRProposalHidden.msg, http.StatusBadRequest}
 )
+
+// checkRunPrompt refuses a change of j, as in made it, that gives its run a
+// prompt with characters its reader would not see: the one sent, before the
+// ledger drops any of them (cleanJobText), and the one kept. A change of
+// another part keeps a job from before as it is.
+func checkRunPrompt(j job, in jobInput, run *jobRun) error {
+	if j.Run == nil || in.Prompt == nil && run == nil {
+		return nil
+	}
+	if in.Prompt != nil && hidesText(*in.Prompt) || hidesText(j.Prompt) {
+		return errRunPromptHidden
+	}
+	return nil
+}
 
 func runInvalid(msg string) *codedError {
 	return &codedError{"run_invalid", msg, http.StatusBadRequest}
@@ -470,8 +487,8 @@ func (a *agentAPI) checkRunStartable(j job) error {
 	if strings.TrimSpace(p) == "" || cleanText(p) != p || shellEscape([]string{p}) {
 		return errRunPrompt
 	}
-	if runOverRoom(j) {
-		return errPromptTooLong
+	if bar := promptBar(j); bar != nil {
+		return bar
 	}
 	if !a.unattendedSupport(j.Run.Kind).start {
 		return errRunUnsupported

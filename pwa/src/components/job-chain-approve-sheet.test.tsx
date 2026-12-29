@@ -113,6 +113,18 @@ describe('JobChainApproveSheet', () => {
     expect(items()[0]).toHaveTextContent('Repository: /src/two')
   })
 
+  it('marks the characters of the prompt and the repository nobody would see', () => {
+    show(
+      three().map((j) => ({
+        ...j,
+        prompt: '1\n2\n3\n4\n5\n6\n7\ufe00',
+        repo: '/src/a\ufe01',
+      })),
+    )
+    expect(items()[0]).toHaveTextContent('7⟨U+FE00⟩')
+    expect(items()[0]).toHaveTextContent('Repository: /src/a⟨U+FE01⟩')
+  })
+
   it('asks again for a job whose one start was made, and not for the others', async () => {
     const jobs = three().map(chained)
     const [c, a, b] = jobs

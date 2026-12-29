@@ -29,7 +29,8 @@ import {
   samplePRValues,
 } from '../utils/pr-trigger-prompt'
 import { newEntryId, UnansweredSave } from '../utils/settled-save'
-import { markHidden, visibleUnsafe } from '../utils/unsafe-chars'
+import { visibleUnsafe } from '../utils/unsafe-chars'
+import { HiddenCharsNote } from './hidden-chars-note'
 import { PRTriggerMatches } from './pr-trigger-matches'
 import { isRunKind, RunConfigFields } from './run-config-fields'
 import { Button } from './ui/button'
@@ -302,8 +303,6 @@ export function PRTriggerEditSheet({
 
   const lines = prompt.split('\n')
   const bang = lines.filter((l) => l.trimStart().startsWith('!')).length
-  // The field shows none of these, yet saving approves them too
-  const hidden = lines.map(markHidden).filter((l) => l.count > 0)
   const promptOK = prPromptValid(prompt)
   const b = branch.trim()
 
@@ -752,18 +751,7 @@ export function PRTriggerEditSheet({
             </pre>
           </div>
         )}
-        {hidden.length > 0 && (
-          <div className="flex flex-col gap-1 text-[12px]">
-            <span className="text-danger">
-              {t('jobs.schedules.form.hiddenChars', {
-                count: hidden.reduce((n, l) => n + l.count, 0),
-              })}
-            </span>
-            <pre className="m-0 max-h-24 overflow-y-auto whitespace-pre-wrap break-words rounded-control bg-surface-raised px-2.5 py-1.5 font-term text-[11px] text-danger ui-terminal:bg-bg">
-              {hidden.map((l) => `${l.text}\n`).join('')}
-            </pre>
-          </div>
-        )}
+        <HiddenCharsNote text={prompt} />
         <RunConfigFields
           ids={ids}
           kind={kind}

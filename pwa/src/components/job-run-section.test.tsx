@@ -87,6 +87,75 @@ describe('JobRunSection', () => {
     expect(screen.queryByTestId('job-run-late-commands')).toBeNull()
   })
 
+  it('marks each character of the prompt its reader would not see, past its start too', () => {
+    const { rerender } = render(
+      <JobRunSection
+        job={job({
+          prompt: `fix\ufe00\ufe01 it\n2\n3\n4\n5\n6\n7\nlate\u200d\u200c`,
+          runView: {
+            approved: true,
+            digest: 'd1',
+            blocked: 'run_prompt_hidden',
+          },
+        })}
+        canApprove
+      />,
+    )
+    expect(screen.getByText(/fix⟨U\+FE00⟩⟨U\+FE01⟩ it/)).toBeInTheDocument()
+    expect(screen.getByTestId('job-run-late-commands').textContent).toBe(
+      'late\u200d⟨U+200C⟩\n',
+    )
+    expect(
+      screen.getByText(/^The prompt has 3 characters you would not see/),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'The prompt has characters you would not see. Write it without them',
+    )
+    expect(approve()).toBeNull()
+    // Emoji and scripts that need a joiner are ordinary text
+    const plain = '👩\u200d💻 می\u200cخواهم क्\u200dष ❤\ufe0f\u200d🔥'
+    rerender(<JobRunSection job={job({ prompt: plain })} canApprove />)
+    expect(screen.getByText(plain)).toBeInTheDocument()
+    expect(screen.queryByText(/you would not see/)).toBeNull()
+    expect(approve()).toBeInTheDocument()
+  })
+
+  it('marks them in what is approved with the prompt', () => {
+    const view = {
+      approved: false,
+      digest: 'd1',
+      checkCommands: ['pnpm test\ufe00'],
+      checkTimeout: 15,
+      checkSum: 's1',
+    }
+    const { rerender } = render(
+      <JobRunSection
+        job={job({
+          run: {
+            kind: 'claude',
+            mode: 'plan',
+            check: true,
+            worktree: { branch: 'fix\ufe01', base: 'main\ufe02' },
+          },
+          runView: view,
+        })}
+        canApprove
+      />,
+    )
+    expect(screen.getByText('fix⟨U+FE01⟩')).toBeInTheDocument()
+    expect(screen.getByText('from main⟨U+FE02⟩')).toBeInTheDocument()
+    expect(screen.getByTestId('job-run-check').textContent).toBe(
+      'pnpm test⟨U+FE00⟩\n',
+    )
+    rerender(
+      <JobRunSection
+        job={job({ runView: { ...view, folder: '/src/a\ufe00' } })}
+        canApprove
+      />,
+    )
+    expect(screen.getByText('Runs in /src/a⟨U+FE00⟩')).toBeInTheDocument()
+  })
+
   it("shows Termote's note to the agent, folded, when the server gives one", () => {
     const { rerender } = render(<JobRunSection job={job()} canApprove />)
     expect(screen.queryByText(/note to the agent/)).not.toBeInTheDocument()

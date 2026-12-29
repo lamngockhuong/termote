@@ -274,7 +274,10 @@ termote agents jobs --auto        # các việc có cấu hình chạy
 Đề xuất chưa khởi động gì cả. Mở việc trong tab Kế hoạch: mục **Tự chạy** cho thấy agent và chế độ,
 worktree (hoặc thư mục sẽ chạy, nếu việc không tạo worktree), đoạn đầu của prompt (dòng bắt đầu bằng `!` được đánh dấu, vì agent có thể chạy nó như một
 lệnh shell) và, với chế độ nới quyền của agent, lời cảnh báo rằng worktree không phải ranh giới: agent
-vẫn ghi được ra ngoài, đọc được `~/.ssh`, sửa được danh sách việc hay gõ vào pane khác. **Duyệt** chỉ
+vẫn ghi được ra ngoài, đọc được `~/.ssh`, sửa được danh sách việc hay gõ vào pane khác. Prompt có ký tự vô hình
+thì không tự chạy được: Termote từ chối khi bạn thêm, sửa, nhập hay duyệt việc, không khởi động việc đã duyệt trước đây
+với prompt như vậy, và tab Kế hoạch đánh dấu từng ký tự bằng mã của nó. Emoji và các chữ viết cần ký tự nối vẫn dùng
+bình thường. **Duyệt** chỉ
 áp dụng cho đúng những gì bạn thấy; prompt, issue, agent, chế độ hay worktree đổi sau đó thì việc cần
 bạn duyệt lại. Việc không tạo worktree chỉ khởi động trong đúng thư mục bạn đã duyệt: nếu chuyển việc sang
 workspace ở thư mục khác, kể cả một worktree khác của cùng repository, bạn cần duyệt lại; chuyển sang workspace khác

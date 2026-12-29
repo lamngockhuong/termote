@@ -382,6 +382,10 @@ func prTriggerOf(c checkedPRTrigger, repo string) prTrigger {
 // read as ids; old, the trigger being changed, keeps the ids it has.
 func (a *agentAPI) checkedPRTrigger(ctx context.Context, in prTriggerInput, old prTrigger) (prTrigger, error) {
 	t, c, err := a.draftPRTrigger(in, old.Repo)
+	if err == nil {
+		// Its length is checked above, a proposal's too
+		err = templateBar(c.prompt, 0, in.offPrompt)
+	}
 	if err != nil {
 		return prTrigger{}, err
 	}

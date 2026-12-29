@@ -632,6 +632,8 @@ export default {
     'Agent đã thoát trước khi Termote gửi prompt. Hãy khởi động lại việc',
   'jobs.run.error.prompt_not_approved':
     'Cấu hình chạy đã thay đổi sau khi duyệt nên Termote không gửi prompt. Xem lại việc rồi duyệt lại',
+  'jobs.run.error.run_prompt_hidden':
+    'Prompt có ký tự vô hình. Hãy viết lại, bỏ các ký tự đó rồi duyệt lại việc',
   'jobs.run.error.prompt_too_long':
     'Prompt quá dài khi thêm ghi chú của Termote ở đầu. Hãy rút ngắn prompt',
   'jobs.run.error.delivered_not_submitted':
@@ -656,6 +658,8 @@ export default {
   'jobs.run.noResume':
     'Nếu agent thoát khi còn câu trả lời chờ giao, việc sẽ trở về Chưa làm vì server này không tiếp tục phiên đó được',
   'jobs.run.promptStart': 'Prompt Termote gửi bắt đầu bằng:',
+  'jobs.run.hiddenChars_other':
+    'Prompt có {count} ký tự vô hình. Các ký tự đó được đánh dấu ở đây bằng mã của chúng',
   'jobs.run.bangLines_other':
     'Có {count} dòng bắt đầu bằng "!": agent có thể chạy những dòng này như lệnh shell',
   'jobs.run.onMachine': 'Agent của việc này sẽ chạy trên {machine}',

@@ -73,6 +73,16 @@ repository, a worktree bound to the job outside its run, a job of another Termot
 empty, too long or shell prompt, or a backend that cannot start the kind unattended
 (`server/job_dispatch_gate.go#unattendedSupport`).
 
+A run's prompt has no character its reader would not see (invisible, or changing how the text reads;
+`server/pr_trigger_proposal.go#hidesText`), while emoji and scripts that need a joiner are ordinary text. Such a
+prompt is refused (`run_prompt_hidden`) when the job is added, changed or imported, when a run is set on it
+(`server/job_run.go#checkRunPrompt`) and when it is approved. A job without a run may have one. The PWA marks each
+such character with its code wherever the prompt is shown, in the form while it is typed, and in the rest of what an approval covers
+(`pwa/src/utils/unsafe-chars.ts#markHidden`, `#markHiddenLine`). A job approved before this rule is not started
+and says why; its prompt is never changed for the user. One whose agent was still waiting for its prompt goes to
+review. A schedule or trigger is not saved with such a prompt either; one saved before can be turned off as it is,
+and saving the schedule with another prompt ends its job that could not start.
+
 ### The gate
 
 Automation is off by default; its thresholds are 2 job agents working, CPU 70 %, memory 80 % and
@@ -130,9 +140,9 @@ instead of preceding it. A prompt too long with the preamble in front of it is n
 (`prompt_too_long`): approvals and schedules keep the prompt short enough for it. A newer Termote may have a
 longer preamble. A job approved before with a prompt that no longer fits is then not started and says so, with
 its prompt whole (`server/job_run.go#agentAPI.checkRunStartable`). The job says it, not its schedule or trigger,
-which can be turned off as it is and needs a shorter prompt to stay on (`server/job_preamble.go#promptOverRoom`).
+which can be turned off as it is and needs a shorter prompt to stay on (`server/job_preamble.go#templateBar`).
 Saving the schedule ends such a job, which would hold up its later runs
-(`server/schedule_routes.go#agentAPI.endOverRoomJobs`); one it could not end then (the ledger was locked) is ended at
+(`server/schedule_routes.go#agentAPI.endBarredJobs`); one it could not end then (the ledger was locked) is ended at
 the schedule's next run (`server/schedule_runner.go#agentAPI.scheduleHeld`). A changed trigger ends its waiting jobs
 anyway. A job whose agent had started before the update, its prompt still to be typed, goes to review instead, with
 that agent left open (`server/job_dispatch.go#agentAPI.promptDone`).

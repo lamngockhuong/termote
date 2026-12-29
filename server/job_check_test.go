@@ -669,7 +669,7 @@ func TestJobCheckPromptNotSent(t *testing.T) {
 // records why it stopped.
 func TestJobCheckPromptRefused(t *testing.T) {
 	for code, want := range map[string]string{
-		errPromptTooLong.code: checkPromptNotSent, "input_has_draft": checkPromptNotSent, "agent_gone": checkAgentGone,
+		errPromptTooLong.code: checkPromptNotSent, errRunPromptHidden.code: checkPromptNotSent, "input_has_draft": checkPromptNotSent, "agent_gone": checkAgentGone,
 	} {
 		t.Run(code, func(t *testing.T) {
 			ct := newCheckTest(t, nil)

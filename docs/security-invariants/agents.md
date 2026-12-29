@@ -1186,7 +1186,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `overviewParallel` (4) at once (`jobLives`). 200 jobs, a finished one
   not changed for 30 days dropped at the next write (finished ones make room first); title one line,
   200 runes, never taken from a prompt; prompt 16 KB, note 4 KB, 50 events of 200 runes; control,
-  hidden and bidi characters removed on the way in; 32 KB bodies (413 `too_large`), errors as
+  hidden and bidi characters removed on the way in, but a prompt with a character its reader would not see is
+  refused for a job with a run (`run_prompt_hidden`, Job dispatcher) and kept, marked in the PWA
+  (`markHidden`), for one without; 32 KB bodies (413 `too_large`), errors as
   `codedError` codes (`job_not_found`, `job_conflict` with the job as it is, `too_many_jobs`,
   `job_invalid`, `job_no_agent`, `job_unfinished`, `job_cycle`, `job_after_missing`,
   `job_workspace_unknown`, `job_workspace_bound`), anything else a logged 500; the file is read up to
@@ -1354,7 +1356,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   decodes with `DisallowUnknownFields` (a newer file's field is refused, never dropped); `kind` must be
   `termote-jobs` and `v` at most `jobTransferFormat`, which rises with any new field. Before its first
   write it checks every entry with the ledger's own rules (`checkTransferEntry`: `validJobTitle`,
-  `validJobPrompt`, `validJobNote`, `validJobPriority`, `validJobAfter` and `maxJobAfter`,
+  `validJobPrompt`, `hidesText` for a job with a run (`TestJobTransferUnseenPrompt`), `validJobNote`, `validJobPriority`, `validJobAfter` and `maxJobAfter`,
   `validTemplateID` for each ref, `parseRepoString` in its canonical form for the issue's repo, and the
   request it makes within `jobBody`, export checking the same), refs
   unique, every `after` a ref of the file and no cycle; the room left; and the server's `jobFields` for
@@ -2192,7 +2194,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     repository and workspace, `run_no_repo`; not made or started by another Termote's orchestrator,
     `run_remote`; the prompt with the issue's sentence not empty, at most `runPromptMax` (`agentMaxText`
     less the longest preamble and its separator, so the approved prompt always fits with it; longer is
-    `prompt_too_long`), unchanged by `cleanText` and not a shell escape, `run_prompt`; no worktree bound to the job outside its run,
+    `prompt_too_long`), unchanged by `cleanText` and not a shell escape, `run_prompt`, with no character its reader would not see,
+    `run_prompt_hidden`; no worktree bound to the job outside its run,
     `run_bound`, so a worktree an agent binds after the approval is never where the approved mode
     runs; a backend that can start the kind unattended, `run_unsupported`) and the digest the client read against the job inside the ledger's write (409
     `run_changed`, so a change made meanwhile is never approved unseen). The digest (`runDigest`)
@@ -2203,6 +2206,20 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     takes per run from its repository, held in the digest: One folder) and the template's own approval holds
     (`derivedApproved`, Schedules).
     Audits `job_run_approve` / `job_run_retry` (job, digest, kind, mode, by, via; `batch` for several).
+  - **A prompt read whole.** The user approves what the page shows, so a run's prompt has no character `hidesText`
+    reports (the set of PR triggers' proposals; emoji and scripts that need a joiner pass): 400 `run_prompt_hidden`
+    when a job with a run is added, its prompt changed or a run set on it (`checkRunPrompt`: the prompt as sent,
+    before the ledger drops any of its characters, and as kept), whoever asks, an import too, and at every
+    approval. Never repaired: the prompt stays as it was written. A job approved
+    before keeps its approval and its prompt but is not started, by Automation or by `start --job`
+    (`checkRunStartable`), and says so (`blocked`); one whose agent waits for its prompt never gets it and goes
+    to review with the reason (`sendDispatchPrompt`). A job from before can still be changed in its other parts,
+    ended, or left without its run. The PWA marks each such character (`markHidden`, `markHiddenLine`) in all
+    that an approval covers: the prompt, with the lines past the start shown that have one, the check commands,
+    the agent, mode, branch, base, kept commits, folder and repository
+    (`TestJobRunRefusesUnseenPrompt`, `TestJobRunTakesJoinedText`, `TestJobRunUnseenPromptNotApproved`,
+    `TestJobUnseenPromptIsNotStarted`, `TestUnseenPromptIsNotTyped`). Every list of the jobs runs this check, so
+    common letters are read fast (`plainRune`, `TestPlainRune` over all of Unicode).
   - **One folder** (`server/job_run_folder.go`). A run without a worktree of its own starts only in the folder
     approved, whatever starts it. The approval names the folder the panes of the job's workspace share
     (`folderIn`: each pane's links resolved before they are compared) as the page showed it: `shown` holds `folder` and `folder` is that path (else 409
@@ -2298,8 +2315,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     schedule or trigger approved with a prompt over the new `runPromptMax` keeps its approval and its whole
     prompt, and its jobs are not started (`checkRunStartable`, before any agent is), saying
     `prompt_too_long`. Such a schedule or trigger can still be turned off, and saved while it stays off, with
-    its prompt unchanged; no other way (`promptOverRoom`, `TestSchedulePromptOverRoom`, `TestPRTriggerPromptOverRoom`).
-    Saving a schedule abandons its unstarted jobs over that room (`endOverRoomJobs`) and no other job of it, both
+    its prompt unchanged; no other way (`templateBar`, `TestSchedulePromptOverRoom`, `TestPRTriggerPromptOverRoom`).
+    Saving a schedule abandons its unstarted jobs over that room, or with a prompt its reader would not see whole (`promptBar`,
+    `endBarredJobs`), and no other job of it, both
     read again under the ledger's lock; where the ledger was locked then, its next run does, once its own prompt
     fits (`scheduleHeld`), and the schedule is not shown as busy for them until then (`neverStarts`) (`TestEndOverRoomJobsReadsThePromptAgain`, `TestScheduleRunEndsJobOverRoom`).
     Locked at that run as well, the run is not skipped: it is tried again each round within the grace, then missed
@@ -2566,7 +2584,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     makes (repository, prompt, kind, mode, worktree, setup). The fields are checked as a dispatched job's
     (`checkScheduleInput`: `parseRunInput`, no `approval`/`approvedFrom`; the prompt not
     blank, unchanged by `cleanText`, not a shell escape, `run_prompt`, and at most `runPromptMax`,
-    `prompt_too_long`; the cron
+    `prompt_too_long`; a save, not a proposal's check, also refuses characters its reader would not see,
+    `run_prompt_hidden` (`templateBar`, `TestScheduleUnseenPrompt`, a trigger's `TestPRTriggerUnseenPrompt`), but for one saved
+    before that stays or is turned off with its prompt unchanged; the cron
     expression parsed and due at least once; an IANA time zone, never `Local`; the branch still valid
     with a run's `-yyyymmdd-hhmm`), and the kind one this server starts unattended (`run_unsupported`).
     `bypass` is allowed, with the PWA's warning that a worktree is no boundary. A `PUT` naming no
@@ -2618,7 +2638,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     A prompt with characters its reader would not see is refused, as a trigger's (`hidesText`, 400
     `schedule_proposal_hidden`, `TestScheduleProposalHiddenText`), since saving approves what the form shows. The
     form, a trigger's too, also marks each such character of any prompt it holds (`markHidden` in `pwa/src/utils/unsafe-chars.ts`,
-    the same set), so one kept from before, or typed by the user, is seen before it is saved.
+    the same set), so one kept from before, or typed by the user, is seen where the save refuses it.
     A proposal never runs: the PWA shows it in the form for the user to edit and save
     (`POST /api/mux/schedules` with its id, which removes it in the same write, or refuses with
     `proposal_gone`: two tabs never make two schedules of it). Dismissing one takes the write role.

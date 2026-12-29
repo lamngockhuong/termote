@@ -480,6 +480,8 @@ export default {
     'Chỉ bạn mới làm được việc này, từ trình duyệt đang đăng nhập vào Termote đã mở trang này',
   'errors.run_prompt':
     'Việc tự chạy cần một prompt: không rỗng và không phải lệnh shell',
+  'errors.run_prompt_hidden':
+    'Prompt có ký tự vô hình. Hãy viết lại, bỏ các ký tự đó',
   'errors.run_remote':
     'Orchestrator của một Termote khác đã tạo hoặc khởi động việc này, nên orchestrator đó sẽ khởi động việc',
   'errors.job_dispatching': 'Termote đang khởi động agent của việc này',
