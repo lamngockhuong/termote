@@ -95,12 +95,6 @@ func TestFinishTreeUnreadableFolder(t *testing.T) {
 	if f := r.mustRead(t); f.dirty || !f.unreadable || f.envFiles {
 		t.Errorf("locked: %+v", f)
 	}
-	// Out of time to look for it is git's timeout, not a folder nor none.
-	defer func(d time.Duration) { finishWalkTimeout = d }(finishWalkTimeout)
-	finishWalkTimeout = 0
-	if f, err := r.read(t); !errors.Is(err, errGitTimeout) {
-		t.Errorf("out of time: %+v %v", f, err)
-	}
 	os.Chmod(dir, 0o700)
 	if f := r.mustRead(t); f.unreadable || len(f.envLost) != 1 {
 		t.Errorf("readable again: %+v", f)
@@ -128,6 +122,37 @@ func TestFinishTreeOtherGitWarning(t *testing.T) {
 	}
 	if !strings.Contains(logs.String(), "unable to access") {
 		t.Errorf("git did not warn:\n%s", logs)
+	}
+}
+
+// git's list stopped by the limit it shares with the walk is git's timeout,
+// though gitRunner's own is far away; a request that ended is not.
+func TestFinishTreeListOutOfTime(t *testing.T) {
+	r := newFinishRepo(t)
+	t.Setenv("FINISH_GIT_SLOW", "--ignored")
+	git := slowGit(t, 5*time.Second, time.Minute, time.Minute)
+	read := func(ctx context.Context) error {
+		_, err := readFinishTree(ctx, git, newTestRoots(), r.home, r.tree(), nil)
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if err := read(ctx); err == nil || errors.Is(err, errGitTimeout) {
+		t.Errorf("request ended: %v", err)
+	}
+	defer func(d time.Duration) { finishWalkTimeout = d }(finishWalkTimeout)
+	finishWalkTimeout = 100 * time.Millisecond
+	if err := read(context.Background()); !errors.Is(err, errGitTimeout) {
+		t.Errorf("shared limit: %v", err)
+	}
+}
+
+// Out of time to look for a folder is git's timeout, not a folder nor none.
+func TestUnreadableFolderOutOfTime(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 0)
+	defer cancel()
+	if found, err := unreadableFolder(ctx, t.TempDir()); found || !errors.Is(err, errGitTimeout) {
+		t.Errorf("out of time: %v %v", found, err)
 	}
 }
 

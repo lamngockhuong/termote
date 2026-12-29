@@ -2041,11 +2041,13 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   repository (`envRepo`; `TestFinishTreeNestedRepo`, `TestJobFinishNestedRepoConfirm`). Never drop those
   names from the list. A folder that cannot be opened is in no list: git skips it with a warning and exits 0, its
   status says clean, and `worktree remove` stops half way. So a list git gave with a warning (`gitCall.warned`)
-  has the server walk the worktree's folders (`unreadableFolder`: names only, no symlink followed, inside the
-  30 s of git's list, out of time `finish_git_timeout`), as git warns of harmless things too, and one it cannot read is 409
+  has the server walk the worktree's folders (`unreadableFolder`: names only, no symlink followed; git's list, its
+  waits for a slot included, and the walk share 30 s, out of time `finish_git_timeout`, without the backoff below), as git warns of harmless things too, and one it cannot read is 409
   `finish_worktree_unreadable`: after `dirty` and `worktree_not_pushed`, before the tabs and files the user may confirm, never confirmable, for the CLI's
   finish, the user's own and a confirm alike, each of which drops what waited (`TestJobFinishUnreadable*`,
-  `TestFinishTreeOtherGitWarning`). git's text is logged only. The refusal names those files and repositories (200 at most; more, or a list cut short, is not
+  `TestFinishTreeOtherGitWarning`, `TestFinishTreeListOutOfTime`). git's text is logged only. Accepted gap: without a warning nothing is
+  walked, and git gives none about a folder inside a repository of its own, which it does not enter; that
+  repository stays confirmable, and a remove the user confirmed may stop half way at a locked folder in it. The refusal names those files and repositories (200 at most; more, or a list cut short, is not
   confirmable) in its message and `files`, with `confirmable`, never their contents: no log line,
   answer, error or ledger text holds a byte of them. A confirmable refusal is kept in the server's
   memory only (`finishEnvAsks`, by job: the CLI's `by`, `close` and `closeTabs`, the names, the tabs

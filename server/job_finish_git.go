@@ -135,7 +135,12 @@ func readFinishTree(ctx context.Context, git *gitRunner, rr *rootResolver, home 
 	env := gitCall{root: repo.Top, safeDir: repo.SafeDir, heavy: true, noFilters: true, limit: 4 << 20, warned: &warned}
 	walk, cancel := context.WithTimeout(ctx, finishWalkTimeout)
 	defer cancel()
-	out, truncated, err := git.output(ctx, env, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", finishEnvPathspec)
+	out, truncated, err := git.output(walk, env, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", finishEnvPathspec)
+	if err != nil && walk.Err() != nil && ctx.Err() == nil {
+		// Stopped by the limit it shares with the walk, which gitRunner
+		// takes for a request that ended.
+		err = errGitTimeout
+	}
 	if err != nil {
 		return finishTree{}, fmt.Errorf("ls-files in %s: %w", repo.Top, err)
 	}
@@ -146,15 +151,13 @@ func readFinishTree(ctx context.Context, git *gitRunner, rr *rootResolver, home 
 	}
 	f.envFiles = f.envCut || len(f.envLost) > 0
 	if warned {
-		if f.unreadable, err = unreadableFolder(walk, repo.Top); err != nil {
-			return finishTree{}, fmt.Errorf("folders of %s: %w", repo.Top, err)
-		}
+		f.unreadable, err = unreadableFolder(walk, repo.Top)
 	}
-	return f, nil
+	return f, err
 }
 
-// finishWalkTimeout bounds git's list of ignored files and unreadableFolder
-// after it together, so the walk adds nothing to finishTreeReads. A variable
+// finishWalkTimeout bounds git's list of ignored files, its waits for a slot
+// included, and unreadableFolder after it together, so the walk adds nothing to finishTreeReads. A variable
 // so tests can shorten it.
 var finishWalkTimeout = gitWriteTimeout
 
@@ -162,11 +165,12 @@ var finishWalkTimeout = gitWriteTimeout
 // one with a warning and exits 0, but warns of harmless things too (the
 // user's own ignore file it may not read), so a warning alone does not say.
 // Folder names only, no symlink followed; one gone meanwhile does not count.
+// Out of time is errGitTimeout.
 func unreadableFolder(ctx context.Context, top string) (found bool, err error) {
 	err = filepath.WalkDir(top, func(_ string, _ fs.DirEntry, err error) error {
 		switch {
 		case ctx.Err() != nil:
-			return errGitTimeout
+			return fmt.Errorf("folders of %s: %w", top, errGitTimeout)
 		case err != nil && !errors.Is(err, fs.ErrNotExist):
 			found = true
 			return fs.SkipAll
