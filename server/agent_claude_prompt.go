@@ -402,6 +402,9 @@ const (
 	claudeMaxBoxRows = 100
 	// claudeMaxDialogRows bounds how far up a dialog is searched for.
 	claudeMaxDialogRows = 80
+	// claudeMaxFooterWraps is how many more rows a narrow pane may wrap a
+	// dialog's footer onto.
+	claudeMaxFooterWraps = 4
 )
 
 // claudeInputPlaceholders are hints Claude Code paints in an empty box.
@@ -414,8 +417,12 @@ func readClaudeScreen(capture string) agentScreen {
 	if sc, ok := findHeldDialog(lines); ok {
 		return sc
 	}
-	if sc, ok := findInputBox(lines); ok {
-		return sc
+	// A dialog's footer is the screen's last row and no input box is drawn
+	// with one: a box above it is the dialog's text.
+	if _, dialog := dialogFooter(lines); !dialog {
+		if sc, ok := findInputBox(lines); ok {
+			return sc
+		}
 	}
 	sc := findDialog(lines)
 	if sc.prompt == nil && sc.input == "" {
@@ -627,8 +634,13 @@ func findCommandPopup(lines []screenLine) (b int, selected string, ok bool) {
 }
 
 // boxAbove reads the box whose bottom border is row b: a "❯" (or "!") row
-// right under a top border, with its wrapped continuation rows.
+// right under a top border, with its wrapped continuation rows. Both borders
+// and that row start at column 0: a dialog without a footer may show text that
+// draws a box, but indented.
 func boxAbove(lines []screenLine, b int) (agentScreen, bool) {
+	if !isEdgeRule(lines[b]) {
+		return agentScreen{}, false
+	}
 	for p := b - 1; p >= 0 && p >= b-claudeMaxBoxRows; p-- {
 		head := strings.TrimSpace(lines[p].text)
 		if isTopBorder(head) {
@@ -641,7 +653,7 @@ func boxAbove(lines []screenLine, b int) (agentScreen, bool) {
 			}
 			continue
 		}
-		if p == 0 || !isTopBorder(lines[p-1].text) {
+		if p == 0 || !isTopBorder(lines[p-1].text) || !atColumnZero(lines[p-1]) || !atColumnZero(lines[p]) {
 			break
 		}
 		sc := readInputBox(lines[p:b])
@@ -817,26 +829,21 @@ func findDialog(lines []screenLine) agentScreen {
 	// text whole.
 	end := aboveMoreLines(lines, footer)
 	scrolled := end < footer
+	foot := readFooter(lines[footer:])
 	if top < 0 {
-		sc := findCutDialog(lines, end)
+		sc := findCutDialog(lines, end, foot)
 		if sc.prompt != nil && scrolled {
 			sc.prompt.Cut = true
 		}
 		return sc
 	}
-	var hints []string
-	for _, l := range lines[footer:] {
-		hints = append(hints, strings.TrimSpace(l.text))
-	}
-	// Only a question whose options have previews offers notes.
-	preview := strings.Contains(strings.ToLower(strings.Join(hints, " ")), "n to add notes")
 	if t := claudeTrustDialog(lines[top+1 : end]); t != nil {
 		return agentScreen{sig: dialogSig(lines[top:]), prompt: t}
 	}
 	if t := claudeBypassDialog(lines[top+1 : end]); t != nil {
 		return agentScreen{sig: dialogSig(lines[top:]), prompt: t}
 	}
-	p := parseDialog(lines[top+1:end], preview, isMenuFooter(strings.Join(hints, " ")))
+	p := parseDialog(lines[top+1:end], foot)
 	if scrolled {
 		p.Cut = true
 	}
@@ -853,19 +860,34 @@ func findDialog(lines []screenLine) agentScreen {
 }
 
 // dialogFooter is the row the footer ending lines starts at. A narrow pane
-// wraps it onto two rows ("… · Esc to" / "cancel"). Only the end of the hint
-// may move to the last row: a row of its own below a whole footer is not part
-// of the dialog.
+// wraps it onto two rows ("… · Esc to" / "cancel"), or more: every row down
+// from a blank one that starts with a hint (footerStartRe) is then the footer.
+// Only the end of the hint may move to the last row: a row of its own below a
+// whole footer is not part of the dialog.
 func dialogFooter(lines []screenLine) (int, bool) {
 	n := len(lines)
-	if n > 0 && isDialogFooter(lines[n-1].text) {
-		return n - 1, true
+	footer := 0
+	switch {
+	case n > 0 && isDialogFooter(lines[n-1].text):
+		footer = n - 1
+	case n > 1 && wrappedFooter(lines[n-2].text, lines[n-1].text):
+		footer = n - 2
+	default:
+		return 0, false
 	}
-	if n > 1 && wrappedFooter(lines[n-2].text, lines[n-1].text) {
-		return n - 2, true
+	for i := footer - 1; i > 0 && i >= footer-claudeMaxFooterWraps; i-- {
+		if strings.TrimSpace(lines[i-1].text) == "" && footerStartRe.MatchString(lines[i].text) {
+			return i, true
+		}
+		if strings.TrimSpace(lines[i].text) == "" {
+			break
+		}
 	}
-	return 0, false
+	return footer, true
 }
+
+// footerStartRe: the hint a question's footer starts with.
+var footerStartRe = regexp.MustCompile(`^\s*(?:[Ee]nter to select|↑/↓ to navigate|-- INSERT --)`)
 
 // aboveMoreLines is the row a dialog's options end above: its footer, or the
 // "↑ 97 more lines" Claude Code 2.1.353 draws right over the footer of a
@@ -875,6 +897,32 @@ func aboveMoreLines(lines []screenLine, footer int) int {
 		return footer - 1
 	}
 	return footer
+}
+
+// footerHints is what a dialog's footer tells of the dialog over it. The
+// footer is the last row of the screen, never text the dialog shows.
+type footerHints struct {
+	preview bool // notes: only a question whose options have previews has them
+	menu    bool // a select menu's (isMenuFooter)
+	ask     bool // the keys that move in a question, or pick or tick there
+	amend   bool // "Tab to amend": a permission dialog's
+}
+
+func readFooter(rows []screenLine) footerHints {
+	var hints []string
+	for _, l := range rows {
+		hints = append(hints, strings.TrimSpace(l.text))
+	}
+	t := strings.ToLower(strings.Join(hints, " "))
+	f := footerHints{
+		preview: strings.Contains(t, "n to add notes"),
+		menu:    isMenuFooter(t),
+		amend:   strings.Contains(t, "to amend"),
+	}
+	for _, h := range []string{"to select", "to navigate", "to toggle", "to switch"} {
+		f.ask = f.ask || (!f.amend && strings.Contains(t, h))
+	}
+	return f
 }
 
 // menuAbove reads a select menu Claude Code draws right above its input box
@@ -903,7 +951,7 @@ func menuAbove(rows []screenLine) (*AgentPrompt, string) {
 	}
 	for i := footer - 1; i >= 0 && i >= footer-claudeMaxDialogRows; i-- {
 		if isEdgeRule(rows[i]) {
-			p := parseDialog(rows[i+1:footer], false, true)
+			p := parseDialog(rows[i+1:footer], readFooter(rows[footer:end]))
 			if !p.menu {
 				return nil, ""
 			}
@@ -1092,14 +1140,18 @@ var claudeDialogHeaders = map[string]bool{
 // screen's first row is inside the dialog. Only a permission dialog is
 // taken this way, its question ("Do you want to create x?") as the title and
 // the rows above it as the body after a "…" row, which says the card, like
-// the terminal, does not show the dialog's start.
-func findCutDialog(lines []screenLine, footer int) agentScreen {
+// the terminal, does not show the dialog's start. One under a question's
+// footer is a question whose header is above the screen.
+func findCutDialog(lines []screenLine, footer int, foot footerHints) agentScreen {
+	if foot.ask {
+		return agentScreen{}
+	}
 	for _, l := range lines[:footer] {
 		if isEdgeRule(l) {
 			return agentScreen{} // a dialog taller than the search, or not one
 		}
 	}
-	p := parseDialog(lines[:footer], false, false)
+	p := parseDialog(lines[:footer], foot)
 	if p.Kind != "permission" {
 		return agentScreen{}
 	}
@@ -1201,8 +1253,8 @@ func findSubmitTab(lines []screenLine) agentScreen {
 				return agentScreen{}
 			}
 		}
-		p := parseDialog(lines[i:], false, false)
-		if p.Kind != "select" || !submitOpen(p.Steps) {
+		p := parseQuestion(lines[i:], false)
+		if p.Kind != "select" || !submitOpen(p.Steps) || p.Options[0].Label != "Submit answers" {
 			return agentScreen{}
 		}
 		return agentScreen{sig: dialogSig(lines[i-1:]), prompt: p}
@@ -1253,7 +1305,7 @@ func withoutBlockCountdown(rows []screenLine) (kept []screenLine, found bool) {
 	}
 	blank := func(i int) bool { return strings.TrimSpace(rows[i].text) == "" }
 	q := start
-	for q > 0 && !blank(q-1) {
+	for q > 0 && !blank(q-1) && !isDashedRule(strings.TrimSpace(rows[q-1].text)) {
 		q--
 	}
 	last := q - 1
@@ -1370,25 +1422,29 @@ func isQuestionDialog(region []screenLine) bool {
 }
 
 // parseDialog reads a dialog from its rows between the top edge and the
-// footer. preview: the footer offers notes on a question's previews. menu: it
-// is a select menu's (isMenuFooter).
-func parseDialog(region []screenLine, preview, menu bool) *AgentPrompt {
-	if isQuestionDialog(region) {
-		return parseQuestion(region, preview)
+// footer. A question has both a question's first row and a question's footer:
+// the top edge may be a rule that a permission dialog's own text draws, and
+// the row under it then says nothing of the dialog, but its footer does. With
+// a first row and a footer that do not agree, and no "Tab to amend" that
+// settles it, the dialog is unsupported.
+func parseDialog(region []screenLine, foot footerHints) *AgentPrompt {
+	asks := isQuestionDialog(region)
+	if asks && foot.ask {
+		return parseQuestion(region, foot.preview)
 	}
-	return parsePermission(region, preview, menu)
+	return parsePermission(region, foot.preview || (asks && !foot.amend), foot.menu)
 }
 
 // parsePermission reads a permission dialog or a menu: its options are the
 // block that ends it (optionBlock), and every row above that block is its
 // title and body, those that read as options, a pointer or a tab row too.
 // Without such a block, or with one that no question or menu footer explains,
-// it is unsupported.
-func parsePermission(region []screenLine, preview, menu bool) *AgentPrompt {
+// it is unsupported, as is any dialog that is not known to be one (unsure).
+func parsePermission(region []screenLine, unsure, menu bool) *AgentPrompt {
 	region, autoBlock := withoutBlockCountdown(region)
 	p := &AgentPrompt{Kind: "unsupported", AutoBlock: autoBlock}
 	start, opts, pointer, ok := optionBlock(region)
-	ok = ok && !preview && len(opts) <= 9
+	ok = ok && !unsure && len(opts) <= 9
 	headEnd := start
 	if !ok {
 		// Nothing is answered from this card: it shows the rows down to the
@@ -1444,7 +1500,68 @@ func parsePermission(region []screenLine, preview, menu bool) *AgentPrompt {
 	return p
 }
 
-// parseQuestion reads a dialog of AskUserQuestion.
+// questionBlock is optionBlock for a question, whose options end otherwise:
+// "Chat about this", numbered or not, comes last, under a rule of its own, and
+// a "Next" or "Submit" row under the options, either of which the ❯ may be on;
+// typed text and previews may hold blank rows. The options' numbers stand two
+// columns right of the ❯, which is the least deep one: typed text is deeper.
+// An option's detail is at that column or deeper. A numbered list in the
+// question is above option 1, so never in the block.
+// start is the row of option 1, col the column of the numbers.
+func questionBlock(region []screenLine, preview bool) (start, col int, ok bool) {
+	indent := func(l screenLine) int {
+		return utf8.RuneCountInString(l.text) - utf8.RuneCountInString(strings.TrimLeft(l.text, " "))
+	}
+	gutter := -1
+	for _, l := range region {
+		if n := indent(l); strings.HasPrefix(strings.TrimSpace(l.text), "❯") && (gutter < 0 || n < gutter) {
+			gutter = n
+		}
+	}
+	if gutter < 0 {
+		return 0, 0, false
+	}
+	col = gutter + 2
+	pointers, rows := 0, 0
+	chat, ruled := false, false // the last row is "Chat about this", its rule passed
+	for i := len(region) - 1; i >= 0; i-- {
+		t := strings.TrimSpace(region[i].text)
+		if preview {
+			t = beforePreview(t)
+		}
+		if t == "" {
+			continue
+		}
+		if isEdgeRule(region[i]) {
+			if !chat || ruled || rows != 1 {
+				return 0, 0, false
+			}
+			ruled = true
+			continue
+		}
+		rows++
+		if strings.HasPrefix(t, "❯") && indent(region[i]) == gutter {
+			pointers++
+		}
+		o, c, _, isOption := optionAt(region[i])
+		isOption = isOption && c == col
+		if rows == 1 && (strings.TrimSpace(strings.TrimPrefix(t, "❯")) == "Chat about this" || (isOption && o.Label == "Chat about this")) {
+			chat = true
+			continue
+		}
+		switch {
+		case isOption && o.Index == 1:
+			return i, col, pointers == 1
+		case !isOption && optionColumn(region[i].text) < col && !isMultiEndRow(t):
+			return 0, 0, false
+		}
+	}
+	return 0, 0, false
+}
+
+// parseQuestion reads a dialog of AskUserQuestion. Its options are those of
+// questionBlock; what is above them is the question. Without that block it is
+// unsupported.
 func parseQuestion(region []screenLine, preview bool) *AgentPrompt {
 	type opt struct {
 		PromptOption
@@ -1455,7 +1572,10 @@ func parseQuestion(region []screenLine, preview bool) *AgentPrompt {
 	}
 	var opts []opt
 	var steps []PromptStep
-	first := -1
+	first, col, known := questionBlock(region, preview)
+	if !known {
+		first = len(region)
+	}
 	wizard := false
 	// Options with previews: each option row carries the preview of the
 	// option under the pointer on its right. Only the left part is the
@@ -1477,7 +1597,7 @@ func parseQuestion(region []screenLine, preview bool) *AgentPrompt {
 	}
 	for i, l := range region {
 		t := strings.TrimSpace(l.text)
-		if previewSplitRe.MatchString(t) && optionRowRe.MatchString(t) {
+		if i >= first && previewSplitRe.MatchString(t) && optionRowRe.MatchString(t) {
 			boxed = true
 		}
 		if preview {
@@ -1495,15 +1615,12 @@ func parseQuestion(region []screenLine, preview bool) *AgentPrompt {
 		// A row of an option's detail sits deeper than the options, so one
 		// wrapped to start with a number ("403. …") is not an option.
 		m := optionRowRe.FindStringSubmatch(t)
-		if m != nil && first >= 0 && optionColumn(l.text) != optionColumn(region[first].text) {
+		if m != nil && (i < first || optionColumn(l.text) != col) {
 			m = nil
 		}
 		if m != nil {
 			idx, _ := strconv.Atoi(m[1])
 			label := strings.TrimSpace(m[2])
-			if first < 0 {
-				first = i
-			}
 			faint := !strings.Contains(l.solid, label)
 			opts = append(opts, opt{PromptOption{Index: idx, Label: label}, i, strings.HasPrefix(t, "❯"), faint, nil})
 			continue
@@ -1520,13 +1637,9 @@ func parseQuestion(region []screenLine, preview bool) *AgentPrompt {
 		}
 	}
 	// The head of the dialog: rows above the first option (all rows when
-	// there are none).
-	headEnd := len(region)
-	if first >= 0 {
-		headEnd = first
-	}
+	// the options are not known).
 	var head []string
-	for i, l := range region[:headEnd] {
+	for i, l := range region[:first] {
 		t := strings.TrimSpace(l.text)
 		// The tab row of AskUserQuestion is navigation, not the question:
 		// the card's title is the question under it.

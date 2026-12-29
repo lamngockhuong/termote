@@ -878,6 +878,7 @@ func TestReadClaudeScreenAdversarial(t *testing.T) {
 			t.Errorf("%+v", p)
 		}
 		question := strings.Replace(s, " Bash command\n Do you want to proceed?", " ☐ Size\n Which one?", 1)
+		question = strings.Replace(question, " Esc to cancel", " Enter to select · Esc to cancel", 1)
 		if p := readClaudeScreen(question).prompt; p == nil || p.Kind != "unsupported" {
 			t.Errorf("question: %+v", p)
 		}
@@ -1136,7 +1137,9 @@ func TestFreeTextOption(t *testing.T) {
 	}
 	// A multiSelect tab with the pointer below the free-text option (on
 	// "Chat about this") is not typed into: the pointer only moves down.
-	chat := strings.Replace(strings.Replace(fixtureText(t, "2.1.286-ask-wizard-multi-open"), "❯", " ", 1), "  4. Chat about this", "❯ 4. Chat about this", 1)
+	open := fixtureText(t, "2.1.286-ask-wizard-multi-open")
+	at := strings.LastIndex(open, "❯")
+	chat := strings.Replace(open[:at]+" "+open[at+len("❯"):], "  4. Chat about this", "❯ 4. Chat about this", 1)
 	if p := readClaudeScreen(chat).prompt; p == nil || p.Kind != "multiselect" || p.pointer != 4 || p.FreeText != nil {
 		t.Errorf("pointer on chat = %+v", p)
 	}
