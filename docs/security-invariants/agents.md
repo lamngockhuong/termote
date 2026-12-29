@@ -2027,7 +2027,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   that push remote (`for-each-ref --contains` on `refs/remotes/<remote>`, its `HEAD` and default
   branch included, a ref of another remote whose name starts with `<remote>/` not counted: a branch
   with no commit of its own, never pushed, sits on the default branch), the refs read locally
-  (Termote never fetches, so a stale ref refuses), or is the head of a merged pull request of the
+  (Termote never fetches, so a stale ref refuses; a list of remotes cut at 64 KiB names none, and of a cut
+  list of refs only the whole ones count), or is the head of a merged pull request of the
   job's that is not `foreign` (409 `worktree_not_pushed`); an ignored `.env*` file anywhere in it
   (`ls-files --others --ignored` on a `**/.env*` pathspec) is 409 `finish_worktree_env` unless the
   repository's main checkout (`gitRepoInfo.Main`, not the worktree itself) holds a file at the same
@@ -2421,8 +2422,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       descendant of the commit the start recorded and not that commit, on the branch the run names, and a
       clean tree of the job's own repository, never a clone's (`checkTree`: `gitRunner`, no hook or filter;
       the setup's links and unchanged copies and what earlier runs left are not counted; a submodule is
-      refused; a file the index hides from status, `hiddenChanges`, is a change). After the run the tracked
-      files are still the commit's (`trackedChanged`: commands that rewrite one pass nothing) and the agent
+      refused, and so is an index list cut at 16 MiB, which may name one in the rest; a file the index
+      hides from status, `hiddenChanges`, is a change). After the run the tracked files are still the commit's (`trackedChanged`: commands that rewrite one pass nothing) and the agent
       still rests on the turn judged (`turnMoved`), else that run counts for nothing. The mark is the agent's word: it
       starts the check and passes nothing.
     - _Nothing of the output leaves the log._ The three messages to the agent are fixed English text with

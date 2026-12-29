@@ -654,7 +654,8 @@ older review kind were dropped. The proposed triggers are in `pr-trigger-proposa
 
 ## Known limits
 
-- A schedule's or a trigger's job is not checked; nor is a repository with submodules.
+- A schedule's or a trigger's job is not checked; nor is a repository with submodules, or with
+  an index too long to look for them (16 MiB of `git ls-files --stage`).
 - A process the agent leaves running in the background (a dev server) keeps its job from being checked; the
   user is told after 6 hours.
 - One check at a time: while one waits for a slot, the checks of other jobs wait behind it.

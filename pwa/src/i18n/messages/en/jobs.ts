@@ -617,7 +617,7 @@ export default {
     'The worktree is on another branch or history than its job started on',
   'jobs.check.error.worktree_gone': 'Its worktree is gone',
   'jobs.check.error.check_submodules':
-    'A repository with submodules is not checked',
+    'A repository with submodules, or with too many files to look for them, is not checked',
   'jobs.check.error.unapproved': 'The approval ended while it was at work',
   'jobs.check.error.check_no_room':
     'No slot was free for an hour, so the check did not run',

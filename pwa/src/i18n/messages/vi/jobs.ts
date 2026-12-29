@@ -507,7 +507,7 @@ export default {
     'Worktree không còn ở đúng nhánh hoặc lịch sử commit như lúc việc bắt đầu',
   'jobs.check.error.worktree_gone': 'Worktree không còn',
   'jobs.check.error.check_submodules':
-    'Termote không kiểm tra repository có submodule',
+    'Termote không kiểm tra repository có submodule hoặc có quá nhiều tệp nên không tìm hết submodule được',
   'jobs.check.error.unapproved':
     'Lần duyệt hết hiệu lực trong lúc agent đang làm',
   'jobs.check.error.check_no_room':
