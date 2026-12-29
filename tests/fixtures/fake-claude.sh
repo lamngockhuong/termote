@@ -252,16 +252,19 @@ rule() { # character, colour prefix
   for ((i = 0; i < cols; i++)); do line+=$1; done
   printf '%s%s' "$2" "$line"
 }
+unstyled() { # sets the caller's plain to $1 without its escapes
+  plain=$1
+  while [[ $plain =~ ^(.*)$'\e'\[[0-9\;]*m(.*)$ ]]; do
+    plain=${BASH_REMATCH[1]}${BASH_REMATCH[2]}
+  done
+}
 fit() { # stdin: recorded lines → lines with every rule fitted to the width
   local l plain
   while IFS= read -r l || [ -n "$l" ]; do
     # Only a row that is a rule and nothing else: a box drawn beside text
     # (the preview of an option) keeps its width. Escapes are dropped in
     # bash, not with a process per row: every draw goes through here.
-    plain=$l
-    while [[ $plain =~ ^(.*)$'\e'\[[0-9\;]*m(.*)$ ]]; do
-      plain=${BASH_REMATCH[1]}${BASH_REMATCH[2]}
-    done
+    unstyled "$l"
     case $l in
       *────────*) [ -z "${plain//[─ ]/}" ] && printf '%s\n' "${l%%─*}$(rule ─ '')${l##*─}" || printf '%s\n' "$l" ;;
       *╌╌╌╌╌╌╌╌*) [ -z "${plain//[╌ ]/}" ] && printf '%s\n' "${l%%╌*}$(rule ╌ '')${l##*╌}" || printf '%s\n' "$l" ;;
@@ -269,11 +272,46 @@ fit() { # stdin: recorded lines → lines with every rule fitted to the width
     esac
   done
 }
+wrap() { # stdin: a dialog's lines → those wider than the pane wrapped at a space
+  # Claude Code wraps its own rows and keeps their indent (a label's text
+  # stays right of its number); left to the terminal they would go on at
+  # column 0. A box drawn beside text keeps its row.
+  local l plain indent rest out n word gap
+  while IFS= read -r l || [ -n "$l" ]; do
+    plain=""
+    [ ${#l} -le "$cols" ] || unstyled "$l"
+    if [ ${#plain} -le "$cols" ] || [[ $plain == *[│┌└├]* ]]; then
+      printf '%s\n' "$l"
+      continue
+    fi
+    [[ $plain =~ ^\ *(❯\ )?([0-9]+\.\ )? ]]
+    printf -v indent '%*s' ${#BASH_REMATCH[0]} ''
+    rest=$l out="" n=0
+    while [[ $rest =~ ^(\ *)([^\ ]+)(.*)$ ]]; do
+      gap=${BASH_REMATCH[1]} word=${BASH_REMATCH[2]} rest=${BASH_REMATCH[3]}
+      unstyled "$word"
+      if [ $((n + ${#gap} + ${#plain})) -gt "$cols" ] && [ $n -gt ${#indent} ]; then
+        out+=$'\n'$indent gap="" n=${#indent}
+      fi
+      out+=$gap
+      n=$((n + ${#gap}))
+      # A word wider than a row of its own is cut where the row ends.
+      while [ $((n + ${#plain})) -gt "$cols" ] && [[ $word =~ ^(($'\e'\[[0-9\;]*m)*[^$'\e'])(.*)$ ]]; do
+        [ $n -lt "$cols" ] || { out+=$'\n'$indent && n=${#indent}; }
+        out+=${BASH_REMATCH[1]} word=${BASH_REMATCH[3]} plain=${plain:1}
+        n=$((n + 1))
+      done
+      out+=$word
+      n=$((n + ${#plain}))
+    done
+    printf '%s\n' "$out"
+  done
+}
 
 # A dialog recording without its trailing blank rows, which would push the
 # dialog's top edge off a short pane.
 dialog() {
-  fit <"$screens/$1" | awk 'NF { for (; n; n--) print ""; print; next } { n++ }'
+  fit <"$screens/$1" | wrap | awk 'NF { for (; n; n--) print ""; print; next } { n++ }'
 }
 
 idle_screen="$screens/2.1.286-idle-after-turn.txt"
