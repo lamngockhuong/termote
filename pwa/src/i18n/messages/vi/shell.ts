@@ -383,7 +383,7 @@ export default {
   'shell.menu.logout': 'Đăng xuất',
   'shell.menu.logoutClear': 'Đăng xuất và xóa dữ liệu trên thiết bị này',
   'shell.menu.logoutClearHint':
-    'Dành cho máy dùng chung: xóa luôn các tab, bản nháp và workspace đã ẩn mà trình duyệt này đang lưu',
+    'Dành cho máy dùng chung: xóa luôn các tab, bản nháp, workspace đã ẩn và lịch sử lệnh mà trình duyệt này đang lưu',
   'shell.menu.clearing': 'Đang xóa...',
   'shell.menu.clearCache': 'Xóa cache và tải lại',
 

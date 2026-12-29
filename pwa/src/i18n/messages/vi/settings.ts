@@ -1277,7 +1277,7 @@ export default {
     'Đăng xuất ứng dụng này khỏi server. Sau đó trang đăng nhập có nút Ghép cặp tự động, hoặc cho đăng nhập bằng người dùng khác qua mã ghép cặp hay mật khẩu.',
   'settings.signOut.logoutClear': 'Đăng xuất và xóa dữ liệu trên thiết bị này',
   'settings.signOut.logoutClearDesc':
-    'Dành cho máy dùng chung: xóa luôn các tab, bản nháp và workspace đã ẩn mà ứng dụng này đang lưu.',
+    'Dành cho máy dùng chung: xóa luôn các tab, bản nháp, workspace đã ẩn và lịch sử lệnh mà ứng dụng này đang lưu.',
   'settings.signOut.logoutClearButton': 'Đăng xuất và xóa',
   'settings.group.desktopApp': 'Ứng dụng desktop',
   'settings.keywords.desktopApp':

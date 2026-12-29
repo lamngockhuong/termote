@@ -206,4 +206,65 @@ describe('useCommandHistory', () => {
       crypto.randomUUID = original
     }
   })
+
+  describe('signing out', () => {
+    const KEY = 'termote-command-history'
+
+    // The hook with one command kept, and the persistence module it uses
+    async function withOneCommand() {
+      const persist = await import('../utils/files-persist')
+      const useCommandHistory = await importHook()
+      const { result } = renderHook(() => useCommandHistory())
+      act(() => result.current.addCommand('kept'))
+      expect(localStorage.getItem(KEY)).toContain('kept')
+      return { persist, result }
+    }
+
+    // What another tab of the origin does to this one's storage and events
+    const otherTab = (key: string, notify: boolean) => {
+      localStorage.setItem(key, '1')
+      if (notify)
+        window.dispatchEvent(
+          new StorageEvent('storage', { key, newValue: '1' }),
+        )
+    }
+
+    it('clearing this device forgets the history and keeps nothing after', async () => {
+      const { persist, result } = await withOneCommand()
+      act(() => persist.signedOut(true))
+      expect(localStorage.getItem(KEY)).toBeNull()
+      expect(result.current.history).toEqual([])
+      act(() => result.current.addCommand('late'))
+      expect(localStorage.getItem(KEY)).toBeNull()
+      expect(result.current.history).toEqual([])
+    })
+
+    it('a clear in another tab forgets the history here too', async () => {
+      const { persist, result } = await withOneCommand()
+      act(() => otherTab(persist.SIGNED_OUT_KEY, true))
+      expect(localStorage.getItem(KEY)).toBeNull()
+      expect(result.current.history).toEqual([])
+    })
+
+    it('a tab not told of the clear yet writes nothing back', async () => {
+      const { persist, result } = await withOneCommand()
+      localStorage.removeItem(KEY)
+      otherTab(persist.SIGNED_OUT_KEY, false)
+      act(() => result.current.addCommand('late'))
+      expect(localStorage.getItem(KEY)).toBeNull()
+      expect(result.current.history).toEqual([])
+    })
+
+    it('a plain sign-out, here or in another tab, keeps the history', async () => {
+      const { persist, result } = await withOneCommand()
+      const before = localStorage.getItem(KEY)
+      act(() => otherTab(persist.SIGNED_OUT_KEEP_KEY, true))
+      act(() => persist.signedOut(false))
+      expect(localStorage.getItem(KEY)).toBe(before)
+      expect(result.current.history.map((c) => c.text)).toEqual(['kept'])
+      // Stopped, not emptied: a late clear or send changes nothing kept
+      act(() => result.current.clearHistory())
+      expect(localStorage.getItem(KEY)).toBe(before)
+    })
+  })
 })

@@ -639,11 +639,12 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   revoking this device in Devices and signing this browser out in Signed-in browsers keep every
   record for the next sign-in on this browser (the tab records still waiting written first), stop
   every later write and removal in this tab and set `termote-signed-out-keep`, on which every other
-  tab of the origin stops too and removes nothing (its records, the tab list and the hidden
-  workspaces stay; its Chat and review drafts in `sessionStorage` stay). Log out and clear this
+  tab of the origin stops too and removes nothing (its records, the tab list, the hidden
+  workspaces and the command history stay; its Chat and review drafts in `sessionStorage` stay). Log out and clear this
   device (for a shared computer) and Clear cache & reload (before it ends the session, also when
-  sign-in is off or the request fails) remove every record, the tab list (`termote-sessions`) and
-  the hidden workspaces (`termote-hidden-workspaces`, and the worker's `/__hidden` copy), stop
+  sign-in is off or the request fails) remove every record, the tab list (`termote-sessions`),
+  the hidden workspaces (`termote-hidden-workspaces`, and the worker's `/__hidden` copy) and the
+  command history (`termote-command-history`, and each tab's copy in memory), stop
   every later write in this tab (pending ones included) and set `termote-signed-out`, on which
   every other tab of the origin does the same and forgets its tabs and drafts. A tab that does not
   hear it (on `/login` after a plain Log out, or discarded by the browser) comes back with its
@@ -653,8 +654,8 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   comment's in its record (`at`), and both keep it when they follow their pane (`remapChatDrafts`,
   `adoptChatDrafts` and the reviews' own); one whose time is not known (a Chat draft an older version
   kept) stays only on a browser never cleared. Each write and
-  removal first checks both keys (`mayPersist`, which `use-local-sessions.ts` and
-  `use-hidden-workspaces.ts` check too before writing their keys), so a tab not yet told writes
+  removal first checks both keys (`mayPersist`, which `use-local-sessions.ts`,
+  `use-hidden-workspaces.ts` and `use-command-history.ts` check too before writing their keys), so a tab not yet told writes
   nothing back after a clear, nor as if still signed in after a kept sign-out. A tab of an older
   version knows only `termote-signed-out`: it never removes what a kept sign-out keeps. Accepted
   gaps: a 401 (session expired, revoked from another device, server restarted) removes nothing,
