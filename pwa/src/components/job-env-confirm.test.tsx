@@ -237,7 +237,7 @@ describe('JobEnvConfirmNotice', () => {
     expect(button('Delete and clean up')).toBeInTheDocument()
   })
 
-  it('calls a repository what it is, and says its commits go', async () => {
+  it('calls a repository what it is, and says what history goes', async () => {
     const j = job(['plans/demo/'])
     mockConfirm.mockResolvedValue({ ...j, state: 'done' })
     const { rerender } = render(<JobEnvConfirmNotice job={j} canConfirm />)
@@ -251,7 +251,9 @@ describe('JobEnvConfirmNotice', () => {
     ).toBeInTheDocument()
     expect(screen.getByText('plans/demo/')).toBeInTheDocument()
     expect(
-      screen.getByText(/all their commits, pushed or not/),
+      screen.getByText(
+        /any git history stored inside the deleted folder, commits never pushed included/,
+      ),
     ).toBeInTheDocument()
     expect(screen.getByText(/deleted for good/)).toBeInTheDocument()
     await act(async () => fireEvent.click(button('Delete and clean up')))

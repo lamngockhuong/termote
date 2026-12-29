@@ -49,6 +49,9 @@ var (
 	errFinishNotMine      = &codedError{"finish_not_mine", "only a job started from this pane is finished here", http.StatusForbidden}
 	errFinishFromJobAgent = &codedError{"finish_from_job_agent",
 		"the agent of a job Termote started on its own finishes no job a schedule or a trigger made", http.StatusForbidden}
+	errFinishWorktreeUnreadable = &codedError{"finish_worktree_unreadable",
+		"git could not read every folder of the worktree, so Termote cannot tell what a remove would delete: " +
+			"the user fixes the permissions of the folder it cannot open, or deletes that folder", http.StatusConflict}
 	errFinishJobActive       = &codedError{"finish_job_active", "only a job in review, or finished, is finished", http.StatusConflict}
 	errFinishAgentChanged    = &codedError{"finish_agent_changed", "the job's pane runs another agent now", http.StatusConflict}
 	errFinishSelf            = &codedError{"finish_self", "the job's tab or worktree holds the pane this command runs in", http.StatusConflict}
@@ -204,7 +207,7 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 	ctx = withLongTreeReads(ctx)
 	// A refusal over other tabs or .env files the user may confirm waits
 	// for it in the PWA; a finish that went through, or one refused over too
-	// many files to name, leaves nothing waiting.
+	// many files to name or a folder git cannot read, leaves nothing waiting.
 	var (
 		j  job
 		ok bool
@@ -229,7 +232,7 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 			// Any other request that waits, an orchestrator's or one of the
 			// user's from another browser, is not this one's to drop.
 			a.finishEnv.dropAsk(id, in.askID)
-		case err == nil, errors.As(err, &er), errors.As(err, &tr):
+		case err == nil, errors.As(err, &er), errors.As(err, &tr), errors.Is(err, errFinishWorktreeUnreadable):
 			a.finishEnv.drop(id)
 		}
 	}()
@@ -611,6 +614,9 @@ func finishTreeRefusal(plan finishPlan, ci *jobCI, in jobFinishInput) error {
 		return errWorktreeDirty
 	case !tree.safe(ci):
 		return errWorktreeNotPushed
+	case tree.unreadable:
+		// Nobody can say yes to what cannot be named.
+		return errFinishWorktreeUnreadable
 	}
 	var env *envRefusal
 	if tree.envFiles && !envAllowed(tree, in.envOK) {

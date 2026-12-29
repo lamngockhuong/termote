@@ -2037,9 +2037,15 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   only); a missing copy, other bytes, a read error, a symlink or a list cut short counts as a file a
   remove may lose. git lists a repository of its own in an ignored folder too, whatever the pathspec, as its
   folder with a `/` at the end, and nothing of what it holds; the worktree reads clean beside it and a remove
-  deletes its commits, so it always holds the remove back, never compared or looked into, and is called a
+  deletes its files and any history stored in it (a linked worktree's stays in its own repository), so it always holds the remove back, never compared or looked into, and is called a
   repository (`envRepo`; `TestFinishTreeNestedRepo`, `TestJobFinishNestedRepoConfirm`). Never drop those
-  names from the list. The refusal names those files and repositories (200 at most; more, or a list cut short, is not
+  names from the list. A folder that cannot be opened is in no list: git skips it with a warning and exits 0, its
+  status says clean, and `worktree remove` stops half way. So a list git gave with a warning (`gitCall.warned`)
+  has the server walk the worktree's folders (`unreadableFolder`: names only, no symlink followed, inside the
+  30 s of git's list, out of time `finish_git_timeout`), as git warns of harmless things too, and one it cannot read is 409
+  `finish_worktree_unreadable`: after `dirty` and `worktree_not_pushed`, before the tabs and files the user may confirm, never confirmable, for the CLI's
+  finish, the user's own and a confirm alike, each of which drops what waited (`TestJobFinishUnreadable*`,
+  `TestFinishTreeOtherGitWarning`). git's text is logged only. The refusal names those files and repositories (200 at most; more, or a list cut short, is not
   confirmable) in its message and `files`, with `confirmable`, never their contents: no log line,
   answer, error or ledger text holds a byte of them. A confirmable refusal is kept in the server's
   memory only (`finishEnvAsks`, by job: the CLI's `by`, `close` and `closeTabs`, the names, the tabs

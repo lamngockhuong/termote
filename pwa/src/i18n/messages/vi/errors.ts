@@ -126,6 +126,8 @@ export default {
     'Worktree đã có từ trước khi giao việc. Hãy xóa nó trong danh sách worktree',
   'errors.finish_worktree_shared':
     'Một workspace hoặc tab khác đang dùng worktree này',
+  'errors.finish_worktree_unreadable':
+    'Git không đọc được mọi thư mục trong worktree nên chưa có gì bị đóng hay xóa. Hãy sửa quyền của thư mục không mở được, hoặc tự xóa thư mục đó, rồi thử lại',
   'errors.folder_reaches':
     'Thư mục chứa, hoặc nằm cạnh, liên kết có thể dẫn Windows sang máy khác. Hãy mở trực tiếp từ Windows',
   'errors.full_needs_password':

@@ -168,18 +168,19 @@ func TestAgentsJobFinishRefusedHere(t *testing.T) {
 func TestAgentsJobFinishRefusedByServer(t *testing.T) {
 	tc, s, _ := finishCLI(t)
 	for code, hint := range map[string]string{
-		"finish_unread":            "termote agents read w1:pA",
-		"finish_agent_working":     "termote agents wait --job j1",
-		"worktree_not_pushed":      "termote agents job ci j1 --refresh (never push a merged branch again",
-		"dirty":                    "never discard them",
-		"finish_worktree_env":      "the user saves or deletes those files, then run this again; never read, copy or delete them yourself",
-		"finish_worktree_shared":   "another workspace works in the worktree",
-		"finish_tab_busy":          "another pane of the job's tab runs a program",
-		"finish_needs_remove":      "termote agents job finish j1 --close --remove-worktree",
-		"finish_worktree_not_made": "close its tab alone: termote agents job finish j1 --close",
-		"tab_confirm_required":     "the user finishes it in the PWA",
-		"finish_git_timeout":       "wait half a minute, then run the same command once more",
-		"input_busy":               "",
+		"finish_unread":              "termote agents read w1:pA",
+		"finish_agent_working":       "termote agents wait --job j1",
+		"worktree_not_pushed":        "termote agents job ci j1 --refresh (never push a merged branch again",
+		"dirty":                      "never discard them",
+		"finish_worktree_env":        "the user saves or deletes those files, then run this again; never read, copy or delete them yourself",
+		"finish_worktree_unreadable": "never change its permissions or delete it yourself",
+		"finish_worktree_shared":     "another workspace works in the worktree",
+		"finish_tab_busy":            "another pane of the job's tab runs a program",
+		"finish_needs_remove":        "termote agents job finish j1 --close --remove-worktree",
+		"finish_worktree_not_made":   "close its tab alone: termote agents job finish j1 --close",
+		"tab_confirm_required":       "the user finishes it in the PWA",
+		"finish_git_timeout":         "wait half a minute, then run the same command once more",
+		"input_busy":                 "",
 	} {
 		s.set("POST /api/mux/jobs/j1/finish", answer(http.StatusConflict, `{"error":"refused","code":"`+code+`"}`))
 		err := finishRun(tc, "j1", "--close", "--remove-worktree")

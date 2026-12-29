@@ -300,7 +300,7 @@ export default {
   'jobs.envConfirm.alsoRepos_other':
     'Lượt dọn dẹp này cũng xóa {count} repo git riêng nằm trong thư mục bị git bỏ qua',
   'jobs.envConfirm.reposBody':
-    'Đây là các repo git, bị xóa cùng mọi commit, kể cả commit chưa push. Termote không xem bên trong: chúng cũng có thể chứa file .env.',
+    'Đây là các repo git hoặc linked worktree: các file của chúng và mọi lịch sử git lưu trong thư mục bị xóa sẽ mất, kể cả commit chưa push. Termote không xem bên trong: chúng cũng có thể chứa file .env.',
   'jobs.envConfirm.reviewRepos': 'Xem chi tiết',
   'jobs.envConfirm.reposTitle': 'Xóa các mục này cùng worktree?',
   'jobs.envConfirm.tabsReposTitle':

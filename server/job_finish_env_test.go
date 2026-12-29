@@ -117,7 +117,7 @@ func nestedRepo(t *testing.T, main, dir, name string, commit bool) {
 
 // git lists a repository of its own in an ignored folder whatever the
 // pathspec: it holds the remove back, as a repository, since the worktree
-// reads clean and a remove deletes its commits.
+// reads clean and a remove deletes any commits stored in it.
 func TestFinishTreeNestedRepo(t *testing.T) {
 	r := newFinishRepo(t)
 	nestedRepo(t, r.main, r.wt, "plans/empty", false)
@@ -206,7 +206,7 @@ func TestEnvRefusalMessage(t *testing.T) {
 	}
 	repo := (&envRefusal{files: []string{"plans/demo/"}}).Error()
 	if strings.Contains(repo, ".env") || !strings.Contains(repo, "1 git repository of its own") || !strings.Contains(repo, "(plans/demo/)") ||
-		!strings.Contains(repo, "with their commits") || !strings.Contains(repo, "confirm their removal in the PWA") {
+		!strings.Contains(repo, "any git history stored inside the deleted folder, commits never pushed included (plans/demo/)") || !strings.Contains(repo, "confirm their removal in the PWA") {
 		t.Errorf("repository: %s", repo)
 	}
 	both := (&envRefusal{files: []string{"a/", ".env", "b/"}}).Error()

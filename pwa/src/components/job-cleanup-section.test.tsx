@@ -260,6 +260,19 @@ describe('JobCleanupSection', () => {
     )
   })
 
+  it('says a folder git cannot read, with nothing to confirm', async () => {
+    mockCleanUp.mockRejectedValueOnce(
+      new RequestError(409, 'finish_worktree_unreadable', 'folder'),
+    )
+    waits.mockReturnValue(true)
+    render(<JobCleanupSection job={job()} now={NOW} />)
+    fireEvent.click(button(NAME))
+    await confirm()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Git could not read every folder in the worktree, so nothing was closed or deleted',
+    )
+  })
+
   it('says a cleanup that was not saved, until the job is done', async () => {
     unsaved.mockReturnValue(true)
     const left = job({ cleanup: undefined })
