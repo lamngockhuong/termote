@@ -15,6 +15,7 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -38,6 +39,7 @@ import {
   workspaceName,
 } from '../utils/jobs'
 import { jobOwnedByPane } from '../utils/orchestrators'
+import { asksWithShownPanes, jobsWithShownPanes } from '../utils/pane-ref'
 import { sessionAge } from '../utils/session-age'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { JOB_STATE_WORDS, JobCard, jobBranch } from './job-card'
@@ -88,7 +90,8 @@ interface Props {
   onCloseActivity?: () => void
   // The workspaces: their names on the cards, and the filter's
   groups?: SessionGroup[]
-  // The tabs open here: the name a job's cleanup calls its tab by
+  // The tabs open here, but those of hidden workspaces: the names its panes
+  // and a job's cleanup show
   sessions?: readonly Session[]
   // Workspaces hidden on this browser: their jobs are left out, and their
   // names are never shown
@@ -142,6 +145,7 @@ const NOT_GROUND =
 const TH = 'px-3 py-2 font-medium'
 
 const NO_GROUPS: SessionGroup[] = []
+const NO_SESSIONS: Session[] = []
 const NO_IDS: ReadonlySet<string> = new Set()
 
 // The nearest ancestor that scrolls on its own (overflow auto or scroll)
@@ -214,7 +218,7 @@ export function OverviewJobs({
   detailSlot,
   onCloseActivity,
   groups = NO_GROUPS,
-  sessions,
+  sessions = NO_SESSIONS,
   hiddenGroupIds = NO_IDS,
   ownerFilter,
   onClearOwner,
@@ -222,14 +226,23 @@ export function OverviewJobs({
 }: Props) {
   const { t } = useT()
   const store = useJobs()
+  // Their panes named as the tabs show them, not by the backend's own names
+  const allJobs = useMemo(
+    () => jobsWithShownPanes(store.jobs, sessions, groups),
+    [store.jobs, sessions, groups],
+  )
+  const allAsks = useMemo(
+    () => asksWithShownPanes(store.asks, sessions, groups),
+    [store.asks, sessions, groups],
+  )
   // Without the hidden workspaces' jobs; their groups left out of what can
   // be picked, and named by a common label wherever an id is shown
   const hiding = hiddenGroupIds.size > 0
   const visibleJobs = hiding
-    ? store.jobs.filter((j) => !hiddenGroupIds.has(jobWorkspace(j)))
-    : store.jobs
+    ? allJobs.filter((j) => !hiddenGroupIds.has(jobWorkspace(j)))
+    : allJobs
   // Nor the questions about those jobs: their text may name the project
-  const visibleQuestions = visibleAsks(store.asks, store.jobs, hiddenGroupIds)
+  const visibleQuestions = visibleAsks(allAsks, allJobs, hiddenGroupIds)
   // One orchestrator's alone: an empty list once it no longer runs
   const jobs =
     ownerFilter === undefined
@@ -532,7 +545,7 @@ export function OverviewJobs({
         now={now}
         onSelect={canWrite ? choose : undefined}
         selected={job.id === markedId}
-        jobs={store.jobs}
+        jobs={allJobs}
         hidden={hiddenGroupIds}
         onFilterOwner={onFilterOwner}
         workspace={
@@ -629,7 +642,7 @@ export function OverviewJobs({
       finishedKeepMs={store.finishedKeepMs}
       canEndGrants={store.canGrant}
       ciAvailable={store.ciAvailable}
-      jobs={store.jobs}
+      jobs={allJobs}
       groups={named}
       sessions={sessions}
       onOpenJob={openJob}
@@ -880,7 +893,7 @@ export function OverviewJobs({
         )}
         {open > 0 && graphView && (
           <JobGraph
-            jobs={store.jobs}
+            jobs={allJobs}
             filter={filter}
             hidden={hiddenGroupIds}
             search={query}
@@ -1156,7 +1169,7 @@ export function OverviewJobs({
         <JobEditSheet
           job={editing}
           agents={agents}
-          jobs={store.jobs}
+          jobs={allJobs}
           groups={pickable}
           fields={store.jobFields}
           ciAvailable={store.ciAvailable}
@@ -1166,7 +1179,7 @@ export function OverviewJobs({
       {chaining !== null && (
         <JobChainApproveSheet
           jobId={chaining}
-          jobs={store.jobs}
+          jobs={allJobs}
           groups={groups}
           onClose={() => setChaining(null)}
         />

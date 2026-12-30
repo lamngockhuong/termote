@@ -103,6 +103,21 @@ describe('ChatAsks', () => {
     expect(screen.getByRole('article', { name: 'Q1' })).toBeInTheDocument()
   })
 
+  it('names its pane by the title its tab shows', async () => {
+    api.fetchAsks.mockResolvedValue({ asks: [ask('Q1')], readOnly: false })
+    const session = {
+      id: 't1',
+      name: '3',
+      autoName: 'Fix the login',
+      icon: '',
+      description: '',
+      panes: [{ id: '%1', label: 'claude', hasAgent: true }],
+    }
+    render(<ChatAsks paneId="%1" session={session} clockOffset={0} />)
+    await settle()
+    expect(screen.getByText('Asked from Fix the login')).toBeInTheDocument()
+  })
+
   it('hides its questions for now, and names its own pane without a link', async () => {
     api.fetchAsks.mockResolvedValue({ asks: [ask('Q1')], readOnly: false })
     render(<ChatAsks paneId="%1" clockOffset={0} />)

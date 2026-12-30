@@ -295,7 +295,8 @@ describe('JobDetail', () => {
       'Working · 4 min ago',
     )
     expect(value('State')).toHaveTextContent('Active')
-    expect(value('Agent')).toHaveTextContent('Claude Code · w:old')
+    // Its pane as it is named now, not when the job was given
+    expect(value('Agent')).toHaveTextContent('Claude Code · web:claude')
     expect(value('Branch')).toHaveTextContent('feat/x')
     expect(value('Folder')).toHaveTextContent('/w/x')
     expect(value('Changes')).toHaveTextContent('2 commits · 1 file changed')

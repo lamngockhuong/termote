@@ -23,6 +23,7 @@ import {
   issueLink,
   issueRef,
   type JobAssigner,
+  jobAgentRef,
   jobAssignedBy,
   jobExpiry,
   jobPaneRef,
@@ -267,7 +268,7 @@ export function JobDetail({
   const agent = job.agent
     ? [
         kind === 'agent' ? visibleUnsafe(job.agent.kind) : kind,
-        visibleUnsafe(job.agent.ref || job.agent.paneId),
+        jobAgentRef(job, job.agent),
       ]
         .filter(Boolean)
         .join(' · ')

@@ -434,7 +434,7 @@ describe('JobGrantSheet', () => {
           prefix: undefined,
           dir: '/w/fix',
           expires: later(5),
-          agent: { ...agent, ref: undefined },
+          agent: { ...agent, paneId: '%8', ref: undefined },
         }),
         grant({ id: 'g3', revoked: later(-1) }),
       ],
@@ -445,7 +445,7 @@ describe('JobGrantSheet', () => {
       .parentElement!.querySelectorAll('li')
     expect([...items].map((l) => l.textContent)).toEqual([
       'Run: pnpm testPinned to the agent in pane web:claudeEnds in 1 h · used 1 timeEnd',
-      'Edit files in the worktreePinned to the agent in pane %1Folder: /w/fixEnds in 5 min · used 0 timesEnd',
+      'Edit files in the worktreePinned to the agent in pane %8Folder: /w/fixEnds in 5 min · used 0 timesEnd',
     ])
     fireEvent.click(
       screen.getByRole('button', { name: 'End the grant Run: pnpm test' }),

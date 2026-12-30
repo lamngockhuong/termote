@@ -26,6 +26,7 @@ import {
   grantLabel,
   grantLeft,
   grantUsed,
+  jobAgentRef,
   jobFinished,
   jobPaneRef,
 } from '../utils/jobs'
@@ -220,7 +221,7 @@ export function JobGrantSheet({
                       </p>
                       <p className="m-0 text-[12px] text-fg-muted">
                         {t('jobs.grant.pinnedPane', {
-                          ref: visibleUnsafe(g.agent.ref || g.agent.paneId),
+                          ref: jobAgentRef(job, g.agent),
                         })}
                       </p>
                       {g.bots && g.bots.length > 0 && (
