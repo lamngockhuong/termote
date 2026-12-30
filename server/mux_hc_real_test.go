@@ -861,6 +861,26 @@ func TestHcRealWorktreeRoundTrip(t *testing.T) {
 	})
 }
 
+// A group just made has its folder in the first snapshot that shows it: a
+// worktree or its setup asked for at once is not refused as outside a
+// repository.
+func TestHcRealNewGroupFolder(t *testing.T) {
+	c := newHcRealCore(t)
+	m := c.mux()
+	hcRealSnapshot(t, m)
+	repo := worktreeRepo(t)
+	ctx := context.Background()
+	id, err := m.NewGroup(ctx, "", repo)
+	if err != nil {
+		t.Fatalf("NewGroup: %v", err)
+	}
+	rr := newTestRoots()
+	gm := &gitWorktreeMux{m: m, git: rr.git, roots: rr}
+	if _, _, err := gm.source(ctx, id); err != nil {
+		t.Fatalf("source of a group just made: %v", err)
+	}
+}
+
 // A command in a pane tells it as its own: HC_TERMINAL_ID and
 // HC_TERMINAL_SOCKET, as hc sets them in the terminal, match the snapshot
 // and the endpoint the server reports over the local socket. The same id

@@ -653,14 +653,20 @@ func buildHcOwnSnapshot(in hcBuildInput) Snapshot {
 	return snap
 }
 
-// hcPane is a terminal as a pane of the snapshot.
+// hcPane is a terminal as a pane of the snapshot. The core reads what runs
+// in a new terminal a moment after it starts: until then the pane carries
+// the folder it started in, with no name. A finished one works in none.
 func hcPane(t *hcTerminal) Pane {
 	p := Pane{ID: t.Address, key: t.Address, Title: cleanPaneName(t.Title), Agent: hcAgent(t)}
+	if t.State == "finished" {
+		return p
+	}
+	name, cwd := "", processCwd(hcLiveFolder(t))
 	if t.Foreground != nil {
-		name := processName(t.Foreground.Name)
-		if name != "" {
-			p.Process = &ProcessInfo{Name: name, Cwd: processCwd(hcLiveFolder(t))}
-		}
+		name = processName(t.Foreground.Name)
+	}
+	if name != "" || cwd != "" {
+		p.Process = &ProcessInfo{Name: name, Cwd: cwd}
 	}
 	return p
 }
