@@ -690,6 +690,48 @@ func TestGateFreezeWhole(t *testing.T) {
 	}
 }
 
+// A killed process whose parent ended first is another's child from then on, as
+// macOS has it, and still counts until it is gone.
+func TestGateEndTreeOrphan(t *testing.T) {
+	defer func() { gateProcs, gateProcNow, gateKill = listProcs, lookProc, syscall.Kill }()
+	parent := gateProc{pid: 1 << 30, ppid: os.Getpid(), state: 'R', start: 1}
+	child := gateProc{pid: parent.pid + 1, ppid: parent.pid, state: 'R', start: 2}
+	procs := []gateProc{{pid: os.Getpid(), state: 'R', start: 3}, parent, child}
+	looks := 0 // since the parent ended
+	gateProcs = func() []gateProc {
+		if len(procs) == 2 {
+			if looks++; looks > 5 {
+				procs = procs[:1]
+			}
+		}
+		return slices.Clone(procs)
+	}
+	gateProcNow = func(pid int) (gateProc, bool) {
+		for _, p := range procs {
+			if p.pid == pid {
+				return p, true
+			}
+		}
+		return gateProc{}, true
+	}
+	gateKill = func(pid int, sig syscall.Signal) error {
+		for i := range procs {
+			if procs[i].pid == pid && sig == syscall.SIGSTOP {
+				procs[i].state = 'T'
+			}
+		}
+		if pid == parent.pid && sig == syscall.SIGKILL {
+			child.ppid = 1
+			procs = []gateProc{procs[0], child}
+		}
+		return nil
+	}
+	endTree(gateProc{pid: os.Getpid()})
+	if len(procs) != 1 {
+		t.Errorf("it returned while %+v ran", procs[1:])
+	}
+}
+
 // While the processes cannot be listed, a pause fails and a paused command is
 // not forgotten.
 func TestGateGuardBlind(t *testing.T) {

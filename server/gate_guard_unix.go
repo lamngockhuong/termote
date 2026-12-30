@@ -718,11 +718,14 @@ func continueProcs(stopped []gateProc, again syscall.Signal) (left []gateProc) {
 // endTree kills every process under root, and root itself when it is not this
 // process, until none is left. They are all stopped first: a process killed
 // while another still forks leaves the new one without a parent to find it by.
+// One it killed counts until it is gone, also when its parent ended first and
+// macOS gave it to launchd: a process takes a moment to end on a busy machine.
 // It gives up when the processes cannot be listed for some seconds. One that
 // takes no signal, such as another user's, it only looks for now and then.
 func endTree(root gateProc) {
 	unread := 0
 	began := time.Now()
+	var killed []gateProc
 	for wait := 5 * time.Millisecond; ; wait = min(wait*2, 500*time.Millisecond) {
 		if time.Since(began) < setupKillWait {
 			freezeTree(root, true)
@@ -744,9 +747,14 @@ func endTree(root gateProc) {
 		for _, p := range tree {
 			if p.state != 'Z' {
 				live = true
-				p.signal(syscall.SIGKILL)
+				if sent, _ := p.signal(syscall.SIGKILL); sent && !slices.ContainsFunc(killed, p.same) {
+					killed = append(killed, p)
+				}
 			}
 		}
+		live = live || slices.ContainsFunc(procs, func(p gateProc) bool {
+			return p.state != 'Z' && slices.ContainsFunc(killed, p.same)
+		})
 		if !live {
 			return
 		}
