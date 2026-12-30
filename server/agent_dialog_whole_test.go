@@ -168,6 +168,69 @@ func TestCodexDialogTopShown(t *testing.T) {
 	}
 }
 
+// A question of an earlier reply that only begins like an approval title does
+// not make the dialog under it read only; one that may be a title does.
+func TestCodexApprovalUnderAnEarlierQuestion(t *testing.T) {
+	const cell = "\x1b[1m\x1b[38;2;128;128;128m•\x1b[0m \x1b[1mRunning"
+	screen := codexCapture(t, "0.159.3-approval-exec")
+	if strings.Count(screen, cell) != 1 {
+		t.Fatal("no single running cell in the screen")
+	}
+	want := readCodexScreen(screen).prompt
+	for _, tt := range []struct {
+		kind string
+		rows []string
+	}{
+		{"permission", []string{"  Would you like to run the following tests?"}},
+		{"permission", []string{"  Would you like to make the following changes?"}},
+		{"unsupported", []string{"  Would you like to run the following command?"}},
+		{"unsupported", []string{"  Would you like to run the following", "  command?"}},
+		// Its first row may be the title's with a word left over after it.
+		{"unsupported", []string{"  Would you like to run the following tests", "  command?"}},
+		{"unsupported", []string{"│ Would─you│like to run the following command? │"}},
+	} {
+		above := strings.Join(append(append([]string{"• Earlier reply:", ""}, tt.rows...), "", ""), "\n")
+		p := readCodexScreen(strings.Replace(screen, cell, above+cell, 1)).prompt
+		if p == nil || p.Kind != tt.kind {
+			t.Errorf("%q: %+v, want %s", tt.rows, p, tt.kind)
+		} else if tt.kind == "permission" && (p.Body != want.Body || p.Cut || len(p.Options) != len(want.Options)) {
+			t.Errorf("%q: %+v, want %+v", tt.rows, p, want)
+		}
+	}
+}
+
+// Codex leaves characters of its last drawing only where the new one is
+// blank, so every letter of a title drawn over is in its place.
+func TestCodexTitleRow(t *testing.T) {
+	for _, tt := range []struct {
+		rows []string
+		want bool
+	}{
+		{[]string{"  Would you like to run the following command?"}, true},
+		{[]string{"╰─Would you like to make─the following edits?"}, true},
+		{[]string{"│ Wouldxyouxlikextoxrunxthexfollowingxcommand?xtests?"}, true},
+		{[]string{"中Would you like to run the following command?"}, true},
+		{[]string{"│ Would you \u0301like to run the─\u0301following command?"}, true},
+		{[]string{"│ Would you like to run the following", "›─command?"}, true},
+		{[]string{"│ Would─you like to run     │", "  the│following        x", "╰─command?"}, true},
+		// The first rows of a title whose rest is not shown.
+		{[]string{"│ Would you like to run─the following"}, true},
+		{[]string{"  Would you like to run the following com", "mand?"}, true},
+		{[]string{"  Would you like to run the following comma"}, true},
+		{[]string{"  Would you like to run"}, false},
+		{[]string{"  Would you like to run the following tests?"}, false},
+		{[]string{"  Would you like to run the following", "  tests?"}, true},
+		{[]string{"  Would you like to run the following commands?"}, false},
+		{[]string{"  Would you like to run the following tests", "", "  command?"}, false},
+		{[]string{"  Would"}, false},
+		{[]string{" "}, false},
+	} {
+		if got := codexTitleRow(parseScreen(strings.Join(tt.rows, "\n")), 0); got != tt.want {
+			t.Errorf("%q: %v, want %v", tt.rows, got, tt.want)
+		}
+	}
+}
+
 // Codex says how many rows of a long command it left out: the card shows
 // that row and is marked cut, in the wording of each version recorded.
 func TestCodexApprovalWithRowsLeftOutIsCut(t *testing.T) {

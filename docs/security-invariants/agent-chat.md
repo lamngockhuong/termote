@@ -504,8 +504,9 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   (`codexDialogTopShown`), one quoted in an earlier history cell aside, or when rows of text, or more blank rows
   than Codex draws, lead from its title to the screen's top. Codex before 0.148.0 leaves characters of its last
   drawing in the first column and between words when the pane shrinks: such a row starts no history cell
-  (`codexLeftover`), and a title partly drawn over or wrapped still counts (`codexTitleRow`,
-  `TestCodexApprovalWithTwoTitlesIsReadOnly`). A card whose command Codex shortened (`[… N lines]`, up to 0.155.1) is
+  (`codexLeftover`), and a title wrapped or with anything in its blanks still counts (`codexTitleRow`,
+  `TestCodexApprovalWithTwoTitlesIsReadOnly`): Codex draws every letter of it, so only a row with another letter in a
+  letter's place is other text (`TestCodexTitleRow`, `TestCodexApprovalUnderAnEarlierQuestion`). A card whose command Codex shortened (`[… N lines]`, up to 0.155.1) is
   marked `cut` (`TestCodexApprovalWithRowsLeftOutIsCut`). A list,
   picker or other dialog screen (`/model` and its effort step, a rate-limit or new-model prompt: a
   selected numbered `› N.` row, the options after it numbered on, and a footer of key hints like
