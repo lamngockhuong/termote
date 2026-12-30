@@ -162,6 +162,9 @@ func waitingTool(p AgentPrompt, screen string) (tool, text string) {
 // row, or the first file under "Destination:".
 func codexWaiting(p AgentPrompt) (tool, text string) {
 	rows := strings.Split(p.Body, "\n")
+	if p.Cut {
+		rows = nil
+	}
 	if p.Title == codexRunTitle {
 		for i, r := range rows {
 			if cmd, ok := strings.CutPrefix(r, "$ "); ok {

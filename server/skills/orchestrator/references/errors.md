@@ -10,6 +10,9 @@ Part of the `termote-orchestrator` skill. The rules of `SKILL.md`, above all Nev
   "Don't show again"); only the user picks one. Answer another option (Yes this once, No, Not now),
   or ask the user. Also the option that delivers a held message from another session (`Dialog
   (held)`): tell the user it waits; only they read and deliver it.
+- `(answer_dialog_cut)`: the card does not hold the whole dialog (it is taller than the pane, or the
+  agent shortened the command), so only a refusal is taken. Ask the user to read and answer it in
+  the terminal.
 - `(held_same_dialog)`: your Deny was sent, but an identical dialog shows: a second message like it,
   or the first not closed yet. Read the dialog again before another answer.
 - `the job ledger was not updated` (a warning): the command itself went through; check `jobs`.

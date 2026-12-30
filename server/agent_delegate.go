@@ -220,7 +220,7 @@ func (a *agentAPI) checkDelegation(ctx context.Context, p snapPane, s AgentSessi
 		return delegation{}, refuseDelegation("not_claude")
 	}
 	pr := sc.prompt
-	if pr == nil || pr.Kind != "permission" || pr.textTitle {
+	if pr == nil || pr.Kind != "permission" || pr.textTitle || pr.Cut {
 		return delegation{}, refuseDelegation("unparsed")
 	}
 	h, ok := delegateHeaders[pr.Title]

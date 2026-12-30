@@ -138,6 +138,7 @@ func TestAgentsRefusal(t *testing.T) {
 		{409, `{"error":"x","code":"target_changed"}`, "termote agents list"},
 		{409, `{"error":"the screen changed","code":"prompt_changed"}`, "read the dialog again"},
 		{409, `{"error":"a dialog is open","code":"input_not_ready"}`, "answer it first"},
+		{403, `{"error":"not whole","code":"answer_dialog_cut"}`, "answer it in the terminal"},
 		{409, `{"error":"bad‮","code":"other"}`, "the server refused: bad (other)"},
 	} {
 		err := agentsRefusal(agentsReply{status: c.status, body: []byte(c.body)})

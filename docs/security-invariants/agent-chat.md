@@ -43,7 +43,13 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   (`autoBlock`); the same words inside a command are kept and shown. A Claude Code dialog taller than the pane, its top
   edge off the screen, is answerable only as a `permission` dialog (`findCutDialog`: no rule at
   column 0 above the footer, which is not a question's), its body opening with a `…` row so the card never passes a command's
-  visible tail for the whole of it. A Claude Code menu drawn over its input box (`menuAbove`: 2.1.352's
+  visible tail for the whole of it. A permission dialog's top edge is the topmost rule at column 0 over a known
+  header (`dialogEdge`, `claudeDialogHeaders`), not the nearest rule: Claude Code before 2.1.235 counts some
+  characters narrower than the terminal draws them, so the end of a long row goes on at column 0 of the next
+  (`TestPermissionCardStartsAtTheDialogsEdge`). The edge is known for sure only with a blank row on the screen right
+  above it and no text at column 0 between it and the footer; otherwise the card shows every row that may be the
+  dialog's (`dialogStretch`) after a `…` row and is marked `cut` with no header
+  (`TestPermissionCardIsCutWithoutTheDialogsEdge`). A Claude Code menu drawn over its input box (`menuAbove`: 2.1.352's
   onboarding nudge, `server/testdata/claude/screens/2.1.352-menu-above-box-draft.txt`) is read only from
   its shape: its footer the last row with text above the box's top border, made of the hints to move, to
   pick with Enter and `esc to cancel` alone, that last (`isMenuFooter`; a picker's other keys make it no
@@ -374,7 +380,8 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   before it shows a button and before it sends. The card's `cut` (`AgentPrompt.Cut`) says the card may not hold
   the dialog's start or the whole command or file it asks about: a Claude Code dialog taller than the pane
   (`findCutDialog`), one whose title is not a known header (`textTitle`: its top edge may be a rule its own text
-  draws), an OpenCode body clamped to `opencodeMaxCardText`; a Codex dialog whose top may be off the screen is
+  draws) or whose edge is not known for sure (`dialogEdge`), an OpenCode body clamped to `opencodeMaxCardText`, a
+  Codex approval with rows of its command left out; a Codex dialog whose top may be off the screen is
   already `unsupported`. `viewCard` keeps it, which says nothing of the dialog's text. `GET agent/transcript?head=1`
   answers `{agent, sessionId, cursor}` only, behind the same guards and role as the transcript: the cursor names
   the session alone, what `agent/message` checks, no entry is read (no word of the conversation sent, no
@@ -492,7 +499,13 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   (`server/agent_codex_prompt.go`) takes an approval's options only from the rows right above its
   footer, up to the first blank one, numbered from 1 with no gap (`codexOptions`,
   `TestCodexApprovalNumberedCommand`), never takes text the model printed above the composer for a
-  dialog, and reads a card as read only when two approval titles sit in its stretch. A list,
+  dialog, and reads a card as read only when another approval title is anywhere above its own
+  (`codexDialogTopShown`), one quoted in an earlier history cell aside, or when rows of text, or more blank rows
+  than Codex draws, lead from its title to the screen's top. Codex before 0.148.0 leaves characters of its last
+  drawing in the first column and between words when the pane shrinks: such a row starts no history cell
+  (`codexLeftover`), and a title partly drawn over or wrapped still counts (`codexTitleRow`,
+  `TestCodexApprovalWithTwoTitlesIsReadOnly`). A card whose command Codex shortened (`[… N lines]`, up to 0.155.1) is
+  marked `cut` (`TestCodexApprovalWithRowsLeftOutIsCut`). A list,
   picker or other dialog screen (`/model` and its effort step, a rate-limit or new-model prompt: a
   selected numbered `› N.` row, the options after it numbered on, and a footer of key hints like
   `enter select · esc back` or `enter/esc confirm · ^c quit` as the last row or two; herdr draws

@@ -133,6 +133,9 @@ page that shows all of it in [agent-overview.md](agent-overview.md).
   `server/agent_claude_held.go#errAnswerDeliverRefused`, hint at `server/cli_agents.go#agentsRefusal`).
   Such a message and its sender are not printed; the CLI may refuse it (`Deny`)
   (`server/agent_claude_held.go#heldFor`).
+- On a dialog the card does not hold whole (`cut`: taller than the pane, or a command the agent shortened),
+  only a refusal or `cancel` goes through; any other option is 403 `answer_dialog_cut`
+  (`server/agent_input.go#cutChoice`, `#errAnswerDialogCut`). The user reads and answers it in the terminal.
 
 ### stop
 

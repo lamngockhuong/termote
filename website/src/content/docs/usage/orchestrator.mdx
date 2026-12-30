@@ -602,7 +602,8 @@ server's audit log.
 
 From the command line, an option that stops a dialog from asking again ("don't ask again",
 "always allow", switching to auto mode) is always refused: only you pick one, in the PWA or the
-terminal. Every answer to a permission dialog made from the command line is written to the audit log.
+terminal. When Termote does not see the whole dialog (it is taller than the pane, or the agent
+shortened the command), the command line can only refuse it: read and answer it in the terminal. Every answer to a permission dialog made from the command line is written to the audit log.
 
 ## Pull requests and CI
 

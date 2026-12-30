@@ -17,6 +17,8 @@ export default {
   'errors.ambiguous': 'More than one worktree uses this branch',
   'errors.answer_always_refused':
     'Only you choose an answer that always allows something or delivers a held message, in the dialog itself',
+  'errors.answer_dialog_cut':
+    'The dialog is not shown whole, so it is not accepted from the command line: answer it in the terminal',
   'errors.answer_not_allowed':
     'This answer is never sent from a notification: answer in the pane',
   'errors.answer_not_confirmed':

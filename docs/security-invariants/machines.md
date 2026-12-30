@@ -84,7 +84,8 @@ Part of the [security invariants](README.md): other Termote servers reached over
   proposal never reaches a browser open on it through another Termote. `hostGuard` takes
   `termote.local-socket` on the bridge as on the CLI's socket; audit `ip=machine by=machine`. A
   permission dialog answered over the bridge by another Termote's CLI never takes an option that stops
-  it asking (`answer_always_refused`), and every answer to one over the bridge is an `audit:
+  it asking (`answer_always_refused`), nor any but a refusal on a card marked `cut`
+  (`answer_dialog_cut`), and every answer to one over the bridge is an `audit:
   dialog_answer` line.
   `termote bridge` (the forced command of the key `machine add` installs) takes only
   `--socket-dir <abs>`, reads the saved config for the port (none → error, nothing on stdout),

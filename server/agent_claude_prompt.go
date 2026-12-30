@@ -309,9 +309,10 @@ type AgentPrompt struct {
 	Question bool `json:"question,omitempty"`
 	// Cut: the card may not hold the dialog's start, or the whole command
 	// or file it asks about: a dialog taller than the pane (findCutDialog),
-	// one whose top edge may be a rule its own text draws, or an OpenCode
-	// body clamped to opencodeMaxCardText. Only a refusal is chosen from a
-	// notification for such a card (notificationMayChoose).
+	// one whose top edge may be a rule its own text draws, a Codex approval
+	// with rows of its command left out, or an OpenCode body clamped to
+	// opencodeMaxCardText. Only a refusal is chosen from a notification
+	// (notificationMayChoose) or the CLI (cutChoice) for such a card.
 	Cut bool `json:"cut,omitempty"`
 	// Held: the sender of a message Claude Code holds, whose text is Body
 	// (kind held, agent_claude_held.go).
@@ -809,28 +810,12 @@ func findDialog(lines []screenLine) agentScreen {
 	if !ok {
 		return findSubmitTab(lines)
 	}
-	// The dialog's top edge is the first rule above the footer whose next
-	// row is not an option: AskUserQuestion draws a rule between its
-	// options and "Chat about this" (numbered, or not with previews). It
-	// starts at column 0, where nothing inside the dialog is drawn: a rule
-	// in a command (a heredoc's separator) is indented, and taken for the
-	// edge it would leave the command's start off the card.
-	top := -1
-	for i := footer - 1; i >= 0 && i >= footer-claudeMaxDialogRows; i-- {
-		next := ""
-		if i+1 < footer {
-			next = strings.TrimSpace(lines[i+1].text)
-		}
-		if isEdgeRule(lines[i]) && i+1 < footer && !optionRowRe.MatchString(next) && next != "Chat about this" {
-			top = i
-			break
-		}
-	}
 	// A dialog whose text Claude Code scrolled: the card does not hold that
 	// text whole.
 	end := aboveMoreLines(lines, footer)
 	scrolled := end < footer
 	foot := readFooter(lines[footer:])
+	top, sure := dialogEdge(lines, footer, foot)
 	if top < 0 {
 		sc := findCutDialog(lines, end, foot)
 		if sc.prompt != nil && scrolled {
@@ -845,6 +830,17 @@ func findDialog(lines []screenLine) agentScreen {
 		return agentScreen{sig: dialogSig(lines[top:]), prompt: t}
 	}
 	p := parseDialog(lines[top+1:end], foot)
+	if !sure && p.Kind == "permission" {
+		// Every row that may be the dialog's is on the card.
+		from := top + 1
+		if !claudeDialogHeaders[strings.TrimSpace(lines[top+1].text)] || !edgeAfterBlank(lines, top) {
+			from = dialogStretch(lines, top)
+		}
+		if sc := cutDialog(lines[from:], end-from, foot); sc.prompt != nil {
+			return sc
+		}
+		p.Cut, p.textTitle = true, true
+	}
 	if scrolled {
 		p.Cut = true
 	}
@@ -1139,6 +1135,59 @@ func claudeBypassDialog(region []screenLine) *AgentPrompt {
 	return p
 }
 
+// dialogEdge finds the top edge of the dialog whose footer is at row footer:
+// a rule at column 0 whose next row is not an option (AskUserQuestion draws
+// a rule between its options and "Chat about this", numbered, or not with
+// previews); -1 without one. A rule in a command (a heredoc's separator) is
+// indented, but Claude Code before 2.1.235 counts some characters narrower
+// than the terminal draws them, and the end of such a row goes on at column
+// 0 of the next: the edge is then the topmost rule over a known header, not
+// the nearest one. sure is false when the edge may be a rule of the dialog's
+// own text: Claude Code leaves a blank row above the edge of a permission
+// dialog, and draws nothing at column 0 between it and the footer. A
+// question's or a menu's edge is the nearest rule.
+func dialogEdge(lines []screenLine, footer int, foot footerHints) (top int, sure bool) {
+	top = -1
+	columnZero := false // a row of text at column 0 above the nearest rule
+	for i := footer - 2; i >= 0 && i >= footer-claudeMaxDialogRows; i-- {
+		if !isEdgeRule(lines[i]) {
+			columnZero = columnZero || (top >= 0 && atColumnZero(lines[i]) && !isDashedRule(strings.TrimSpace(lines[i].text)))
+			continue
+		}
+		next := strings.TrimSpace(lines[i+1].text)
+		if optionRowRe.MatchString(next) || next == "Chat about this" {
+			continue
+		}
+		switch {
+		case top < 0:
+			top, sure = i, edgeAfterBlank(lines, i)
+			if foot.ask || foot.menu {
+				return top, true
+			}
+		case claudeDialogHeaders[next]:
+			top, sure = i, !columnZero && edgeAfterBlank(lines, i)
+		}
+	}
+	return top, sure
+}
+
+// edgeAfterBlank: the row above rule i is on the screen and blank.
+func edgeAfterBlank(lines []screenLine, i int) bool {
+	return i > 0 && strings.TrimSpace(lines[i-1].text) == ""
+}
+
+// dialogStretch is the first row that may be of the same dialog as rule i:
+// the one under the nearest text at column 0 above it, rules left out, else
+// the screen's first.
+func dialogStretch(lines []screenLine, i int) int {
+	for i--; i >= 0; i-- {
+		if atColumnZero(lines[i]) && !isTopBorder(lines[i].text) && !isDashedRule(strings.TrimSpace(lines[i].text)) {
+			return i + 1
+		}
+	}
+	return 0
+}
+
 // claudeDialogHeaders are the headers Claude Code (2.1.329) puts under a
 // permission dialog's top edge. A header not listed only leaves the
 // view-only card without a title.
@@ -1173,6 +1222,12 @@ func findCutDialog(lines []screenLine, footer int, foot footerHints) agentScreen
 			return agentScreen{} // a dialog taller than the search, or not one
 		}
 	}
+	return cutDialog(lines, footer, foot)
+}
+
+// cutDialog reads the rows above footer as a permission dialog whose start
+// is not known to be among them; no prompt when they are not one.
+func cutDialog(lines []screenLine, footer int, foot footerHints) agentScreen {
 	p := parseDialog(lines[:footer], foot)
 	if p.Kind != "permission" {
 		return agentScreen{}
