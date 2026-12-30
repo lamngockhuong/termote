@@ -1187,6 +1187,8 @@ export function OverviewJobs({
       {granting && (
         <JobGrantSheet
           job={granting}
+          sessions={sessions}
+          groups={groups}
           canGrant={store.canGrant}
           ciAvailable={store.ciAvailable}
           now={now}

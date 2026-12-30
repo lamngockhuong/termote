@@ -424,6 +424,36 @@ describe('JobGrantSheet', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it("names the pane by its tab's title in the job the store holds too", () => {
+    const held = job({ grants: [grant()] })
+    store.current.mockReturnValueOnce(held)
+    render(
+      <JobGrantSheet
+        job={{ ...held, live: { ...held.live, ref: 'web / Fix the login' } }}
+        canGrant
+        now={NOW}
+        sessions={[
+          {
+            id: 't1',
+            name: '3',
+            autoName: 'Fix the login',
+            icon: '',
+            description: '',
+            groupId: 'w1',
+            panes: [{ id: '%1', label: 'claude', hasAgent: true }],
+          },
+        ]}
+        groups={[{ id: 'w1', name: 'web' }]}
+        onClose={vi.fn()}
+      />,
+    )
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent(
+      'Pinned to the agent in pane web / Fix the login',
+    )
+    expect(dialog).not.toHaveTextContent('web:claude')
+  })
+
   it('lists the grants in force, pinned, and ends one once confirmed', async () => {
     const j = job({
       grants: [
