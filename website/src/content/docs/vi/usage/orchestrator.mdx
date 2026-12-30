@@ -730,7 +730,8 @@ hủy yêu cầu. Chỉ trình duyệt đã đăng nhập bằng mật khẩu ho
 
 Nếu trong thư mục bị git bỏ qua có repo git hoặc linked worktree khác, chúng cũng được nêu tên và chờ bạn
 xác nhận như vậy. Xóa worktree là mất các file của chúng và toàn bộ lịch sử git lưu trong thư mục bị xóa,
-kể cả commit chưa push; riêng lịch sử của linked worktree vẫn còn trong repo gốc của nó.
+kể cả commit chưa push; riêng lịch sử của linked worktree vẫn còn trong repo gốc của nó,
+trừ khi repo gốc đó cũng nằm trong thư mục bị xóa.
 
 Nếu git báo không mở được một thư mục trong worktree, Termote không biết khi xóa sẽ mất những gì nên từ
 chối dọn: không đóng gì, cũng không có gì để bạn xác nhận. Hãy sửa quyền của thư mục đó hoặc tự xóa nó,
