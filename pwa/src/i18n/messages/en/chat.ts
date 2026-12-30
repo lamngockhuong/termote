@@ -484,6 +484,8 @@ export default {
   'chat.prompt.fold': 'Fold the question',
   'chat.prompt.unfold': 'Show the question',
   'chat.prompt.readWhole': 'Read the whole dialog to answer.',
+  'chat.prompt.partial':
+    'This card may not show everything. Check the terminal before you accept.',
   'chat.prompt.inTerminal': 'Answer this dialog in the terminal.',
   'chat.prompt.autoBlock':
     'Claude Code blocks this request by itself if it is not answered soon.',

@@ -383,7 +383,11 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   (`findCutDialog`), one whose title is not a known header (`textTitle`: its top edge may be a rule its own text
   draws) or whose edge is not known for sure (`dialogEdge`), an OpenCode body clamped to `opencodeMaxCardText`, a
   Codex approval with rows of its command left out; a Codex dialog whose top may be off the screen is
-  already `unsupported`. `viewCard` keeps it, which says nothing of the dialog's text. `GET agent/transcript?head=1`
+  already `unsupported`. The PWA's `permission` card with `cut` warns that it may not show everything and to check the
+  terminal before accepting (`mayBePartial`, `pwa/src/components/prompt-card.tsx`), in Chat and in the overview's queue
+  alike: it warns only, so the options stay as on any card and no step is added, and the text is said with the card, with each
+  option that accepts and in Chat's live region. The flag is not part of what tells one dialog from another (`promptSig`),
+  so an update that sets it keeps the card. `viewCard` keeps it, which says nothing of the dialog's text. `GET agent/transcript?head=1`
   answers `{agent, sessionId, cursor}` only, behind the same guards and role as the transcript: the cursor names
   the session alone, what `agent/message` checks, no entry is read (no word of the conversation sent, no
   `transcriptReads` slot taken), and a read with that cursor starts at the tail

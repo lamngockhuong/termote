@@ -142,7 +142,7 @@ describe('NeedsMeQueue', () => {
     expect(queue).toHaveTextContent('Job · Fix the lo⟨U+202E⟩gin')
     // The answers beside the question on a wide screen
     const dialog = await within(queue).findByRole('alertdialog')
-    expect(dialog.firstElementChild).toHaveClass('md:grid')
+    expect(dialog.firstElementChild?.firstElementChild).toHaveClass('md:grid')
   })
 
   it('names no time or job without them', () => {
@@ -363,6 +363,23 @@ describe('NeedsMeQueue', () => {
     expect(
       await screen.findByText(/waiting for you in the terminal/),
     ).toBeInTheDocument()
+  })
+
+  it("a card that may not hold the whole dialog says so, with its own pane's terminal", async () => {
+    mockFetchPrompt.mockImplementation(async (id: string) => ({
+      ...dialog(id),
+      cut: true,
+    }))
+    const c = card('a', 1)
+    const { onOpen } = setup([c])
+    expect(
+      await screen.findByText(
+        'This card may not show everything. Check the terminal before you accept.',
+      ),
+    ).toBeInTheDocument()
+    expect(yes()).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Open terminal' }))
+    expect(onOpen).toHaveBeenCalledWith(c.session, c.pane, 'terminal')
   })
 
   it('the card opens its own chat, not the pane on screen', async () => {

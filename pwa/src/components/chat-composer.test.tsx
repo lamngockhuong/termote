@@ -1310,6 +1310,25 @@ describe('ChatComposer', () => {
     ).toBeNull()
   })
 
+  it('a dialog the card may not hold whole is announced as such', () => {
+    promptStore.prompt = {
+      promptId: 'id1',
+      kind: 'permission',
+      title: 'Bash command',
+      options: [{ index: 1, label: 'Yes' }],
+      cut: true,
+    }
+    const { container, rerender } = render(<ChatComposer {...props()} />)
+    const live = container.querySelector('[aria-live="polite"].sr-only')
+    expect(live).toHaveTextContent(
+      'Claude Code asks: Bash command. This card may not show everything. Check the terminal before you accept.',
+    )
+    // A held message has its own words for it
+    promptStore.prompt = { ...promptStore.prompt, kind: 'held' }
+    rerender(<ChatComposer {...props()} />)
+    expect(live).toHaveTextContent(/^Claude Code asks: Bash command$/)
+  })
+
   it('an untitled dialog is still announced', () => {
     promptStore.prompt = { kind: 'unsupported', title: '' }
     const { container } = render(<ChatComposer {...props()} />)

@@ -119,7 +119,7 @@ import { ChatAttachments } from './chat-attachments'
 import { ChatFileChips } from './chat-file-chips'
 import { ChatRunningChip } from './chat-running'
 import { OpenTerminalButton } from './open-terminal-button'
-import { PromptCard, WaitingCard } from './prompt-card'
+import { mayBePartial, PromptCard, WaitingCard } from './prompt-card'
 import { SlashCommandList, slashOptionId } from './slash-command-list'
 import { TemplatePicker } from './template-picker'
 import { Banner, type BannerVariant } from './ui/banner'
@@ -1031,7 +1031,8 @@ export function ChatComposer({
       ? translate('chat.composer.asks', {
           agent,
           title: p.prompt.title || translate('chat.composer.aQuestion'),
-        })
+        }) +
+        (mayBePartial(p.prompt) ? `. ${translate('chat.prompt.partial')}` : '')
       : waiting
         ? translate('chat.prompt.waitingTerminal', { agent })
         : '')

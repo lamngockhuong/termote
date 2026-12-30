@@ -36,6 +36,7 @@ import {
 } from './prompt-choice'
 import { DraftContext, draftFor, promptSig, useKeptIn } from './prompt-draft'
 import { OptionPreview, PromptForm } from './prompt-form'
+import { Banner } from './ui/banner'
 import { Button } from './ui/button'
 
 // A dialog the agent has open, as a card in place of the composer. Only
@@ -61,6 +62,11 @@ const HELD_OPTION: Record<number, MessageKey> = {
   1: 'chat.prompt.held.deny',
   2: 'chat.prompt.held.deliver',
 }
+
+// A permission dialog the card may not show whole. A held message says it in
+// its own words.
+export const mayBePartial = (p: AgentPrompt) =>
+  p.kind === 'permission' && !!p.cut
 
 interface Props {
   paneId: string
@@ -141,8 +147,12 @@ export function PromptCard({
   const lockedId = useId()
   const fromId = useId()
   const cutId = useId()
+  const partialId = useId()
   const answerable =
     !readOnly && prompt.kind !== 'unsupported' && !!prompt.promptId
+  // Said wherever the dialog can be accepted. It asks for no step more: the
+  // options work as on any card.
+  const partial = answerable && mayBePartial(prompt)
   const multi = prompt.kind === 'multiselect'
   // Several questions, answered one tab at a time: Claude Code's held for
   // its hook, or OpenCode's from its question tool
@@ -298,8 +308,13 @@ export function PromptCard({
         key={o.index}
         type="button"
         disabled={busy || (locked && !refusing)}
-        // A screen reader hears why it cannot be pressed yet
-        aria-describedby={locked && !refusing ? lockedId : undefined}
+        // A screen reader hears why it cannot be pressed yet, and that the
+        // card may not show all it accepts
+        aria-describedby={
+          refusing
+            ? undefined
+            : idList(partial && partialId, locked && lockedId)
+        }
         // A trusting option is asked again; a held message was just read
         onClick={() =>
           o.grants && prompt.kind !== 'held'
@@ -406,10 +421,12 @@ export function PromptCard({
   )
   const label = {
     'aria-labelledby': titleId,
-    'aria-describedby':
-      [held && fromId, prompt.body && bodyId, held?.truncated && cutId]
-        .filter(Boolean)
-        .join(' ') || undefined,
+    'aria-describedby': idList(
+      partial && partialId,
+      held && fromId,
+      prompt.body && bodyId,
+      held?.truncated && cutId,
+    ),
     // A card in the composer's place, framed as the composer is; in the
     // overview's queue, whose own card frames it, a part of that card. At
     // most most of the screen: the rest scrolls, the actions stay.
@@ -422,191 +439,209 @@ export function PromptCard({
         id={partsId}
         // Folded: still there, so nothing chosen in it is lost
         hidden={isFolded}
-        className={`min-h-0 space-y-2 overflow-y-auto ${
-          layout === 'wide'
-            ? 'md:grid md:grid-cols-[minmax(0,1fr)_minmax(15rem,20rem)] md:items-start md:gap-x-5 md:space-y-0'
-            : ''
-        }`}
+        className={PARTS}
       >
-        {/* The question */}
-        <div className="min-w-0 space-y-2">
-          {prompt.steps && prompt.steps.length > 0 && (
-            <ol aria-label={t('chat.prompt.questions')} className={TABLIST}>
-              {prompt.steps.map((s, i, all) => (
-                <li
-                  // biome-ignore lint/suspicious/noArrayIndexKey: tabs can share a header
-                  key={i}
-                  aria-current={s.current ? 'step' : undefined}
-                  className="flex shrink-0"
-                >
-                  {answerable && !s.current ? (
-                    // Another tab: the server moves there one arrow at a time
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => answer({ step: i })}
-                      className={`${TAB} border-transparent text-fg-muted hover:text-fg disabled:opacity-50`}
-                    >
-                      <StepLabel
-                        step={s}
-                        n={i + 1}
-                        send={i === all.length - 1}
-                      />
-                    </button>
-                  ) : (
-                    <span
-                      className={`${TAB} ${s.current ? 'border-accent text-fg' : 'border-transparent text-fg-muted'}`}
-                    >
-                      <StepLabel
-                        step={s}
-                        n={i + 1}
-                        current={s.current}
-                        send={i === all.length - 1}
-                      />
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ol>
-          )}
-          <p
-            id={titleId}
-            // A hook's questions name themselves in their tabs: the headers
-            // joined are only read out. A dialog without a title is named by
-            // who asks, which the header already shows.
-            className={
-              tabbed || (!visibleUnsafe(title) && header)
-                ? 'sr-only'
-                : 'text-[15px] font-medium leading-snug text-fg'
-            }
-          >
-            {visibleUnsafe(title) || asking}
-          </p>
-          {held && (
-            // The sender's words, each under its own label: plain text
-            <>
-              <p className="text-[12px] text-fg-muted">
-                {t('chat.prompt.held.from')}
-              </p>
-              <p
-                id={fromId}
-                className="max-h-24 overflow-y-auto whitespace-pre-wrap break-words font-mono text-[12px] text-fg"
-              >
-                {visibleUnsafe(held.from, true)}
-              </p>
-              {held.reason && (
-                <p className="text-[12px] text-fg-muted">
-                  {visibleUnsafe(held.reason)}
-                </p>
-              )}
-              <p className="text-[12px] text-fg-muted">
-                {t('chat.prompt.held.message')}
-              </p>
-            </>
-          )}
-          {prompt.body && (
-            // A new body is read from its start, shut again
-            <PromptBody
-              key={prompt.body}
-              id={bodyId}
-              body={prompt.body}
-              onSeen={setBodySeen}
-            />
-          )}
-          {held?.truncated && (
-            <p id={cutId} className="text-[12px] text-warning">
-              {t('chat.prompt.held.truncated')}
-            </p>
-          )}
-          {answerable && held && !held.deliver && (
-            <p className="text-[12px] text-fg-muted">
-              {t('chat.prompt.held.terminalOnly')}
-            </p>
-          )}
-          {prompt.autoBlock && (
-            <p className="text-[12px] text-warning">
-              {t('chat.prompt.autoBlock')}
-            </p>
-          )}
-          {locked && answerable && (
-            <p id={lockedId} className="text-[12px] text-warning">
-              {t('chat.prompt.readWhole')}
-            </p>
-          )}
-          <p
-            aria-live="polite"
-            className="text-[13px] text-warning empty:hidden"
-          >
-            {notice ??
-              (prompt.kind === 'unsupported' && !readOnly
-                ? t('chat.prompt.inTerminal')
-                : '')}
-          </p>
-          {prompt.fields && !answerable && (
-            // A form shown only: what it asks
-            <ul className="list-inside list-disc text-[13px] text-fg-muted">
-              {prompt.fields.map((f) => (
-                <li key={f.key}>{visibleUnsafe(f.title || f.key)}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-        {/* The answers: under the question, or beside it when wide */}
-        <div className="min-w-0 empty:hidden">
-          {answerable && prompt.fields && (
-            <PromptForm
-              // Another form, or the same asked again, starts afresh
-              key={prompt.promptId}
-              fields={prompt.fields}
-              busy={busy}
-              tabs={tabbed}
-              actions={actions}
-              onShown={setShownQuestion}
-              onSend={(a, notes) =>
-                answer(
-                  Object.keys(notes).length > 0
-                    ? { answer: a, notes }
-                    : { answer: a },
-                )
+        {partial && (
+          // Above the part that scrolls, so it stays in sight beside the
+          // options
+          <div className="shrink-0 overflow-hidden rounded-control">
+            <Banner
+              variant="warning"
+              live={false}
+              action={<OpenTerminalButton showView={showView} />}
+            >
+              <span id={partialId}>{t('chat.prompt.partial')}</span>
+            </Banner>
+          </div>
+        )}
+        <div
+          className={`${SCROLLED} ${
+            layout === 'wide'
+              ? 'md:grid md:grid-cols-[minmax(0,1fr)_minmax(15rem,20rem)] md:items-start md:gap-x-5 md:space-y-0'
+              : ''
+          }`}
+        >
+          {/* The question */}
+          <div className="min-w-0 space-y-2">
+            {prompt.steps && prompt.steps.length > 0 && (
+              <ol aria-label={t('chat.prompt.questions')} className={TABLIST}>
+                {prompt.steps.map((s, i, all) => (
+                  <li
+                    // biome-ignore lint/suspicious/noArrayIndexKey: tabs can share a header
+                    key={i}
+                    aria-current={s.current ? 'step' : undefined}
+                    className="flex shrink-0"
+                  >
+                    {answerable && !s.current ? (
+                      // Another tab: the server moves there one arrow at a time
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => answer({ step: i })}
+                        className={`${TAB} border-transparent text-fg-muted hover:text-fg disabled:opacity-50`}
+                      >
+                        <StepLabel
+                          step={s}
+                          n={i + 1}
+                          send={i === all.length - 1}
+                        />
+                      </button>
+                    ) : (
+                      <span
+                        className={`${TAB} ${s.current ? 'border-accent text-fg' : 'border-transparent text-fg-muted'}`}
+                      >
+                        <StepLabel
+                          step={s}
+                          n={i + 1}
+                          current={s.current}
+                          send={i === all.length - 1}
+                        />
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
+            <p
+              id={titleId}
+              // A hook's questions name themselves in their tabs: the headers
+              // joined are only read out. A dialog without a title is named by
+              // who asks, which the header already shows.
+              className={
+                tabbed || (!visibleUnsafe(title) && header)
+                  ? 'sr-only'
+                  : 'text-[15px] font-medium leading-snug text-fg'
               }
-            />
-          )}
-          {answerable && !prompt.fields && confirmingOption && (
-            <div className="flex flex-col gap-1.5">
-              <p className="text-[13px] text-warning">
-                {t('chat.prompt.trustConfirm', {
-                  option: visibleUnsafe(confirmingOption.label),
-                  agent: agentLabel(agentName),
-                })}
+            >
+              {visibleUnsafe(title) || asking}
+            </p>
+            {held && (
+              // The sender's words, each under its own label: plain text
+              <>
+                <p className="text-[12px] text-fg-muted">
+                  {t('chat.prompt.held.from')}
+                </p>
+                <p
+                  id={fromId}
+                  className="max-h-24 overflow-y-auto whitespace-pre-wrap break-words font-mono text-[12px] text-fg"
+                >
+                  {visibleUnsafe(held.from, true)}
+                </p>
+                {held.reason && (
+                  <p className="text-[12px] text-fg-muted">
+                    {visibleUnsafe(held.reason)}
+                  </p>
+                )}
+                <p className="text-[12px] text-fg-muted">
+                  {t('chat.prompt.held.message')}
+                </p>
+              </>
+            )}
+            {prompt.body && (
+              // A new body is read from its start, shut again
+              <PromptBody
+                key={prompt.body}
+                id={bodyId}
+                body={prompt.body}
+                onSeen={setBodySeen}
+              />
+            )}
+            {held?.truncated && (
+              <p id={cutId} className="text-[12px] text-warning">
+                {t('chat.prompt.held.truncated')}
               </p>
-              <Button
-                variant="danger"
-                disabled={busy}
-                onClick={() => answer(confirmingOption.index)}
-              >
-                {t('chat.prompt.trustYes')}
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={busy}
-                autoFocus
-                onClick={() => setConfirming(null)}
-              >
-                {t('chat.prompt.trustBack')}
-              </Button>
-            </div>
-          )}
-          {answerable && !prompt.fields && !confirmingOption && (
-            <div className="flex flex-col gap-1.5">
-              {/* "Type something" sits where the terminal draws it, above
+            )}
+            {answerable && held && !held.deliver && (
+              <p className="text-[12px] text-fg-muted">
+                {t('chat.prompt.held.terminalOnly')}
+              </p>
+            )}
+            {prompt.autoBlock && (
+              <p className="text-[12px] text-warning">
+                {t('chat.prompt.autoBlock')}
+              </p>
+            )}
+            {locked && answerable && (
+              <p id={lockedId} className="text-[12px] text-warning">
+                {t('chat.prompt.readWhole')}
+              </p>
+            )}
+            <p
+              aria-live="polite"
+              className="text-[13px] text-warning empty:hidden"
+            >
+              {notice ??
+                (prompt.kind === 'unsupported' && !readOnly
+                  ? t('chat.prompt.inTerminal')
+                  : '')}
+            </p>
+            {prompt.fields && !answerable && (
+              // A form shown only: what it asks
+              <ul className="list-inside list-disc text-[13px] text-fg-muted">
+                {prompt.fields.map((f) => (
+                  <li key={f.key}>{visibleUnsafe(f.title || f.key)}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+          {/* The answers: under the question, or beside it when wide */}
+          <div className="min-w-0 empty:hidden">
+            {answerable && prompt.fields && (
+              <PromptForm
+                // Another form, or the same asked again, starts afresh
+                key={prompt.promptId}
+                fields={prompt.fields}
+                busy={busy}
+                tabs={tabbed}
+                actions={actions}
+                onShown={setShownQuestion}
+                onSend={(a, notes) =>
+                  answer(
+                    Object.keys(notes).length > 0
+                      ? { answer: a, notes }
+                      : { answer: a },
+                  )
+                }
+              />
+            )}
+            {answerable && !prompt.fields && confirmingOption && (
+              <div className="flex flex-col gap-1.5">
+                <p className="text-[13px] text-warning">
+                  {t('chat.prompt.trustConfirm', {
+                    option: visibleUnsafe(confirmingOption.label),
+                    agent: agentLabel(agentName),
+                  })}
+                </p>
+                <Button
+                  variant="danger"
+                  disabled={busy}
+                  onClick={() => answer(confirmingOption.index)}
+                >
+                  {t('chat.prompt.trustYes')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  autoFocus
+                  onClick={() => setConfirming(null)}
+                >
+                  {t('chat.prompt.trustBack')}
+                </Button>
+              </div>
+            )}
+            {answerable && !prompt.fields && !confirmingOption && (
+              <div className="flex flex-col gap-1.5">
+                {/* "Type something" sits where the terminal draws it, above
               "Chat about this" */}
-              {options
-                ?.filter((o) => !free || o.index < free.index)
-                .map(option)}
-              {free && other(free)}
-              {free && options?.filter((o) => o.index > free.index).map(option)}
-            </div>
-          )}
+                {options
+                  ?.filter((o) => !free || o.index < free.index)
+                  .map(option)}
+                {free && other(free)}
+                {free &&
+                  options?.filter((o) => o.index > free.index).map(option)}
+              </div>
+            )}
+          </div>
         </div>
       </div>
       {answerable ? (
@@ -628,7 +663,8 @@ export function PromptCard({
                 : t('chat.prompt.cancelEsc')}
           </Button>
           <span className="flex-1" />
-          <OpenTerminalButton showView={showView} />
+          {/* The warning has it when there is one */}
+          {!partial && <OpenTerminalButton showView={showView} />}
           {/* A form's Next or Send, always here */}
           {prompt.fields && <span ref={setActions} className="contents" />}
           {multi && !prompt.fields && !confirmingOption && (
@@ -689,6 +725,13 @@ const FRAME =
   'shrink-0 border-t border-border bg-surface pb-safe ui-terminal:bg-bg'
 const BOX =
   'flex max-h-[70dvh] flex-col gap-3 bg-surface-raised p-3 ui-terminal:bg-bg'
+// The card between its header and its foot: a warning, then the question and
+// its answers, which scroll. On a low screen (a phone on its side) the warning
+// scrolls with them, or it would leave the answers no room.
+const PARTS =
+  'flex min-h-0 flex-col gap-3 [@media(max-height:30rem)]:overflow-y-auto'
+const SCROLLED =
+  'min-h-0 space-y-2 overflow-y-auto [@media(max-height:30rem)]:shrink-0 [@media(max-height:30rem)]:overflow-y-visible'
 const CARD = `${BOX} m-2 rounded-panel border border-border-strong`
 const PART = `${BOX} border-t border-border`
 
@@ -836,6 +879,10 @@ function PromptBody({
     </div>
   )
 }
+
+// The ids an element is described by, in order; undefined when there is none
+const idList = (...ids: (string | false | undefined)[]) =>
+  ids.filter(Boolean).join(' ') || undefined
 
 const scrolledToEnd = (el: HTMLElement) =>
   el.scrollTop + el.clientHeight >= el.scrollHeight - 2
