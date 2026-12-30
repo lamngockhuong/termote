@@ -243,7 +243,10 @@ test.describe('chat view of an OpenCode pane', () => {
     await send.click()
     // Taken into OpenCode's queue: answered 202
     expect((await sent).status()).toBe(202)
-    await expect(page.locator('span', { hasText: 'Queued: OpenCode reads it when it is ready.' })).toBeVisible()
+    // The notice on screen, not the live region that reads it out
+    await expect(
+      page.locator('[data-variant="info"]', { hasText: 'Queued: OpenCode reads it when it is ready.' }),
+    ).toBeVisible()
     const prompts = oc.writes('/prompt')
     expect(prompts).toHaveLength(1)
     expect(JSON.parse(prompts[0].body)).toEqual({ text: 'after this one', delivery: 'queue' })
