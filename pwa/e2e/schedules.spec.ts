@@ -111,7 +111,7 @@ test.describe('schedules, answered here', () => {
     expect(picked).not.toBe('')
     // The server reads the next runs as the expression is typed, and says
     // what is wrong with one it refuses
-    await form.getByLabel('Time zone').fill('UTC')
+    await form.getByLabel('Time zone').selectOption('UTC')
     await form.getByLabel('When (cron)').fill('61 * * * *')
     const preview = form.getByRole('region', { name: 'Next runs' })
     await expect(preview).toContainText('Not valid:', { timeout: 10000 })

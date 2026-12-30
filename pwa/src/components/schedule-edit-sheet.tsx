@@ -21,9 +21,11 @@ import { workspaceName } from '../utils/jobs'
 import { scheduleTime } from '../utils/schedules'
 import { serverErrorText } from '../utils/server-error'
 import { newEntryId, UnansweredSave } from '../utils/settled-save'
+import { localTimezone } from '../utils/time-zones'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { HiddenCharsNote } from './hidden-chars-note'
 import { isRunKind, RunConfigFields } from './run-config-fields'
+import { TimeZoneSelect } from './time-zone-select'
 import { Button } from './ui/button'
 import { Sheet } from './ui/sheet'
 
@@ -66,15 +68,6 @@ const LINE = `${FIELD} h-9 pointer-coarse:h-touch`
 const AREA = `${FIELD} min-h-24 py-2 font-term text-[13px]`
 const LABEL = 'text-sm text-fg-muted'
 const HINT = 'm-0 text-[12px] text-fg-muted'
-
-// This device's time zone, the default of a new schedule
-export function localTimezone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-  } catch {
-    return 'UTC'
-  }
-}
 
 // What a refusal tells the user. schedule_invalid comes with the server's
 // own sentence on what is wrong, safe to show.
@@ -132,7 +125,8 @@ export function ScheduleEditSheet({
   const [title, setTitle] = useState(base?.title ?? '')
   const [workspace, setWorkspace] = useState(base?.workspace ?? '')
   const [cron, setCron] = useState(base?.cron ?? '')
-  const [timezone, setTimezone] = useState(base?.timezone || localTimezone())
+  const [heldZone] = useState(() => base?.timezone || localTimezone())
+  const [timezone, setTimezone] = useState(heldZone)
   const [prompt, setPrompt] = useState(base?.prompt ?? '')
   const [kind, setKind] = useState<StartAgentKind>(startKind)
   const [mode, setMode] = useState(agentModeOf(startKind, run?.mode))
@@ -161,7 +155,7 @@ export function ScheduleEditSheet({
 
   // The next runs, read once typing pauses; a read begun before is dropped,
   // and one that takes longer than REQUEST_TIMEOUT_MS says it failed
-  const previewKey = `${cron.trim()}\n${timezone.trim()}`
+  const previewKey = `${cron.trim()}\n${timezone}`
   useEffect(() => {
     const [c, tz] = previewKey.split('\n')
     if (!c || !tz) {
@@ -252,7 +246,7 @@ export function ScheduleEditSheet({
     const input: ScheduleInput = {
       title: title.trim(),
       cron: cron.trim(),
-      timezone: timezone.trim(),
+      timezone,
       workspace: pickedWorkspace,
       prompt,
       run: r,
@@ -390,13 +384,11 @@ export function ScheduleEditSheet({
             <label htmlFor={`${ids}-tz`} className={LABEL}>
               {t('jobs.schedules.form.timezoneLabel')}
             </label>
-            <input
+            <TimeZoneSelect
               id={`${ids}-tz`}
-              type="text"
               value={timezone}
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(e) => setTimezone(e.target.value)}
+              held={heldZone}
+              onChange={setTimezone}
               className={LINE}
             />
           </div>
@@ -423,9 +415,7 @@ export function ScheduleEditSheet({
           {shownPreview.state === 'ok' && (
             <ol className="m-0 mt-1 list-none p-0">
               {shownPreview.times.map((time) => (
-                <li key={time}>
-                  {scheduleTime(time, timezone.trim(), locale)}
-                </li>
+                <li key={time}>{scheduleTime(time, timezone, locale)}</li>
               ))}
             </ol>
           )}

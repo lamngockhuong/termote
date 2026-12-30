@@ -912,6 +912,7 @@ export default {
   'jobs.schedules.form.cronHint':
     'Five fields: minute, hour, day of month, month, day of week. 0 9 * * 1-5 is 9:00 on weekdays.',
   'jobs.schedules.form.timezoneLabel': 'Time zone',
+  'jobs.schedules.form.timezoneDevice': 'This device',
   'jobs.schedules.form.preview': 'Next runs',
   'jobs.schedules.form.previewLoading': 'Reading the next runs…',
   // {reason}: the server's sentence on what is wrong with the expression
