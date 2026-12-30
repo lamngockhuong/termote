@@ -38,9 +38,13 @@ require (
 // (wailsapp/wails#6726, its PR #6727). One gives Windows menu rows command
 // IDs no other build has, so a stale command runs no row, and takes each
 // build's IDs in one block, so a radio group's IDs stay consecutive
-// (wailsapp/wails#6728). Drop each commit once a Wails release has its fix,
+// (wailsapp/wails#6728). One writes a character above U+FFFF of a Windows
+// toast as a character reference, since go-ole's NewHString counts runes, not
+// UTF-16 units, and a toast with an emoji was refused (wailsapp/wails#6637).
+// Drop each commit once a Wails release has its fix,
 // and this replace with the last; TestWailsKeepsNoResponseBodies,
 // TestWailsMatchesAppKeys, TestWailsTrayLinesReachTheLog,
-// TestWailsTrayMenuWaitsForTheTrayWindow and
-// TestWailsMenuCommandIDsNeverRestart check the Wails source the build links.
-replace github.com/wailsapp/wails/v3 => github.com/lamngockhuong/wails/v3 v3.2.1-0.20261224113222-16db2ea35a7c
+// TestWailsTrayMenuWaitsForTheTrayWindow,
+// TestWailsMenuCommandIDsNeverRestart and TestWailsToastKeepsEmoji check the
+// Wails source the build links.
+replace github.com/wailsapp/wails/v3 => github.com/lamngockhuong/wails/v3 v3.2.1-0.20261230104248-01781eb89589
