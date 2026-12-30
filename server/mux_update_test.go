@@ -750,12 +750,12 @@ func setMuxUpdateVersionWait(t *testing.T, d time.Duration) {
 	t.Cleanup(func() { muxUpdateVersionWait = saved })
 }
 
-// A command still running at muxUpdateVersionWait is ended with what it
-// printed and an error; on Windows that error is "exit status 1"
-// (TerminateProcess), the failure a slow sh exit gave the test above. The
-// wait holds even when a child of the command keeps stdout open: Git for
-// Windows' bin/sh.exe is a launcher whose bash outlives it, and sh may run
-// sleep as its child.
+// A command still running at muxUpdateVersionWait is ended with an error; on
+// Windows that error is "exit status 1" (TerminateProcess), the failure a slow
+// sh exit gave the test above. The wait holds even when a child of the command
+// keeps stdout open: Git for Windows' bin/sh.exe is a launcher whose bash
+// outlives it, and sh may run sleep as its child. What it printed is the next
+// test's: a loaded machine may not even start sh within this wait.
 func TestMuxOutputDeadline(t *testing.T) {
 	sh, err := muxLookPath("sh")
 	if err != nil {
@@ -763,15 +763,54 @@ func TestMuxOutputDeadline(t *testing.T) {
 	}
 	setMuxUpdateVersionWait(t, 300*time.Millisecond)
 	start := time.Now()
-	out, err := muxOutput(context.Background(), sh, "-c", "echo tmux 3.6a; sleep 10")
+	_, err = muxOutput(context.Background(), sh, "-c", "echo tmux 3.6a; sleep 10")
 	if took := time.Since(start); took > 5*time.Second {
 		t.Errorf("muxOutput took %v past a 300ms wait", took)
 	}
-	if err == nil {
-		t.Fatal("a command past the wait was not ended")
+	checkMuxOutputEnded(t, err)
+}
+
+// A command ended while it still runs gives what it had printed. The end comes
+// once sh says it has printed, however long it took to start: muxOutput has one
+// context for its own wait and its caller's end.
+func TestMuxOutputEndedKeepsOutput(t *testing.T) {
+	sh, err := muxLookPath("sh")
+	if err != nil {
+		t.Skip("no sh")
 	}
+	setMuxUpdateVersionWait(t, time.Minute)
+	ctx, end := context.WithCancel(context.Background())
+	defer end()
+	printed := filepath.Join(t.TempDir(), "printed")
+	ended := make(chan time.Time, 1)
+	go func() {
+		for ctx.Err() == nil {
+			if _, err := os.Stat(printed); err == nil {
+				ended <- time.Now()
+				end()
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}()
+	out, err := muxOutput(ctx, sh, "-c", `echo tmux 3.6a; : > "$1"; sleep 10`, "sh", filepath.ToSlash(printed))
+	select {
+	case at := <-ended:
+		if took := time.Since(at); took > 5*time.Second {
+			t.Errorf("muxOutput took %v past its end", took)
+		}
+	default:
+		t.Fatalf("muxOutput = %q %v before it was ended", out, err)
+	}
+	checkMuxOutputEnded(t, err)
 	if string(out) != "tmux 3.6a\n" {
 		t.Errorf("output = %q", out)
+	}
+}
+
+func checkMuxOutputEnded(t *testing.T, err error) {
+	t.Helper()
+	if err == nil {
+		t.Fatal("a command past its end was not ended")
 	}
 	if runtime.GOOS == "windows" && err.Error() != "exit status 1" {
 		t.Errorf("err = %v", err)

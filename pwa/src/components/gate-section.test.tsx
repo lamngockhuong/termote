@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -223,11 +224,14 @@ describe('GateSection', () => {
       await screen.findByText('3 lệnh đang chạy · 5 lệnh đang chờ'),
     ).toBeTruthy()
     expect(screen.getByText('và 2 lệnh nữa')).toBeTruthy()
-    // The other machines are never asked for their slots
-    expect(asked).toEqual([
-      `/api/machines/${PI}/mux/gate`,
-      `/api/machines/${PI}/mux/gate/slots`,
-    ])
+    // The other machines are never asked for their slots. The open one is once
+    // its status is on the screen, so that may come a moment later.
+    await waitFor(() =>
+      expect(asked).toEqual([
+        `/api/machines/${PI}/mux/gate`,
+        `/api/machines/${PI}/mux/gate/slots`,
+      ]),
+    )
   })
 })
 
