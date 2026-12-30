@@ -195,7 +195,7 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   when it is a question's or one of `claudeDialogHeaders`, since a rule the text draws at column 0
   can pass for the top edge), and a row of question tabs (`steps`) only on a question (`select`,
   `multiselect`): Claude Code wraps a long line of a file it shows at the card's width, so a wrapped
-  row of the file can read as tabs (`viewCard`: these can hold the tool's
+  row of the file can look like tabs (it is body, `isQuestionDialog`; `viewCard`: these can hold the tool's
   input, the command or the file and its new content, and the card is read for any pane, not only
   one the view stream can show; its `activity` is the same as for `full`). Through the machine proxy
   the remote machine builds the card, so a machine on 2.29.1 or older still sends the whole card to

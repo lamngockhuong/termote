@@ -22,18 +22,33 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   single-use `promptId`). The dialog card shows every text it reads off the screen (title, body,
   option labels and details, tab labels) with its hidden characters as `⟨U+XXXX⟩` (`visibleUnsafe`,
   the body keeping its line breaks), so a bidi override in a proposed command cannot make it read as
-  another one before the user approves it. The one row left out is Claude Code's countdown to refusing
-  the dialog by itself (`withoutBlockCountdown`: its exact wording, followed by a blank row, the question and
-  option 1), whose time would make every poll another dialog: the card states it without the time
+  another one before the user approves it. A Claude Code permission dialog's options, and a menu's, are only the
+  block that ends the dialog (`optionBlock`): right above the footer, numbered from 1 with no gap, every number at the
+  column of the one under the only `❯`, each other row deeper than that, no blank row or rule between them; a
+  permission dialog's question ends in `?` right above it, less deep (`asksAbove`). Rows above that block that read as
+  options, a pointer, a question, a rule or a tab row are what the dialog asks about and are shown in the body
+  (`TestPermissionOptionsAreTheLastBlock`). When the block is not that, the card is `unsupported` with no option,
+  never a guess (`TestPermissionOptionsNotKnownForSure`), and a question
+  needs both a question's first row (`isQuestionDialog`) and a question's footer (`footerHints`: hints to select, move
+  or tick, no "Tab to amend"), since the top edge may be a rule the text draws at column 0 but the footer is never
+  text: a permission dialog is never a question, which the CLI's and a notification's rules hold less tightly
+  (`TestPermissionIsNeverAQuestion`); a first row and footer that settle neither make the card `unsupported`. A
+  question's options are its last block too (`questionBlock`: one `❯` two columns left of the numbers, "Chat about
+  this" last under a rule of its own), a numbered list in the question being its text
+  (`TestQuestionOptionsAreTheLastBlock`). The input box is looked for only on a
+  screen that ends in no dialog footer (`dialogFooter`, a row of hints alone: `isHintsRow`), and its borders and `❯` start at column 0 (`boxAbove`), so a
+  box or a menu that a dialog's text draws is no card and hides none (`TestDialogTextIsNoInputBox`). Of the rows drawn, only the dialog's own `╌` rules and Claude Code's countdown to refusing
+  the dialog by itself are left out (`withoutBlockCountdown`: its exact wording, followed by a blank row, the
+  dialog's own question and that block), whose time would make every poll another dialog: the card states it without the time
   (`autoBlock`); the same words inside a command are kept and shown. A Claude Code dialog taller than the pane, its top
   edge off the screen, is answerable only as a `permission` dialog (`findCutDialog`: no rule at
-  column 0 above the footer), its body opening with a `…` row so the card never passes a command's
+  column 0 above the footer, which is not a question's), its body opening with a `…` row so the card never passes a command's
   visible tail for the whole of it. A Claude Code menu drawn over its input box (`menuAbove`: 2.1.352's
   onboarding nudge, `server/testdata/claude/screens/2.1.352-menu-above-box-draft.txt`) is read only from
   its shape: its footer the last row with text above the box's top border, made of the hints to move, to
   pick with Enter and `esc to cancel` alone, that last (`isMenuFooter`; a picker's other keys make it no
   menu), the nearest rule at column 0 above it as its top edge, every row between indented, and options
-  numbered in order with one under `❯`. A reply, a tool's output or a message draws no rule at column 0,
+  numbered in order with one under `❯` (`optionBlock`). A reply, a tool's output or a message draws no rule at column 0,
   so rows the model printed to look like one are no card (`TestReadClaudeScreenMenuLookalike`). The same
   footer under a dialog with no box reads it the same way, after the permission and question shapes. It
   is a `select` card (`AgentPrompt.menu`) answered with the arrows, each move seen on the screen, then
@@ -474,7 +489,9 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   blocked: the option goes as its digit, Cancel as Escape. On tmux the rollout records no
   approval request, so `prompt` answers `unsupported` with no options or `promptId`
   (`AgentSession.DialogsReadOnly`), as it does for any other Codex dialog. The screen reader
-  (`server/agent_codex_prompt.go`) never takes text the model printed above the composer for a
+  (`server/agent_codex_prompt.go`) takes an approval's options only from the rows right above its
+  footer, up to the first blank one, numbered from 1 with no gap (`codexOptions`,
+  `TestCodexApprovalNumberedCommand`), never takes text the model printed above the composer for a
   dialog, and reads a card as read only when two approval titles sit in its stretch. A list,
   picker or other dialog screen (`/model` and its effort step, a rate-limit or new-model prompt: a
   selected numbered `› N.` row, the options after it numbered on, and a footer of key hints like
