@@ -401,7 +401,7 @@ func (g *gateRun) command(over bool) (int, error) {
 		// slot of its own parent: it looks for this process instead.
 		g.marker = gateDirectMark + strconv.Itoa(os.Getpid())
 	}
-	spec := gateSpec{exe: gateSelf(g.c.exe), path: g.path, argv: g.argv, vars: withGateEntry(os.Environ(), g.marker), low: g.lowPriority()}
+	spec := gateSpec{exe: gateSelf(g.c.exe), path: g.path, argv: g.argv, vars: withGateEntry(os.Environ(), g.marker), low: g.lowPriority(), known: g.signals.attach}
 	if g.ticket != nil {
 		spec.locks = append(spec.locks, g.ticket.lock)
 		if g.ticket.slot != nil {
@@ -422,7 +422,7 @@ func (g *gateRun) command(over bool) (int, error) {
 		return gateStartError(g.argv[0], err)
 	}
 	g.tally.began(over, g.read.Memory)
-	g.signals.attach(child)
+	g.signals.began(child)
 	if g.set.cfg.PauseOnHold {
 		ctx, stop := context.WithCancel(context.Background())
 		ended := make(chan struct{})
@@ -531,7 +531,8 @@ func (t *gateTicket) state() string {
 }
 
 // gateInterrupts takes the signals of a gate. Before the command runs they end
-// the wait; afterwards they go to the command.
+// the wait; afterwards they go to the command. While it starts they do both: a
+// start that hangs is given up.
 type gateInterrupts struct {
 	ctx      context.Context
 	cancel   context.CancelFunc
@@ -540,9 +541,11 @@ type gateInterrupts struct {
 	critical sync.Mutex
 	woken    chan struct{} // a signal let a paused command go on
 
-	mu    sync.Mutex
-	got   os.Signal
-	child gateChild
+	mu      sync.Mutex
+	early   []os.Signal // taken before the command was known
+	started bool
+	got     os.Signal // the first one before the command had started
+	child   gateChild
 }
 
 func newGateInterrupts() *gateInterrupts {
@@ -580,11 +583,14 @@ func (s *gateInterrupts) listen() (stop func()) {
 func (s *gateInterrupts) take(sig os.Signal) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.child == nil {
+	if !s.started {
 		if s.got == nil {
 			s.got = sig
 		}
 		s.cancel()
+	}
+	if s.child == nil {
+		s.early = append(s.early, sig)
 		return
 	}
 	s.forward(sig)
@@ -603,14 +609,32 @@ func (s *gateInterrupts) forward(sig os.Signal) {
 	}
 }
 
-// attach hands the signals to the running command. One that came while it was
-// starting may have come too early to reach it, so it is passed on.
+// attach hands the signals to the command, whose process is still held. The ones
+// taken before are passed on, from the terminal too: a held process that got one
+// itself has ended of it and never runs the command, and one that did not was
+// made after it. So the command gets it once, either way.
 func (s *gateInterrupts) attach(c gateChild) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.attachLocked(c)
+}
+
+func (s *gateInterrupts) attachLocked(c gateChild) {
 	s.child = c
-	if s.got != nil {
-		c.signal(s.got)
+	for _, sig := range s.early {
+		c.signal(sig)
+	}
+	s.early = nil
+}
+
+// began: the command runs. Where nothing holds it (Windows) it is known only
+// now.
+func (s *gateInterrupts) began(c gateChild) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.started = true
+	if s.child == nil {
+		s.attachLocked(c)
 	}
 }
 

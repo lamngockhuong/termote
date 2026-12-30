@@ -1269,8 +1269,9 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     time). `gateProc.signal` is the only way they send SIGSTOP, SIGCONT, SIGKILL or a signal the gate got: it
     looks the PID up just before and sends nothing when the start time differs, was never known, or cannot be read.
     Never fall back to a bare PID: a process left over is better than a signal to somebody else's. The command
-    is held (`heldCommand`) until its PID and start time are told to the gate, and ends unrun when there is no
-    start time, or the guard or the gate goes first, so no process is ever guessed to be the command.
+    is held (`heldCommand`) until the gate has its PID and start time and says that it may run, and ends unrun when
+    there is no start time, or the guard or the gate goes first, so no process is ever guessed to be the command and
+    none runs that its gate does not know (`TestGateProcessNotReleased`).
     A pause that does not stop every process is undone and told as failed. A command that ended by itself has nothing killed: a daemon it
     left goes on, also when the command was killed during a pause
   - Lock and pipe descriptors are close-on-exec before the command starts: it can neither hold a slot

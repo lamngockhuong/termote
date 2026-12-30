@@ -127,6 +127,9 @@ could not save that its command runs, the variable names the parent's process in
 - The command shares the gate's terminal, input and output. Ctrl-C reaches it once, whether its input is the
   terminal or a file; a signal sent to the gate alone is passed on
   (`server/gate_run.go#gateInterrupts.forward`, `server/gate_signal_unix.go#fromTerminal`).
+- On Linux and macOS that holds while the command starts too. Every signal the gate took before it knew the
+  command's process is passed on once the command runs, in order, Ctrl-C too: a process that got that Ctrl-C itself
+  has ended of it without running the command (`server/gate_run.go#gateInterrupts.attach`).
 - Files the caller opened for the command (make's job server, `3<file`) keep their numbers on Linux and macOS
   (`server/gate_guard_unix.go#inheritFiles`).
 - Ctrl-Z stops the gate as it stops the command. Where no shell could continue it, as in a terminal that runs
@@ -136,8 +139,9 @@ could not save that its command runs, the variable names the parent's process in
   (`server/gate_guard_unix.go#guardCommand`, `#endTree`). On Windows a Job Object does it
   (`server/gate_guard_windows.go#startGateChild`).
 - The guard starts the command as a held process, which becomes the command, with the same PID, group and
-  standard files, only after the gate was told its PID and start time. When the guard alone is killed, the gate
-  ends the command, and one still held ends by itself without having run anything
+  standard files, only after the gate was told its PID and start time and has said that it may run
+  (`server/gate_guard_unix.go#guardedChild.follow`). When the guard alone is killed, the gate
+  ends the command. One still held ends by itself without having run anything, when the guard is killed or the gate
   (`server/gate_guard_unix.go#heldCommand`, `#runGateHeld`). A guard that hangs before it told that the command
   began does not hold up a signal to the gate: after 2 seconds the gate ends the guard and all it started
   (`server/gate_guard_unix.go#startGuard`, `#guardedChild.end`).
@@ -547,6 +551,12 @@ only: with a number of its own, each command would follow another limit.
   terminal does not reach the command: it is taken for the terminal's own Ctrl-C, which the command already has.
   Go does not say who sent a signal, and a guess could give the command Ctrl-C twice. SIGTERM and SIGHUP are
   always passed on (`server/gate_signal_unix.go#fromTerminal`).
+- On Linux and macOS a Ctrl-C typed just before the command's process is made is lost when the gate notices it only
+  after it let the command run, as on a very busy machine: it is then taken for one the command has. Go does not
+  say when a signal came either. A second Ctrl-C works.
+- On Windows a Ctrl-C typed after the wait is over and before the command's process is made does not reach the
+  command, which starts all the same: the console gives it only to the programs it has at that moment, and the gate
+  cannot pass it on (`server/gate_guard_windows.go#jobChild.signal`). A second Ctrl-C works.
 - A gate stopped with SIGSTOP in the few milliseconds it holds the queue's lock stops the queue until it goes
   on. Ctrl-Z waits for that moment to pass (`server/gate_signal_unix.go#stopSelf`).
 - On Windows the lock and the Job Object are let go together, in no fixed order: the next command may start

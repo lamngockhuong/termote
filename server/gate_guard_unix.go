@@ -85,8 +85,9 @@ func extraFiles(files []*os.File) (numbers string, extra []*os.File) {
 }
 
 // guardStartWait is how long a start whose caller gave up may still take: a
-// command that has just begun is then ended the way any other is.
-const guardStartWait = 2 * time.Second
+// command that has just begun is then ended the way any other is. A variable for
+// tests.
+var guardStartWait = 2 * time.Second
 
 // guardedChild is the gate's side.
 type guardedChild struct {
@@ -160,8 +161,8 @@ func startGuard(ctx context.Context, s gateSpec) (*guardedChild, error) {
 	}
 	g := &guardedChild{cmd: cmd, group: guardGroup(cmd.Process.Pid), orders: ordersIn, paused: make(chan bool, 1), ended: make(chan gateExit, 1), kept: make(chan gateExit, 1)}
 	started := make(chan error, 1)
-	go g.follow(eventsOut, started)
-	g.order("run")
+	go g.follow(eventsOut, started, s.known)
+	g.order("hold")
 	select {
 	case err = <-started:
 	case <-ctx.Done():
@@ -199,8 +200,9 @@ func (g *guardedChild) giveUp(started <-chan error) {
 	}
 }
 
-// follow reads the guard's events until it ends.
-func (g *guardedChild) follow(events *os.File, started chan<- error) {
+// follow reads the guard's events until it ends. Once known has the command's
+// process it lets that run.
+func (g *guardedChild) follow(events *os.File, started chan<- error, known func(gateChild)) {
 	defer events.Close()
 	var command gateProc // told before it may run
 	running := false
@@ -212,6 +214,10 @@ func (g *guardedChild) follow(events *os.File, started chan<- error) {
 		switch word {
 		case "held":
 			_, _ = fmt.Sscan(rest, &command.pid, &command.start)
+			if known != nil {
+				known(g)
+			}
+			g.order("run")
 		case "started":
 			running = true
 			started <- nil
@@ -404,8 +410,9 @@ func runGateHeld(args []string) int {
 	return 1
 }
 
-// guardCommand starts the command once the gate says so and follows its orders
-// until the command ends, or the gate does.
+// guardCommand holds the command's process once the gate says so, lets it run
+// when the gate knows it, and follows the gate's orders until the command ends,
+// or the gate does.
 func guardCommand(in io.Reader, events io.Writer, low bool, path string, argv []string) int {
 	orders := make(chan string)
 	go func() {
@@ -414,7 +421,7 @@ func guardCommand(in io.Reader, events io.Writer, low bool, path string, argv []
 		}
 		close(orders)
 	}()
-	if <-orders != "run" {
+	if <-orders != "hold" {
 		return 1 // the gate is already gone
 	}
 	held, err := guardHold(low, path, argv)
@@ -440,6 +447,25 @@ func guardCommand(in io.Reader, events io.Writer, low bool, path string, argv []
 		held.drop() // the gate is gone
 		return 1
 	}
+	// A signal of the user's that could not be given yet, as the command does
+	// not run or could not be looked up, is not lost: it is tried again.
+	var unsent []syscall.Signal
+	keep := func(number string) {
+		if n, err := strconv.Atoi(number); err == nil {
+			unsent = append(unsent, syscall.Signal(n))
+		}
+	}
+	for released := false; !released; {
+		o, ok := <-orders
+		if !ok {
+			held.drop() // the gate is gone
+			return 1
+		}
+		if number, ok := strings.CutPrefix(o, "signal "); ok {
+			keep(number)
+		}
+		released = o == "run"
+	}
 	began := held.run()
 	exited := make(chan int, 1)
 	go reapChildren(held.pid, exited)
@@ -461,10 +487,10 @@ func guardCommand(in io.Reader, events io.Writer, low bool, path string, argv []
 			lost = 0
 		}
 	}
-	// A signal of the user's that could not be given yet, as the command could
-	// not be looked up, is not lost: it is tried again.
-	var unsent []syscall.Signal
 	send := func() {
+		if began != nil {
+			return
+		}
 		for ; len(unsent) > 0; unsent = unsent[1:] {
 			if _, known := command.signal(unsent[0]); !known {
 				retry = cmp.Or(retry, time.After(guardRetry))
@@ -486,6 +512,7 @@ func guardCommand(in io.Reader, events io.Writer, low bool, path string, argv []
 			}
 			fmt.Fprintln(events, "started")
 			began, ended = nil, exited
+			send()
 		case code := <-ended:
 			resume(0) // what a command killed during a pause leaves goes on
 			for i := 0; i < guardRetries && len(stopped) > 0; i++ {
@@ -538,9 +565,7 @@ func guardCommand(in io.Reader, events io.Writer, low bool, path string, argv []
 				resume(lostWhileStopped(syscall.Signal(n)))
 			case "signal":
 				resume(0)
-				if n, err := strconv.Atoi(rest); err == nil {
-					unsent = append(unsent, syscall.Signal(n))
-				}
+				keep(rest)
 			}
 			send()
 		}
