@@ -272,17 +272,17 @@ termote agents jobs --auto        # các việc có cấu hình chạy
 ```
 
 Đề xuất chưa khởi động gì cả. Mở việc trong tab Kế hoạch: mục **Tự chạy** cho thấy agent và chế độ,
-worktree (hoặc thư mục sẽ chạy, nếu việc không tạo worktree), đoạn đầu của prompt (dòng bắt đầu bằng `!` được đánh dấu, vì agent có thể chạy nó như một
-lệnh shell) và, với chế độ nới quyền của agent, lời cảnh báo rằng worktree không phải ranh giới: agent
-vẫn ghi được ra ngoài, đọc được `~/.ssh`, sửa được danh sách việc hay gõ vào pane khác. Prompt có ký tự vô hình
-thì không tự chạy được: Termote từ chối khi bạn thêm, sửa, nhập hay duyệt việc, không khởi động việc đã duyệt trước đây
-với prompt như vậy, và tab Kế hoạch đánh dấu từng ký tự bằng mã của nó. Emoji và các chữ viết cần ký tự nối vẫn dùng
-bình thường. **Duyệt** chỉ
-áp dụng cho đúng những gì bạn thấy; prompt, issue, agent, chế độ hay worktree đổi sau đó thì việc cần
-bạn duyệt lại. Việc không tạo worktree chỉ khởi động trong đúng thư mục bạn đã duyệt: nếu chuyển việc sang
-workspace ở thư mục khác, kể cả một worktree khác của cùng repository, bạn cần duyệt lại; chuyển sang workspace khác
-nhưng vẫn ở thư mục đó thì không cần. Những việc loại này đã duyệt từ trước khi Termote hiện thư mục cũng cần duyệt
-lại một lần. Chỉ trình duyệt đã đăng nhập mới duyệt được, không bao giờ là agent hay CLI: đăng nhập
+worktree (việc không tạo worktree thì hiện thư mục sẽ chạy), đoạn đầu của prompt (dòng bắt đầu bằng `!`
+được đánh dấu, vì agent có thể chạy nó như một lệnh shell) và, với chế độ nới quyền của agent, lời cảnh
+báo rằng worktree không phải ranh giới: agent vẫn ghi được ra ngoài, đọc được `~/.ssh`, sửa được danh
+sách việc hay gõ vào pane khác. Việc có ký tự vô hình trong prompt thì không tự chạy được: Termote từ
+chối khi việc được thêm, sửa, nhập hay duyệt, và cũng không khởi động những việc như vậy đã duyệt từ
+trước; tab Kế hoạch đánh dấu từng ký tự đó bằng mã của nó. Emoji và những hệ chữ cần ký tự nối vẫn dùng
+bình thường. **Duyệt** chỉ áp dụng cho đúng những gì bạn thấy; prompt, issue, agent, chế độ hay worktree
+đổi sau đó thì việc cần bạn duyệt lại. Việc không tạo worktree chỉ khởi động trong đúng thư mục bạn đã
+duyệt. Nếu chuyển nó sang workspace ở thư mục khác, kể cả một worktree khác của cùng repository, bạn phải
+duyệt lại; còn sang workspace khác trong cùng thư mục thì không cần. Những việc như vậy, nếu được duyệt
+từ hồi Termote chưa hiện thư mục, cũng cần duyệt lại một lần. Chỉ trình duyệt đã đăng nhập mới duyệt được, không bao giờ là agent hay CLI: đăng nhập
 vào server này, hoặc vào một Termote có server này trong danh sách [máy](/vi/usage/machines/). Việc do
 orchestrator của một Termote khác tạo sẽ do chính orchestrator đó khởi động, nên bạn không duyệt được.
 
@@ -294,9 +294,10 @@ không đo được tải của máy; khi đó không việc nào khởi động
 workspace của việc, hoặc của worktree mà lần chạy chỉ định, rồi nhận prompt khi đã rảnh; hộp thoại tin cậy thư mục lúc khởi động sẽ chờ bạn, và nếu bạn đóng hộp thoại đó thì việc dừng
 hẳn cho tới khi bạn bấm **Thử lại**. Nếu agent
 dừng trong lúc một câu trả lời cho câu hỏi của nó còn chờ giao, Termote tiếp tục phiên đó trong một tab mới ở cùng nơi; nơi không
-làm được thì việc trở về Chưa làm. Khi không khởi động được agent, thẻ của việc hiện **Khởi động thất bại** kèm lý do
-và cách xử lý; dòng pull request của trigger cũng vậy. Việc đã duyệt mà chưa khởi động được vì workspace đang đóng,
-hoặc không ở thư mục bạn đã duyệt, hiện **Chưa khởi động được** kèm lý do, và sẽ khởi động khi bạn xử lý xong. Sau ba lần khởi động thất bại liên tiếp, Termote ngừng thử và báo
+làm được thì việc trở về Chưa làm. Nếu khởi động không thành, thẻ của việc hiện **Khởi động thất bại** kèm
+lý do và cách xử lý; dòng của pull request đó trong trigger cũng hiện như vậy. Nếu việc đã duyệt nhưng
+workspace của nó đang đóng hoặc không ở thư mục bạn đã duyệt, thẻ hiện **Chưa khởi động được** kèm lý do;
+bạn xử lý xong thì Termote sẽ khởi động việc. Sau ba lần khởi động thất bại liên tiếp, Termote ngừng thử và báo
 cho bạn; bấm **Thử lại** trong việc để tiếp tục. Muốn dừng, hãy tắt Tự động, hoặc chạy
 `termote agents automation off` trên máy đó: Termote không nhận thêm việc nào để khởi động nữa, còn việc
 đang khởi động dở và agent đang chạy vẫn tiếp tục. Tự động chỉ chạy ở server native, không chạy trong container.
@@ -378,11 +379,11 @@ khởi động được của lịch đó cũng kết thúc.
 Lịch tạo một việc theo biểu thức cron, để Tự động khởi động như mọi việc đã duyệt: cập nhật thư viện
 mỗi đêm, viết báo cáo mỗi tuần. Thêm lịch trong tab Kế hoạch, ở mục **Lịch**: tiêu đề, workspace có
 repository mà lịch làm việc trên đó, năm trường cron (phút, giờ, ngày trong tháng, tháng, thứ; hoặc
-`@daily`, `@weekly`...) kèm múi giờ chọn từ danh sách (chọn sẵn múi giờ của thiết bị), prompt và cấu hình chạy. Biểu mẫu hiện năm lần chạy kế tiếp. Lưu
-lịch là duyệt lịch, nên chỉ trình duyệt đã đăng nhập vào server này mới lưu được, còn lịch của một
+`@daily`, `@weekly`...), múi giờ chọn trong danh sách (mặc định là múi giờ của thiết bị này), prompt và
+cấu hình chạy. Biểu mẫu hiện năm lần chạy kế tiếp. Lưu lịch là duyệt lịch, nên chỉ trình duyệt đã đăng nhập vào server này mới lưu được, còn lịch của một
 [máy](/vi/usage/machines/) thì cần trình duyệt đã đăng nhập vào Termote đang mở máy đó; agent chỉ đề xuất,
-và đề xuất nằm trong danh sách chờ bạn sửa rồi lưu. Termote từ chối đề xuất có ký tự vô hình trong prompt, và
-biểu mẫu đánh dấu mọi ký tự như vậy nếu prompt có:
+và đề xuất nằm trong danh sách chờ bạn sửa rồi lưu. Đề xuất có ký tự vô hình
+trong prompt sẽ bị từ chối; biểu mẫu cũng đánh dấu những ký tự như vậy khi prompt có chúng:
 
 ```bash
 termote agents schedule list
@@ -391,17 +392,18 @@ termote agents schedule propose '{"title":"Nightly deps","cron":"0 3 * * *","tim
 
 Mỗi lần chạy tạo một việc có tiêu đề kèm ngày giờ, trong một workspace đang mở repository đó; không
 workspace nào mở thì lần chạy bị lỡ. Lịch có đặt nhánh worktree thì mỗi lần chạy tạo worktree trên nhánh
-`<branch>-<yyyymmdd-hhmm>`; lịch không đặt nhánh thì chạy trong checkout chính của repository, nên cần có workspace mở ở đó. Khi việc của lần trước còn
-chưa làm hoặc đang làm, lần chạy bị bỏ qua (việc ở trạng thái **Cần xem lại** thì không tính; việc chưa làm mà còn chờ duyệt thì vẫn tính). Một lần chạy trễ quá 2
+`<branch>-<yyyymmdd-hhmm>`; lịch không đặt nhánh thì chạy trong checkout chính của repository,
+nên ở đó phải có một workspace đang mở. Nếu việc của lần trước còn chưa làm hoặc đang làm, lần chạy bị bỏ
+qua (kể cả khi việc đó chưa được duyệt, nhưng không tính việc ở trạng thái **Cần xem lại**). Một lần chạy trễ quá 2
 phút, vì máy ngủ hay Termote tắt, không tạo việc: lịch hiện lần đó là bị lỡ và báo cho bạn; bấm
 **Chạy bù** hoặc **Bỏ qua** để xử lý. Vào ngày bắt đầu giờ mùa hè, giờ mà đồng hồ nhảy qua sẽ chạy ngay
 sau lúc đồng hồ nhảy, không bao giờ sớm hơn (02:30 chạy lúc 03:00), và mọi giờ bị nhảy qua trong ngày đó
 gộp lại chạy một lần; giờ lặp lại khi giờ mùa hè kết thúc chỉ chạy một lần. Danh sách chỉ ra
 các việc đã xong vượt quá số việc lịch giữ lại, để bạn dọn.
 
-Lịch và trigger không đặt nhánh, lưu từ trước khi Termote hiện thư mục sẽ chạy, cần bạn mở ra và lưu lại một lần.
-Việc mà chúng đã tạo nhưng chưa khởi động vẫn ở trạng thái chưa duyệt sau khi bạn lưu lại. Với lịch, một việc như vậy
-còn khiến các lần chạy sau bị bỏ qua, nên hãy kết thúc hoặc xóa việc đó.
+Lịch hoặc trigger không đặt nhánh, nếu được lưu từ hồi Termote chưa hiện thư mục sẽ chạy, thì cần bạn mở
+ra và lưu lại một lần. Những việc nó đã tạo mà chưa khởi động thì sau đó vẫn chưa được duyệt. Riêng với
+lịch, một việc như vậy còn làm các lần chạy sau bị bỏ qua, nên bạn hãy kết thúc hoặc xóa nó.
 
 ### Trigger pull request
 
@@ -456,7 +458,7 @@ lên pull request và một chế độ hỏi trước mỗi thay đổi:
 ```
 
 Tự động khởi động mỗi việc như mọi việc đã duyệt, với tiêu đề `<title> · PR #<n>`. Cấu hình chạy giống của
-lịch: agent, chế độ của nó, và hoặc checkout chính của repository, hoặc một worktree trên nhánh
+lịch: agent, chế độ của nó, và nơi chạy là checkout chính của repository hoặc một worktree trên nhánh
 `<branch>-pr<n>-r<round>-<id>`. Worktree đó tạo từ nhánh gốc, được Termote tải về trước qua https bằng
 credential của `gh`. Thiết lập worktree tắt trừ khi bạn bật: thiết lập có thể chép bí mật, như file `.env`, vào
 chỗ agent đọc chữ của người khác. Agent không bao giờ chạy ở chế độ **Bỏ qua mọi quyền**, hay ở chế độ **Tự
@@ -605,10 +607,10 @@ bạn như trước. Mỗi câu trả lời hiện trên thẻ của việc và 
 </Aside>
 
 Từ dòng lệnh, lựa chọn khiến hộp thoại không hỏi lại nữa (`don't ask again`, `always allow`,
-chuyển sang `auto mode`) luôn bị từ chối: chỉ bạn mới chọn được, trên PWA hoặc trong terminal. Khi Termote không thấy hết hộp thoại
-(hộp thoại cao hơn pane, hoặc agent đã rút gọn lệnh), từ dòng lệnh chỉ từ chối được: hãy đọc và trả lời
-trong terminal. Mọi câu trả lời
-cho hộp thoại xin quyền đến từ dòng lệnh đều được ghi vào nhật ký kiểm toán.
+chuyển sang `auto mode`) luôn bị từ chối: chỉ bạn mới chọn được, trên PWA hoặc trong terminal. Khi Termote
+không thấy hết hộp thoại (hộp thoại cao hơn pane, hoặc agent đã rút gọn lệnh), dòng lệnh chỉ có thể từ
+chối; muốn chấp nhận, hãy đọc và trả lời ngay trong terminal. Mọi câu trả lời cho hộp thoại xin quyền
+đến từ dòng lệnh đều được ghi vào nhật ký kiểm toán.
 
 ## Pull request và CI
 
@@ -726,14 +728,15 @@ sách: bấm **Xem các file** để xác nhận xóa chúng, và việc đượ
 hủy yêu cầu. Chỉ trình duyệt đã đăng nhập bằng mật khẩu hoặc thiết bị đã ghép cặp mới xác nhận
 được; lệnh của orchestrator không có cách nào bỏ qua bước kiểm tra này.
 
-Repo git hoặc linked worktree khác nằm trong thư mục bị git bỏ qua cũng được nêu tên và xác nhận như vậy. Khi
-worktree bị xóa, các file của nó và mọi lịch sử git lưu trong thư mục bị xóa sẽ mất, kể cả commit chưa push;
-lịch sử của linked worktree vẫn còn trong repo gốc của nó.
+Nếu trong thư mục bị git bỏ qua có repo git hoặc linked worktree khác, chúng cũng được nêu tên và chờ bạn
+xác nhận như vậy. Xóa worktree là mất các file của chúng và toàn bộ lịch sử git lưu trong thư mục bị xóa,
+kể cả commit chưa push; riêng lịch sử của linked worktree vẫn còn trong repo gốc của nó.
 
-Nếu git báo có thư mục trong worktree không mở được, Termote không biết sẽ xóa mất những gì, nên từ chối dọn: không có
-gì bị đóng và cũng không có gì để xác nhận. Hãy sửa quyền của thư mục đó hoặc tự xóa nó, rồi dọn lại.
-Git không xem bên trong repo khác nằm trong thư mục bị bỏ qua, nên không phát hiện được thư mục bị khóa ở đó: bạn
-vẫn xác nhận xóa được repo ấy, và lệnh xóa có thể dừng khi mới xóa một phần file.
+Nếu git báo không mở được một thư mục trong worktree, Termote không biết khi xóa sẽ mất những gì nên từ
+chối dọn: không đóng gì, cũng không có gì để bạn xác nhận. Hãy sửa quyền của thư mục đó hoặc tự xóa nó,
+rồi dọn lại. Git không xem bên trong một repo khác nằm trong thư mục bị bỏ qua, nên thư mục không mở được
+ở đó sẽ không bị phát hiện: bạn vẫn xác nhận xóa repo ấy được, nhưng lệnh xóa có thể dừng giữa chừng khi
+mới xóa một phần file.
 
 Worktree không do việc đó tạo, chẳng hạn worktree bạn tạo bằng `git worktree add` rồi `start --worktree`
 mở ra, không bao giờ bị xóa: `--remove-worktree` bị từ chối. Khi đó chỉ đóng tab của việc:

@@ -250,8 +250,8 @@ khi bạn bấm gửi. Phím mũi tên di chuyển trong danh sách, Escape đó
 cũng vậy; gõ thêm vào tên lệnh thì danh sách mở lại.
 
 Khi tin nhắn bắt đầu bằng một lệnh tùy chỉnh hay skill có khai báo tham số (`argument-hint` trong front
-matter), các tham số đó hiện bằng chữ mờ ngay sau tên và dấu cách, giống trong terminal, cho đến khi bạn gõ tham số.
-Chúng chỉ để nhắc và không được gửi đi. Lệnh được gọi ở giữa tin nhắn thì không hiện.
+matter), bạn gõ dấu cách sau tên thì gợi ý tham số hiện ra bằng chữ xám, giống trong terminal, và biến mất khi
+bạn bắt đầu gõ tham số. Gợi ý chỉ để nhắc, không được gửi đi. Lệnh gọi ở giữa tin nhắn thì không có gợi ý này.
 
 Claude Code cũng chạy lệnh tùy chỉnh hay skill được gọi ở giữa tin nhắn, nên gõ `/` ở đầu một từ phía sau
 sẽ liệt kê các lệnh đó (không có lệnh có sẵn, vì chúng chỉ chạy ở đầu tin). Chọn một dòng sẽ thay cho từ
@@ -259,10 +259,10 @@ sẽ liệt kê các lệnh đó (không có lệnh có sẵn, vì chúng chỉ 
 
 Vài lệnh mở một màn hình mà chế độ xem Chat không điều khiển được, như `/model`, `/config`, `/permissions`,
 `/resume` và `/mcp`. Các lệnh này có nhãn `sẽ mở trong Terminal`: chọn một lệnh như vậy sẽ gửi nó đi và
-chuyển sang terminal. `/exit` hỏi lại trước khi gửi, vì nó tắt Claude Code; sau đó app quay về terminal.
+chuyển sang terminal. `/exit` hỏi lại trước khi gửi, vì nó tắt Claude Code; sau đó ứng dụng quay về terminal.
 
-Termote chỉ đọc tên, mô tả và gợi ý tham số, không bao giờ đọc nội dung lệnh. Skill cài dưới dạng symlink chỉ được liệt kê
-khi symlink trỏ vào dự án, thư mục cấu hình hoặc `~/.agents/skills`; trỏ đi nơi khác thì không, MCP prompt
+Termote chỉ đọc tên, mô tả và gợi ý tham số, không bao giờ đọc nội dung lệnh. Skill cài dưới dạng symlink
+chỉ được liệt kê khi symlink trỏ vào dự án, thư mục cấu hình hoặc `~/.agents/skills`; trỏ đi nơi khác thì không, MCP prompt
 cũng không. Lệnh nào cũng vẫn gõ đầy đủ được.
 
 ### Mẫu prompt
@@ -277,13 +277,13 @@ Khi Claude Code xin quyền hoặc hỏi một câu chọn một đáp án (tố
 tin. Mỗi nút chọn đúng lựa chọn đó; **Hủy** gửi Escape. Nếu màn hình đã đổi trước khi câu trả lời được gửi,
 hoặc thiết bị khác đã trả lời trước, sẽ không có gì được gửi và thẻ hiện hộp thoại đang mở lúc đó.
 
-Hộp thoại dài vẫn hiện được trên thẻ. Lệnh hay câu hỏi dài nằm trong một khung cuộn được, có nút
+Thẻ cũng hiện được hộp thoại dài. Lệnh hay câu hỏi dài nằm trong một khung cuộn được, có nút
 **Hiện tất cả** để mở hết; phần còn lại của thẻ cũng cuộn được, còn **Hủy** luôn nằm ở đáy. Với thẻ xin
 quyền, các nút đồng ý chỉ bấm được sau khi bạn đã đọc hết lệnh (mở bằng **Hiện tất cả**, hoặc cuộn tới
 cuối); nút từ chối thì bấm được ngay.
 
-Có lúc Termote không chắc đã đọc đủ một hộp thoại xin quyền, chẳng hạn khi hộp thoại cao hơn pane hoặc chính
-agent đã rút gọn câu lệnh. Khi đó thẻ cảnh báo `Thẻ này có thể chưa hiện đủ nội dung. Hãy xem terminal trước
+Có lúc Termote không chắc mình đã đọc hết hộp thoại xin quyền, chẳng hạn khi hộp thoại cao hơn pane hoặc
+chính agent đã rút gọn lệnh. Khi đó thẻ cảnh báo `Thẻ này có thể chưa hiện đủ nội dung. Hãy xem terminal trước
 khi chấp nhận.`, kèm nút **Mở terminal** ngay bên cạnh. Các nút trả lời vẫn bấm được. Hộp thoại trong
 [Tổng quan](/vi/usage/overview/) cũng có cảnh báo này.
 

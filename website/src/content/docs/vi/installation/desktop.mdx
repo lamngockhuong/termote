@@ -596,9 +596,9 @@ trong vòng ba phút, bản cũ tự khôi phục lại; bản mới được c�
 trả về bản cũ như vậy.
 
 Bản cài từ Microsoft Store không bao giờ tự cập nhật: Store lo phần này, thường vài ngày sau mỗi bản phát hành,
-khi Store duyệt xong. Cài đặt → Giới thiệu có ghi rõ điều này; khi có bản mới, bấm **Cập nhật trong
-Microsoft Store** ở đó để mở trang của ứng dụng trong Store. Sau khi server cập nhật, ứng dụng có thể báo đã cũ cho tới khi
-Store đưa bản mới về.
+khi Store duyệt xong. Cài đặt → Giới thiệu có ghi rõ điều này; khi có bản mới, bạn bấm **Cập nhật trong Microsoft
+Store** ở đó để mở trang của ứng dụng trong Store. Sau khi server cập nhật, ứng dụng có thể báo đã cũ cho tới
+khi Store đưa bản mới về.
 
 Ngoài bản Store, ứng dụng chỉ tự cập nhật khi thay được chính file của nó:
 
@@ -682,8 +682,9 @@ Khi cổng web đang bật, hai mục ngay dưới nó giúp vào server từ tr
   duyệt đăng nhập bằng mật khẩu hoặc link đăng nhập như mọi trình duyệt khác;
 - **Sao chép &lt;địa chỉ&gt;** hiện và sao chép địa chỉ mà thiết bị khác nhiều khả năng vào được, chọn giống
   `termote url`: địa chỉ Tailscale, không có thì Cloudflare, rồi đến địa chỉ LAN, cuối cùng là địa chỉ của
-  máy này. Địa chỉ mạng của Docker bị bỏ qua khi Termote đọc được bảng định tuyến của hệ thống; nếu không đọc được,
-  Termote lấy địa chỉ đầu tiên theo thứ tự của hệ thống. Khi máy chuyển sang mạng khác, địa chỉ LAN ở mục này đổi theo trong vòng một phút.
+  máy này. Termote dựa vào bảng định tuyến của hệ thống để loại địa chỉ của mạng Docker; nếu không đọc được bảng
+  này, Termote lấy địa chỉ đầu tiên theo thứ tự của hệ thống. Khi máy chuyển sang mạng khác, địa chỉ LAN ở mục
+  này đổi theo trong vòng một phút.
 
 Không địa chỉ nào chứa mật khẩu hay token đăng nhập. Khi cổng tắt, cả hai mục đều mờ đi.
 
