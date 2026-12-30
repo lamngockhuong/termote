@@ -724,7 +724,8 @@ paired device can confirm; the orchestrator's own command has no way to skip the
 
 Another git repository or linked worktree in a folder git ignores is named and confirmed the same way. Removing
 the worktree deletes its files, and any git history stored inside the deleted folder, commits never pushed
-included; a linked worktree's history stays in its own repository.
+included; a linked worktree's history stays in its own repository, unless that repository is inside the
+deleted folder too.
 
 When git reports a folder in the worktree it cannot open, Termote cannot tell what a remove would delete, so the cleanup is
 refused, nothing closes, and there is nothing to confirm. Fix that folder's permissions or delete it yourself, then
