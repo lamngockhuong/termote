@@ -1037,7 +1037,7 @@ func TestWrappedFooterIsOnlyTheHintsTail(t *testing.T) {
 		t.Errorf("wrap after Esc = %+v", sc.prompt)
 	}
 	// Vim mode's footer wraps too, at "… to edit in" / "Vim".
-	if sc := readClaudeScreen(rule + "\n Bash command\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n -- INSERT -- · Enter to select · ctrl+g to edit in\n Vim\n"); sc.prompt == nil || sc.prompt.Kind != "permission" {
+	if sc := readClaudeScreen(rule + "\n ☐ Size\n Which one?\n ❯ 1. Yes\n   2. No\n -- INSERT -- · Enter to select · ctrl+g to edit in\n Vim\n"); sc.prompt == nil || sc.prompt.Kind != "select" {
 		t.Errorf("vim footer wrap = %+v", sc.prompt)
 	}
 	// A vim mode line alone is not a dialog footer, nor a stray "Vim" row.

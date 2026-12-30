@@ -440,3 +440,30 @@ func TestBlockCountdownInACommand(t *testing.T) {
 		t.Errorf("got %+v", p)
 	}
 }
+
+// A dialog without a question's first row over a footer with a question's
+// keys is neither for sure.
+func TestDialogFooterOfAQuestionOnly(t *testing.T) {
+	for footer, kind := range map[string]string{
+		"-- INSERT -- · Enter to select · ctrl+g to edit in Vim": "unsupported",
+		"↑/↓ to navigate · Space to toggle · Esc to cancel":      "unsupported",
+		"Esc to cancel · Tab to amend":                           "permission",
+	} {
+		screen := strings.Repeat("─", 60) + "\n Bash command\n echo a\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n\n " + footer
+		if p := readClaudeScreen(screen).prompt; p == nil || p.Kind != kind {
+			t.Errorf("%q: %+v", footer, p)
+		}
+	}
+}
+
+// The user's own statusline may name a footer's hint: the input box over it is
+// still read.
+func TestStatusLineIsNoDialogFooter(t *testing.T) {
+	rule := strings.Repeat("─", 60)
+	for _, status := range []string{"ctx 41% · Esc to cancel", "Press Esc to cancel a turn", "main · Esc to\n  cancel"} {
+		sc := readClaudeScreen("● Done.\n\n" + rule + "\n❯ fix the tests\n" + rule + "\n  " + status)
+		if sc.prompt != nil || sc.input != inputDraft || sc.draft != "fix the tests" {
+			t.Errorf("%q: input %q draft %q prompt %+v", status, sc.input, sc.draft, sc.prompt)
+		}
+	}
+}

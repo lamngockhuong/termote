@@ -36,7 +36,7 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   question's options are its last block too (`questionBlock`: one `❯` two columns left of the numbers, "Chat about
   this" last under a rule of its own), a numbered list in the question being its text
   (`TestQuestionOptionsAreTheLastBlock`). The input box is looked for only on a
-  screen that ends in no dialog footer (`dialogFooter`), and its borders and `❯` start at column 0 (`boxAbove`), so a
+  screen that ends in no dialog footer (`dialogFooter`, a row of hints alone: `isHintsRow`), and its borders and `❯` start at column 0 (`boxAbove`), so a
   box or a menu that a dialog's text draws is no card and hides none (`TestDialogTextIsNoInputBox`). Of the rows drawn, only the dialog's own `╌` rules and Claude Code's countdown to refusing
   the dialog by itself are left out (`withoutBlockCountdown`: its exact wording, followed by a blank row, the
   dialog's own question and that block), whose time would make every poll another dialog: the card states it without the time

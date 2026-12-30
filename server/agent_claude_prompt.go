@@ -418,8 +418,9 @@ func readClaudeScreen(capture string) agentScreen {
 		return sc
 	}
 	// A dialog's footer is the screen's last row and no input box is drawn
-	// with one: a box above it is the dialog's text.
-	if _, dialog := dialogFooter(lines); !dialog {
+	// with one: a box above it is the dialog's text. The user's statusline
+	// may name one of its hints among other words, which is no footer.
+	if footer, dialog := dialogFooter(lines); !dialog || !isHintsRow(lines[footer:]) {
 		if sc, ok := findInputBox(lines); ok {
 			return sc
 		}
@@ -889,6 +890,31 @@ func dialogFooter(lines []screenLine) (int, bool) {
 // footerStartRe: the hint a question's footer starts with.
 var footerStartRe = regexp.MustCompile(`^\s*(?:[Ee]nter to select|↑/↓ to navigate|-- INSERT --)`)
 
+// footerHintRe: one hint of a footer, a key and what it does, or vim's mode.
+var footerHintRe = regexp.MustCompile(`^(?:-- [A-Z]+ --|\S.* to \S.*)$`)
+
+// isHintsRow reports whether a footer's rows hold hints alone, one of them
+// that a dialog's footer ends with (dialogFooterEnds).
+func isHintsRow(rows []screenLine) bool {
+	ends := false
+	for _, h := range strings.Split(footerText(rows), " · ") {
+		if !footerHintRe.MatchString(h) {
+			return false
+		}
+		ends = ends || slices.Contains(dialogFooterEnds, h)
+	}
+	return ends
+}
+
+// footerText is a footer's rows as the one row they are in a wider pane.
+func footerText(rows []screenLine) string {
+	var hints []string
+	for _, l := range rows {
+		hints = append(hints, strings.TrimSpace(l.text))
+	}
+	return strings.Join(hints, " ")
+}
+
 // aboveMoreLines is the row a dialog's options end above: its footer, or the
 // "↑ 97 more lines" Claude Code 2.1.353 draws right over the footer of a
 // dialog whose text it scrolled, which is no option's text.
@@ -909,11 +935,7 @@ type footerHints struct {
 }
 
 func readFooter(rows []screenLine) footerHints {
-	var hints []string
-	for _, l := range rows {
-		hints = append(hints, strings.TrimSpace(l.text))
-	}
-	t := strings.ToLower(strings.Join(hints, " "))
+	t := strings.ToLower(footerText(rows))
 	f := footerHints{
 		preview: strings.Contains(t, "n to add notes"),
 		menu:    isMenuFooter(t),
@@ -1432,7 +1454,8 @@ func parseDialog(region []screenLine, foot footerHints) *AgentPrompt {
 	if asks && foot.ask {
 		return parseQuestion(region, foot.preview)
 	}
-	return parsePermission(region, foot.preview || (asks && !foot.amend), foot.menu)
+	unsure := foot.preview || (asks && !foot.amend) || (foot.ask && !foot.menu)
+	return parsePermission(region, unsure, foot.menu)
 }
 
 // parsePermission reads a permission dialog or a menu: its options are the
