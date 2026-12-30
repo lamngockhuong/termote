@@ -974,12 +974,12 @@ export default {
   'files.worktree.reposReading':
     'Đang tìm repo git trong các thư mục bị git bỏ qua…',
   'files.worktree.repos_other':
-    'Thao tác này cũng xóa {count} repo git hoặc linked worktree khác nằm trong thư mục bị git bỏ qua: các file của chúng và mọi lịch sử git lưu trong thư mục bị xóa, kể cả commit chưa push.',
+    'Thao tác này xóa luôn {count} repo git hoặc linked worktree khác nằm trong thư mục bị git bỏ qua: bạn sẽ mất các file và toàn bộ lịch sử git lưu trong thư mục bị xóa, kể cả commit chưa push.',
   'files.worktree.reposMore_other': 'và {count} mục khác',
   'files.worktree.reposCut':
-    'Termote chưa kiểm tra được hết các thư mục: có thể còn mục khác, và chúng cũng bị xóa.',
+    'Termote chưa kiểm tra hết được các thư mục: nếu còn mục nào khác, chúng cũng bị xóa.',
   'files.worktree.reposUnread':
-    'Termote chưa kiểm tra được có repo git hoặc linked worktree nào khác trong các thư mục bị git bỏ qua hay không. Nếu có, chúng cũng bị xóa: các file của chúng và mọi lịch sử git lưu trong thư mục bị xóa, kể cả commit chưa push.',
+    'Termote không kiểm tra được trong các thư mục bị git bỏ qua có repo git hoặc linked worktree nào khác không. Nếu có, chúng cũng bị xóa: bạn sẽ mất các file và toàn bộ lịch sử git lưu trong thư mục bị xóa, kể cả commit chưa push.',
   // Đi tới định nghĩa (Ctrl/Cmd+click vào một tên trong file code)
   'files.definition.searching': 'Đang tìm định nghĩa…',
   'files.definition.notFound': 'Không tìm thấy định nghĩa của {name}',

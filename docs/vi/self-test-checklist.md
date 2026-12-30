@@ -273,8 +273,8 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] Menu "Tùy chọn khác" (⋯) mở được từ thanh tiêu đề trên điện thoại và máy tính
 - [ ] "Xóa cache và tải lại" trong menu Tùy chọn khác chạy đúng (hủy đăng ký SW, xóa cache, xóa các tab File/Thay đổi và bản nháp đã giữ, kết thúc phiên đăng nhập trên server, tải lại trang)
 - [ ] Khi bật đăng nhập, "Đăng xuất" trong menu Tùy chọn khác mở trang đăng nhập, và phiên đăng nhập cũ không còn dùng được (tải lại trang thì phải đăng nhập lại); khi tắt đăng nhập (`--no-auth`) thì mục này không hiện
-- [ ] Đang mở vài tab File, có bản nháp chưa lưu, một workspace đã ẩn và vài tab đã đổi tên thì bấm Đăng xuất, rồi đăng nhập lại trên cùng trình duyệt: mọi thứ vẫn còn nguyên; tab khác của ứng dụng đang mở cũng không xóa mất gì
-- [ ] "Đăng xuất và xóa dữ liệu trên thiết bị này" (và "Xóa cache và tải lại"): đăng nhập lại thì tab File, bản nháp, tên tab và các workspace đã ẩn đều không còn, ở mọi tab của ứng dụng
+- [ ] Đang mở vài tab File, có bản nháp chưa lưu, một workspace đã ẩn, vài tab đã đổi tên và lịch sử lệnh thì bấm Đăng xuất, rồi đăng nhập lại trên cùng trình duyệt: mọi thứ vẫn còn nguyên; tab khác của ứng dụng đang mở cũng không xóa mất gì
+- [ ] "Đăng xuất và xóa dữ liệu trên thiết bị này" (và "Xóa cache và tải lại"): đăng nhập lại thì tab File, bản nháp, tên tab, các workspace đã ẩn và lịch sử lệnh đều không còn, ở mọi tab của ứng dụng; tab nào còn ở trang đăng nhập từ lần Đăng xuất thường trước đó thì sau khi đăng nhập lại cũng không còn bản nháp Chat hay nhận xét review cũ
 
 ### Chỉ báo kết nối
 
@@ -331,8 +331,9 @@ Chạy native với `--lan`.
       Để sau, bấm Bỏ tin cậy thì banner hiện lại
 - [ ] Trên điện thoại, bật Chặn thiết bị khác ở mạng lạ sẽ hỏi trước nếu có thể làm điện thoại mất kết nối; kết nối bị
       đóng vì thay đổi đó được báo đúng như vậy, không báo lỗi
-- [ ] Khi đang bật chặn, bấm Tin cậy mạng này thì có thông báo nói thiết bị trong dải mạng nào vào được; Cài đặt → Mạng LAN và
-      `termote network` cũng nói vậy, máy đang ở nhiều mạng thì nêu từng dải; tắt chặn thì không nơi nào nói câu này
+- [ ] Khi đang bật chặn, bấm Tin cậy mạng này thì thông báo cho biết thiết bị thuộc dải mạng nào kết nối được; Cài đặt →
+      Mạng LAN và `termote network` cũng cho biết như vậy, máy ở nhiều mạng thì nêu đủ từng dải; khi tắt chặn thì không
+      nơi nào hiện thông tin này
 - [ ] Không có `--lan`, trong container, hoặc trên thiết bị chỉ xem: không có cả banner lẫn nhóm này
 - [ ] Ứng dụng desktop: khi bật LAN, hộp thoại nói các mạng đang dùng sẽ được tin cậy, và sau đó không có banner
 
@@ -702,6 +703,10 @@ ghép có toàn quyền.
 - [ ] Mục Tự chạy có phần "Ghi chú của Termote cho agent", mặc định thu gọn và không sửa được. Khi cần hỏi, agent dùng
       `termote agents ask add` chứ không hỏi trên màn hình của nó
 - [ ] Chạy `termote agents automation off` thì Tự động tắt, agent nào đang chạy vẫn chạy tiếp; không có lệnh nào để bật lại
+- [ ] Duyệt một việc không tạo worktree, rồi `cd` một pane trong workspace của nó sang thư mục khác: thẻ của việc hiện
+      "Chưa khởi động được" kèm lý do và cách xử lý, `termote agents job show <id>` cũng vậy. Thử tiếp khi mọi pane đều ở
+      thư mục khác, và khi workspace đã đóng. Đưa mọi thứ về như cũ thì thẻ không còn báo nữa và việc khởi động
+- [ ] Khi khởi động không thành (lệnh của agent không có trong PATH), thẻ của việc hiện "Khởi động thất bại" kèm lý do
 - [ ] Khi server chạy trong container, Cài đặt → Tự động ghi rằng chỉ server chạy native mới tự khởi động việc
 - [ ] Trong Kế hoạch → **Lịch**, bấm Lịch mới và nhập `*/5 * * * *`: năm lượt kế tiếp hiện ra theo múi giờ đã chọn; nhập sai
       thì có lời giải thích sai ở đâu. Bấm **Lưu và duyệt**, tới giờ thì Kế hoạch có thêm một việc với ngày giờ trong tiêu đề
@@ -890,6 +895,8 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr (đã chạy `herdr i
       project và của người dùng kèm nhãn); gõ thêm thì lọc; chạm, Enter
       hoặc Tab điền `/name` mà không gửi; phím mũi tên di chuyển, Escape hoặc dấu cách đóng danh sách, và
       gõ thêm tên thì danh sách mở lại
+- [ ] Gõ `/name` và dấu cách, với một skill có `argument-hint` dài hơn chiều ngang điện thoại: gợi ý tham số hiện bằng
+      chữ xám sau tên, xuống nhiều dòng trên điện thoại; bắt đầu gõ tham số thì gợi ý biến mất, và gợi ý không được gửi đi
 - [ ] `/` ở đầu một từ phía sau (`ship it /rev`) chỉ liệt kê lệnh và skill tự tạo;
       chọn một mục thì thay đúng từ đó; `see /usr/bin` không mở danh sách nào
 - [ ] Trên điện thoại, danh sách nằm phía trên bàn phím và cuộn được; dòng nào cũng dễ chạm
@@ -1784,6 +1791,14 @@ kiểm: issue #1143).
 - [ ] Để một agent dừng ở hộp thoại xin quyền: khoảng 15 giây sau, menu của biểu tượng khay có mục `Agent đang chờ (1)`, bên dưới là
       `<agent> · <workspace> / <tab> — cần bạn`. Bấm vào thì tới pane của agent, kể cả khi cửa sổ đang ẩn. Trên macOS và trên
       desktop không có khay, danh sách này nằm ở thanh menu
+- [ ] macOS: biểu tượng trạng thái ở bên phải thanh menu nhìn rõ trên cả thanh menu sáng lẫn tối; bấm chuột trái hay chuột
+      phải đều mở menu của nó, với các mục giống menu khay trên Windows; rê chuột lên thì hiện `Termote`, kèm số agent đang
+      chờ khi có agent chờ
+- [ ] macOS: đổi truy cập web, chế độ không cho máy ngủ và ngôn ngữ từ biểu tượng trạng thái, từ menu Termote hoặc từ Cài
+      đặt: cả hai menu đều hiện đúng thay đổi. Khi ứng dụng khác đang ở phía trước, bấm Truy cập web trên biểu tượng trạng
+      thái thì hộp thoại hỏi hiện lên trên cùng; bấm Hủy thì dấu chọn ở cả hai menu vẫn như cũ
+- [ ] macOS: bấm Mở Termote trên biểu tượng trạng thái thì cửa sổ hiện ra, kể cả khi cửa sổ đã đóng, đã thu nhỏ hoặc ứng dụng
+      bị ẩn bằng Cmd+H; biểu tượng Dock, số đếm trên đó, các menu Edit, View, Window và phím tắt của chúng vẫn hoạt động như trước
 - [ ] Khi không agent nào chờ, menu ghi "Không có agent nào đang chờ". Agent trong workspace ẩn chỉ được tính vào số đếm
       (`1 agent trong workspace ẩn`). Tab tên `a & b_c` hiện trong menu đúng từng ký tự
 - [ ] Tab chưa ai đặt tên, đang chạy Claude Code hoặc Codex: dòng trong menu và thông báo gọi tab theo tiêu đề cuộc trò
@@ -1794,9 +1809,9 @@ kiểm: issue #1143).
 - [ ] Khi truy cập web đang bật, **Mở trong trình duyệt** mở địa chỉ dùng trên chính máy này. Mục **Sao chép …** ghi sẵn địa chỉ sẽ
       sao chép: ưu tiên Tailscale, Cloudflare rồi LAN, không có thì lấy địa chỉ trên máy này. Tắt truy cập web hoặc dừng server thì
       cả hai mục mờ đi, không bấm được
-- [ ] Khi bật LAN mà không dùng Tailscale hay Cloudflare: chuyển máy sang mạng khác thì trong vòng một phút, mục **Sao chép …** và
-      **Sao chép liên kết** của trang dùng địa chỉ mới, không phải khởi động lại ứng dụng hay server; khi không còn mạng nào thì
-      dùng địa chỉ trên máy này
+- [ ] Bật LAN, không dùng Tailscale hay Cloudflare, rồi chuyển máy sang mạng khác: trong vòng một phút, mục **Sao chép …** và
+      **Sao chép liên kết** của trang dùng địa chỉ mới mà không cần khởi động lại ứng dụng hay server; khi máy không còn mạng
+      nào thì cả hai dùng địa chỉ trên máy này
 - [ ] Thử lại như trên khi Docker đang chạy (cả WSL dùng mạng mirrored): địa chỉ đưa ra không bao giờ là của mạng Docker
 - [ ] Khi truy cập web đang bật, menu Tùy chọn khác của cửa sổ có mục **Sao chép liên kết**: liên kết gồm địa chỉ đó và pane đang
       xem (`…/#/s/…`, thêm `?machine=…` nếu đang mở một máy khác), mở được trên điện thoại. Tắt truy cập web thì mục này ẩn đi, bật

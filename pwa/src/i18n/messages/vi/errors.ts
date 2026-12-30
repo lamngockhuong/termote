@@ -14,7 +14,7 @@ export default {
   'errors.answer_always_refused':
     'Chỉ bạn mới được chọn câu trả lời luôn cho phép, hoặc chuyển tin đang bị giữ, và phải chọn ngay trong hộp thoại',
   'errors.answer_dialog_cut':
-    'Hộp thoại không hiện đủ nội dung nên không chấp nhận được từ dòng lệnh: hãy trả lời trong terminal',
+    'Termote không thấy hết hộp thoại nên không cho chấp nhận từ dòng lệnh: hãy trả lời trong terminal',
   'errors.answer_not_allowed':
     'Câu trả lời này không gửi được từ thông báo: hãy trả lời trong pane',
   'errors.answer_not_confirmed': 'Đã gửi câu trả lời nhưng hộp thoại vẫn mở',
@@ -86,7 +86,7 @@ export default {
   'errors.finish_agent_changed': 'Pane của việc này giờ chạy một agent khác',
   'errors.finish_agent_working': 'Agent đang làm. Hãy chờ nó dừng',
   'errors.finish_env_changed':
-    'Các tab hoặc file .env cần xác nhận đã thay đổi. Hãy xem lại',
+    'Các tab, file .env hoặc repo git cần xác nhận đã thay đổi. Hãy xem lại',
   'errors.finish_env_none':
     'Không còn lượt dọn dẹp nào chờ xác nhận này. Hãy dọn lại, hoặc nhờ orchestrator chạy lại',
   'errors.finish_env_pwa_only':
@@ -129,7 +129,7 @@ export default {
   'errors.finish_worktree_shared':
     'Một workspace hoặc tab khác đang dùng worktree này',
   'errors.finish_worktree_unreadable':
-    'Git không đọc được mọi thư mục trong worktree nên chưa có gì bị đóng hay xóa. Hãy sửa quyền của thư mục không mở được, hoặc tự xóa thư mục đó, rồi thử lại',
+    'Trong worktree có thư mục mà git không đọc được, nên Termote chưa đóng hay xóa gì. Hãy sửa quyền của thư mục đó hoặc tự xóa nó, rồi thử lại',
   'errors.folder_reaches':
     'Thư mục chứa, hoặc nằm cạnh, liên kết có thể dẫn Windows sang máy khác. Hãy mở trực tiếp từ Windows',
   'errors.full_needs_password':
@@ -485,7 +485,7 @@ export default {
   'errors.run_prompt':
     'Việc tự chạy cần một prompt: không rỗng và không phải lệnh shell',
   'errors.run_prompt_hidden':
-    'Prompt có ký tự vô hình. Hãy viết lại, bỏ các ký tự đó',
+    'Prompt có ký tự vô hình. Hãy xóa các ký tự đó rồi thử lại',
   'errors.run_remote':
     'Orchestrator của một Termote khác đã tạo hoặc khởi động việc này, nên orchestrator đó sẽ khởi động việc',
   'errors.job_dispatching': 'Termote đang khởi động agent của việc này',
@@ -502,7 +502,7 @@ export default {
     'Chạy bù vẫn đang tạo lượt này, nên chưa bỏ qua được',
   'errors.schedules_unreadable': 'Server không đọc được các lịch',
   'errors.schedule_repo_closed':
-    'Chưa có workspace nào để chạy lịch này. Hãy mở repository trước; lịch không đặt nhánh cần mở ở checkout chính',
+    'Không có workspace nào đang mở để chạy lịch này. Hãy mở repository của lịch trước; nếu lịch không đặt nhánh thì phải mở checkout chính',
   'errors.schedule_overlap':
     'Một lượt của lịch này vẫn đang chờ hoặc đang chạy',
   'errors.schedule_no_repo':
@@ -519,9 +519,9 @@ export default {
   'errors.pr_author_changed':
     'Có login nay thuộc về một tài khoản GitHub khác với tài khoản đã hiện. Hãy xem lại các tài khoản rồi lưu lại',
   'errors.schedule_proposal_hidden':
-    'Prompt có ký tự vô hình. Hãy viết lại, bỏ các ký tự đó',
+    'Prompt có ký tự vô hình. Hãy xóa các ký tự đó rồi thử lại',
   'errors.pr_proposal_hidden':
-    'Prompt có ký tự vô hình. Hãy viết lại, bỏ các ký tự đó',
+    'Prompt có ký tự vô hình. Hãy xóa các ký tự đó rồi thử lại',
   'errors.too_many_pr_proposals':
     'Đã có 10 trigger nháp đang chờ. Hãy lưu hoặc bỏ qua bớt một trigger trước',
   'errors.pr_author_unknown': 'Có một login không thuộc tài khoản GitHub nào',
@@ -530,7 +530,7 @@ export default {
     'Prompt dùng một biến trigger không có, hoặc có dấu ngoặc nhọn đứng riêng: muốn viết dấu ngoặc nhọn thì gõ {{ hoặc }}',
   'errors.base_fetch_failed': 'Không lấy được nhánh gốc từ GitHub',
   'errors.base_fetch_config':
-    'Cấu hình git riêng của repository đặt tùy chọn http hoặc viết lại URL, hoặc cấu hình đó cùng cấu hình git của bạn có quá nhiều mục http và remote để kiểm tra hết, nên Termote không lấy gì từ đó',
+    'Termote không lấy gì từ repository này: cấu hình git riêng của nó đặt tùy chọn http hoặc đổi URL, hoặc có quá nhiều mục http và remote (tính cả cấu hình git của bạn) nên không kiểm tra hết được',
   'errors.client_debug_unavailable':
     'Server này không nhận số đo debug giao diện (chạy trong container, hoặc không có thư mục log)',
   'errors.rate_limited': 'Quá nhiều yêu cầu. Hãy thử lại sau ít phút',

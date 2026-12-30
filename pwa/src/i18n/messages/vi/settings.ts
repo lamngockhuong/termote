@@ -334,7 +334,7 @@ export default {
     'Trong Chat, một chip cạnh các nút của ô soạn tin cho biết những gì còn đang chạy: các lệnh vẫn chạy nền sau khi lượt trả lời đã xong và các subagent đang làm việc. Chạm vào chip để mở một thẻ ghi tên từng mục và thời gian đã chạy. Khi tắt, một dòng ở cuối cuộc trò chuyện báo còn bao nhiêu lệnh chạy nền, và một dải phía trên ô soạn tin liệt kê các subagent.',
   'settings.shellChat': 'Chạy lệnh từ Chat',
   'settings.shellChatDesc':
-    'Trong pane chỉ có shell, ô bắt đầu của Chat có thêm Terminal: những gì bạn gửi sẽ chạy như một lệnh trong pane đó, và Chat hiện output đọc từ màn hình của pane. Chat không gửi gì tới agent. Cần tmux, terminal backend mặc định: với backend khác, Chat không có Terminal',
+    'Trong pane chỉ có shell, ô bắt đầu của Chat có thêm Terminal: những gì bạn gửi sẽ chạy như một lệnh trong pane đó, và Chat hiện output đọc từ màn hình của pane. Chat không gửi gì tới agent. Cần tmux, backend terminal mặc định: với backend khác, Chat không có Terminal',
 
   'settings.ime': 'Cách gửi chữ từ ô nhập',
   'settings.ime.sendOnly': 'Chỉ gửi chữ',
@@ -1060,13 +1060,13 @@ export default {
   'settings.about.issue': 'Báo lỗi',
   'settings.about.apps': 'Ứng dụng khác của tác giả',
   'settings.about.apps.aiTeamKit':
-    'Bộ skill cho Claude Code, Cursor và Codex, theo việc của nhóm từ lúc nhận yêu cầu đến khi phát hành',
+    'Bộ skill cho Claude Code, Cursor và Codex, hỗ trợ cả nhóm từ lúc nhận yêu cầu đến khi phát hành',
   'settings.about.apps.githubFlex':
-    'Tiện ích trình duyệt thêm các tính năng tăng năng suất cho GitHub',
+    'Tiện ích trình duyệt giúp bạn dùng GitHub hiệu quả hơn',
   'settings.about.apps.specpin':
-    'Ghim đặc tả nghiệp vụ sống lên các phần tử của giao diện web',
+    'Ghim đặc tả nghiệp vụ luôn cập nhật lên từng phần tử của giao diện web',
   'settings.about.apps.tabRest':
-    'Tiện ích Chrome tự dỡ các tab không hoạt động để giải phóng bộ nhớ',
+    'Tiện ích Chrome tự tạm ngưng các tab không dùng đến để giải phóng bộ nhớ',
   'settings.about.apps.all': 'Xem tất cả dự án',
   'settings.about.support': 'Ủng hộ dự án',
   'settings.about.sponsor': 'Tài trợ',
