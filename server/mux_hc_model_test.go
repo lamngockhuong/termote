@@ -369,6 +369,35 @@ func TestHcSnapshotCarriesNoSecrets(t *testing.T) {
 	}
 }
 
+// A terminal just started tells its folder before the core has read what
+// runs in it, so its group's repository is known at once; one that finished
+// works in none.
+func TestHcSnapshotFolderBeforeForeground(t *testing.T) {
+	read := func(change func(*hcTerminal)) *ProcessInfo {
+		t.Helper()
+		h := hcTerm("t1", "s", "t", 80, 24, 0)
+		h.Cwd, h.Foreground = "/w/repo", nil
+		change(h)
+		return hcPane(h).Process
+	}
+	for name, c := range map[string]struct {
+		change func(*hcTerminal)
+		want   *ProcessInfo
+	}{
+		"not read yet":    {func(*hcTerminal) {}, &ProcessInfo{Cwd: "/w/repo"}},
+		"name not known":  {func(h *hcTerminal) { h.Foreground = &hcForeground{Cwd: "/w/sub"} }, &ProcessInfo{Cwd: "/w/sub"}},
+		"read":            {func(h *hcTerminal) { h.Foreground = &hcForeground{Name: "vim", Cwd: "/w/sub"} }, &ProcessInfo{Name: "vim", Cwd: "/w/sub"}},
+		"no folder":       {func(h *hcTerminal) { h.Cwd = "" }, nil},
+		"relative folder": {func(h *hcTerminal) { h.Cwd = "repo" }, nil},
+		"finished":        {func(h *hcTerminal) { h.State = "finished" }, nil},
+	} {
+		got := read(c.change)
+		if (got == nil) != (c.want == nil) || got != nil && *got != *c.want {
+			t.Errorf("%s: process %+v, want %+v", name, got, c.want)
+		}
+	}
+}
+
 // applyHcEvents applies the event lines of a fixture.
 func applyHcEvents(t *testing.T, st *hcState, name string) []uint64 {
 	t.Helper()

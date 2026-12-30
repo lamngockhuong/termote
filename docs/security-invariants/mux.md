@@ -452,7 +452,10 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   the view is dropped; a name whose reads failed for 15 s, or any while an
   `invalid_request` turned the calls off for 5 minutes, is not served. The cwd comes from the
   view (`foreground_cwd`, else `cwd`), never from that read: a pane whose name is not known carries
-  `{name: "", cwd}`, and a view-only client, whose copy drops the cwd, gets no process for it. macOS names are the kernel's short name. The
+  `{name: "", cwd}`, and a view-only client, whose copy drops the cwd, gets no process for it.
+  herdr-core: the record's `foreground`, else the folder the terminal started in with an empty name (the
+  core reads what runs in a new one a moment later; `hcPane`, `TestHcSnapshotFolderBeforeForeground`); a
+  finished terminal carries none. macOS names are the kernel's short name. The
   snapshot is a same-site read (`crossSiteRejection`, `Sec-Fetch-Site: none` included). The PWA
   shows names in the sessions list and pane strip and adds "Running: …" to the close
   confirmations, each with its hidden characters as `⟨U+XXXX⟩` (`visibleUnsafe`), since a process

@@ -291,7 +291,9 @@ method; a closed pane answers `pane_not_found`) stops the calls, and serving nam
 minutes. The cwd comes from the pane's `foreground_cwd` (else `cwd`) in `session.snapshot`, so a
 pane carries it with an empty name until its name is read (finishing a job finds the panes in its
 worktree by it). Zellij fills it
-from its pane list (the command's first word and the pane's cwd).
+from its pane list (the command's first word and the pane's cwd). herdr-core fills it from the
+terminal's `foreground`; until the core has read that, a new terminal carries the folder it started in
+with an empty name, so its repository is known at once.
 The snapshot route refuses cross-site reads (`crossSiteRejection`), as the other pane reads do.
 The PWA shows the names in the sessions list and the pane strip, and the close confirmations
 add "Running: …"; the cwd is not shown.
