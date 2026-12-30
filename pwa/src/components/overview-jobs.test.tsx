@@ -145,6 +145,62 @@ const pick = (title: string) =>
 const finished = () => screen.getByRole('button', { name: /^Finished · / })
 
 describe('OverviewJobs', () => {
+  it('names panes everywhere by the title their tab shows, not its number', () => {
+    const agent = { key: 'k', paneId: '%1', kind: 'claude', ref: 'web/3' }
+    const shown = 'web / Fix the login'
+    show(
+      {
+        jobs: [
+          job('a', {
+            state: 'active',
+            agent,
+            live: { status: 'idle', paneId: '%1', ref: 'web/3' },
+            owners: [
+              {
+                role: 'started',
+                status: 'running',
+                paneId: '%1',
+                ref: 'web/3',
+              },
+            ],
+          }),
+        ],
+        asks: [
+          {
+            id: 'Q1',
+            state: 'open',
+            text: 'Go on?',
+            created: new Date().toISOString(),
+            updated: 'u',
+            live: { status: 'running', paneId: '%1', ref: 'web/3' },
+          },
+        ],
+      },
+      false,
+      undefined,
+      {
+        groups: [{ id: 'w1', name: 'web' }],
+        sessions: [
+          {
+            id: 't1',
+            name: '3',
+            autoName: 'Fix the login',
+            icon: '',
+            description: '',
+            groupId: 'w1',
+            panes: [{ id: '%1', label: 'claude', hasAgent: true }],
+          },
+        ],
+      },
+    )
+    expect(screen.getByText(`Asked from ${shown}`)).toBeInTheDocument()
+    expect(screen.getByTestId('job-owner-chip')).toHaveTextContent(shown)
+    pick('job a')
+    expect(screen.getByText(`Claude Code · ${shown}`)).toBeInTheDocument()
+    expect(screen.getAllByText(`Open pane ${shown}`)).not.toHaveLength(0)
+    expect(document.body).not.toHaveTextContent('web/3')
+  })
+
   beforeEach(() => {
     localStorage.clear()
     HTMLDialogElement.prototype.showModal = vi.fn(function (

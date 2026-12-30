@@ -1,4 +1,10 @@
-import type { Job, JobGrant, JobIssue, JobState } from '../hooks/use-mux-api'
+import type {
+  Job,
+  JobAgent,
+  JobGrant,
+  JobIssue,
+  JobState,
+} from '../hooks/use-mux-api'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
 import { visibleUnsafe } from './unsafe-chars'
@@ -363,6 +369,14 @@ export function jobPaneRef(job: Job): string {
       job.agent?.paneId ||
       '',
   )
+}
+
+// The pane of an agent the job keeps (its own, or the one a grant is pinned
+// to): as the job's live pane is named now while it is that one, else as
+// recorded
+export function jobAgentRef(job: Job, agent: JobAgent): string {
+  const now = job.live.paneId === agent.paneId ? job.live.ref : undefined
+  return visibleUnsafe(now || agent.ref || agent.paneId)
 }
 
 // REPO_ITEM_PATH: /<owner>/<repo>/<pull|issues>/<n>, the only path of a

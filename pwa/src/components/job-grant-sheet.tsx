@@ -9,6 +9,7 @@ import {
 } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
+import type { Session, SessionGroup } from '../types/session'
 import {
   grantPrefixProblem,
   MAX_GRANT_PREFIX,
@@ -26,9 +27,11 @@ import {
   grantLabel,
   grantLeft,
   grantUsed,
+  jobAgentRef,
   jobFinished,
   jobPaneRef,
 } from '../utils/jobs'
+import { jobsWithShownPanes } from '../utils/pane-ref'
 import { serverErrorText } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { Button } from './ui/button'
@@ -45,6 +48,10 @@ interface Props {
   ciAvailable?: boolean
   // Server time (ms)
   now: number
+  // The tabs open here, but those of hidden workspaces, and the workspaces:
+  // the names its panes show
+  sessions?: readonly Session[]
+  groups?: readonly SessionGroup[]
   onClose: () => void
 }
 
@@ -72,10 +79,13 @@ export function JobGrantSheet({
   canGrant,
   ciAvailable,
   now,
+  sessions = [],
+  groups = [],
   onClose,
 }: Props) {
   const { t } = useT()
-  const job = useCurrentJob(given)
+  // The store's job has the server's names: its panes are named after it
+  const [job] = jobsWithShownPanes([useCurrentJob(given)], sessions, groups)
   const ids = useId()
   const prefixRef = useRef<HTMLInputElement>(null)
   const [kind, setKind] = useState<GrantKind>('bash')
@@ -220,7 +230,7 @@ export function JobGrantSheet({
                       </p>
                       <p className="m-0 text-[12px] text-fg-muted">
                         {t('jobs.grant.pinnedPane', {
-                          ref: visibleUnsafe(g.agent.ref || g.agent.paneId),
+                          ref: jobAgentRef(job, g.agent),
                         })}
                       </p>
                       {g.bots && g.bots.length > 0 && (

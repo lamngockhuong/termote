@@ -182,6 +182,10 @@ jobs too (made by `schedule:<id>`, titled with their run's date and time).
   those files and tabs allowed; never the local socket
   (`server/job_finish_env.go#agentAPI.handleFinishEnv`,
   `server/job_routes.go#agentAPI.registerJobRoutes`).
+- The Plan's cards, details, grants and questions, and a chat's questions, name a pane whose agent still
+  runs by the title its tab shows while nobody named that tab (`pwa/src/utils/pane-ref.ts#shownPaneRef`),
+  never a title of a workspace hidden on this browser. The `ref` the server sends and keeps, and
+  `termote agents` takes, stays the backend's own `workspace/tab`.
 - In the PWA, a job in review or finished that still has its agent's tab, or the worktree it made,
   offers **Finish and clean up** to a browser that may give a grant, whoever made the job
   (`server/job_finish_user.go#agentAPI.cleanupOf`, `#agentAPI.handleFinishUser`). The dialog names the

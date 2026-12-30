@@ -103,6 +103,53 @@ describe('ChatAsks', () => {
     expect(screen.getByRole('article', { name: 'Q1' })).toBeInTheDocument()
   })
 
+  it('names its pane by the title its tab shows', async () => {
+    api.fetchAsks.mockResolvedValue({ asks: [ask('Q1')], readOnly: false })
+    const session = {
+      id: 't1',
+      name: '3',
+      autoName: 'Fix the login',
+      icon: '',
+      description: '',
+      panes: [{ id: '%1', label: 'claude', hasAgent: true }],
+    }
+    render(<ChatAsks paneId="%1" session={session} clockOffset={0} />)
+    await settle()
+    expect(screen.getByText('Asked from Fix the login')).toBeInTheDocument()
+  })
+
+  it('names neither the tab nor the workspace of a hidden one', async () => {
+    api.fetchAsks.mockResolvedValue({
+      asks: [
+        ask('Q1'),
+        ask('Q2', { state: 'answered', live: undefined, delivery: 'pending' }),
+      ],
+      readOnly: false,
+    })
+    const session = {
+      id: 't1',
+      name: '3',
+      autoName: 'Fix the login',
+      icon: '',
+      description: '',
+      groupId: 'w1',
+      panes: [{ id: '%1', label: 'claude', hasAgent: true }],
+    }
+    const { container } = render(
+      <ChatAsks
+        paneId="%1"
+        session={session}
+        clockOffset={0}
+        hiddenGroupIds={new Set(['w1'])}
+      />,
+    )
+    await settle()
+    expect(screen.getByText('Asked from Hidden')).toBeInTheDocument()
+    expect(screen.getByTestId('ask-delivery')).toHaveTextContent('Q2')
+    expect(container).not.toHaveTextContent('Fix the login')
+    expect(container).not.toHaveTextContent('web:claude')
+  })
+
   it('hides its questions for now, and names its own pane without a link', async () => {
     api.fetchAsks.mockResolvedValue({ asks: [ask('Q1')], readOnly: false })
     render(<ChatAsks paneId="%1" clockOffset={0} />)

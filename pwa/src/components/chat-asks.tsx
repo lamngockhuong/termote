@@ -3,11 +3,15 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useChatColumn } from '../hooks/use-chat-column'
 import { useOpenAsks } from '../hooks/use-jobs'
 import { useT } from '../i18n/i18n-context'
+import type { Session } from '../types/session'
+import { asksWithShownPanes } from '../utils/pane-ref'
 import { OverviewAsks } from './overview-asks'
 import { FOCUS_RING } from './ui/button'
 
 interface Props {
   paneId: string
+  // The tab of that pane, for the name it shows
+  session?: Session
   // Server time minus this device's (ms)
   clockOffset: number
   // Workspaces hidden from what is drawn: the asks about their jobs are left
@@ -37,6 +41,7 @@ const END_SLACK = 4
 // whole chat scroll by the height of the cards hidden below.
 export function ChatAsks({
   paneId,
+  session,
   clockOffset,
   hiddenGroupIds,
   dialogOpen = false,
@@ -57,6 +62,18 @@ export function ChatAsks({
           ),
           ...answered.filter((a) => a.agent?.paneId === paneId),
         ]
+
+  // In a hidden workspace neither the tab's title nor the server's name of
+  // the pane, which starts with the workspace's
+  const named = !session
+    ? mine
+    : session.groupId && hiddenGroupIds?.has(session.groupId)
+      ? mine.map((a) =>
+          a.live
+            ? { ...a, live: { ...a.live, ref: t('shell.hidden.label') } }
+            : a,
+        )
+      : asksWithShownPanes(mine, [session])
 
   const measure = useCallback((el: HTMLElement) => {
     setBelow(el.scrollHeight - el.scrollTop - el.clientHeight > END_SLACK)
@@ -85,7 +102,7 @@ export function ChatAsks({
             unfolded list and the hidden asks belong to this pane only */}
         <OverviewAsks
           key={paneId}
-          asks={mine}
+          asks={named}
           readOnly={false}
           canReview={canReview}
           collapsible

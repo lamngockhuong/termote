@@ -1134,6 +1134,7 @@ function AgentChat({
       {!readOnly && paneId && (
         <ChatAsks
           paneId={paneId}
+          session={session}
           clockOffset={clockOffset ?? 0}
           hiddenGroupIds={hiddenGroupIds}
           dialogOpen={p.prompt !== null}

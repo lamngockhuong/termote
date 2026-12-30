@@ -424,6 +424,36 @@ describe('JobGrantSheet', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it("names the pane by its tab's title in the job the store holds too", () => {
+    const held = job({ grants: [grant()] })
+    store.current.mockReturnValueOnce(held)
+    render(
+      <JobGrantSheet
+        job={{ ...held, live: { ...held.live, ref: 'web / Fix the login' } }}
+        canGrant
+        now={NOW}
+        sessions={[
+          {
+            id: 't1',
+            name: '3',
+            autoName: 'Fix the login',
+            icon: '',
+            description: '',
+            groupId: 'w1',
+            panes: [{ id: '%1', label: 'claude', hasAgent: true }],
+          },
+        ]}
+        groups={[{ id: 'w1', name: 'web' }]}
+        onClose={vi.fn()}
+      />,
+    )
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent(
+      'Pinned to the agent in pane web / Fix the login',
+    )
+    expect(dialog).not.toHaveTextContent('web:claude')
+  })
+
   it('lists the grants in force, pinned, and ends one once confirmed', async () => {
     const j = job({
       grants: [
@@ -434,7 +464,7 @@ describe('JobGrantSheet', () => {
           prefix: undefined,
           dir: '/w/fix',
           expires: later(5),
-          agent: { ...agent, ref: undefined },
+          agent: { ...agent, paneId: '%8', ref: undefined },
         }),
         grant({ id: 'g3', revoked: later(-1) }),
       ],
@@ -445,7 +475,7 @@ describe('JobGrantSheet', () => {
       .parentElement!.querySelectorAll('li')
     expect([...items].map((l) => l.textContent)).toEqual([
       'Run: pnpm testPinned to the agent in pane web:claudeEnds in 1 h · used 1 timeEnd',
-      'Edit files in the worktreePinned to the agent in pane %1Folder: /w/fixEnds in 5 min · used 0 timesEnd',
+      'Edit files in the worktreePinned to the agent in pane %8Folder: /w/fixEnds in 5 min · used 0 timesEnd',
     ])
     fireEvent.click(
       screen.getByRole('button', { name: 'End the grant Run: pnpm test' }),
