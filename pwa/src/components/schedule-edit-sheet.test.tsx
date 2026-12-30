@@ -25,9 +25,9 @@ import {
 import { tFor } from '../i18n/i18n-context'
 import { scheduleTime } from '../utils/schedules'
 import { UnansweredSave } from '../utils/settled-save'
+import { localTimezone } from '../utils/time-zones'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import {
-  localTimezone,
   PREVIEW_DELAY_MS,
   ScheduleEditSheet,
   scheduleErrorText,
@@ -161,7 +161,7 @@ describe('ScheduleEditSheet', () => {
     type('Title', '  Nightly checks ')
     fireEvent.change(field('Workspace'), { target: { value: 'w2' } })
     type('When (cron)', ' 0 9 * * 1-5 ')
-    type('Time zone', 'Asia/Ho_Chi_Minh')
+    type('Time zone', 'Asia/Tokyo')
     expect(
       screen.queryByText(t('jobs.schedules.form.previewLoading')),
     ).toBeNull()
@@ -169,10 +169,10 @@ describe('ScheduleEditSheet', () => {
     expect(api.preview).toHaveBeenCalledTimes(1)
     expect(api.preview.mock.calls[0].slice(0, 2)).toEqual([
       '0 9 * * 1-5',
-      'Asia/Ho_Chi_Minh',
+      'Asia/Tokyo',
     ])
     expect(
-      screen.getByText(scheduleTime(TIMES[0], 'Asia/Ho_Chi_Minh', 'en')),
+      screen.getByText(scheduleTime(TIMES[0], 'Asia/Tokyo', 'en')),
     ).toBeInTheDocument()
     type('Prompt', 'Look at the logs')
     fireEvent.change(field('Agent'), { target: { value: 'codex' } })
@@ -191,7 +191,7 @@ describe('ScheduleEditSheet', () => {
       {
         title: 'Nightly checks',
         cron: '0 9 * * 1-5',
-        timezone: 'Asia/Ho_Chi_Minh',
+        timezone: 'Asia/Tokyo',
         workspace: 'w2',
         prompt: 'Look at the logs',
         run: {
@@ -207,6 +207,28 @@ describe('ScheduleEditSheet', () => {
     )
     await act(async () => {})
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it("keeps a schedule's zone, with the device's offered first", async () => {
+    api.save.mockResolvedValue(SCHEDULE)
+    show({ source: { schedule: SCHEDULE } })
+    const zone = field('Time zone') as HTMLSelectElement
+    expect(zone).toHaveValue('Asia/Ho_Chi_Minh')
+    expect(zone.options[0]).toHaveValue(localTimezone())
+    expect(zone.options[0].parentElement).toHaveAttribute(
+      'label',
+      t('jobs.schedules.form.timezoneDevice'),
+    )
+    // Still there to go back to once another is picked
+    type('Time zone', 'Asia/Tokyo')
+    expect(zone).toHaveValue('Asia/Tokyo')
+    type('Time zone', 'Asia/Ho_Chi_Minh')
+    expect(zone).toHaveValue('Asia/Ho_Chi_Minh')
+    fireEvent.click(save()!)
+    expect(api.save.mock.calls[0][0]).toMatchObject({
+      timezone: 'Asia/Ho_Chi_Minh',
+    })
+    await act(async () => {})
   })
 
   it('sends the default mode as none, and no worktree without a branch', async () => {
@@ -764,30 +786,6 @@ describe('ScheduleEditSheet', () => {
     const onClose = show()
     fireEvent.click(screen.getByRole('button', { name: t('common.cancel') }))
     expect(onClose).toHaveBeenCalled()
-  })
-})
-
-describe('localTimezone', () => {
-  afterEach(() => vi.restoreAllMocks())
-
-  it("is the device's zone, UTC when it cannot be read", () => {
-    const real = Intl.DateTimeFormat
-    vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(
-      () =>
-        ({
-          resolvedOptions: () => ({ timeZone: '' }),
-        }) as unknown as Intl.DateTimeFormat,
-    )
-    expect(localTimezone()).toBe('UTC')
-    vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(() => {
-      throw new RangeError('x')
-    })
-    expect(localTimezone()).toBe('UTC')
-    vi.restoreAllMocks()
-    expect(Intl.DateTimeFormat).toBe(real)
-    expect(localTimezone()).toBe(
-      new Intl.DateTimeFormat().resolvedOptions().timeZone,
-    )
   })
 })
 

@@ -762,6 +762,7 @@ export default {
   'jobs.schedules.form.cronHint':
     'Năm trường: phút, giờ, ngày trong tháng, tháng, thứ trong tuần. 0 9 * * 1-5 là 9:00 các ngày thường.',
   'jobs.schedules.form.timezoneLabel': 'Múi giờ',
+  'jobs.schedules.form.timezoneDevice': 'Thiết bị này',
   'jobs.schedules.form.preview': 'Các lượt kế tiếp',
   'jobs.schedules.form.previewLoading': 'Đang tính các lượt kế tiếp…',
   'jobs.schedules.form.invalid': 'Không hợp lệ: {reason}',
