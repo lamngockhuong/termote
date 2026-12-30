@@ -137,6 +137,17 @@ In the maintainer’s words:
 * **Releases:** several a week. Each one is listed on [GitHub Releases](https://github.com/lamngockhuong/termote/releases) and in the [changelog](https://github.com/lamngockhuong/termote/blob/main/CHANGELOG.md), and `termote update` installs the newest.
 * **Signed:** from 1.10.0, every release’s checksums are signed with Ed25519; the installer and `termote update` check that signature before installing.
 
+## Other Projects
+
+[Section titled “Other Projects”](#other-projects)
+
+Also by the maintainer:
+
+* [AI Team Kit](https://atk.khuong.dev/): skills for Claude Code, Cursor and Codex that carry a project team’s work from intake to release.
+* [GitHub Flex](https://github-flex.ohnice.app/): a Chrome and Firefox extension that adds productivity features to GitHub.
+* [Specpin](https://specpin.ohnice.app/): pins living, Git-versioned business specs onto the elements of your running web UI.
+* [TabRest](https://tabrest.ohnice.app/): a Chrome extension that unloads inactive tabs to free memory.
+
 ## Reporting a Bug or a Vulnerability
 
 [Section titled “Reporting a Bug or a Vulnerability”](#reporting-a-bug-or-a-vulnerability)
@@ -987,7 +998,7 @@ You often do not need the dialog for the app: where it can update itself, the ap
 
 The app downloads its new version from the release in the background, the bar showing how far it got (`v2.46.0 ▬▬▬ 57% ✕`; ✕ cancels the download), checks the signature of `checksums.txt` and the file’s sha256, and unpacks it. Then the bar says the new version is ready, with a **Restart** button: the app closes its windows and opens again as the new version only when you click it. If you quit the app instead (Quit Termote, not closing its window, which only hides it), it installs the new version as it quits, and the next launch opens it (on Windows, not when the computer logs off or shuts down: the app asks again next time). ✕ on the ready bar hides it; a version you asked for with the update button still installs when you quit. Opening the app again while it downloads or waits only brings its window forward, and after **Restart** the new version takes over as the one running copy. Your settings, targets and sign-ins stay. The app never goes back to an older version and never takes an unsigned release. If the new version does not start within three minutes of a restart, the old one puts itself back; a version installed on quit that fails its first two starts is put back the same way.
 
-A copy from the Microsoft Store never updates itself: the Store does, usually a few days after each release, once the Store has reviewed it. Settings says so, and after the server updates, the app may say it is too old until the Store brings the new version.
+A copy from the Microsoft Store never updates itself: the Store does, usually a few days after each release, once the Store has reviewed it. Settings → About says so and, when a newer app is out, **Update in the Microsoft Store** opens its Store page. After the server updates, the app may say it is too old until the Store brings the new version.
 
 Elsewhere it updates itself where it can replace its own file:
 
@@ -1040,7 +1051,7 @@ If the server does not answer after the change, the app starts it again in the p
 While the web port is on, two items under it reach the server from a browser:
 
 * **Open in Browser** opens this computer’s address (`http://127.0.0.1:<port>`) in your default browser, which signs in with the password or a sign-in link as any other browser does;
-* **Copy \<address>** names and copies the address another device most likely reaches, picked as `termote url` picks it: the Tailscale address, else the Cloudflare one, else the first LAN address, else this computer’s.
+* **Copy \<address>** names and copies the address another device most likely reaches, picked as `termote url` picks it: the Tailscale address, else the Cloudflare one, else the LAN address, else this computer’s. A Docker network’s address is left out where Termote can read the system’s routes; where it cannot, the first address in the system’s order is taken. After the computer moves to another network, the LAN address follows within a minute.
 
 Neither address carries the password or a sign-in token. With the port off, both are greyed out.
 
@@ -2061,11 +2072,13 @@ Skills carry a `skill` tag as well.
 
 Tap a row, or press Enter or Tab, and the box becomes `/name `so you can type arguments; it is not sent until you send it. The arrow keys move through the list and Escape closes it, as does a space after the name; typing more of the name opens it again.
 
+When the message starts with a custom command or skill that names its arguments (`argument-hint` in its front matter), they show in grey after the name and a space, as in the terminal, until you type one. They are only a reminder and are not sent. A command named further on in the message shows none.
+
 Claude Code also runs a custom command or skill named further on in a message, so `/` at the start of a later word lists those (not the built-ins, which run only at the start). Picking one replaces that word; a path such as `/usr/bin` opens no list.
 
 A few commands open a screen the Chat view cannot drive, such as `/model`, `/config`, `/permissions`, `/resume` and `/mcp`. They are marked `opens in Terminal`: picking one sends it and switches to the terminal. `/exit` asks before it is sent, since it ends Claude Code; the app then goes back to the terminal.
 
-Only names and descriptions are read, never what a command contains. A skill installed as a symlink is listed when it leads into the project, the config dir or `~/.agents/skills`; a link to anywhere else is not, and neither are MCP prompts. Any command can still be typed in full.
+Only names, descriptions and argument hints are read, never what a command contains. A skill installed as a symlink is listed when it leads into the project, the config dir or `~/.agents/skills`; a link to anywhere else is not, and neither are MCP prompts. Any command can still be typed in full.
 
 ### Prompt Templates
 
@@ -2079,7 +2092,9 @@ Prompts you type again and again can be saved as templates, with variables such 
 
 When Claude Code asks for permission or asks a single-choice question (up to nine options), a card replaces the message box. Each button picks that option; **Cancel** sends Escape. If the screen changed before your answer was sent, or another device answered first, nothing is sent and the card shows the dialog that is open now.
 
-The card shows the whole dialog, however long. A long command or question sits in a box you can scroll, with **Show all** to open it; the rest of the card scrolls too, and **Cancel** stays at its foot. On a permission card the buttons that approve stay off until you have read the whole command (open it with **Show all**, or scroll to its end); the one that refuses works at once.
+The card shows a long dialog too. A long command or question sits in a box you can scroll, with **Show all** to open it; the rest of the card scrolls too, and **Cancel** stays at its foot. On a permission card the buttons that approve stay off until you have read the whole command (open it with **Show all**, or scroll to its end); the one that refuses works at once.
+
+Sometimes Termote cannot be sure it read all of a permission dialog, for example when the dialog is taller than the pane or the agent itself shortened the command. The card then warns `This card may not show everything. Check the terminal before you accept.`, with **Open terminal** beside it. The buttons still work. The dialogs in the [overview](/usage/overview/) carry the same warning.
 
 A single-choice question keeps its buttons, `Chat about this` included. Its `Type something` option is an **Other…** button: it opens a field for an answer of your own (one line, up to 1 KB), sent with **Send**. Termote moves the pointer to `Type something` in the terminal, types the text there, checks that it shows, then presses Enter. If anything on screen is not what it expects, it stops and the card shows the dialog that is open now; if the text did not show, it may be left in the terminal’s field, so check it there. **Cancel** under the field only closes it: the dialog stays open. A line break or a control character is refused, not removed.
 
@@ -3512,7 +3527,7 @@ herdr plugin action invoke lamngockhuong.termote.panel
 | `r`        | Restart the server                              |
 | `q`, `Esc` | Close the panel                                 |
 
-The link uses the first address another device is likely to reach: the Tailscale name, else the first LAN address, else `127.0.0.1`. The password is never part of it; the device that opens it still signs in.
+The link uses the first address another device is likely to reach: the Tailscale name, else the LAN address, else `127.0.0.1`. The password is never part of it; the device that opens it still signs in.
 
 ## Actions
 
@@ -3772,7 +3787,7 @@ Tap the **clock icon** (🕐) in the Text · Scroll row of the expanded toolbar 
 [Section titled “How It Works”](#how-it-works)
 
 * **Automatic capture**: Commands are saved when you press Send in text input mode (IME)
-* **Persistence**: History saved to browser local storage
+* **Persistence**: History saved to browser local storage. **Log out** keeps it; **Log out and clear this device** removes it
 * **Per-browser**: History is device/browser-specific, not synced across devices
 * **Search**: Filter by partial command name for quick access
 
@@ -4300,9 +4315,9 @@ termote agents job set <id> --kind claude --mode plan --worktree fix-docs --base
 termote agents jobs --auto        # the jobs with a run
 ```
 
-Nothing starts from a proposal. Open the job in the Plan tab: **Run on its own** shows the agent and mode, the worktree, the start of the prompt (a line starting with `!` is marked, since an agent may run it as a shell command) and, for a mode that loosens the agent’s permissions, a warning that a worktree is no boundary: the agent can still write outside it, read `~/.ssh`, change the job list or type into other panes. **Approve** covers exactly that; any later change to the prompt, issue, agent, mode or worktree asks for your approval again. Only a signed-in browser approves, never an agent or the CLI: one signed in to this server, or to the Termote that reaches it as one of its [machines](/usage/machines/). A job another Termote’s orchestrator made is started by that orchestrator, so it cannot be approved.
+Nothing starts from a proposal. Open the job in the Plan tab: **Run on its own** shows the agent and mode, the worktree (or the folder it starts in, when it makes none), the start of the prompt (a line starting with `!` is marked, since an agent may run it as a shell command) and, for a mode that loosens the agent’s permissions, a warning that a worktree is no boundary: the agent can still write outside it, read `~/.ssh`, change the job list or type into other panes. A prompt with invisible characters cannot have a run: Termote refuses it when the job is added, changed, imported or approved, does not start a job approved with one before, and the Plan tab marks each such character with its code. Emoji and scripts that need joiners are fine. **Approve** covers exactly what you see there; any later change to the prompt, issue, agent, mode or worktree asks for your approval again. A run without a worktree starts only in the folder you approved: move the job to a workspace in another folder, another worktree of the same repository included, and it asks again, while another workspace in the same folder keeps the approval. Such runs approved before Termote showed the folder ask once more. Only a signed-in browser approves, never an agent or the CLI: one signed in to this server, or to the Termote that reaches it as one of its [machines](/usage/machines/). A job another Termote’s orchestrator made is started by that orchestrator, so it cannot be approved.
 
-Then turn on **Settings → Automation** (off by default). Termote starts approved jobs that wait on nothing, in the ledger’s order, one at a time and at most one a minute, while the machine has room: fewer job agents working than the limit (2), and CPU, memory and plan limits under their thresholds (70 %, 80 %, 90 %, averaged over the last minute). The page says why it waits, including when it cannot measure the machine, in which case nothing starts. The agent starts in a new tab of the job’s workspace, or of the worktree its run names, then gets the prompt once it is at rest; a trust dialog at the start waits for you, and closing it stops the job until you press **Try again**. If the agent stops while an answer to one of its questions waits, Termote resumes its session in a new tab of the same place; where it cannot, the job goes back to To do. After three failed starts in a row it stops trying and notifies you; **Try again** in the job resumes. To stop it, turn Automation off, or run `termote agents automation off` on that computer: Termote takes no more jobs to start; a start already under way and the agents already running go on. Automation runs on a native server only, not in a container.
+Then turn on **Settings → Automation** (off by default). Termote starts approved jobs that wait on nothing, in the ledger’s order, one at a time and at most one a minute, while the machine has room: fewer job agents working than the limit (2), and CPU, memory and plan limits under their thresholds (70 %, 80 %, 90 %, averaged over the last minute). The page says why it waits, including when it cannot measure the machine, in which case nothing starts. The agent starts in a new tab of the job’s workspace, or of the worktree its run names, then gets the prompt once it is at rest; a trust dialog at the start waits for you, and closing it stops the job until you press **Try again**. If the agent stops while an answer to one of its questions waits, Termote resumes its session in a new tab of the same place; where it cannot, the job goes back to To do. When a start fails, the job’s card says **Start failed** with the reason and what to do about it, as does its pull request’s row in a trigger. An approved job that Termote cannot start yet because its workspace is closed, or is not in the folder you approved, says **Cannot start yet** with the reason, and starts once that is put right. After three failed starts in a row it stops trying and notifies you; **Try again** in the job resumes. To stop it, turn Automation off, or run `termote agents automation off` on that computer: Termote takes no more jobs to start; a start already under way and the agents already running go on. Automation runs on a native server only, not in a container.
 
 Your approval also lets an orchestrator start the job, with Automation off too:
 
@@ -4328,14 +4343,16 @@ Since no one is at the screen, Termote gives every agent it starts a short note 
 
 [Section titled “Schedules”](#schedules)
 
-A schedule adds a job on a cron expression, for Automation to start like any approved job: a nightly dependency update, a weekly report. Add one in the Plan tab under **Schedules**: a title, the workspace whose repository it works on, five cron fields (minute, hour, day of month, month, day of week; or `@daily`, `@weekly`…) with a time zone, the prompt and the run. The form shows the next five runs. Saving approves it, so only a browser signed in to this server can, or, for a [machine’s](/usage/machines/) schedules, one signed in to the Termote that opens it; an agent only proposes one, which waits in the list for you to edit and save:
+A schedule adds a job on a cron expression, for Automation to start like any approved job: a nightly dependency update, a weekly report. Add one in the Plan tab under **Schedules**: a title, the workspace whose repository it works on, five cron fields (minute, hour, day of month, month, day of week; or `@daily`, `@weekly`…) with a time zone picked from a list (this device’s to start with), the prompt and the run. The form shows the next five runs. Saving approves it, so only a browser signed in to this server can, or, for a [machine’s](/usage/machines/) schedules, one signed in to the Termote that opens it; an agent only proposes one, which waits in the list for you to edit and save. A proposed prompt with invisible characters is refused, and the form marks any that a prompt holds:
 
 ```bash
 termote agents schedule list
 termote agents schedule propose '{"title":"Nightly deps","cron":"0 3 * * *","timezone":"Asia/Ho_Chi_Minh","workspace":"<id>","prompt":"Update the dependencies","run":{"kind":"claude","mode":"plan","branch":"deps"}}'
 ```
 
-Each run adds a job titled with its date and time, in a workspace open on that repository; with none open the run is missed. A schedule with a worktree branch makes each run’s worktree on branch `<branch>-<yyyymmdd-hhmm>`; one without works in the workspace’s checkout. A run is skipped while the job before it is still to do or under way (in review does not count). A run more than 2 minutes late, because the computer slept or Termote was off, makes no job: the schedule shows it as missed and notifies you, and **Run now** or **Skip** settles it. On the day daylight saving starts, a time the clock skips runs right after the jump, never earlier (02:30 runs at 03:00), and the skipped times of that day run once there together; a time repeated when it ends runs once. The list points out finished jobs beyond the number the schedule keeps, for you to clean up.
+Each run adds a job titled with its date and time, in a workspace open on that repository; with none open the run is missed. A schedule with a worktree branch makes each run’s worktree on branch `<branch>-<yyyymmdd-hhmm>`; one without works in the repository’s main checkout, so a workspace has to be open there. A run is skipped while the job before it is still to do or under way (in review does not count). A run more than 2 minutes late, because the computer slept or Termote was off, makes no job: the schedule shows it as missed and notifies you, and **Run now** or **Skip** settles it. On the day daylight saving starts, a time the clock skips runs right after the jump, never earlier (02:30 runs at 03:00), and the skipped times of that day run once there together; a time repeated when it ends runs once. The list points out finished jobs beyond the number the schedule keeps, for you to clean up.
+
+A schedule or pull request trigger without a branch, saved before Termote showed the folder it works in, has to be opened and saved once more. A job it made before and did not start stays unapproved after that. A schedule’s also keeps its later runs skipped, so end or remove that job.
 
 ### Pull request triggers
 
@@ -4364,7 +4381,7 @@ The prompt can name the pull request with variables, filled in for each job: `{p
 /atk:review {pr} --comment
 ```
 
-Automation starts each job like any approved job, titled `<title> · PR #<n>`. The run is a schedule’s: the agent, its mode, and either the workspace’s checkout or a worktree on branch `<branch>-pr<n>-r<round>-<id>`, made from the base branch, which Termote fetches first over https with your `gh`’s credential. The worktree setup is off unless you turn it on: it may copy secrets, such as a `.env` file, where the agent reads other people’s text. The agent never runs in bypass, nor in OpenCode’s auto mode. Termote itself fetches nothing of the pull request and posts nothing on it: what the agent does with it is up to your prompt.
+Automation starts each job like any approved job, titled `<title> · PR #<n>`. The run is a schedule’s: the agent, its mode, and either the repository’s main checkout or a worktree on branch `<branch>-pr<n>-r<round>-<id>`, made from the base branch, which Termote fetches first over https with your `gh`’s credential. The worktree setup is off unless you turn it on: it may copy secrets, such as a `.env` file, where the agent reads other people’s text. The agent never runs in bypass, nor in OpenCode’s auto mode. Termote itself fetches nothing of the pull request and posts nothing on it: what the agent does with it is up to your prompt.
 
 The pull request’s text, its comments included, is other people’s: it can steer the agent. When the agent checks out the pull request, or runs a test or a build, it runs the author’s code with your rights. Name only authors you trust, keep the agent’s mode as narrow as the job needs, and leave the setup off unless the job needs it.
 
@@ -4428,7 +4445,7 @@ Caution
 
 A grant to run a test, build or script command runs code the agent can edit: `pnpm test` runs the test files and whatever `package.json` declares for `test`, `dotnet build` the project’s build targets, and an agent that can edit files in the worktree could change them. Give grants for short, well-known commands, on jobs you follow.
 
-From the command line, an option that stops a dialog from asking again (“don’t ask again”, “always allow”, switching to auto mode) is always refused: only you pick one, in the PWA or the terminal. Every answer to a permission dialog made from the command line is written to the audit log.
+From the command line, an option that stops a dialog from asking again (“don’t ask again”, “always allow”, switching to auto mode) is always refused: only you pick one, in the PWA or the terminal. When Termote does not see the whole dialog (it is taller than the pane, or the agent shortened the command), the command line can only refuse it: read and answer it in the terminal. Every answer to a permission dialog made from the command line is written to the audit log.
 
 ## Pull requests and CI
 
@@ -4481,6 +4498,10 @@ termote agents job finish <id> --close --remove-worktree --close-tabs <key>,<key
 A tab opened or replaced after your yes refuses the cleanup and nothing closes, so the orchestrator asks again. Each tab is checked again right before it closes, and the cleanup stops at one that runs a program by then. Closing an idle shell loses only what it printed. The job’s details in the PWA show the same tabs: **Review tabs** confirms them there, and the job is cleaned up as the orchestrator asked.
 
 When a `.env` file is only in the worktree, or differs from the main checkout’s, the command is refused and names the files (never their contents). The job’s details in the PWA then show them: with **Review files** you confirm that they are deleted, and the job is cleaned up there as the orchestrator asked (**Review tabs and files** when tabs wait too, answering both at once); **Dismiss** drops the request. Only a browser signed in with the password or a paired device can confirm; the orchestrator’s own command has no way to skip the check.
+
+Another git repository or linked worktree in a folder git ignores is named and confirmed the same way. Removing the worktree deletes its files, and any git history stored inside the deleted folder, commits never pushed included; a linked worktree’s history stays in its own repository.
+
+When git reports a folder in the worktree it cannot open, Termote cannot tell what a remove would delete, so the cleanup is refused, nothing closes, and there is nothing to confirm. Fix that folder’s permissions or delete it yourself, then clean up again. Git does not look inside another repository in an ignored folder, so a locked folder in there is not noticed: you can still confirm that repository, and the remove may then stop after deleting part of the files.
 
 A worktree the job did not make, for example one from `git worktree add` that `start --worktree` opened, is never removed: `--remove-worktree` is refused. Close the job’s tab alone:
 
@@ -4869,7 +4890,7 @@ No setting turns a full-access client into something less. The real boundary is 
 
 * It listens on `127.0.0.1` unless started with `--lan`.
 
-* With `--lan` (native), Termote warns you with a banner when the machine is on a network you have not trusted. Settings > LAN network lists the networks you trust and can block other devices everywhere else (off by default); `termote network` does the same in a terminal.
+* With `--lan` (native), Termote warns you with a banner when the machine is on a network you have not trusted. Settings > LAN network lists the networks you trust and can block other devices everywhere else (off by default); `termote network` does the same in a terminal. With blocking on, both name the subnets whose devices can connect: another subnet of the same place, such as a separate Wi-Fi, is refused.
 
 * On Linux and Windows (native), a connection made from this machine (any loopback address, or the machine’s own LAN address with `--lan`) is closed before its first byte is read unless the process at the other end runs as the server’s OS user, root/SYSTEM, or a user named with `--allow-local-user` (a reverse proxy). A connection whose owner cannot be found, or that is no longer established, is refused too. On by default; refusals leave `local-user-refused` audit lines (at most one per user every 10 s).
 
@@ -4939,7 +4960,7 @@ No setting turns a full-access client into something less. The real boundary is 
 * **The container and `termote serve` configured from the environment.** Neither checks the local user of a connection. Anything you run in the container can use the container’s own CLI socket, which signs in to the container as the password does, or read the password’s hash there.
 * **Sessions live in memory.** Restarting the server signs every browser out (devices stay paired).
 * **A sign-out ends the cookie, not the password.** A client that sends the password with every request (Basic auth) is signed in again at once; change the password for that.
-* **What the app keeps on the device.** So that closing the app loses nothing, it keeps in the browser’s storage the files open in Files and Changes and the unsaved text of files being edited, never a file shown as sensitive. Log out keeps it, so the next sign-in on this browser finds it again. On a shared computer, choose **Log out and clear this device** instead: it removes it in every tab (unsaved text included), with the tab list and the hidden workspaces, as **Clear cache & reload** does. A device revoked from elsewhere, or whose session ended, still holds it until the app is opened there again or 14 days pass: a file not marked sensitive can still hold a secret.
+* **What the app keeps on the device.** So that closing the app loses nothing, it keeps in the browser’s storage the files open in Files and Changes and the unsaved text of files being edited, never a file shown as sensitive. Log out keeps it, so the next sign-in on this browser finds it again. On a shared computer, choose **Log out and clear this device** instead: it removes it in every tab (unsaved text included), with the tab list, the hidden workspaces and the command history, as **Clear cache & reload** does. A device revoked from elsewhere, or whose session ended, still holds it until the app is opened there again or 14 days pass: a file not marked sensitive can still hold a secret.
 * **Two servers on one state dir** (the service and a `termote serve` started by hand). A revoke in one does not close the terminals open in the other; the other refuses the device from its next request. Writes to the paired devices take a lock first, so neither brings back a device the other revoked (an older release running beside it does not take the lock).
 
 ## Files and Changes
@@ -5381,7 +5402,7 @@ A group in a git repository can open git worktrees as groups of their own, from 
 
 * **Open worktree** lists the repository’s other worktrees: one already open is shown, a closed one is opened.
 
-* **Remove worktree**, on a worktree’s own group, names its branch and folder and asks first. It ends the group’s terminals, closes the group and deletes the folder, files git ignores (`.env`, `node_modules`) included; the branch is kept. A worktree with uncommitted or untracked changes is asked about a second time: removing it then loses those changes. On tmux, Zellij and herdr-core the group closes first; if git still refuses then, the checkout stays and the group stays closed. On Windows (psmux, herdr-core) a folder cannot be deleted while a program still has a file in it open: Termote waits up to 10 seconds for the closed group’s programs to end, and if one still holds a file (an editor, a dev server started elsewhere), it says so and deletes nothing. Close that program and remove again.
+* **Remove worktree**, on a worktree’s own group, names its branch and folder and asks first. It ends the group’s terminals, closes the group and deletes the folder, files git ignores (`.env`, `node_modules`) included; the branch is kept. Another git repository or linked worktree in a folder git ignores (a clone, a demo) goes too: its files, and any git history stored inside the deleted folder, commits never pushed included. The question names up to ten of those Termote finds and counts the rest, or says that it could not check. It does not find bare repositories: look for them in the ignored folders yourself before you remove. A worktree with uncommitted or untracked changes is asked about a second time: removing it then loses those changes. On tmux, Zellij and herdr-core the group closes first; if git still refuses then, the checkout stays and the group stays closed. On Windows (psmux, herdr-core) a folder cannot be deleted while a program still has a file in it open: Termote waits up to 10 seconds for the closed group’s programs to end, and if one still holds a file (an editor, a dev server started elsewhere), it says so and deletes nothing. Close that program and remove again.
 
 A worktree’s group shows its branch next to its name, indented under its repository’s group as in Herdr; collapsing the repository’s group hides its worktrees too, and its status badge then shows theirs as well. On tmux, Zellij and herdr-core a group counts as a worktree when its first pane (first tab) works in one; a group just opened or moved with `cd` can take a few seconds to show under its repository.
 
