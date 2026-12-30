@@ -320,6 +320,20 @@ Sources: `server/agent_input.go#agentReady`, `#agentAPI.sendMessage`, `#agentAPI
 OpenCode is not in this table: its messages go to its service before this check
 (`server/agent_input.go#agentAPI.sendMessage`).
 
+### A permission dialog the card may not show whole
+
+The server marks a permission dialog it may not have read whole (`server/agent_claude_prompt.go#AgentPrompt.Cut`).
+
+- The card then warns that it may not show everything and to check the terminal before accepting, with **Open
+  terminal** in the warning instead of at the card's foot
+  (`pwa/src/components/prompt-card.tsx#mayBePartial`, `#PromptCard`).
+- The warning adds no step: the options work as on any permission card.
+- It stays above the part of the card that scrolls; on a low screen (a phone on its side) it scrolls with it
+  (`pwa/src/components/prompt-card.tsx#PARTS`, `#SCROLLED`).
+- A screen reader hears it with the card, with each option that accepts, and when the dialog is announced
+  (`pwa/src/components/chat-composer.tsx#ChatComposer`).
+- A held message has words of its own (below), and a view-only device, which cannot accept, gets no warning.
+
 ### A held message from another session
 
 Claude Code can hold a message another session sent instead of delivering it, and asks in a dialog

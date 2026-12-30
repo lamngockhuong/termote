@@ -125,6 +125,9 @@ job ledger ([orchestrator-jobs](orchestrator-jobs.md)) and the orchestrators' qu
   (`pwa/src/utils/needs-me-queue.ts#unskip`).
 - If a pane is still blocked 10 seconds after it was answered, it is waiting on a new dialog and
   comes back into the queue (`pwa/src/utils/needs-me-queue.ts#ANSWER_GRACE`).
+- A permission dialog the card may not show whole has the same warning as in
+  [Chat](chat-view.md#a-permission-dialog-the-card-may-not-show-whole); its **Open terminal** goes to
+  that agent's pane (`pwa/src/components/needs-me-queue.tsx#QueueDialog`).
 - A view-only device sees the dialogs with a read-only bar and no answer buttons
   (`pwa/src/components/needs-me-queue.tsx#QueueDialog`).
 - A Claude Code question relayed by its hook is answered here the same way. See

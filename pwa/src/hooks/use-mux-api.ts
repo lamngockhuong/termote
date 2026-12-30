@@ -2859,6 +2859,9 @@ export interface AgentPrompt {
     | 'unsupported'
   title: string
   body?: string
+  // The card may not hold the dialog's start, or the whole command or file it
+  // asks about. (A held message has held.truncated for that.)
+  cut?: boolean
   // checked: a multiSelect option ticked; its digit toggles it
   options?: {
     index: number

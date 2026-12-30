@@ -460,6 +460,8 @@ export default {
   'chat.prompt.fold': 'Thu gọn câu hỏi',
   'chat.prompt.unfold': 'Mở rộng câu hỏi',
   'chat.prompt.readWhole': 'Hãy đọc hết hộp thoại trước khi trả lời.',
+  'chat.prompt.partial':
+    'Thẻ này có thể chưa hiện đủ nội dung. Hãy xem terminal trước khi chấp nhận.',
   'chat.prompt.inTerminal': 'Hãy trả lời hộp thoại này trong terminal.',
   'chat.prompt.autoBlock':
     'Nếu không trả lời sớm, Claude Code sẽ tự chặn yêu cầu này.',

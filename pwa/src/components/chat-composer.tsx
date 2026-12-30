@@ -119,7 +119,8 @@ import { ChatAttachments } from './chat-attachments'
 import { ChatFileChips } from './chat-file-chips'
 import { ChatRunningChip } from './chat-running'
 import { OpenTerminalButton } from './open-terminal-button'
-import { PromptCard, WaitingCard } from './prompt-card'
+import { mayBePartial, PromptCard, WaitingCard } from './prompt-card'
+import { promptSig } from './prompt-draft'
 import { SlashCommandList, slashOptionId } from './slash-command-list'
 import { TemplatePicker } from './template-picker'
 import { Banner, type BannerVariant } from './ui/banner'
@@ -289,6 +290,11 @@ export function ChatComposer({
     hasChatSelection(paneId),
   )
   const [notice, setNotice] = useState<Notice | null>(null)
+  // Counts the notices, so one that says the same as the last is told apart
+  const lastNotice = useRef({ notice, n: 0 })
+  if (lastNotice.current.notice !== notice) {
+    lastNotice.current = { notice, n: lastNotice.current.n + 1 }
+  }
   const userId = lastUserId(t.entries)
   const userIdRef = useRef(userId)
   userIdRef.current = userId
@@ -1023,21 +1029,29 @@ export function ChatComposer({
   }
 
   const rows = Math.min(MAX_ROWS, Math.max(1, text.split('\n').length))
-  // One live region in every state, so a dialog, a wait or a refusal is
-  // announced when it appears.
-  const announcement =
-    notice?.text ??
-    (p.prompt
-      ? translate('chat.composer.asks', {
-          agent,
-          title: p.prompt.title || translate('chat.composer.aQuestion'),
-        })
-      : waiting
-        ? translate('chat.prompt.waitingTerminal', { agent })
-        : '')
+  // One live region in every state, the first child of whatever is drawn, so
+  // it stays in the page and what appears in it is read out: only the part
+  // that changes. A dialog and its warning are one part, drawn again for
+  // another dialog (as PromptCard tells them apart: an update of the same one
+  // is not read again). The notice is a part of its own, drawn again for
+  // another notice.
+  const asks = p.prompt
+    ? translate('chat.composer.asks', {
+        agent,
+        title: p.prompt.title || translate('chat.composer.aQuestion'),
+      })
+    : waiting && translate('chat.prompt.waitingTerminal', { agent })
   const live = (
     <p aria-live="polite" className="sr-only">
-      {announcement}
+      <span key={p.prompt ? promptSig(p.prompt) : 'none'}>
+        <span>{asks}</span>{' '}
+        <span>
+          {p.prompt &&
+            mayBePartial(p.prompt) &&
+            translate('chat.prompt.partial')}
+        </span>
+      </span>{' '}
+      <span key={`notice${lastNotice.current.n}`}>{notice?.text}</span>
     </p>
   )
   // While a card takes the composer's place, the chip of what still runs
@@ -1226,12 +1240,11 @@ export function ChatComposer({
       <SendHorizontal size={18} aria-hidden="true" />
     </IconButton>
   )
-  return (
+  const composer = (
     <div
       {...drop.props}
       className={`shrink-0 pb-safe ${drop.over ? 'file-drop-target-active' : ''}`}
     >
-      {live}
       {/* The column the transcript above has (Settings → Chat width). No band
         of its own across the view: the cards sit on the transcript's background,
         so a narrower column leaves no strip beside them */}
@@ -1385,5 +1398,11 @@ export function ChatComposer({
         </div>
       </div>
     </div>
+  )
+  return (
+    <>
+      {live}
+      {composer}
+    </>
   )
 }

