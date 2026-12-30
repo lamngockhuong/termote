@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"os"
@@ -77,6 +78,9 @@ var (
 	errDirNotAvailable  = inputError("directory not available")
 	errUnsafeRepoConfig = errors.New("repository config defines a filter driver or hook that cannot be disabled")
 	errNoHooksDir       = errors.New("no empty hooks directory for git")
+	// errGitSettingsCut: a config names more ignore and attributes files
+	// than are read.
+	errGitSettingsCut = errors.New("too many core.excludesFile and core.attributesFile settings")
 )
 
 // longTreeReadsKey marks a context whose heavy git reads may take
@@ -370,14 +374,15 @@ func (g *gitRunner) argv(c gitCall, o repoOverrides, hooksDir string, args []str
 
 // repoOverrides lists the filter drivers and hooks the repo's config
 // defines (includes followed), or the user's config outside a repo. Reading
-// config runs nothing. A name -c cannot express fails closed; a config git
-// cannot read fails the command with git's own error, which the command
-// itself would have met (a repo owned by another user, a broken file).
+// config runs nothing. A name -c cannot express fails closed, and so does a
+// list longer than is read, whose rest would stay on; a config git cannot
+// read fails the command with git's own error, which the command itself
+// would have met (a repo owned by another user, a broken file).
 func (g *gitRunner) repoOverrides(ctx context.Context, c gitCall) (repoOverrides, error) {
 	// The result is shared: it must not fail because the first caller left.
 	ctx = context.WithoutCancel(ctx)
 	load := func() (repoOverrides, error) {
-		out, _, err := g.exec(ctx, gitCall{root: c.root, safeDir: c.safeDir, limit: 1 << 20},
+		out, truncated, err := g.exec(ctx, gitCall{root: c.root, safeDir: c.safeDir, limit: 1 << 20},
 			repoOverrides{}, "config", "-z", "--name-only", "--get-regexp", `^(filter|hook)\.`)
 		var ee *exec.ExitError
 		if errors.As(err, &ee) && ee.ExitCode() == 1 {
@@ -385,6 +390,9 @@ func (g *gitRunner) repoOverrides(ctx context.Context, c gitCall) (repoOverrides
 		}
 		if err != nil {
 			return repoOverrides{}, err
+		}
+		if truncated {
+			return repoOverrides{}, errUnsafeRepoConfig
 		}
 		return parseRepoOverrides(out)
 	}
@@ -906,19 +914,20 @@ func (rr *rootResolver) resolve(ctx context.Context, dir string) (filesRoot, err
 func (rr *rootResolver) repoRoot(ctx context.Context, abs, top, gitDir, safeDir string) filesRoot {
 	root := rootFromToplevel(abs, top, gitDir, safeDir)
 	if p := rr.blockingGitFile(ctx, root); p != "" {
-		log.Printf("files: %s names %q, a FIFO or socket: browsing it as a plain directory", root.Root, p)
+		log.Printf("files: %s %s: browsing it as a plain directory", root.Root, p)
 		return filesRoot{Root: abs, GitDir: root.GitDir}
 	}
 	return root
 }
 
-// blockingGitFile returns a file git reads in root's status or diff that is
-// a FIFO (git waits on opening it until the timeout) or a socket, or "": the
-// work tree's .gitignore and .gitattributes (not followed: git opens them
-// without following a link), the shared git dir's info/exclude and
-// info/attributes, and what core.excludesFile and core.attributesFile name
-// (followed, as git follows them). Anything else, /dev/null and a missing
-// file included, is passed: git reads it without waiting, or skips it. A
+// blockingGitFile says, for the log, which file git reads in root's status
+// or diff is a FIFO (git waits on opening it until the timeout) or a socket,
+// "" when none is: the work tree's .gitignore and .gitattributes (not
+// followed: git opens them without following a link), the shared git dir's
+// info/exclude and info/attributes, and what core.excludesFile and
+// core.attributesFile name (followed, as git follows them; more of these
+// settings than are read counts as one too). Anything else, /dev/null and a
+// missing file included, is passed: git reads it without waiting, or skips it. A
 // .gitignore deeper in the tree is not looked for (that is a walk of the
 // tree): such a root holds one of git's slots at most (gitRunner.exec). Not
 // on Windows, which has no FIFO and empties both settings.
@@ -931,16 +940,19 @@ func (rr *rootResolver) blockingGitFile(ctx context.Context, root filesRoot) str
 	}
 	for _, name := range []string{".gitignore", ".gitattributes"} {
 		if p := filepath.Join(root.Root, name); blocks(os.Lstat(p)) {
-			return p
+			return fmt.Sprintf("names %q, a FIFO or socket", p)
 		}
 	}
 	var paths []string
 	if common := commonGitDir(root.GitDir); common != "" {
 		paths = append(paths, filepath.Join(common, "info", "exclude"), filepath.Join(common, "info", "attributes"))
 	}
-	// A failure leaves the settings unchecked; the status that would read
-	// them meets the same failure.
-	settings, _ := rr.gitFileSettings(ctx, root)
+	// Any other failure leaves the settings unchecked; the status that would
+	// read them meets the same failure.
+	settings, err := rr.gitFileSettings(ctx, root)
+	if errors.Is(err, errGitSettingsCut) {
+		return errGitSettingsCut.Error()
+	}
 	for _, v := range settings {
 		if !filepath.IsAbs(v) {
 			v = filepath.Join(root.Root, v)
@@ -950,7 +962,7 @@ func (rr *rootResolver) blockingGitFile(ctx context.Context, root filesRoot) str
 	// Looked at every time: only the settings are kept, never what is there.
 	for _, p := range paths {
 		if blocks(os.Stat(p)) {
-			return p
+			return fmt.Sprintf("names %q, a FIFO or socket", p)
 		}
 	}
 	return ""
@@ -960,11 +972,14 @@ func (rr *rootResolver) blockingGitFile(ctx context.Context, root filesRoot) str
 // set to for root, by git or as it answered while root's proof holds.
 func (rr *rootResolver) gitFileSettings(ctx context.Context, root filesRoot) ([]string, error) {
 	load := func() ([]string, error) {
-		out, _, err := rr.git.output(ctx, gitCall{root: root.Root, safeDir: root.SafeDir, limit: 64 << 10},
+		out, truncated, err := rr.git.output(ctx, gitCall{root: root.Root, safeDir: root.SafeDir, limit: 64 << 10},
 			"config", "-z", "--type=path", "--get-regexp", `^core\.(excludesfile|attributesfile)$`)
 		var ee *exec.ExitError
 		if errors.As(err, &ee) && ee.ExitCode() == 1 {
 			err = nil // no match
+		}
+		if truncated {
+			return nil, errGitSettingsCut
 		}
 		var values []string
 		for _, kv := range strings.Split(string(out), "\x00") {

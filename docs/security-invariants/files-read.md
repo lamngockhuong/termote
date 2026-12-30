@@ -219,7 +219,8 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   for a command that could run a filter or a hook (`noFilters`, `write`), which reads it afresh:
   an include can name a file a checkout has just written (a new worktree's branch), and a list
   read before it would leave that file's filter on. A name `-c` cannot carry (`=`, a line break)
-  fails the command, `errUnsafeRepoConfig`, and a config git cannot read fails it with git's own
+  fails the command, `errUnsafeRepoConfig`, and so does a list longer than the 1 MiB that is read
+  (a cut list never counts as whole), and a config git cannot read fails it with git's own
   error), index refresh on diff,
   fsmonitor, filter drivers, external diff and textconv off, `mailmap.file` and `mailmap.blob`
   emptied (blame opens the file wherever the repository's config points it; `log` also passes
@@ -245,7 +246,8 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   them at once): the work tree's `.gitignore` and `.gitattributes`, not followed (git opens them
   without following a link), the shared git dir's `info/exclude` and `info/attributes` (a linked
   worktree reads those of its repository), and what `core.excludesFile` and `core.attributesFile`
-  name, followed (read with `git config --type=path`, relative to the root); the user's global files
+  name, followed (read with `git config --type=path`, relative to the root; more than 64 KiB of these
+  settings, not all read, counts as a FIFO, `errGitSettingsCut`); the user's global files
   still apply. Not looked for (not covered): a `.gitignore` or `.gitattributes` deeper in the tree
   (that is a walk of the tree), another file git opens that is a FIFO (`config` and its includes,
   `HEAD`, `index`, `packed-refs`, `shallow`, `info/sparse-checkout`, `objects/info/alternates`,

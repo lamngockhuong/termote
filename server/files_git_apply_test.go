@@ -729,7 +729,7 @@ func TestApplyGitFailures(t *testing.T) {
 	if _, err := ax.f.indexVersion(t.Context(), root, "a.txt"); err == nil {
 		t.Error("cat-file --filters failure: no error")
 	}
-	ax.f.git.bin = writeScript(t, `case "$*" in *-s*) echo 3;; *) head -c 2000000 /dev/zero;; esac`)
+	ax.f.git.bin = writeScript(t, `case "$*" in *"config -z --name-only"*) exit 1;; *-s*) echo 3;; *) head -c 2000000 /dev/zero;; esac`)
 	if _, err := ax.f.indexVersion(t.Context(), root, "a.txt"); err != errEditTooLarge {
 		t.Errorf("grown past the limit: %v", err)
 	}

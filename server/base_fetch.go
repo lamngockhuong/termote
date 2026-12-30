@@ -41,7 +41,7 @@ import (
 
 var (
 	errBaseFetchFailed = &codedError{"base_fetch_failed", "the base branch could not be fetched", http.StatusBadGateway}
-	errBaseFetchConfig = &codedError{"base_fetch_config", "the repository's own git config sets http or rewrites the URL: Termote fetches nothing there", http.StatusConflict}
+	errBaseFetchConfig = &codedError{"base_fetch_config", "the repository's own git config sets http or rewrites the URL, or that config and the user's own together have too many http and remote settings to check: Termote fetches nothing there", http.StatusConflict}
 )
 
 var baseFetchTimeout = 3 * time.Minute
@@ -88,11 +88,12 @@ func (f *baseFetcher) fetch(ctx context.Context, repo gitRepoInfo, r ghRepo, rem
 	c := gitCall{root: repo.Top, safeDir: repo.SafeDir}
 	// The repository's own config, its worktree's and what they include
 	// (the user's global and system config are the user's own): any http
-	// key, or a remote named by a URL (its proxy), refuses the fetch.
-	out, _, err := f.git.output(ctx, c, "config", "--show-scope", "--includes", "-z", "--name-only", "--get-regexp", `^(http|remote)\.`)
+	// key, or a remote named by a URL (its proxy), refuses the fetch, and so
+	// does a list longer than is read, which may name one in the rest.
+	out, truncated, err := f.git.output(ctx, c, "config", "--show-scope", "--includes", "-z", "--name-only", "--get-regexp", `^(http|remote)\.`)
 	var ee *exec.ExitError
 	switch {
-	case err == nil && repoHTTPConfigRefused(out):
+	case err == nil && (truncated || repoHTTPConfigRefused(out)):
 		return errBaseFetchConfig
 	case err != nil && !(errors.As(err, &ee) && ee.ExitCode() == 1):
 		log.Printf("base fetch: read the config of %s: %v", repo.Top, err)

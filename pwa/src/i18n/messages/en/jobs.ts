@@ -618,7 +618,7 @@ export default {
     'The worktree is on another branch or history than its job started on',
   'jobs.check.error.worktree_gone': 'Its worktree is gone',
   'jobs.check.error.check_submodules':
-    'A repository with submodules is not checked',
+    'A repository with submodules, or with too many files to look for them, is not checked',
   'jobs.check.error.unapproved': 'The approval ended while it was at work',
   'jobs.check.error.check_no_room':
     'No slot was free for an hour, so the check did not run',
@@ -736,7 +736,7 @@ export default {
   'jobs.run.error.base_fetch_failed':
     'The base branch could not be fetched from GitHub. Check the network, that gh is signed in on the server, and that the branch exists there',
   'jobs.run.error.base_fetch_config':
-    "The repository's own git config sets http options or rewrites the URL, so Termote fetches nothing there. Remove those settings",
+    "The repository's own git config sets http options or rewrites the URL, or that config and your own together have too many http and remote settings to check, so Termote fetches nothing there. Remove those settings",
   'jobs.run.error.ci_gh_missing':
     'gh, the GitHub CLI, is not installed on the server. Install it there',
   'jobs.run.error.ci_gh_auth':

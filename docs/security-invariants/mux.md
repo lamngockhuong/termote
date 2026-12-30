@@ -1032,7 +1032,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   - **The checkout's own config cannot steer it.** A repository whose own config (local and worktree scopes,
     with their includes; the user's global and system config are theirs) sets any `http.*` key, or a key of a
     remote named by a URL (`remote.<url>.proxy`), is refused (409 `base_fetch_config`,
-    `repoHTTPConfigRefused`), and so is one whose `url.*.insteadOf` rewrites the URL (`ls-remote --get-url`
+    `repoHTTPConfigRefused`), and so is one whose list of `http.*` and `remote.*` keys (every scope's, the user's too) is longer than the
+    1 MiB that is read, and one whose `url.*.insteadOf` rewrites the URL (`ls-remote --get-url`
     must give it back unchanged).
   - **Only the trigger's base.** `fetch --no-tags --no-recurse-submodules --no-write-fetch-head -- <url>
     +refs/heads/<base>:refs/remotes/<remote>/<base>`, the base the user approved in the trigger (a valid

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -101,8 +102,9 @@ func readFinishTree(ctx context.Context, git *gitRunner, rr *rootResolver, home 
 		return finishTree{}, err
 	}
 	run := func(args ...string) string {
-		out, _, err := git.output(ctx, gitCall{root: repo.Top, safeDir: repo.SafeDir, limit: 64 << 10}, args...)
-		if err != nil {
+		out, truncated, err := git.output(ctx, gitCall{root: repo.Top, safeDir: repo.SafeDir, limit: 64 << 10}, args...)
+		// Half a list of remotes would give a ref to the wrong one.
+		if err != nil || truncated {
 			return ""
 		}
 		return strings.TrimSpace(string(out))
@@ -196,10 +198,14 @@ func refIfExists(ctx context.Context, git *gitRunner, c gitCall, ref string) (st
 // onRemoteRef reports whether head is on a ref of remote here, read
 // locally (Termote never fetches). A ref of another remote whose name starts
 // with remote's and a slash (origin/fork) is that remote's, not remote's.
+// The last ref of a list cut short is not whole and is not looked at.
 func onRemoteRef(ctx context.Context, git *gitRunner, c gitCall, head, remote string, remotes []string) (bool, error) {
-	out, _, err := git.output(ctx, c, "for-each-ref", "--contains", head, "--format=%(refname)", "refs/remotes/"+remote)
+	out, truncated, err := git.output(ctx, c, "for-each-ref", "--contains", head, "--format=%(refname)", "refs/remotes/"+remote)
 	if err != nil {
 		return false, err
+	}
+	if truncated {
+		out = out[:bytes.LastIndexByte(out, '\n')+1]
 	}
 	for ref := range strings.Lines(string(out)) {
 		if remoteOfRef(strings.TrimSpace(ref), remotes) == remote {

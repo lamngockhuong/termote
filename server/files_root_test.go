@@ -585,7 +585,7 @@ func TestGitRunnerFailsClosedOnUnsafeDriverName(t *testing.T) {
 func TestGitRunnerTruncates(t *testing.T) {
 	requireUnixShell(t)
 	g := newGitRunner()
-	g.bin = writeScript(t, "yes x")
+	g.bin = writeScript(t, `case "$*" in *"config -z --name-only"*) exit 1 ;; esac; yes x`)
 	out, truncated, err := g.output(context.Background(), gitCall{root: t.TempDir(), limit: 100}, "status")
 	if err != nil || !truncated || len(out) != 100 {
 		t.Errorf("out=%d truncated=%v err=%v", len(out), truncated, err)

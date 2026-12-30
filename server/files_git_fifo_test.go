@@ -6,6 +6,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -39,6 +40,10 @@ func TestRepoNamingAFifoIsBrowsedWithoutGit(t *testing.T) {
 		"core.excludesFile, relative": func(t *testing.T, repo string) {
 			fifoAt(t, filepath.Join(repo, "ex"))
 			gitT(t, repo, "config", "core.excludesFile", "ex")
+		},
+		"core.excludesFile, after more than is read": func(t *testing.T, repo string) {
+			fifoAt(t, filepath.Join(repo, "ex"))
+			appendConfig(t, repo, "[core]\n"+strings.Repeat("\texcludesFile = "+strings.Repeat("a", 1000)+"\n", 70)+"\texcludesFile = ex\n")
 		},
 		"core.attributesFile": func(t *testing.T, repo string) {
 			fifoAt(t, filepath.Join(repo, "at"))

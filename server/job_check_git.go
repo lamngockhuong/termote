@@ -65,11 +65,12 @@ func (a *agentAPI) checkTree(ctx context.Context, t dispatchTree, main string, m
 	}
 	git := a.files.git
 	c := gitCall{root: repo.Top, safeDir: repo.SafeDir, heavy: true, noFilters: true, limit: worktreeIndexLimit}
-	index, _, err := git.output(ctx, c, "ls-files", "--stage", "-z")
+	index, truncated, err := git.output(ctx, c, "ls-files", "--stage", "-z")
 	if err != nil {
 		return "", "", err
 	}
-	if fileExists(filepath.Join(repo.GitDir, "modules")) || hasGitlink(index) {
+	// A cut list may name a submodule in the rest.
+	if truncated || fileExists(filepath.Join(repo.GitDir, "modules")) || hasGitlink(index) {
 		return "", checkSubmodules, nil
 	}
 	if head, err = repoHead(ctx, git, repo); err != nil {

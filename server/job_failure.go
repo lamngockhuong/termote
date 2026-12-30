@@ -74,7 +74,7 @@ var startFailureTexts = map[string]string{
 	chainBaseOther:      "its worktree did not start at the commit of the job before; look at the branch it made, then retry",
 
 	errBaseFetchFailed.code: "the base branch could not be fetched from GitHub; check the network, that gh is signed in on the server, and that the branch exists there",
-	errBaseFetchConfig.code: "the repository's own git config sets http options or rewrites the URL, so Termote fetches nothing there; remove those settings",
+	errBaseFetchConfig.code: "the repository's own git config sets http options or rewrites the URL, or that config and the user's own together have too many http and remote settings to check, so Termote fetches nothing there; remove those settings",
 	errGhMissing.code:       "gh, the GitHub CLI, is not installed on the server; install it there",
 	errGhAuth.code:          "gh is not signed in on the server; run gh auth login there",
 	errNoRepo.code:          "the job's folder is not a GitHub repository gh is signed in to; check its remote and gh auth status on the server",
