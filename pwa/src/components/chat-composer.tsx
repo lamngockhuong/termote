@@ -120,6 +120,7 @@ import { ChatFileChips } from './chat-file-chips'
 import { ChatRunningChip } from './chat-running'
 import { OpenTerminalButton } from './open-terminal-button'
 import { mayBePartial, PromptCard, WaitingCard } from './prompt-card'
+import { promptSig } from './prompt-draft'
 import { SlashCommandList, slashOptionId } from './slash-command-list'
 import { TemplatePicker } from './template-picker'
 import { Banner, type BannerVariant } from './ui/banner'
@@ -289,6 +290,11 @@ export function ChatComposer({
     hasChatSelection(paneId),
   )
   const [notice, setNotice] = useState<Notice | null>(null)
+  // Counts the notices, so one that says the same as the last is told apart
+  const lastNotice = useRef({ notice, n: 0 })
+  if (lastNotice.current.notice !== notice) {
+    lastNotice.current = { notice, n: lastNotice.current.n + 1 }
+  }
   const userId = lastUserId(t.entries)
   const userIdRef = useRef(userId)
   userIdRef.current = userId
@@ -1024,9 +1030,11 @@ export function ChatComposer({
 
   const rows = Math.min(MAX_ROWS, Math.max(1, text.split('\n').length))
   // One live region in every state, the first child of whatever is drawn, so
-  // it stays in the page and what appears in it is read out. Its parts are
-  // apart, as only a part that changes is read: a dialog or a wait, the
-  // dialog's warning, and the notice, whichever is there before the other.
+  // it stays in the page and what appears in it is read out: only the part
+  // that changes. A dialog and its warning are one part, drawn again for
+  // another dialog (as PromptCard tells them apart: an update of the same one
+  // is not read again). The notice is a part of its own, drawn again for
+  // another notice.
   const asks = p.prompt
     ? translate('chat.composer.asks', {
         agent,
@@ -1035,11 +1043,15 @@ export function ChatComposer({
     : waiting && translate('chat.prompt.waitingTerminal', { agent })
   const live = (
     <p aria-live="polite" className="sr-only">
-      <span>{asks}</span>{' '}
-      <span>
-        {p.prompt && mayBePartial(p.prompt) && translate('chat.prompt.partial')}
+      <span key={p.prompt ? promptSig(p.prompt) : 'none'}>
+        <span>{asks}</span>{' '}
+        <span>
+          {p.prompt &&
+            mayBePartial(p.prompt) &&
+            translate('chat.prompt.partial')}
+        </span>
       </span>{' '}
-      <span>{notice?.text}</span>
+      <span key={`notice${lastNotice.current.n}`}>{notice?.text}</span>
     </p>
   )
   // While a card takes the composer's place, the chip of what still runs

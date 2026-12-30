@@ -1356,7 +1356,7 @@ describe('ChatComposer', () => {
           .flatMap((r) =>
             r.type === 'characterData' ? [r.target] : [...r.addedNodes],
           )
-          .map((n) => n.textContent)
+          .map((n) => n.textContent?.trim())
           .filter(Boolean)
       }
     }
@@ -1376,7 +1376,7 @@ describe('ChatComposer', () => {
       expect(heard()).toEqual([refused])
       promptStore.prompt = { ...bash, cut: true }
       rerender(<ChatComposer {...props()} />)
-      expect(heard()).toEqual(['Claude Code asks: Bash command', partial])
+      expect(heard()).toEqual([`Claude Code asks: Bash command ${partial}`])
       // Closed: the notice shows again, and is not read again
       promptStore.prompt = null
       rerender(<ChatComposer {...props()} />)
@@ -1404,6 +1404,66 @@ describe('ChatComposer', () => {
       expect(heard()).toEqual([refused])
     })
 
+    it('another dialog in place of one, with its warning again', () => {
+      const cut = { ...bash, cut: true, body: 'touch a.txt' }
+      promptStore.prompt = cut
+      const { container, rerender } = render(<ChatComposer {...props()} />)
+      const heard = listen(container)
+      const show = (prompt: AgentPrompt | null) => {
+        promptStore.prompt = prompt
+        rerender(<ChatComposer {...props()} />)
+        return heard()
+      }
+      expect(show({ ...cut, title: 'Edit file' })).toEqual([
+        `Claude Code asks: Edit file ${partial}`,
+      ])
+      // Named alike, it asks about another command
+      expect(show(cut)).toEqual([`Claude Code asks: Bash command ${partial}`])
+      expect(show({ ...cut, promptId: 'id2', body: 'touch b.txt' })).toEqual([
+        `Claude Code asks: Bash command ${partial}`,
+      ])
+      // One shown whole has no warning
+      expect(show({ ...bash, body: 'touch c.txt' })).toEqual([
+        'Claude Code asks: Bash command',
+      ])
+    })
+
+    it('a wait for the terminal, then the dialog once it is read', () => {
+      const { container, rerender } = render(<ChatComposer {...props()} />)
+      const heard = listen(container)
+      transcript.status = 'blocked'
+      rerender(<ChatComposer {...props()} />)
+      const waits = 'Claude Code is waiting for you in the terminal.'
+      expect(heard()).toEqual([waits])
+      promptStore.prompt = { ...bash, cut: true }
+      rerender(<ChatComposer {...props()} />)
+      expect(heard()).toEqual([`Claude Code asks: Bash command ${partial}`])
+      promptStore.prompt = null
+      rerender(<ChatComposer {...props()} />)
+      expect(heard()).toEqual([waits])
+    })
+
+    it('a notice that says the same as the last one', async () => {
+      const { container, rerender } = render(<ChatComposer {...props()} />)
+      const heard = listen(container)
+      const closed = 'The dialog closed before the answer was sent.'
+      for (const promptId of ['id1', 'id2']) {
+        promptStore.prompt = { ...bash, promptId }
+        rerender(<ChatComposer {...props()} />)
+        heard()
+        mockAnswerPrompt.mockRejectedValueOnce(
+          new AgentRequestError(409, 'prompt_changed', 'x'),
+        )
+        await act(async () => {
+          fireEvent.click(screen.getByRole('button', { name: /1\.\s*Yes/ }))
+        })
+        expect(heard()).toEqual([closed])
+        promptStore.prompt = null
+        rerender(<ChatComposer {...props()} />)
+        expect(heard()).toEqual([])
+      }
+    })
+
     it('nothing again when the card only updates', () => {
       promptStore.prompt = bash
       const { container, rerender } = render(<ChatComposer {...props()} />)
@@ -1415,6 +1475,10 @@ describe('ChatComposer', () => {
       promptStore.prompt = { ...bash, cut: true }
       rerender(<ChatComposer {...props()} />)
       expect(heard()).toEqual([partial])
+      // Nor when the warning goes
+      promptStore.prompt = bash
+      rerender(<ChatComposer {...props()} />)
+      expect(heard()).toEqual([])
     })
   })
 
