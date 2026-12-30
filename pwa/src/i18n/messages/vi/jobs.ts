@@ -611,7 +611,7 @@ export default {
   'jobs.run.error.base_fetch_failed':
     'Không tải được nhánh gốc từ GitHub. Kiểm tra kết nối mạng, gh trên server đã đăng nhập chưa và nhánh có tồn tại trên GitHub không',
   'jobs.run.error.base_fetch_config':
-    'Cấu hình git riêng của repository đặt tùy chọn http, đổi URL hoặc có quá nhiều cấu hình http và remote để kiểm tra hết, nên Termote không tải gì từ đó. Hãy bỏ các cấu hình này',
+    'Cấu hình git riêng của repository đặt tùy chọn http hoặc đổi URL, hoặc cấu hình đó cùng cấu hình git của bạn có quá nhiều mục http và remote để kiểm tra hết, nên Termote không tải gì từ đó. Hãy bỏ các cấu hình này',
   'jobs.run.error.ci_gh_missing':
     'Server chưa cài gh (GitHub CLI). Hãy cài gh trên server',
   'jobs.run.error.ci_gh_auth':

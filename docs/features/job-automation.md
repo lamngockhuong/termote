@@ -588,7 +588,7 @@ stopped midway), so a plain `git push` or `git pull` never goes to the base
 (`server/base_fetch.go#baseFetcher.fetch`, `#agentAPI.fetchTriggerBase`,
 `server/job_dispatch.go#agentAPI.dispatchSteps`, `#agentAPI.dispatchWorktree`). It refuses a
 repository whose own git config sets `http.*` options or rewrites the URL, or whose `http.*` and
-`remote.*` keys are too many to check (over 1 MiB) (`base_fetch_config`), and
+`remote.*` keys, the user's own included, are too many to check (over 1 MiB) (`base_fetch_config`), and
 one whose GitHub repository is no longer the one the job was approved for. The pull request's own
 code is never fetched or checked out by Termote: what the agent runs does that, if anything.
 
@@ -698,7 +698,7 @@ older review kind were dropped. The proposed triggers are in `pr-trigger-proposa
 - A schedule's prompt is the same for every run; nothing of the run (its date) is added to it.
 - A pull request trigger reads the newest 100 open pull requests, and at most 5 new ones get a job per
   read. A repository whose own git config (or its worktree's) sets `http.*`, a proxy for GitHub's URL or
-  rewrites that URL, or has too many of these keys to check, gets no base fetched (`base_fetch_config`): its trigger's jobs with a worktree fail to
+  rewrites that URL, or has too many of these keys to check (the user's own included), gets no base fetched (`base_fetch_config`): its trigger's jobs with a worktree fail to
   start.
 - The pull request is other people's text: what it says can steer the agent. A prompt whose skill checks out
   the pull request, or runs its tests or a build, runs the author's code with the user's rights; the

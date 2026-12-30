@@ -41,7 +41,7 @@ import (
 
 var (
 	errBaseFetchFailed = &codedError{"base_fetch_failed", "the base branch could not be fetched", http.StatusBadGateway}
-	errBaseFetchConfig = &codedError{"base_fetch_config", "the repository's own git config sets http or rewrites the URL, or has too many http and remote settings to check: Termote fetches nothing there", http.StatusConflict}
+	errBaseFetchConfig = &codedError{"base_fetch_config", "the repository's own git config sets http or rewrites the URL, or that config and the user's own together have too many http and remote settings to check: Termote fetches nothing there", http.StatusConflict}
 )
 
 var baseFetchTimeout = 3 * time.Minute

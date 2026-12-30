@@ -528,7 +528,7 @@ export default {
   'errors.base_fetch_failed':
     'The base branch could not be fetched from GitHub',
   'errors.base_fetch_config':
-    "The repository's own git config sets http options or rewrites the URL, or has too many http and remote settings to check: Termote fetches nothing there",
+    "The repository's own git config sets http options or rewrites the URL, or that config and your own together have too many http and remote settings to check: Termote fetches nothing there",
   'errors.client_debug_unavailable':
     'This server does not take UI debug measurements (a container, or no log directory)',
   'errors.rate_limited': 'Too many requests. Try again shortly',

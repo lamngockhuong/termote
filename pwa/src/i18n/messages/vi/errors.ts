@@ -524,7 +524,7 @@ export default {
     'Prompt dùng một biến trigger không có, hoặc có dấu ngoặc nhọn đứng riêng: muốn viết dấu ngoặc nhọn thì gõ {{ hoặc }}',
   'errors.base_fetch_failed': 'Không lấy được nhánh gốc từ GitHub',
   'errors.base_fetch_config':
-    'Cấu hình git riêng của repository đặt tùy chọn http, viết lại URL hoặc có quá nhiều cấu hình http và remote để kiểm tra hết, nên Termote không lấy gì từ đó',
+    'Cấu hình git riêng của repository đặt tùy chọn http hoặc viết lại URL, hoặc cấu hình đó cùng cấu hình git của bạn có quá nhiều mục http và remote để kiểm tra hết, nên Termote không lấy gì từ đó',
   'errors.client_debug_unavailable':
     'Server này không nhận số đo debug giao diện (chạy trong container, hoặc không có thư mục log)',
   'errors.rate_limited': 'Quá nhiều yêu cầu. Hãy thử lại sau ít phút',
