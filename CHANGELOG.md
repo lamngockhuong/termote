@@ -1,5 +1,40 @@
 # Changelog
 
+## [2.53.0](https://github.com/lamngockhuong/termote/compare/v2.52.0...v2.53.0) (2026-12-30)
+
+
+### Features
+
+* **chat:** show a skill's arguments after its name in the composer ([#1639](https://github.com/lamngockhuong/termote/issues/1639)) ([de9ccc9](https://github.com/lamngockhuong/termote/commit/de9ccc98bf119cc667c77fa9e90e5dedba988d9e))
+* **desktop:** link to the Microsoft Store from About when a Store copy has an update ([#1635](https://github.com/lamngockhuong/termote/issues/1635)) ([f744d09](https://github.com/lamngockhuong/termote/commit/f744d09e48dd85be1039f8d2397d7772330fd63f))
+* **pwa:** list the author's other apps in About and on the website ([#1643](https://github.com/lamngockhuong/termote/issues/1643)) ([ee2f5fc](https://github.com/lamngockhuong/termote/commit/ee2f5fc03bf88fc7a3e1b604535bb6e7a22ecd61))
+* **pwa:** name the git repositories a worktree remove deletes ([#1644](https://github.com/lamngockhuong/termote/issues/1644)) ([9581e46](https://github.com/lamngockhuong/termote/commit/9581e468599b35f78dc95905fd7aa60c7bcd9b09))
+* **pwa:** pick a schedule's time zone from a list ([#1659](https://github.com/lamngockhuong/termote/issues/1659)) ([e1368a9](https://github.com/lamngockhuong/termote/commit/e1368a9b58a58df491dde56bc3b7018fdb5424a1))
+* **pwa:** warn on a permission card that may not show the whole dialog ([#1656](https://github.com/lamngockhuong/termote/issues/1656)) ([ae5d1be](https://github.com/lamngockhuong/termote/commit/ae5d1be8dd90fa2824a293ee86225faedf222f61))
+
+
+### Bug Fixes
+
+* **agent:** read a dialog's options from its last block only ([#1649](https://github.com/lamngockhuong/termote/issues/1649)) ([a0ca31e](https://github.com/lamngockhuong/termote/commit/a0ca31ee3a36e9163c0eab3ffb6198e897c26a5f))
+* **agent:** show a permission dialog whole or take only a refusal for it ([#1653](https://github.com/lamngockhuong/termote/issues/1653)) ([149743a](https://github.com/lamngockhuong/termote/commit/149743aba5dbc12c9b67658b4864ad6d8e6c583a))
+* **desktop:** show the update bar when the app downloads its new version on its own ([#1634](https://github.com/lamngockhuong/termote/issues/1634)) ([b907e38](https://github.com/lamngockhuong/termote/commit/b907e38f73b367851525708cc4bfa5a880424b6d))
+* **desktop:** show Windows notifications that hold an emoji ([#1662](https://github.com/lamngockhuong/termote/issues/1662)) ([aed8fbe](https://github.com/lamngockhuong/termote/commit/aed8fbe4671e4a68d41a75d0929919ca74e5bc64))
+* **gate:** give the command Ctrl-C once while it starts ([#1652](https://github.com/lamngockhuong/termote/issues/1652)) ([7abfd32](https://github.com/lamngockhuong/termote/commit/7abfd3286db76c43a77465041264f744dfc9cb40))
+* **gate:** keep the slot until an orphan of the ended command is gone ([#1664](https://github.com/lamngockhuong/termote/issues/1664)) ([916f9c8](https://github.com/lamngockhuong/termote/commit/916f9c80d219b243cb5f63c300424b5f013f5e9c))
+* **jobs:** approve a run for the folder it starts in and refuse hidden characters in proposed schedules ([#1637](https://github.com/lamngockhuong/termote/issues/1637)) ([d953113](https://github.com/lamngockhuong/termote/commit/d953113df68b40a910197f148e0334cd292a0f0c))
+* **jobs:** name a nested git repository as one when a job finish would delete it ([#1641](https://github.com/lamngockhuong/termote/issues/1641)) ([e455095](https://github.com/lamngockhuong/termote/commit/e455095463972c0b25f6ab7b79ceb42c0de01702))
+* **jobs:** refuse a job finish over a folder git cannot read ([#1646](https://github.com/lamngockhuong/termote/issues/1646)) ([8c8d52f](https://github.com/lamngockhuong/termote/commit/8c8d52f406ac1beb400d80264933e5b65227b0ea))
+* **jobs:** refuse a run's prompt with characters its reader would not see ([#1647](https://github.com/lamngockhuong/termote/issues/1647)) ([d1e18f0](https://github.com/lamngockhuong/termote/commit/d1e18f079353b6d735bc800cfcabbada01503d64))
+* **jobs:** say why Termote could not start a job, or what an approved one waits for ([#1640](https://github.com/lamngockhuong/termote/issues/1640)) ([c1099a2](https://github.com/lamngockhuong/termote/commit/c1099a28964837ab3024acc228801a1dfe1b3830))
+* **jobs:** show an unapproved schedule or trigger before its switch saves it ([#1645](https://github.com/lamngockhuong/termote/issues/1645)) ([59b7977](https://github.com/lamngockhuong/termote/commit/59b79771baad2714a116164b2a543d46304f1982))
+* make the newer Vietnamese strings and pages read naturally ([#1661](https://github.com/lamngockhuong/termote/issues/1661)) ([14b787a](https://github.com/lamngockhuong/termote/commit/14b787a5bb3f86e96b2fbbcf82f7f5d19fc4ae95))
+* **network:** follow the LAN address to another network and name the subnets that can connect ([#1632](https://github.com/lamngockhuong/termote/issues/1632)) ([82a750f](https://github.com/lamngockhuong/termote/commit/82a750fa47758dbdd1ef7ee967fb9ba6e3c68982))
+* **pwa:** keep the app from going blank when a pull request trigger is saved ([#1658](https://github.com/lamngockhuong/termote/issues/1658)) ([c85292f](https://github.com/lamngockhuong/termote/commit/c85292f23f173c4a9aecb2802aa4646b8b22ebdb))
+* **pwa:** name panes in the Plan by the title their tab shows ([#1657](https://github.com/lamngockhuong/termote/issues/1657)) ([de76c06](https://github.com/lamngockhuong/termote/commit/de76c06ffe34ae0f712cbe6b5189288a870dbc63))
+* **server:** know a new herdr-core terminal's folder before its process ([#1660](https://github.com/lamngockhuong/termote/issues/1660)) ([13294ad](https://github.com/lamngockhuong/termote/commit/13294adfd03e8e565c41d2e87879748be1454a92))
+* **server:** never take a git list cut short for a whole one ([#1648](https://github.com/lamngockhuong/termote/issues/1648)) ([3647b13](https://github.com/lamngockhuong/termote/commit/3647b13b217699dc271022bb5bcf9fbd70a1b8b5))
+* sign browsers in with the form only and clear command history with the device ([#1650](https://github.com/lamngockhuong/termote/issues/1650)) ([74c0b4c](https://github.com/lamngockhuong/termote/commit/74c0b4ccd1d86521f0598dc8680356f8fa24832e))
+
 ## [2.52.0](https://github.com/lamngockhuong/termote/compare/v2.51.0...v2.52.0) (2026-12-28)
 
 
