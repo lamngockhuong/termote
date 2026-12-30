@@ -720,6 +720,15 @@ orchestrator asked (**Review tabs and files** when tabs wait too, answering both
 drops the request. Only a browser signed in with the password or a
 paired device can confirm; the orchestrator's own command has no way to skip the check.
 
+Another git repository or linked worktree in a folder git ignores is named and confirmed the same way. Removing
+the worktree deletes its files, and any git history stored inside the deleted folder, commits never pushed
+included; a linked worktree's history stays in its own repository.
+
+When git reports a folder in the worktree it cannot open, Termote cannot tell what a remove would delete, so the cleanup is
+refused, nothing closes, and there is nothing to confirm. Fix that folder's permissions or delete it yourself, then
+clean up again. Git does not look inside another repository in an ignored folder, so a locked folder in there is
+not noticed: you can still confirm that repository, and the remove may then stop after deleting part of the files.
+
 A worktree the job did not make, for example one from `git worktree add` that `start --worktree`
 opened, is never removed: `--remove-worktree` is refused. Close the job's tab alone:
 

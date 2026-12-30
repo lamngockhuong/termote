@@ -36,8 +36,9 @@ import (
 //
 // git names one more thing in that list: a repository of its own in a folder
 // git ignores (a clone, a demo, another linked worktree), whatever the
-// pathspec, as its folder with a slash at the end. A remove deletes it with
-// its commits, git's status does not show it, and git does not say what it
+// pathspec, as its folder with a slash at the end. A remove deletes its
+// files and any history stored in it (a linked worktree's stays in its own
+// repository), git's status does not show it, and git does not say what it
 // holds, a .env file included. It counts as something a remove loses, always,
 // and is named as what it is (envRepo).
 
@@ -220,7 +221,8 @@ func (e *envRefusal) Error() string {
 	}
 	if len(repos) > 0 {
 		parts = append(parts, "the worktree holds "+e.count(repos, "git repository of its own", "git repositories of their own")+
-			" in ignored folders, which a remove deletes with their commits, pushed or not"+e.list(repos)+
+			" in ignored folders, which a remove deletes: their files, and any git history stored inside "+
+			"the deleted folder, commits never pushed included"+e.list(repos)+
 			"; Termote does not look inside")
 	}
 	msg := strings.Join(parts, "; ")

@@ -304,6 +304,8 @@ func finishRefusal(r agentsReply, j jobView) error {
 			hint = "; the user saves or deletes " + those + ", then run this again"
 		}
 		hint += "; never read, copy or delete them yourself"
+	case "finish_worktree_unreadable":
+		hint = "; tell the user, then run this again once they have; never change its permissions or delete it yourself"
 	case "finish_tabs_open", "finish_tabs_changed":
 		hint = tabsHint(r.failure().Code, id, extra.Tabs)
 	case "finish_tab_busy":

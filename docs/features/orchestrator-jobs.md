@@ -168,7 +168,14 @@ jobs too (made by `schedule:<id>`, titled with their run's date and time).
 - `.env` files git ignores in the worktree, and git repositories of their own in ignored folders
   (`server/job_finish_env.go#envRepo`), block a remove
   (`server/job_finish.go#errFinishWorktreeEnv`, `server/job_finish_env.go#errFinishEnvPWAOnly`,
-  `#errFinishEnvNone`, `#errFinishEnvChanged`).
+  `#errFinishEnvNone`, `#errFinishEnvChanged`). A remove deletes such a repository's files and any git history
+  stored inside the deleted folder; a linked worktree's history stays in its own repository.
+- A folder git warns it cannot open blocks a remove with `finish_worktree_unreadable`, before anything
+  closes, and nobody can confirm it: the user fixes its permissions or deletes it. A git warning about
+  anything else does not block. git does not look inside a repository in an ignored folder, so it gives no
+  warning about a locked folder there: that repository can still be confirmed, and the remove may then stop
+  half way (`server/job_finish_git.go#unreadableFolder`,
+  `server/job_finish.go#errFinishWorktreeUnreadable`).
 - A finish refused over those files and repositories or the other tabs waits for the user. A browser that may
   give a grant (signed-in browser or full paired device, `canGrant`) confirms it at
   `POST /api/mux/jobs/{id}/finish/env`, and the server then runs the finish the CLI asked for with

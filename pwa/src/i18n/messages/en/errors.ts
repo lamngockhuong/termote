@@ -129,6 +129,8 @@ export default {
     'The worktree was there before the job. Remove it from the worktree list',
   'errors.finish_worktree_shared':
     'Another workspace or tab works in the worktree',
+  'errors.finish_worktree_unreadable':
+    'Git could not read every folder in the worktree, so nothing was closed or deleted. Fix the permissions of the folder it cannot open, or delete that folder yourself, then try again',
   'errors.folder_reaches':
     'The folder holds or sits beside entries Windows may follow to another computer. Open it from Windows',
   'errors.full_needs_password':

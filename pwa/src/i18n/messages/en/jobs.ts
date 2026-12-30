@@ -372,7 +372,8 @@ export default {
     'It also deletes {count} .env file git ignores that the main checkout does not hold the same',
   'jobs.envConfirm.alsoFiles_other':
     'It also deletes {count} .env files git ignores that the main checkout does not hold the same',
-  // A git repository of its own in a folder git ignores
+  // A git repository of its own in a folder git ignores. It may be a linked
+  // worktree, whose history stays in its own repository
   'jobs.envConfirm.reposNote_one':
     "The orchestrator's cleanup waits for you: removing the worktree deletes {count} git repository of its own, in a folder git ignores",
   'jobs.envConfirm.reposNote_other':
@@ -386,7 +387,7 @@ export default {
   'jobs.envConfirm.alsoRepos_other':
     'It also deletes {count} git repositories of their own, in folders git ignores',
   'jobs.envConfirm.reposBody':
-    'Git repositories, deleted with all their commits, pushed or not. Termote does not look inside: they may hold .env files too.',
+    'Git repositories or linked worktrees: their files are deleted, and any git history stored inside the deleted folder, commits never pushed included. Termote does not look inside: they may hold .env files too.',
   'jobs.envConfirm.reviewRepos': 'Review details',
   'jobs.envConfirm.reposTitle': 'Delete these with the worktree?',
   'jobs.envConfirm.tabsReposTitle':

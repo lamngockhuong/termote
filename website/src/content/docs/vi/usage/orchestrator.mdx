@@ -724,6 +724,15 @@ sách: bấm **Xem các file** để xác nhận xóa chúng, và việc đượ
 hủy yêu cầu. Chỉ trình duyệt đã đăng nhập bằng mật khẩu hoặc thiết bị đã ghép cặp mới xác nhận
 được; lệnh của orchestrator không có cách nào bỏ qua bước kiểm tra này.
 
+Repo git hoặc linked worktree khác nằm trong thư mục bị git bỏ qua cũng được nêu tên và xác nhận như vậy. Khi
+worktree bị xóa, các file của nó và mọi lịch sử git lưu trong thư mục bị xóa sẽ mất, kể cả commit chưa push;
+lịch sử của linked worktree vẫn còn trong repo gốc của nó.
+
+Nếu git báo có thư mục trong worktree không mở được, Termote không biết sẽ xóa mất những gì, nên từ chối dọn: không có
+gì bị đóng và cũng không có gì để xác nhận. Hãy sửa quyền của thư mục đó hoặc tự xóa nó, rồi dọn lại.
+Git không xem bên trong repo khác nằm trong thư mục bị bỏ qua, nên không phát hiện được thư mục bị khóa ở đó: bạn
+vẫn xác nhận xóa được repo ấy, và lệnh xóa có thể dừng khi mới xóa một phần file.
+
 Worktree không do việc đó tạo, chẳng hạn worktree bạn tạo bằng `git worktree add` rồi `start --worktree`
 mở ra, không bao giờ bị xóa: `--remove-worktree` bị từ chối. Khi đó chỉ đóng tab của việc:
 
