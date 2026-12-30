@@ -196,6 +196,16 @@ describe('pull request trigger requests', () => {
     )
   })
 
+  it('reads a saved trigger as a listed one: the server leaves out empty reviewers', async () => {
+    const { reviewers: _, ...bare } = TRIGGER
+    mockFetch({ trigger: bare })
+    const saved = { ...bare, reviewers: [] }
+    expect(await createPRTrigger({ ...INPUT, id: 'a1' })).toEqual(saved)
+    expect(await updatePRTrigger('r1', { ...INPUT, updated: 'u1' })).toEqual(
+      saved,
+    )
+  })
+
   it('reads the proposals, none when the server sends none', async () => {
     mockFetch({
       triggers: [],

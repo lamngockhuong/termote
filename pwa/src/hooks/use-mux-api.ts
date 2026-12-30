@@ -5962,6 +5962,19 @@ const prTriggersPath = () => `${apiBase()}/pr-triggers`
 const prTriggerPath = (id: string) =>
   `${prTriggersPath()}/${encodeURIComponent(id)}`
 
+// A trigger as the server sent it, listed or just saved, its lists checked:
+// the server leaves out reviewers when there are none
+function readPRTrigger(v: Record<string, unknown>): PRTrigger {
+  const list = (x: unknown) => (Array.isArray(x) ? x.filter(isRecord) : [])
+  return {
+    ...v,
+    authors: list(v.authors),
+    reviewers: list(v.reviewers),
+    prs: list(v.prs),
+    jobs: list(v.jobs),
+  } as unknown as PRTrigger
+}
+
 // The pull request triggers. Throws RequestError (schedules_unavailable; a
 // 404 from an older Termote; view_only).
 export async function fetchPRTriggers(): Promise<PRTriggerList> {
@@ -5972,15 +5985,7 @@ export async function fetchPRTriggers(): Promise<PRTriggerList> {
   const body = await res.json()
   return {
     triggers: Array.isArray(body?.triggers)
-      ? (body.triggers.filter(isRecord) as unknown as PRTrigger[]).map((t) => ({
-          ...t,
-          authors: Array.isArray(t.authors) ? t.authors.filter(isRecord) : [],
-          reviewers: Array.isArray(t.reviewers)
-            ? t.reviewers.filter(isRecord)
-            : [],
-          prs: Array.isArray(t.prs) ? t.prs.filter(isRecord) : [],
-          jobs: Array.isArray(t.jobs) ? t.jobs.filter(isRecord) : [],
-        }))
+      ? body.triggers.filter(isRecord).map(readPRTrigger)
       : [],
     readOnly: body?.readOnly === true,
     canGrant: body?.canGrant === true,
@@ -6122,7 +6127,7 @@ async function sendPRTrigger(
       input,
       PR_TRIGGER_SAVE_TIMEOUT_MS,
     )
-    return (await res.json()).trigger
+    return readPRTrigger((await res.json()).trigger)
   } catch (err) {
     throw reviewed ? withoutReviewers(input, err) : err
   }
