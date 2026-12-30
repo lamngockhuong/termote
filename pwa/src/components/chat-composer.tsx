@@ -1023,22 +1023,23 @@ export function ChatComposer({
   }
 
   const rows = Math.min(MAX_ROWS, Math.max(1, text.split('\n').length))
-  // One live region in every state, so a dialog, a wait or a refusal is
-  // announced when it appears.
-  const announcement =
-    notice?.text ??
-    (p.prompt
-      ? translate('chat.composer.asks', {
-          agent,
-          title: p.prompt.title || translate('chat.composer.aQuestion'),
-        }) +
-        (mayBePartial(p.prompt) ? `. ${translate('chat.prompt.partial')}` : '')
-      : waiting
-        ? translate('chat.prompt.waitingTerminal', { agent })
-        : '')
+  // One live region in every state, the first child of whatever is drawn, so
+  // it stays in the page and what appears in it is read out. Its parts are
+  // apart, as only a part that changes is read: a dialog or a wait, the
+  // dialog's warning, and the notice, whichever is there before the other.
+  const asks = p.prompt
+    ? translate('chat.composer.asks', {
+        agent,
+        title: p.prompt.title || translate('chat.composer.aQuestion'),
+      })
+    : waiting && translate('chat.prompt.waitingTerminal', { agent })
   const live = (
     <p aria-live="polite" className="sr-only">
-      {announcement}
+      <span>{asks}</span>{' '}
+      <span>
+        {p.prompt && mayBePartial(p.prompt) && translate('chat.prompt.partial')}
+      </span>{' '}
+      <span>{notice?.text}</span>
     </p>
   )
   // While a card takes the composer's place, the chip of what still runs
@@ -1227,12 +1228,11 @@ export function ChatComposer({
       <SendHorizontal size={18} aria-hidden="true" />
     </IconButton>
   )
-  return (
+  const composer = (
     <div
       {...drop.props}
       className={`shrink-0 pb-safe ${drop.over ? 'file-drop-target-active' : ''}`}
     >
-      {live}
       {/* The column the transcript above has (Settings → Chat width). No band
         of its own across the view: the cards sit on the transcript's background,
         so a narrower column leaves no strip beside them */}
@@ -1386,5 +1386,11 @@ export function ChatComposer({
         </div>
       </div>
     </div>
+  )
+  return (
+    <>
+      {live}
+      {composer}
+    </>
   )
 }

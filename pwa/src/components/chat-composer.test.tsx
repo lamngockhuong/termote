@@ -1176,7 +1176,7 @@ describe('ChatComposer', () => {
       const { unmount } = render(<ChatComposer {...props()} />)
       expect(
         screen.getByText('Claude Code is waiting for you in the terminal.', {
-          selector: ':not(.sr-only)',
+          selector: ':not(.sr-only, .sr-only *)',
         }),
       ).toBeInTheDocument()
       expect(screen.getByTestId('chat-running-chip')).toHaveTextContent(
@@ -1321,12 +1321,101 @@ describe('ChatComposer', () => {
     const { container, rerender } = render(<ChatComposer {...props()} />)
     const live = container.querySelector('[aria-live="polite"].sr-only')
     expect(live).toHaveTextContent(
-      'Claude Code asks: Bash command. This card may not show everything. Check the terminal before you accept.',
+      'Claude Code asks: Bash command This card may not show everything. Check the terminal before you accept.',
     )
     // A held message has its own words for it
     promptStore.prompt = { ...promptStore.prompt, kind: 'held' }
     rerender(<ChatComposer {...props()} />)
     expect(live).toHaveTextContent(/^Claude Code asks: Bash command$/)
+  })
+
+  describe('what the live region reads out', () => {
+    const bash: AgentPrompt = {
+      promptId: 'id1',
+      kind: 'permission',
+      title: 'Bash command',
+      options: [{ index: 1, label: 'Yes' }],
+    }
+    const partial =
+      'This card may not show everything. Check the terminal before you accept.'
+    const refused = 'Not sent: The agent cannot take input right now.'
+    // A screen reader reads what changes in a region already in the page:
+    // the texts that changed since the last call, never one drawn with it
+    const listen = (container: HTMLElement) => {
+      const region = container.querySelector('[aria-live="polite"].sr-only')!
+      const records: MutationRecord[] = []
+      const seen = new MutationObserver((r) => records.push(...r))
+      seen.observe(region, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+      })
+      return () => {
+        expect(region).toBeInTheDocument()
+        return [...records.splice(0), ...seen.takeRecords()]
+          .flatMap((r) =>
+            r.type === 'characterData' ? [r.target] : [...r.addedNodes],
+          )
+          .map((n) => n.textContent)
+          .filter(Boolean)
+      }
+    }
+    // What is read on the way to a refused message, its notice left on screen
+    const refuse = async () => {
+      mockSend.mockRejectedValueOnce(
+        new AgentRequestError(409, 'input_not_ready', 'a dialog is open'),
+      )
+      type('hello')
+      await send()
+    }
+
+    it('a new dialog and its warning, whatever notice is left', async () => {
+      const { container, rerender } = render(<ChatComposer {...props()} />)
+      const heard = listen(container)
+      await refuse()
+      expect(heard()).toEqual([refused])
+      promptStore.prompt = { ...bash, cut: true }
+      rerender(<ChatComposer {...props()} />)
+      expect(heard()).toEqual(['Claude Code asks: Bash command', partial])
+      // Closed: the notice shows again, and is not read again
+      promptStore.prompt = null
+      rerender(<ChatComposer {...props()} />)
+      expect(screen.getAllByText(refused)).toHaveLength(2)
+      expect(heard()).toEqual([])
+    })
+
+    it('a notice that comes while the dialog is open', async () => {
+      let reject = (_: unknown) => {}
+      mockSend.mockReturnValueOnce(
+        new Promise((_, r) => {
+          reject = r
+        }),
+      )
+      const { container, rerender } = render(<ChatComposer {...props()} />)
+      type('hello')
+      await send()
+      const heard = listen(container)
+      promptStore.prompt = bash
+      rerender(<ChatComposer {...props()} />)
+      expect(heard()).toEqual(['Claude Code asks: Bash command'])
+      await act(async () => {
+        reject(new AgentRequestError(409, 'input_not_ready', 'x'))
+      })
+      expect(heard()).toEqual([refused])
+    })
+
+    it('nothing again when the card only updates', () => {
+      promptStore.prompt = bash
+      const { container, rerender } = render(<ChatComposer {...props()} />)
+      const heard = listen(container)
+      promptStore.prompt = { ...bash, promptId: 'id2', autoBlock: true }
+      rerender(<ChatComposer {...props()} />)
+      expect(heard()).toEqual([])
+      // Only the warning when the same dialog gets one
+      promptStore.prompt = { ...bash, cut: true }
+      rerender(<ChatComposer {...props()} />)
+      expect(heard()).toEqual([partial])
+    })
   })
 
   it('an untitled dialog is still announced', () => {
