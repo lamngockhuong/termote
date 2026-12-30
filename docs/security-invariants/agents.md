@@ -1605,7 +1605,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   under the pane's lock it reads the session again (`sessionNow`) and the screen, requires the
   `promptId` to be the dialog on screen now (`promptIs`), then refuses with 409
   `delegation_out_of_scope` and a `reason`, sending no key, unless all hold: the agent is Claude
-  Code; the dialog is a permission dialog with its header (a dialog cut above it is `unparsed`) and
+  Code; the dialog is a permission dialog with its header (a dialog cut above it, or any card marked `cut`, is `unparsed`) and
   exactly one option labelled `Yes`; no subagent of the session runs (`subagentTree`); the main
   transcript's last 4 MB hold exactly one tool call without a result (sidechain rows left out;
   Claude Code 2.1.330 writes a call 50 to 110 ms before it draws its dialog, and two calls of one
@@ -1736,7 +1736,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   Termote forwards its own CLI's answer over the bridge (an origin other than `password`, `device`
   or `none`, `browserOrigin`), except cancel, one whose label
   is `No` or starts with `No` and a comma or a space, and the first option when it reads exactly `Yes`, `Yes, proceed` or
-  `Yes, once` (`cliMayChoose`): what is not known for sure is refused; and the option of a Claude Code
+  `Yes, once` (`cliMayChoose`): what is not known for sure is refused; on a card marked `cut`
+  (`AgentPrompt.Cut`, the dialog is not shown whole) every option but a refusal, 403 `answer_dialog_cut`
+  (`cutChoice`, `TestCutPermissionAnswerRoute`, `TestRefusalGoesThroughOnACutCard`), cancel still going through; and the option of a Claude Code
   menu (`AgentPrompt.menu`) that stops it asking again, a label holding `again` or starting with
   `Don't`, `Do not`, `Never` or `Always` (`menuStopsChoice`, `TestMenuStopsAskingRefused`), a menu's other
   options going through; a grant never answers a menu (`checkDelegation` takes only a `permission`

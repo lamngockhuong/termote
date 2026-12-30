@@ -310,6 +310,8 @@ func agentsRefusal(r agentsReply) error {
 		}
 	case "answer_always_refused":
 		hint = "; only the user picks an option that stops it asking, that trusts, or that delivers a held message: ask the user, or answer another option (Yes this once, No, Not now, Deny)"
+	case "answer_dialog_cut":
+		hint = "; the card is not the whole dialog: ask the user to read and answer it in the terminal, or refuse it (No)"
 	case "grant_pwa_only":
 		hint = "; only the user gives a grant, from the PWA"
 	case "ci_gh_auth":

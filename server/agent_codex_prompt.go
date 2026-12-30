@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -50,6 +51,10 @@ var codexApprovalTitles = map[string]bool{
 	codexRunTitle: true,
 	"Would you like to make the following edits?": true,
 }
+
+// codexLeftOutRe: the row Codex draws in place of the rows of a command it
+// left out ("[… 29 lines] ctrl + a view all").
+var codexLeftOutRe = regexp.MustCompile(`^\[… \d+ `)
 
 const codexRunTitle = "Would you like to run the following command?"
 
@@ -341,27 +346,128 @@ func findCodexApproval(lines []screenLine) (agentScreen, bool) {
 	p.Kind = "permission"
 	p.Options = options
 	p.pointer = codexPointer(opts)
+	p.Cut = slices.ContainsFunc(body, codexLeftOutRe.MatchString)
 	return sc, true
 }
 
-// codexDialogTopShown: the rows above the title, however many, up to a row
-// at column 0 (the history cell the dialog follows) hold no other approval
-// title, and if the screen's top comes first they are all blank. Rows of
-// text reaching the top may be the rest of a command whose real title
-// scrolled off, the "title" found being a line of that command.
+// codexMaxTopRows bounds the blank rows above a dialog's title at the
+// screen's top: Codex draws one or two.
+const codexMaxTopRows = 3
+
+// codexDialogTopShown: the title found is the dialog's own. No row above it
+// is another approval title (one quoted in an earlier history cell aside,
+// codexQuoted), and the rows up to the history cell the dialog follows, a
+// row at column 0, are any; if the screen's top comes first they are a few
+// blank ones. Rows of text reaching the top may be the rest of a command
+// whose real title is not shown, the "title" found being a line of that
+// command. Codex before 0.148.0 leaves characters of its last drawing in
+// column 0 and between words when the pane shrinks: those start no cell
+// (codexLeftover), and a title with them in its blanks is still one
+// (codexTitleRow).
 func codexDialogTopShown(lines []screenLine, title int) bool {
-	blank := true
+	cell, blank := false, true
 	for i := title - 1; i >= 0; i-- {
-		if atColumnZero(lines[i]) {
+		switch {
+		case codexTitleRow(lines, i):
+			if !cell || !codexQuoted(lines, i) {
+				return false
+			}
+		case atColumnZero(lines[i]):
+			cell = cell || !codexLeftover(lines[i])
+		case strings.TrimSpace(lines[i].text) != "":
+			blank = false
+		}
+	}
+	return cell || (blank && title <= codexMaxTopRows)
+}
+
+// codexLeftover: a row at column 0 that starts no history cell: the
+// composer's pointer alone, or one starting with a box's border ("─ Worked for 2m ───" is the line between
+// turns).
+func codexLeftover(l screenLine) bool {
+	t := strings.TrimSpace(l.text)
+	first, _ := utf8.DecodeRuneInString(t)
+	return t == "›" || (strings.ContainsRune("│╭╰╮╯─", first) && !strings.HasPrefix(t, "─ "))
+}
+
+// codexTitleRow: an approval title starts at row i: whole, or wrapped onto the
+// next rows in a narrow pane, whatever its blanks hold (codexTitleAt).
+func codexTitleRow(lines []screenLine, i int) bool {
+	joined := ""
+	for _, l := range lines[i:min(i+codexMaxTitleRows, len(lines))] {
+		if strings.TrimSpace(l.text) == "" {
+			break
+		}
+		joined = strings.TrimSpace(joined + " " + strings.TrimSpace(l.text))
+		if codexApprovalTitles[joined] {
 			return true
 		}
-		t := strings.TrimSpace(lines[i].text)
-		if codexApprovalTitles[t] {
-			return false
-		}
-		blank = blank && t == ""
 	}
-	return blank
+	for title := range codexApprovalTitles {
+		if codexTitleAt(lines[i:min(i+codexMaxTitleRows, len(lines))], []rune(title), 0) {
+			return true
+		}
+	}
+	return false
+}
+
+// codexMaxTitleRows bounds the rows a title wraps onto.
+const codexMaxTitleRows = 4
+
+// codexTitleAt: title from its rune `from` on is drawn on rows, each at the
+// dialog's indent. Codex draws every letter and leaves characters of its last
+// drawing only in blank cells, so the letters are all in place and what is in
+// the blanks says nothing; a row with another letter among them is other
+// text. A first row that ends within the title, two thirds of it shown, is a
+// title too: the rest may be cut off.
+func codexTitleAt(rows []screenLine, title []rune, from int) bool {
+	if len(rows) == 0 {
+		return false
+	}
+	cells := codexCells(rows[0].text)
+	cells = cells[min(2, len(cells)):]
+	n := from
+	for n < len(title) && (title[n] == ' ' || (n-from < len(cells) && cells[n-from] == title[n])) {
+		n++
+	}
+	if n == len(title) {
+		return true
+	}
+	if from == 0 && n*3 >= len(title)*2 && strings.TrimSpace(string(cells[min(n, len(cells)):])) == "" {
+		return true
+	}
+	for k := from + 1; k <= n; k++ {
+		if title[k-1] == ' ' && codexTitleAt(rows[1:], title, k) {
+			return true
+		}
+	}
+	return false
+}
+
+// codexCells is the character in each column of a row: a wide one is followed
+// by a blank, a combining mark takes none.
+func codexCells(s string) []rune {
+	var out []rune
+	for _, r := range s {
+		switch cellWidth(string(r)) {
+		case 1:
+			out = append(out, r)
+		case 2:
+			out = append(out, r, ' ')
+		}
+	}
+	return out
+}
+
+// codexQuoted: the title at row i is text of a history cell: the rows right
+// above it lead, with no blank one between, to the cell's first ("• …").
+func codexQuoted(lines []screenLine, i int) bool {
+	for i--; i >= 0 && strings.TrimSpace(lines[i].text) != ""; i-- {
+		if atColumnZero(lines[i]) {
+			return !codexLeftover(lines[i])
+		}
+	}
+	return false
 }
 
 // codexPromptOptions reads numbered options 1, 2, ... each ending in the key

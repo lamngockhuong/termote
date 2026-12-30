@@ -1638,6 +1638,11 @@ func (a *agentAPI) blockedOn(ctx context.Context, wr agentWriter, s AgentSession
 var errAnswerAlwaysRefused = fail(http.StatusForbidden, "answer_always_refused",
 	"an option that stops a dialog from asking again is never chosen from the command line; ask the user")
 
+// errAnswerDialogCut: the CLI, or another Termote's CLI, chose an option
+// other than a refusal on a card that may not hold all its dialog asks.
+var errAnswerDialogCut = fail(http.StatusForbidden, "answer_dialog_cut",
+	"the dialog is not shown whole, so only a refusal is chosen from the command line; ask the user to read and answer it in the terminal")
+
 // errAnswerTrustRefused: the CLI, or another Termote's CLI, chose an option
 // of a trust dialog that trusts the folder or the hooks.
 var errAnswerTrustRefused = fail(http.StatusForbidden, "answer_always_refused",
@@ -1719,6 +1724,19 @@ func cliMayChoose(p AgentPrompt, choice json.RawMessage) bool {
 		return noLabel(label) || (i == 0 && cliYesRe.MatchString(label))
 	}
 	return false
+}
+
+// cutChoice: choice picks an option of p, a permission card cut (Cut), that
+// is not a refusal: whoever answers from the command line has not seen all it
+// allows. A held message, always marked cut, has its own rule (deliversChoice).
+func cutChoice(p AgentPrompt, choice json.RawMessage) bool {
+	var n int
+	if p.Kind != "permission" || !p.Cut || json.Unmarshal(choice, &n) != nil {
+		return false
+	}
+	return slices.ContainsFunc(p.Options, func(o PromptOption) bool {
+		return o.Index == n && !noLabel(strings.TrimSpace(o.Label))
+	})
 }
 
 // noLabel: an option that refuses ("No", "No, and tell …").
@@ -1847,6 +1865,10 @@ func (a *agentAPI) answer(ctx context.Context, wr agentWriter, paneID, promptID 
 		// option that stops a permission dialog from asking again.
 		if by.cli && r.prompt.Kind == "permission" && !cliMayChoose(r.prompt, choice) {
 			return errAnswerAlwaysRefused
+		}
+		// Nor any but a refusal while the dialog is not shown whole.
+		if by.cli && cutChoice(r.prompt, choice) {
+			return errAnswerDialogCut
 		}
 		// Nor one that stops a menu from asking again ("Don't show again").
 		if by.cli && menuStopsChoice(r.prompt, choice) {

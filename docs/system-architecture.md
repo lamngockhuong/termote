@@ -403,7 +403,7 @@ POST   /api/mux/jobs/runs/approve          body: {jobs: [{id, updated, digest, a
 POST   /api/mux/jobs/{id}/event            body: {kind, text?, lastTs?, cursor?, sig?, diff?} (socket only) → {job}
 POST   /api/mux/jobs/{id}/grants           body: {kind: bash|edit, prefix?, minutes?} (signed-in browser only) → 201 {job, grant}
 DELETE /api/mux/jobs/{id}/grants/{gid}     (signed-in browser only)  → {job}
-POST   /api/mux/panes/{id}/agent/answer   body: {promptId, choice, via?: "notification"} | {promptId, delegated: true} (socket) → 204 | 403 answer_always_refused | answer_not_allowed | 409 delegation_out_of_scope {reason}
+POST   /api/mux/panes/{id}/agent/answer   body: {promptId, choice, via?: "notification"} | {promptId, delegated: true} (socket) → 204 | 403 answer_always_refused | answer_dialog_cut | answer_not_allowed | 409 delegation_out_of_scope {reason}
 GET    /api/mux/panes/{id}/agent/commands                        → {commands: [{name, description, source, kind, argumentHint?}]}
 POST   /api/mux/panes/{id}/agent/start    body: {kind, prompt?} → {ok, state: "starting", prompt} | {error, code}   (caps.agentStart; codex: caps.agentStartCodex)
 GET    /api/mux/panes/{id}/agent/start                           → {kind, state} | 404 no_start
@@ -1029,7 +1029,8 @@ A tab is `multiselect` only when every option but "Chat about this" has a box. T
 every option's detail are sent whole, never cut (the dialog search, `claudeMaxDialogRows`,
 bounds them), so the card can show all a dialog asks. The dialog's top edge is a rule at column
 0: a rule inside a command (a heredoc's separator) is indented, so it is never taken for the edge
-and the card never starts partway through the command. Claude Code 2.1.288 draws a command's rows
+and the card never starts partway through the command (the end of a long row that goes on at column 0,
+as Claude Code before 2.1.235 can draw, is told from the edge by `dialogEdge`). Claude Code 2.1.288 draws a command's rows
 behind a `│`, a file's behind its line number and a carriage return in a file as `�`, and refuses a
 Bash command holding a control character, so neither a wide character nor a carriage return puts
 a rule at column 0 (recorded on tmux and Herdr). A dialog taller than the pane (a long file to

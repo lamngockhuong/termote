@@ -13,6 +13,8 @@ export default {
   'errors.ambiguous': 'Có hơn một worktree dùng nhánh này',
   'errors.answer_always_refused':
     'Chỉ bạn mới được chọn câu trả lời luôn cho phép, hoặc chuyển tin đang bị giữ, và phải chọn ngay trong hộp thoại',
+  'errors.answer_dialog_cut':
+    'Hộp thoại không hiện đủ nội dung nên không chấp nhận được từ dòng lệnh: hãy trả lời trong terminal',
   'errors.answer_not_allowed':
     'Câu trả lời này không gửi được từ thông báo: hãy trả lời trong pane',
   'errors.answer_not_confirmed': 'Đã gửi câu trả lời nhưng hộp thoại vẫn mở',
