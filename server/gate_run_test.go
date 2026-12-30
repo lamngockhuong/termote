@@ -323,6 +323,45 @@ func TestGateRunSignals(t *testing.T) {
 	}
 }
 
+// While the command starts: what came before its process was known is passed on
+// in order, the terminal's too, and what comes afterwards as to any command.
+// Each of them also ends the wait for a start that hangs, until it has started.
+func TestGateRunSignalsWhileStarting(t *testing.T) {
+	r := newGateRunTest(t, newGateHome(t), nil)
+	r.signals.terminal = func(sig os.Signal) bool { return sig == syscall.SIGINT }
+	r.start = func(ctx context.Context, s gateSpec) (gateChild, error) {
+		r.signals.take(syscall.SIGINT)
+		r.signals.take(syscall.SIGTERM)
+		if ctx.Err() == nil {
+			t.Error("a signal does not end the wait for the start")
+		}
+		s.known(r.child)
+		r.signals.take(syscall.SIGINT)
+		r.signals.take(syscall.SIGTERM)
+		return r.child, nil
+	}
+	if code, err := r.end(4).run(); code != 4 || err != nil {
+		t.Errorf("status = %d, %v", code, err)
+	}
+	if got := r.child.did(); got != "interrupt terminated resume after interrupt terminated" {
+		t.Errorf("the command got %q", got)
+	}
+
+	// Known, but not started yet: a hanging start is still given up.
+	s := newGateInterrupts()
+	s.attach(r.child)
+	s.take(syscall.SIGTERM)
+	if s.ctx.Err() == nil || s.first() != syscall.SIGTERM {
+		t.Errorf("known only: %v, first %v", s.ctx.Err(), s.first())
+	}
+	s = newGateInterrupts()
+	s.began(r.child)
+	s.take(syscall.SIGTERM)
+	if s.ctx.Err() != nil || s.first() != nil {
+		t.Errorf("started: %v, first %v", s.ctx.Err(), s.first())
+	}
+}
+
 func TestGateRunWithoutSlots(t *testing.T) {
 	h := newGateHome(t)
 	c, _, _ := h.cli()

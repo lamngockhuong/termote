@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -289,8 +290,12 @@ func testProc(t *testing.T, pid int) gateProc {
 // the command started, and with "briefly" that ends after some lookups. Each
 // lookup refused adds a line to the file's name with ".asked". With
 // GATE_TEST_KERNEL the list has PID 0 too, as on macOS. The processes that count
-// in the directory GATE_TEST_ROOTED are another user's to a signal.
+// in the directory GATE_TEST_ROOTED are another user's to a signal. For
+// GATE_TEST_START see startHooks.
 func testGuardHooks() {
+	if when, file, ok := strings.Cut(os.Getenv("GATE_TEST_START"), " "); ok {
+		startHooks(when, file)
+	}
 	if dir := os.Getenv("GATE_TEST_ROOTED"); dir != "" {
 		gateKill = func(pid int, sig syscall.Signal) error {
 			if slices.Contains(tickers(dir), pid) {
@@ -345,6 +350,67 @@ func testGuardHooks() {
 			}
 			return lookProc(pid)
 		}
+	}
+}
+
+// startHooks holds up the start of a command at one point, until there is a file
+// with ".go" after file's name:
+//
+//	unmade     before the command's process is made
+//	unstarted  the command runs, and the gate is not told
+//	untold     before the gate knows the process; the gate is stopped instead,
+//	           and nothing waits for the file
+//
+// file gets a line once that point is reached, and file with ".took" one for each signal the
+// gate has taken.
+func startHooks(when, file string) {
+	guardStartWait = time.Minute // the test decides how long it takes
+	if len(os.Args) < 3 || os.Args[2] != "guard" {
+		took := make(chan os.Signal, 8)
+		signal.Notify(took, gateSignals()...)
+		go func() {
+			for sig := range took {
+				appendLine(file+".took", sig.String())
+			}
+		}()
+		return
+	}
+	reached := func() {
+		appendLine(file, "reached")
+		for !fileExists(file + ".go") {
+			time.Sleep(time.Millisecond)
+		}
+	}
+	guardHold = func(low bool, path string, argv []string) (heldCommand, error) {
+		if when == "unmade" {
+			reached()
+		}
+		h, err := holdCommand(low, path, argv)
+		if err != nil {
+			return h, err
+		}
+		switch when {
+		case "unstarted":
+			failed, tell, err := os.Pipe()
+			if err != nil {
+				return h, err
+			}
+			told := h.failed
+			h.failed = failed
+			go func() {
+				_, _ = io.Copy(tell, told)
+				reached()
+				tell.Close()
+			}()
+		case "untold":
+			gate := os.Getppid()
+			_ = syscall.Kill(gate, syscall.SIGSTOP)
+			for p := (gateProc{}); p.state != 'T'; time.Sleep(time.Millisecond) {
+				p, _ = lookProc(gate)
+			}
+			appendLine(file, strconv.Itoa(h.pid))
+		}
+		return h, nil
 	}
 }
 
@@ -863,7 +929,7 @@ func TestGateGuardUnheard(t *testing.T) {
 		return h, err
 	}
 	defer func() { guardHold = holdCommand }()
-	if code := guardCommand(strings.NewReader("run\n"), closedPipe{}, false, truth, []string{"true"}); code != 1 {
+	if code := guardCommand(strings.NewReader("hold\n"), closedPipe{}, false, truth, []string{"true"}); code != 1 {
 		t.Errorf("status = %d", code)
 	}
 	if pid == 0 || testAlive(pid) {

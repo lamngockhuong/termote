@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -172,6 +174,141 @@ func TestGateProcessTerminal(t *testing.T) {
 				t.Errorf("status = %d", code)
 			}
 		})
+	}
+}
+
+// startOnTerminal starts cmd in the foreground of a terminal of its own.
+func startOnTerminal(t *testing.T, cmd *exec.Cmd) *os.File {
+	t.Helper()
+	ptmx, err := pty.Start(cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	drainTerminal(t, ptmx)
+	t.Cleanup(func() { _ = cmd.Process.Kill() })
+	return ptmx
+}
+
+func heldStart(h *gateHome, when string) (file string) {
+	file = filepath.Join(h.dir, "start")
+	h.vars = append(h.vars, "GATE_TEST_START="+when+" "+file)
+	return file
+}
+
+// The command runs and the gate was not told yet: Ctrl-C at the terminal still
+// reaches the command once, and a signal to the gate after it is not lost.
+func TestGateProcessSignalsWhileStarting(t *testing.T) {
+	t.Parallel()
+	h := newGateHome(t)
+	start, file := heldStart(h, "unstarted"), filepath.Join(h.dir, "signals")
+	cmd := h.gate(nil, "signals", file)
+	tty := startOnTerminal(t, cmd)
+	gateUntil(t, "the command runs", func() bool { return len(fileLines(file)) == 1 && len(fileLines(start)) == 1 })
+	if _, err := tty.Write([]byte{3}); err != nil {
+		t.Fatal(err)
+	}
+	gateUntil(t, "Ctrl-C arrives", func() bool { return len(fileLines(file)) > 1 && len(fileLines(start+".took")) == 1 })
+	_ = cmd.Process.Signal(syscall.SIGTERM)
+	gateUntil(t, "the gate has SIGTERM", func() bool { return len(fileLines(start+".took")) == 2 })
+	appendLine(start+".go", "go")
+	ended := make(chan int, 1)
+	go func() { ended <- gateExitCode(cmd.Wait()) }()
+	select {
+	case code := <-ended:
+		if code != 3 {
+			t.Errorf("status = %d, want the command's 3", code)
+		}
+	case <-time.After(20 * time.Second):
+		t.Error("the command goes on: SIGTERM is lost")
+	}
+	if got := strings.Join(fileLines(file), " "); got != "ready interrupt terminated" {
+		t.Errorf("signals = %q", got)
+	}
+}
+
+// A signal the gate took before the command's process was made is passed on:
+// that process never got it.
+func TestGateProcessSignalBeforeCommand(t *testing.T) {
+	t.Parallel()
+	for name, want := range map[string]int{"Ctrl-C": 130, "SIGTERM": 143} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			h := newGateHome(t)
+			start := heldStart(h, "unmade")
+			cmd := h.command("gate", "--", "/bin/sleep", "60")
+			tty := startOnTerminal(t, cmd)
+			gateUntil(t, "the guard is about to make it", func() bool { return len(fileLines(start)) == 1 })
+			if name == "Ctrl-C" {
+				_, _ = tty.Write([]byte{3})
+			} else {
+				_ = cmd.Process.Signal(syscall.SIGTERM)
+			}
+			gateUntil(t, "the gate has it", func() bool { return len(fileLines(start+".took")) == 1 })
+			appendLine(start+".go", "go")
+			began := time.Now()
+			if code := gateExitCode(cmd.Wait()); code != want || time.Since(began) > 50*time.Second {
+				t.Errorf("status = %d after %v, want %d", code, time.Since(began), want)
+			}
+		})
+	}
+}
+
+// While the gate does not know the command's process, the command does not run:
+// a gate that dies then leaves nothing of it, and one that goes on runs it.
+func TestGateProcessNotReleased(t *testing.T) {
+	t.Parallel()
+	for name, sig := range map[string]syscall.Signal{"killed": syscall.SIGKILL, "goes on": syscall.SIGCONT} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			h := newGateHome(t)
+			start, work := heldStart(h, "untold"), t.TempDir()
+			cmd := h.gate(nil, "tree", work, "1")
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			gateUntil(t, "the gate is stopped", func() bool { return len(fileLines(start)) == 1 })
+			pid, _ := strconv.Atoi(fileLines(start)[0])
+			time.Sleep(500 * time.Millisecond) // more than a command takes to begin
+			if ran := tickers(work); len(ran) > 0 {
+				t.Errorf("%v runs, and its gate does not know it", ran)
+			}
+			if h.slotsFree() {
+				t.Error("no slot is taken")
+			}
+			_ = cmd.Process.Signal(sig)
+			if sig == syscall.SIGCONT {
+				gateUntil(t, "the command runs", func() bool { return len(tickers(work)) == 1 })
+				testKill(pid)
+			}
+			if code := gateExitCode(cmd.Wait()); sig == syscall.SIGCONT && code != 137 {
+				t.Errorf("status = %d", code)
+			}
+			gateUntil(t, "nothing of it is left", func() bool { return !testAlive(pid) && h.slotsFree() })
+			if ran := tickers(work); sig == syscall.SIGKILL && len(ran) > 0 {
+				t.Errorf("%v ran without a gate", ran)
+			}
+		})
+	}
+}
+
+// The command gets none of the files the gate and the guard share. The caller's
+// own do reach it, and a CI runner leaves some open: a shell lists what it has
+// and then becomes the gate.
+func TestGateProcessHidesItsFiles(t *testing.T) {
+	t.Parallel()
+	h := newGateHome(t)
+	before := filepath.Join(h.dir, "before")
+	cmd := h.command()
+	cmd.Path, cmd.Args = "/bin/sh", []string{"sh", "-c", `ls /dev/fd > "$1"; exec "$2" gate -- /bin/sh -c "ls /dev/fd"`, "sh", before, h.exe}
+	out, err := cmd.Output()
+	if err != nil || len(out) == 0 {
+		t.Fatalf("%q, %v", out, err)
+	}
+	callers := fileLines(before)
+	for _, s := range strings.Fields(string(out)) {
+		if n, err := strconv.Atoi(s); err != nil || n >= guardFirstFile && !slices.Contains(callers, s) {
+			t.Errorf("the command has file %s of %q, its caller %q", s, out, callers)
+		}
 	}
 }
 

@@ -124,6 +124,10 @@ type gateSpec struct {
 	vars  []string   // its environment
 	low   bool       // low CPU and disk priority
 	locks []*os.File // the slot's and the record's locks
+	// known, unless nil, gets the command while its process is still held: it
+	// runs only once known has returned. Not called on Windows, which has no
+	// guard.
+	known func(gateChild)
 	// out, set by the server for a check: the command's output, its input
 	// empty, in dir and in a process group of its own.
 	out io.Writer
