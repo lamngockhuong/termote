@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -290,16 +291,23 @@ func TestGateProcessNotReleased(t *testing.T) {
 	}
 }
 
-// The command gets none of the files the gate and the guard share.
+// The command gets none of the files the gate and the guard share. The caller's
+// own do reach it, and a CI runner leaves some open: a shell lists what it has
+// and then becomes the gate.
 func TestGateProcessHidesItsFiles(t *testing.T) {
 	t.Parallel()
-	out, err := newGateHome(t).command("gate", "--", "/bin/sh", "-c", "ls /dev/fd").Output()
+	h := newGateHome(t)
+	before := filepath.Join(h.dir, "before")
+	cmd := h.command()
+	cmd.Path, cmd.Args = "/bin/sh", []string{"sh", "-c", `ls /dev/fd > "$1"; exec "$2" gate -- /bin/sh -c "ls /dev/fd"`, "sh", before, h.exe}
+	out, err := cmd.Output()
 	if err != nil || len(out) == 0 {
 		t.Fatalf("%q, %v", out, err)
 	}
+	callers := fileLines(before)
 	for _, s := range strings.Fields(string(out)) {
-		if n, err := strconv.Atoi(s); err != nil || n >= guardFirstFile {
-			t.Errorf("the command has file %s of %q", s, out)
+		if n, err := strconv.Atoi(s); err != nil || n >= guardFirstFile && !slices.Contains(callers, s) {
+			t.Errorf("the command has file %s of %q, its caller %q", s, out, callers)
 		}
 	}
 }
