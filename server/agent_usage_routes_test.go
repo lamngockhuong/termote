@@ -146,9 +146,12 @@ func TestRootUsageRoute(t *testing.T) {
 	h := historyServer(t, fx, newHistoryMux(t, fx.root))
 
 	var res usageBuckets
+	// The server reads the clock itself: a bucket may end between now and that.
+	asked := time.Now()
 	if code := getUsageJSON(t, h, apiRequest("GET", "/api/mux/panes/0/agent/usage/summary", ""), &res); code != 200 {
 		t.Fatalf("summary = %d", code)
 	}
+	answered := time.Now()
 	if tok, _ := bucketTotal(res, "claude"); tok != 120 {
 		t.Errorf("claude = %d, %+v", tok, res)
 	}
@@ -156,8 +159,9 @@ func TestRootUsageRoute(t *testing.T) {
 		t.Errorf("codex = %d, %+v", tok, res)
 	}
 	since, err := time.Parse(time.RFC3339, res.Since)
-	if err != nil || now.Sub(since) < 8*24*time.Hour || now.Sub(since) > 8*24*time.Hour+usageBucket || res.Truncated {
-		t.Errorf("since = %q truncated %v", res.Since, res.Truncated)
+	first, last := asked.Add(-8*24*time.Hour).Truncate(usageBucket), answered.Add(-8*24*time.Hour).Truncate(usageBucket)
+	if err != nil || since.Before(first) || since.After(last) || res.Truncated {
+		t.Errorf("since = %q truncated %v, want %v to %v", res.Since, res.Truncated, first.UTC(), last.UTC())
 	}
 	for _, b := range res.Buckets {
 		bt, _ := time.Parse(time.RFC3339, b.T)
