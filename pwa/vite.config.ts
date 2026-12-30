@@ -532,6 +532,9 @@ export default defineConfig(({ mode }) => {
             /^\/login(\?|$)/,
             /^\/pair(\?|$)/,
             /^\/login\/link(\?|$)/,
+            // Cloudflare's own pages, in front of a tunnel: Access sets its
+            // cookie here on the way back from its sign-in, and signs out here
+            /^\/cdn-cgi\//,
             // The credits of the color themes, a text file Settings links to
             /^\/theme-licenses\.txt(\?|$)/,
           ],

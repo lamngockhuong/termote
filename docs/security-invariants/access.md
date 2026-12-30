@@ -669,7 +669,8 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   naming `cloudflare-access-protected-resource` is Access (`on`); Termote's own Basic challenge or a
   200 is `off` and prints a warning; anything else (403, 530, unreachable) is `unknown`. The probe
   only warns, never fails a command, and grants nothing: the server never trusts a `Cf-Access-*`
-  header
+  header. The service worker's `navigateFallbackDenylist` has `/cdn-cgi/`: Access sets its cookie and signs
+  out there, which the cached app in its place would prevent (`pwa/e2e/service-worker.spec.ts`)
 - **Tailscale mapping**: `serve` removes its `tailscale serve` mapping when it stops (only while
   it still proxies to its port), so the name never leads to a free port another user could take;
   `start --lan` warns when lingering is off (the port is free while the user is logged out)
