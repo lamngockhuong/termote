@@ -833,7 +833,7 @@ func findDialog(lines []screenLine) agentScreen {
 	if !sure && p.Kind == "permission" {
 		// Every row that may be the dialog's is on the card.
 		from := top + 1
-		if !claudeDialogHeaders[strings.TrimSpace(lines[top+1].text)] || !edgeAfterBlank(lines, top) {
+		if !edgeAfterBlank(lines, top) {
 			from = dialogStretch(lines, top)
 		}
 		if sc := cutDialog(lines[from:], end-from, foot); sc.prompt != nil {
@@ -1141,8 +1141,9 @@ func claudeBypassDialog(region []screenLine) *AgentPrompt {
 // previews); -1 without one. A rule in a command (a heredoc's separator) is
 // indented, but Claude Code before 2.1.235 counts some characters narrower
 // than the terminal draws them, and the end of such a row goes on at column
-// 0 of the next: the edge is then the topmost rule over a known header, not
-// the nearest one. sure is false when the edge may be a rule of the dialog's
+// 0 of the next. When the nearest rule is over a known header, the edge is
+// then the topmost rule over one; over any other row, the nearest rule stays
+// the edge and the card has no header, which marks it cut (findDialog). sure is false when the edge may be a rule of the dialog's
 // own text: Claude Code leaves a blank row above the edge of a permission
 // dialog, and draws nothing at column 0 between it and the footer. A
 // question's or a menu's edge is the nearest rule.
@@ -1161,7 +1162,7 @@ func dialogEdge(lines []screenLine, footer int, foot footerHints) (top int, sure
 		switch {
 		case top < 0:
 			top, sure = i, edgeAfterBlank(lines, i)
-			if foot.ask || foot.menu {
+			if foot.ask || foot.menu || !claudeDialogHeaders[next] {
 				return top, true
 			}
 		case claudeDialogHeaders[next]:

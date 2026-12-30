@@ -1726,11 +1726,12 @@ func cliMayChoose(p AgentPrompt, choice json.RawMessage) bool {
 	return false
 }
 
-// cutChoice: choice picks an option of p, a card cut (Cut), that is not a
-// refusal: whoever answers from the command line has not seen all it allows.
+// cutChoice: choice picks an option of p, a permission card cut (Cut), that
+// is not a refusal: whoever answers from the command line has not seen all it
+// allows. A held message, always marked cut, has its own rule (deliversChoice).
 func cutChoice(p AgentPrompt, choice json.RawMessage) bool {
 	var n int
-	if !p.Cut || json.Unmarshal(choice, &n) != nil {
+	if p.Kind != "permission" || !p.Cut || json.Unmarshal(choice, &n) != nil {
 		return false
 	}
 	return slices.ContainsFunc(p.Options, func(o PromptOption) bool {

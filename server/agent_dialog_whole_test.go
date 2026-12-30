@@ -39,9 +39,9 @@ func TestPermissionCardStartsAtTheDialogsEdge(t *testing.T) {
 			}
 		})
 	}
-	// The rows drawn behind "│ " (from 2.1.235) read the same way.
+	// Rows drawn behind "│ " (from 2.1.235) are no header: the card is cut.
 	p := readClaudeScreen(claudeCapture(t, "2.1.235-permission-wide-description")).prompt
-	if p == nil || p.Kind != "permission" || p.Title != "Bash command" || p.Cut || !strings.Contains(p.Body, "touch done.txt\n│ report.txt") {
+	if p == nil || p.Kind != "permission" || !p.Cut || !p.textTitle {
 		t.Errorf("%+v", p)
 	}
 }
@@ -235,6 +235,67 @@ func TestCutPermissionTakesOnlyARefusalOutsideThePWA(t *testing.T) {
 		if cutChoice(whole, json.RawMessage("1")) {
 			t.Errorf("%s: whole card held", tt.agent)
 		}
+	}
+}
+
+// Every refusal an agent's dialog offers goes through on a card marked cut,
+// from the CLI and from a notification, and cancel from the CLI.
+func TestRefusalGoesThroughOnACutCard(t *testing.T) {
+	cards := map[string]AgentPrompt{
+		"opencode": opencodePermissionCard(opencodePending{Action: "bash", Resources: []string{strings.Repeat("x", 2*opencodeMaxCardText)}}),
+	}
+	if !cards["opencode"].Cut {
+		t.Fatal("a clamped OpenCode card is not cut")
+	}
+	for _, agent := range []string{"claude", "codex"} {
+		files, err := filepath.Glob(filepath.Join("testdata", agent, "screens", "*.txt"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range files {
+			b, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if p := readAgentScreen(agent, string(b)).prompt; p != nil && p.Kind == "permission" {
+				p.Cut = true
+				cards[agent+"/"+filepath.Base(f)] = *p
+			}
+		}
+	}
+	labels := map[string]bool{}
+	for name, p := range cards {
+		refusals := 0
+		for _, o := range p.Options {
+			choice := json.RawMessage(itoa10(o.Index))
+			if strings.HasPrefix(o.Label, "Yes") {
+				if !cutChoice(p, choice) || notificationMayChoose(p, choice) == nil {
+					t.Errorf("%s: %q goes through", name, o.Label)
+				}
+				continue
+			}
+			if o.Label == "Type here to tell Claude what to do differently" {
+				continue // Claude Code 2.1.0: a text field, no answer by its number
+			}
+			refusals++
+			labels[o.Label] = true
+			if cutChoice(p, choice) || !cliMayChoose(p, choice) || notificationMayChoose(p, choice) != nil {
+				t.Errorf("%s: the refusal %q is held back", name, o.Label)
+			}
+		}
+		if refusals > 1 || cutChoice(p, json.RawMessage(`"cancel"`)) || !cliMayChoose(p, json.RawMessage(`"cancel"`)) {
+			t.Errorf("%s: %d refusals, or cancel is held back: %+v", name, refusals, p.Options)
+		}
+	}
+	for _, l := range []string{"No", "No, and tell Codex what to do differently"} {
+		if !labels[l] {
+			t.Errorf("no recorded card offers %q", l)
+		}
+	}
+	// A held message is always marked cut, and keeps its own rule.
+	held := AgentPrompt{Kind: "held", Cut: true, Options: []PromptOption{{Index: 1, Label: heldOptionLabels[0]}, {Index: 2, Label: heldOptionLabels[1], Grants: true}}}
+	if cutChoice(held, json.RawMessage("1")) || !deliversChoice(held, json.RawMessage("2")) {
+		t.Error("held message")
 	}
 }
 

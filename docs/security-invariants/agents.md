@@ -1738,7 +1738,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   is `No` or starts with `No` and a comma or a space, and the first option when it reads exactly `Yes`, `Yes, proceed` or
   `Yes, once` (`cliMayChoose`): what is not known for sure is refused; on a card marked `cut`
   (`AgentPrompt.Cut`, the dialog is not shown whole) every option but a refusal, 403 `answer_dialog_cut`
-  (`cutChoice`, `TestCutPermissionAnswerRoute`), cancel still going through; and the option of a Claude Code
+  (`cutChoice`, `TestCutPermissionAnswerRoute`, `TestRefusalGoesThroughOnACutCard`), cancel still going through; and the option of a Claude Code
   menu (`AgentPrompt.menu`) that stops it asking again, a label holding `again` or starting with
   `Don't`, `Do not`, `Never` or `Always` (`menuStopsChoice`, `TestMenuStopsAskingRefused`), a menu's other
   options going through; a grant never answers a menu (`checkDelegation` takes only a `permission`

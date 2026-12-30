@@ -46,7 +46,8 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   visible tail for the whole of it. A permission dialog's top edge is the topmost rule at column 0 over a known
   header (`dialogEdge`, `claudeDialogHeaders`), not the nearest rule: Claude Code before 2.1.235 counts some
   characters narrower than the terminal draws them, so the end of a long row goes on at column 0 of the next
-  (`TestPermissionCardStartsAtTheDialogsEdge`). The edge is known for sure only with a blank row on the screen right
+  (`TestPermissionCardStartsAtTheDialogsEdge`). Over any row that is no known header the nearest rule stays the edge,
+  and the card is `cut` with no header (`TestPermissionIsNeverAQuestion`). The edge is known for sure only with a blank row on the screen right
   above it and no text at column 0 between it and the footer; otherwise the card shows every row that may be the
   dialog's (`dialogStretch`) after a `…` row and is marked `cut` with no header
   (`TestPermissionCardIsCutWithoutTheDialogsEdge`). A Claude Code menu drawn over its input box (`menuAbove`: 2.1.352's
