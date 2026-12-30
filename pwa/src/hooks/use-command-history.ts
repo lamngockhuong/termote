@@ -1,6 +1,11 @@
 import { useCallback, useSyncExternalStore } from 'react'
+import {
+  COMMAND_HISTORY_KEY,
+  mayPersist,
+  onSignedOutElsewhere,
+  onSignedOutHere,
+} from '../utils/files-persist'
 
-const STORAGE_KEY = 'termote-command-history'
 const MAX_COMMANDS = 100
 
 export interface HistoryCommand {
@@ -16,18 +21,35 @@ let initialized = false
 
 function loadHistory(): HistoryCommand[] {
   try {
-    const json = localStorage.getItem(STORAGE_KEY)
+    const json = localStorage.getItem(COMMAND_HISTORY_KEY)
     return json ? JSON.parse(json) : []
   } catch {
     return []
   }
 }
 
-function saveHistory(history: HistoryCommand[]) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(history))
+function show(history: HistoryCommand[]) {
   cachedHistory = history
   for (const fn of listeners) fn()
 }
+
+// Changes nothing once signed out, here or in another tab: the history a
+// clear removed is not written back, the one a plain sign-out keeps stays
+function saveHistory(history: HistoryCommand[]) {
+  if (!mayPersist()) return
+  localStorage.setItem(COMMAND_HISTORY_KEY, JSON.stringify(history))
+  show(history)
+}
+
+// A sign-out that cleared this device removed the stored history: this
+// page's copy goes too
+function forgetIfCleared(cleared: boolean) {
+  if (!cleared) return
+  initialized = true
+  show([])
+}
+onSignedOutHere(forgetIfCleared)
+onSignedOutElsewhere(forgetIfCleared)
 
 function subscribe(listener: () => void) {
   listeners.add(listener)

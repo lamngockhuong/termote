@@ -19,8 +19,8 @@ import {
 // written for 14 days are swept when the module loads. Signing out keeps
 // them for the next sign-in on this browser; every tab of the origin stops
 // writing. Signing out and clearing this device (or clearing the cache)
-// removes them all, with the tab list and the hidden workspaces, in every
-// tab of the origin.
+// removes them all, with the tab list, the hidden workspaces and the command
+// history, in every tab of the origin.
 
 export type PersistKind = 'files' | 'changes' | 'drafts' | 'view' | 'recent'
 
@@ -44,9 +44,15 @@ export const SIGNED_OUT_KEY = 'termote-signed-out'
 // own, so a tab of an older version, which takes any SIGNED_OUT_KEY for a
 // clear, never removes what is kept.
 export const SIGNED_OUT_KEEP_KEY = 'termote-signed-out-keep'
-// What a clear removes besides the records: the tab list and the hidden
-// workspaces
-const DEVICE_KEYS = [SESSIONS_STORAGE_KEY, HIDDEN_STORAGE_KEY]
+// The texts sent from the key toolbar's input (hooks/use-command-history.ts)
+export const COMMAND_HISTORY_KEY = 'termote-command-history'
+// What a clear removes besides the records: the tab list, the hidden
+// workspaces and the command history
+const DEVICE_KEYS = [
+  SESSIONS_STORAGE_KEY,
+  HIDDEN_STORAGE_KEY,
+  COMMAND_HISTORY_KEY,
+]
 
 export const PERSIST_TTL = 14 * 24 * 60 * 60 * 1000
 // Tab changes (a scroll, a tab opened) are written this long after the last
@@ -206,7 +212,7 @@ function signedIn(s: Storage): boolean {
 }
 
 // Whether what this device keeps outside these records (the tab list, the
-// hidden workspaces) may be written now: false once signed out, here or in
+// hidden workspaces, the command history) may be written now: false once signed out, here or in
 // another tab, or without storage.
 export function mayPersist(): boolean {
   try {
@@ -538,8 +544,8 @@ export function regroupPersisted(names: Map<string, string | null>) {
 
 // This tab signed out: nothing is written again, and the other tabs of the
 // origin are told to stop too. clear (a shared computer, or clearing the
-// cache): everything kept is removed, the tab list and the hidden
-// workspaces too, and the other tabs forget theirs. Otherwise what this
+// cache): everything kept is removed, the tab list, the hidden workspaces
+// and the command history too, and the other tabs forget theirs. Otherwise what this
 // device keeps stays for the next sign-in, the tab records still waiting
 // written first.
 export function signedOut(clear: boolean) {

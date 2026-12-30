@@ -1184,7 +1184,7 @@ drafts of files not shown as sensitive are kept in the browser's `localStorage`
 server. Drafts come back in `applySnapshot`, before any view reads a file; restored tabs send their
 saved root, so a pane that moved answers 409 as usual. Log out keeps them for the next sign-in on
 this browser and stops every tab writing; Log out and clear this device and Clear cache & reload
-remove them, with the tab list and the hidden workspaces, in every tab; the rules
+remove them, with the tab list, the hidden workspaces and the command history, in every tab; the rules
 are in [`security-invariants/files-read.md`](security-invariants/files-read.md) (Files/Changes state kept on the device).
 
 **Root.** The pane's directory, raised to `git rev-parse --show-toplevel` when it is in a
@@ -2439,7 +2439,8 @@ termote update --force           # Force reinstall current version
     name or IPv4 address) and `https://api.github.com` (update check);
     `worker-src`/`manifest-src 'self'`;
     `object-src 'none'`, `base-uri`/`form-action 'self'`, `frame-ancestors 'none'`. With it go
-    `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and
+    `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` (`same-origin` on the
+    sign-in and pairing form pages, so their POST carries its Origin) and
     `X-Frame-Options: DENY`. Every E2E spec fails on a CSP violation (`pwa/e2e/fixtures.ts`).
     `isolationHeaders` wraps `hostGuard`, so every response, its 403 included, also carries
     `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin` and a

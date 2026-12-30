@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-19
+updated: 2026-12-29
 ---
 
 # Authentication
@@ -80,8 +80,9 @@ whose transcript would keep it):
 ### Signing in
 
 - **A page load with no session** gets the sign-in form with HTTP 401, not a Basic auth prompt;
-  other requests get 401, with a `WWW-Authenticate` challenge only when the client sent no
-  `Sec-Fetch-Mode` (`server/serve.go#newBasicAuth`).
+  other requests get 401. Only a client that shows no sign of a browser (no `Sec-Fetch-Mode`,
+  `Accept-Language` or `Origin` header: `curl --anyauth`, `wget`) is also asked for Basic credentials
+  with `WWW-Authenticate` (`server/serve.go#newBasicAuth`, `server/login.go#fromBrowser`).
 - **Form POST:** the username is trimmed of spaces (a phone keyboard suggestion adds one), then both
   values are checked, the password first, then the username in constant time, with no short-circuit
   (`credsMatch` in `server/serve.go`). A hash is checked with argon2id, at most 2 at once; past 16
@@ -92,6 +93,8 @@ whose transcript would keep it):
   (`server/serve.go#newBasicAuth`).
 - **Basic auth:** a right pair signs the request in as full; only a browser is given a session
   cookie, so CLI and `curl` requests do not fill the session list (`server/serve.go#newBasicAuth`).
+  A browser is never asked for them, so it signs in with the form; credentials any client sends are
+  checked and counted the same, whatever its headers.
 - **Order of checks on a request:** public PWA files (`/manifest.webmanifest`, `/sw.js`, root
   `workbox-*.js`) need no sign-in; then the local socket; then the session cookie; then a paired
   device's cookie; then Basic auth (`server/serve.go#newBasicAuth`, `#isPWAPublicPath`).
@@ -153,6 +156,13 @@ right or sent no credentials, so a burst of parallel guesses cannot all pass
   the image and file upload routes (`server/guard.go#writeGuard`, `#crossSiteRejection`). The
   `/login`, `/pair` and sign-in link POSTs are checked for a foreign Origin before the rate limiter
   counts them (`server/guard.go#writeGuard`, `server/login.go#foreignLoginOrigin`).
+- **A form whose page is not known:** a `/login` or `/pair` POST with `Origin: null` and no
+  `Sec-Fetch-Site` gets the form again, HTTP 403, with a line saying nothing was checked, to try
+  again, and what to use if it comes back (HTTPS, `termote url --open`). No password or code is
+  checked and nothing is counted (`server/login.go#unknownFormPage`, `#unknownPageMsg`). A page left
+  open from before an update may show it once. The forms' pages are sent with
+  `Referrer-Policy: same-origin`, so a browser names their Origin, and are never cached
+  (`server/login.go#setFormPageHeaders`).
 - The guards run outside sign-in, so a refused Host never reaches the password check
   (`server/serve.go#buildServerWith`).
 
@@ -216,6 +226,7 @@ A role left empty or unknown on a record reads as view, never full
 | Too many failures              | any                         | Form error text, HTTP 429 (`server/serve.go#newBasicAuth`)             |
 | Form body not form-encoded     | Content-Type                | 415 (`server/serve.go#newBasicAuth`)                                   |
 | Cross-site form POST           | Origin                      | 403 "cross-site request rejected" (`server/serve.go#newBasicAuth`)     |
+| Form's page not known          | Origin                      | 403, `unknownPageMsg` (`server/login.go#unknownPageMsg`)               |
 | Expired or used sign-in link   | `t`                         | `linkExpiredMsg` (`server/login_link.go#linkExpiredMsg`)               |
 | Revoke a sign-in from a device | caller                      | `full_needs_password` (`server/signin_routes.go#registerSigninRoutes`) |
 | Unknown sign-in id             | `{id}`                      | `unknown_session` (`server/signin_routes.go#errUnknownSession`)        |
@@ -240,6 +251,11 @@ A role left empty or unknown on a record reads as view, never full
 - Behind a proxy that sets no client header, every client shares one rate-limit key
   (`server/serve.go#authMaxProxiedFailures`).
 - There is one username per server; there are no per-user accounts.
+- Over plain HTTP, a browser or extension that always sends `Origin: null` cannot sign in with the form;
+  HTTPS or `termote url --open` can (`server/login.go#unknownFormPage`). The forms were tried on
+  Chrome, Firefox and WebKit on Linux, not on a real iPhone or a Safari before 16.4.
+- A script that sends `Accept-Language` or `Origin` and waits to be asked for Basic credentials is not
+  asked: it must send them with the request, as `curl -u` does (`server/login.go#fromBrowser`).
 
 ## Open questions
 

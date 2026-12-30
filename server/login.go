@@ -83,9 +83,19 @@ type loginForm struct {
 	Pairing               bool
 }
 
+// setFormPageHeaders sets the headers of a page that draws the sign-in or
+// the pairing form. Under the no-referrer policy of every other response a
+// browser posts the form with Origin null; under same-origin it sends this
+// server's own, and another site still gets no Referer. Never cached, at an address under /assets/ either.
+func setFormPageHeaders(h http.Header) {
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Referrer-Policy", "same-origin")
+	h.Set("Cache-Control", "no-store")
+}
+
 // writeLoginPage answers with the sign-in form and status code.
 func writeLoginPage(w http.ResponseWriter, code int, f loginForm) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	setFormPageHeaders(w.Header())
 	w.WriteHeader(code)
 	_ = loginPage.Execute(w, f)
 }
@@ -100,6 +110,22 @@ func isNavigation(r *http.Request) bool {
 		return mode == "navigate"
 	}
 	return strings.Contains(r.Header.Get("Accept"), "text/html")
+}
+
+// fromBrowser reports whether r shows a sign of a browser, which signs in
+// with the form and is never asked for Basic credentials. A browser sends no Sec-Fetch-Mode over plain HTTP
+// (but to loopback), and Accept-Language on every request; a page can change
+// its value, empty included, not leave it out. The User-Agent does not count:
+// PowerShell's names a browser, and its -Credential waits for the challenge.
+// It decides the challenge alone, never whether credentials are checked or
+// counted: anyone can send these headers.
+func fromBrowser(r *http.Request) bool {
+	for _, k := range []string{"Sec-Fetch-Mode", "Accept-Language", "Origin"} {
+		if len(r.Header.Values(k)) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // safeNext returns p when it is a path on this server to go back to after
@@ -135,10 +161,11 @@ func isCrossSiteLogin(r *http.Request) bool {
 	return site != "" && site != "same-origin" && site != "none"
 }
 
-// foreignLoginOrigin reports a form POST another site made in a browser too
-// old to send Sec-Fetch-Site (Safari before 16.4), which still sends Origin.
-// "null" passes: a browser following the Fetch spec sends it on this page's
-// own form, under the no-referrer policy every response carries.
+// foreignLoginOrigin reports a form POST another site made in a browser that
+// sends no Sec-Fetch-Site (over plain HTTP to any address but loopback, or
+// Safari before 16.4), which still sends Origin. "null" passes: the sign-in
+// link's file sends it, and the forms answer it themselves
+// (unknownFormPage).
 func foreignLoginOrigin(allowed hostAllowlist, r *http.Request) bool {
 	origin := r.Header.Get("Origin")
 	if origin == "" || origin == "null" {
@@ -147,6 +174,20 @@ func foreignLoginOrigin(allowed hostAllowlist, r *http.Request) bool {
 	u, err := url.Parse(origin)
 	return err != nil || u.Host == "" || !allowed.allows(r, u.Host)
 }
+
+// unknownFormPage reports a sign-in or pairing form POST whose page cannot be
+// told: Origin null and no Sec-Fetch-Site. The forms' own pages send their
+// Origin (setFormPageHeaders). It is answered with the form again, before
+// anything is checked or counted; a page an older version served needs one
+// more try.
+func unknownFormPage(r *http.Request) bool {
+	return r.Header.Get("Origin") == "null" && r.Header.Get("Sec-Fetch-Site") == ""
+}
+
+// unknownPageMsg is the forms' line for a POST unknownFormPage reports.
+const unknownPageMsg = "Your browser did not say which page sent this form, so nothing was checked. Please try again. " +
+	"If this message comes back, a browser setting or extension may be hiding it: open Termote over HTTPS, " +
+	"or run termote url --open on the computer Termote runs on."
 
 // isFormPost reports a urlencoded POST body, the only one the form sends.
 func isFormPost(r *http.Request) bool {

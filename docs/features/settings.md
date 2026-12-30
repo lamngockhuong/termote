@@ -173,7 +173,7 @@ Only the browser's `localStorage` keys above. The server never stores a browser'
 1. The user doc says settings are all saved under `termote-settings` and that **Clear cache &
    reload** resets them to defaults (`website/src/content/docs/usage/settings.mdx#persistence`). In
    the code the theme, font size and shortcuts have their own keys, and Clear cache & reload clears
-   tabs, drafts and hidden workspaces but not these keys
+   tabs, drafts, hidden workspaces and the command history but not these keys
    (`pwa/src/components/settings-menu.tsx#clearCacheAndReload`,
    `pwa/src/utils/files-persist.ts#clearAll`). Which is intended? — Lam Ngoc Khuong
 2. The user doc says search finds a setting "in English or Vietnamese"

@@ -104,7 +104,8 @@ func sandboxPolicy(scripts []string) string {
 
 // securityHeaders sets the Content-Security-Policy on every response (the
 // app page, the service worker and the highlighter worker each take theirs
-// from their own response), with nosniff, no referrer and no framing; the
+// from their own response), with nosniff, no referrer (the sign-in and
+// pairing forms set their own policy, setFormPageHeaders) and no framing; the
 // Mermaid sandbox page gets its own policy and may be framed by this origin.
 // So does the HTML preview route (files/html, on this server or a
 // machine's): the policy its own scripts=1 picks (htmlPreviewPolicy), in

@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-29
 ---
 
 # Device pairing
@@ -72,6 +72,9 @@ itself works is in [authentication.md](authentication.md).
   Safari") (`server/pair_page.go#pairName`).
 - The POST is refused with 403 when it is cross-site and with 415 when it is not form-encoded,
   before anything is counted (`server/serve.go#newBasicAuth`, `server/login.go#isCrossSiteLogin`).
+- A POST with `Origin: null` and no `Sec-Fetch-Site` gets the form again, HTTP 403, with a line saying
+  nothing was checked and to try again: no code is used up and nothing is counted
+  (`server/login.go#unknownFormPage`; see [authentication.md](authentication.md)).
 - A browser already signed in with the password or as a full device, or whose cookies name more than
   one live device with none chosen, is refused with 409 "This browser is already signed in. Log out
   first to pair it as another device." A view-only device may pair again; its old device is then
@@ -192,6 +195,9 @@ and `invalid_validity` to strings of their own under `settings.pair.*`; any othe
   (`website/src/content/docs/usage/devices.mdx#pair-from-a-signed-in-device`).
 - A device a browser paired before 2.0.1 is listed as paired with the password and stays when that
   browser signs out (`server/cli_devices.go#pairedByLabel`).
+- Over plain HTTP, a browser or extension that always sends `Origin: null` cannot pair with the form;
+  over HTTPS it can (`server/login.go#unknownFormPage`). Not tried on a real iPhone or a Safari
+  before 16.4.
 
 ## Open questions
 

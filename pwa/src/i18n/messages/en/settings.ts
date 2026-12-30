@@ -1313,7 +1313,7 @@ export default {
     'Signs this app out of the server. Its sign-in page then offers Pair automatically, or another user with a pairing code or the password.',
   'settings.signOut.logoutClear': 'Log out and clear this device',
   'settings.signOut.logoutClearDesc':
-    'For a shared computer: also removes the tabs, drafts and hidden workspaces this app keeps.',
+    'For a shared computer: also removes the tabs, drafts, hidden workspaces and command history this app keeps.',
   'settings.signOut.logoutClearButton': 'Log out and clear',
   'settings.group.desktopApp': 'Desktop app',
   'settings.keywords.desktopApp':

@@ -443,7 +443,7 @@ export default {
   'shell.menu.logout': 'Log out',
   'shell.menu.logoutClear': 'Log out and clear this device',
   'shell.menu.logoutClearHint':
-    'For a shared computer: also removes the tabs, drafts and hidden workspaces this browser keeps',
+    'For a shared computer: also removes the tabs, drafts, hidden workspaces and command history this browser keeps',
   'shell.menu.clearing': 'Clearing...',
   'shell.menu.clearCache': 'Clear cache & reload',
   // The session list (components/session-sidebar.tsx)

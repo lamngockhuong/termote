@@ -234,9 +234,8 @@ func TestLoginPostForeignOriginWithoutFetchMetadata(t *testing.T) {
 			t.Errorf("Origin %q = %d, want 403 and no cookie", origin, rec.Code)
 		}
 	}
-	// The form's own origin; none (curl); "null", which a browser following
-	// the Fetch spec sends on this page's form under its no-referrer policy.
-	for _, origin := range []string{"http://localhost:7680", "", "null"} {
+	// The form's own origin; none (curl).
+	for _, origin := range []string{"http://localhost:7680", ""} {
 		if rec := post(origin); rec.Code != http.StatusSeeOther {
 			t.Errorf("Origin %q = %d, want 303", origin, rec.Code)
 		}

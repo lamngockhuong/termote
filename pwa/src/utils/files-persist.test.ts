@@ -461,11 +461,12 @@ describe('adoptPersisted', () => {
 })
 
 describe('signing out', () => {
-  // What this device keeps besides the records: the tab list and the
-  // hidden workspaces
+  // What this device keeps besides the records: the tab list, the hidden
+  // workspaces and the command history
   const keepDevice = () => {
     localStorage.setItem('termote-sessions', '{}')
     localStorage.setItem('termote-hidden-workspaces', '[]')
+    localStorage.setItem('termote-command-history', '[]')
   }
 
   it('keeps every record, writes nothing after, and tells other tabs', () => {
@@ -484,6 +485,7 @@ describe('signing out', () => {
     expect(here).toHaveBeenCalledWith(false)
     const kept = [
       'termote-changes-tabs:i1:@1',
+      'termote-command-history',
       'termote-file-drafts:i1:@1:/r\u0000a',
       'termote-files-tabs:i1:@1',
       'termote-hidden-workspaces',
@@ -518,7 +520,7 @@ describe('signing out', () => {
     expect(writeDraft('1', draft('b'), 2)).toBe(true)
   })
 
-  it('and clearing this device removes every record, the tab list and the hidden workspaces', () => {
+  it('and clearing this device removes every record, the tab list, the hidden workspaces and the command history', () => {
     localStorage.setItem('termote-settings', '{}')
     keepDevice()
     saveTabs('files', '1', { n: 1 })

@@ -182,9 +182,11 @@ what Termote can reach, run it as another user with less access.
   (Basic auth) is signed in again at once; change the password for that.
 - **What the app keeps on the device.** So that closing the app loses nothing, it keeps in the browser's
   storage the files open in Files and Changes and the unsaved text of files being edited, never a file
-  shown as sensitive. Log out removes it, in every tab. A device revoked from elsewhere, or whose session
-  ended, still holds it until the app is opened there again or 14 days pass: a file not marked
-  sensitive can still hold a secret.
+  shown as sensitive. Log out keeps it, so the next sign-in on this browser finds it again. On a shared
+  computer, choose Log out and clear this device instead: it removes it in every tab (unsaved text
+  included), with the tab list, the hidden workspaces and the command history, as Clear cache & reload
+  does. A device revoked from elsewhere, or whose session ended, still holds it until the app is opened
+  there again or 14 days pass: a file not marked sensitive can still hold a secret.
 - **Two servers on one state dir** (the service and a `termote serve` started by hand). A revoke in one
   does not close the terminals open in the other; the other refuses the device from its next request.
   Writes to the paired devices take a lock first, so neither brings back a device the other revoked

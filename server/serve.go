@@ -1746,14 +1746,14 @@ func newBasicAuth(user string, pass passwordVerifier, dev *deviceAuth, sessions 
 	// challenge asks for credentials. A browser gets the sign-in form on a
 	// page load and no Basic auth challenge: its prompt would sit on top of
 	// the form (two logins at once), and an iOS home-screen app never shows
-	// it. Other clients (curl --anyauth) still get the challenge; the CLI
-	// sends its credentials up front.
+	// it. Its other requests get none either (fromBrowser). Other clients
+	// (curl --anyauth, wget) still get the challenge.
 	challenge := func(w http.ResponseWriter, r *http.Request) {
 		if isNavigation(r) {
 			writeLoginPage(w, http.StatusUnauthorized, loginForm{Next: safeNext(r.URL.RequestURI()), Pairing: dev != nil})
 			return
 		}
-		if r.Header.Get("Sec-Fetch-Mode") == "" {
+		if !fromBrowser(r) {
 			w.Header().Set("WWW-Authenticate", `Basic realm="Terminal Access"`)
 		}
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
@@ -1800,6 +1800,10 @@ func newBasicAuth(user string, pass passwordVerifier, dev *deviceAuth, sessions 
 		next := safeNext(r.PostForm.Get("next"))
 		// A phone's keyboard suggestion ends the username with a space.
 		username := strings.TrimSpace(r.PostForm.Get("username"))
+		if unknownFormPage(r) {
+			writeLoginPage(w, http.StatusForbidden, loginForm{next, unknownPageMsg, username, dev != nil})
+			return
+		}
 		key := rateKey(r, opts)
 		if blocked := limiter.reserve(key); blocked != "" {
 			blockedLogins.printf("auth: %s blocked after too many failed logins from %s", rateKeyLog(ip, key), blocked)
@@ -1908,6 +1912,11 @@ func newBasicAuth(user string, pass passwordVerifier, dev *deviceAuth, sessions 
 		}
 		code, name := r.PostForm.Get("code"), r.PostForm.Get("name")
 		form := pairForm{Code: pairPrefill(code), Name: cleanDeviceName(name)}
+		if unknownFormPage(r) {
+			form.Error = unknownPageMsg
+			writePairPage(w, http.StatusForbidden, form)
+			return
+		}
 		// A browser whose cookies name a full device, or more than one live
 		// device (a sibling subdomain may have planted one), is signed in:
 		// pairing it again would replace its own cookie.

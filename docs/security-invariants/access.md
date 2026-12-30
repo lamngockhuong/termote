@@ -26,13 +26,36 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
 - Basic auth over HTTPS required for production
 - **Sign-in form** (`/login`, `server/login.go`): a browser page load without a session gets
   a 401 with a plain HTML form (no script) and no `WWW-Authenticate`, since an iOS home-screen
-  app never shows the Basic prompt and the prompt would otherwise sit on top of the form; only a
-  client without `Sec-Fetch-Mode` (curl) is still challenged. The form POST must be urlencoded,
-  at most 8 KB, not cross-site (`Sec-Fetch-Site`, or an `Origin` off the allowlist other than
-  `null`, which the form itself sends under `no-referrer`), shares the Basic auth rate limiter and sets
-  the same session cookie; `next` is kept only as a path on this server. The PWA opens `/login`
+  app never shows the Basic prompt and the prompt would otherwise sit on top of the form. The form
+  POST must be urlencoded, at most 8 KB, not cross-site (`Sec-Fetch-Site`, or an `Origin` off the allowlist other than
+  `null`), shares the Basic auth rate limiter and sets
+  the same session cookie; `next` is kept only as a path on this server. Every page that draws the
+  sign-in or the pairing form (`writeLoginPage`, `writePairPage`: the 401 of any address included)
+  is sent with `Referrer-Policy: same-origin` and `Cache-Control: no-store` (`setFormPageHeaders`), in
+  place of the `no-referrer` of every other response, under which a browser posts the form with
+  `Origin: null`. A form POST with `Origin: null` and no `Sec-Fetch-Site` (`unknownFormPage`; browsers
+  send that header only to HTTPS and loopback addresses) does not say which page sent it: it is
+  answered 403 with the form again and `unknownPageMsg`, before the limiter counts it and before any
+  password or code is checked. Never let such a POST through to the limiter, and never send these pages with
+  `no-referrer`: nobody could sign in there over plain HTTP. `/login/link` alone still takes `null` (the CLI's file sends
+  it; its token counts against no limiter). A POST with no `Origin` at all (curl) passes. Measured
+  on Chrome 158, Firefox 162 and WebKit 27.2 on Linux; not tried on a real iPhone or an old Safari.
+  Accepted: a browser or extension that always sends `Origin: null` cannot use the forms over plain
+  HTTP; the message names HTTPS and `termote url --open`. The PWA opens `/login`
   when the snapshot or health read answers 401, and the service worker never serves its shell
   for `/login`
+- **Basic challenge** (`challenge` in `server/serve.go`, `fromBrowser` in `server/login.go`): only a
+  client that shows no sign of a browser (curl `--anyauth`, wget, PowerShell's `-Credential`) gets
+  `WWW-Authenticate` with its 401. Never send it to a browser, on any path or method: only its user
+  signs it in, with the form. A sign is `Sec-Fetch-Mode`, `Accept-Language` or `Origin`, present at
+  all, whatever the value: over plain HTTP a browser sends no `Sec-Fetch-*` (but to loopback), and
+  `Accept-Language` on every request, which a page can change but not leave out. Not the
+  `User-Agent`: PowerShell's names a browser. These headers decide the challenge only: credentials a
+  request carries are checked and counted whatever it says it is, so a guesser gains no try by
+  setting one. Measured on Chrome 158, Firefox 162 and WebKit 27.2 on Linux; not on a real iPhone or
+  an old Safari. Accepted: a client that sends one of these headers and waits for a challenge gets
+  none, and must send its credentials up front; credentials a browser saved from the challenge of an
+  older version are still taken until it forgets them
 - Termote binds to `127.0.0.1` by default; only `--lan` makes it listen on `0.0.0.0`
 - **Host allowlist** (`hostGuard`): requests with an unrecognised `Host` header get a 403; the
   allowed set is loopback + (with `--lan`) the address the request arrived on, so it keeps
@@ -116,7 +139,8 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   never carry the code. It is what the desktop app runs to pair itself: listed in `termote help`, never in
   the agent guide (`TestAgentGuideHasNoPairJSON`). `GET /pair[?code=]` only
   shows a script-free form; `POST /pair` (urlencoded, 8 KB) is checked like `/login`
-  (`isCrossSiteLogin`, `writeGuard`'s `loginPath || pairPath`), with no code waiting → 401 at once
+  (`isCrossSiteLogin`, `writeGuard`'s `loginPath || pairPath`, `unknownFormPage`, its page's
+  `setFormPageHeaders`), with no code waiting → 401 at once
   and not counted, wrong codes counted by a limiter of its own (5/min per IP, 20/min per /64, so a
   typo never locks the password login; behind a proxy every client shares one address). A browser
   already signed in as a session or full device, or whose cookies name more than one live device,
@@ -609,7 +633,8 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   `img-src 'self' data: blob:` (`blob:`: images the PWA read from `files/raw`; an SVG is shown as a `data:` URL, never a `blob:` one, which opened in a tab would be a document of this origin: `imageSource` in `pwa/src/hooks/use-image-blob.ts` never takes the response's type for a `blob:` URL, which gets the raster type the first bytes show, else `application/octet-stream`, and treats as SVG what has no raster signature and is typed SVG (MIME essence), named `.svg` or starts with `<`), `connect-src 'self'` + `ws://`/`wss://` of the request's `Host` (a
   name or IPv4) + `https://api.github.com`, `worker-src`/`manifest-src 'self'`,
   `object-src 'none'`, `base-uri`/`form-action 'self'`, `frame-ancestors 'none'`; plus
-  `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`.
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` (`same-origin` on the pages
+  with the sign-in or pairing form, see Sign-in form), `X-Frame-Options: DENY`.
   The Mermaid sandbox page (exactly the path of a served `assets/mermaid-sandbox-*.html`, each
   hashed at startup; another spelling of the path or another name gets the app's policy, never
   framed) gets its own instead (`sandboxPolicy`): `default-src 'none'`,

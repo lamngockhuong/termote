@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-29
 ---
 
 # Command history
@@ -82,6 +82,14 @@ to the top (`pwa/src/App.tsx#handleHistorySelect` does not record).
 - The Settings button shows the count and is disabled when the history is empty
   (`pwa/src/components/settings-modal.tsx#SettingsModal`).
 
+### Signing out
+
+- **Log out** keeps the history for the next sign-in on this browser; from then on no open tab changes
+  it (`pwa/src/hooks/use-command-history.ts#saveHistory`, `pwa/src/utils/files-persist.ts#mayPersist`).
+- **Log out and clear this device** and **Clear cache & reload** remove it, and every open tab forgets
+  its copy and writes nothing back (`pwa/src/utils/files-persist.ts#DEVICE_KEYS`,
+  `pwa/src/hooks/use-command-history.ts#forgetIfCleared`).
+
 ### Several tabs
 
 The history is read from storage once per page load and kept in memory
@@ -110,8 +118,8 @@ other tab's additions with this tab's list (`pwa/src/hooks/use-command-history.t
 ## Data touched
 
 This browser's local storage, key `termote-command-history`: a JSON list of `{id, text, timestamp}`,
-newest first (`pwa/src/hooks/use-command-history.ts#STORAGE_KEY`, `#MAX_COMMANDS`,
-`#HistoryCommand`, `#saveHistory`). An unreadable value reads as an empty history
+newest first (`pwa/src/utils/files-persist.ts#COMMAND_HISTORY_KEY`,
+`pwa/src/hooks/use-command-history.ts#MAX_COMMANDS`, `#HistoryCommand`, `#saveHistory`). An unreadable value reads as an empty history
 (`pwa/src/hooks/use-command-history.ts#loadHistory`). Nothing is sent to the server, and the same
 list serves every server and machine this browser opens.
 
