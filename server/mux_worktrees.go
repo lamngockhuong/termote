@@ -58,6 +58,10 @@ type Worktree struct {
 	// detached, which Open worktree can open by its branch.
 	Openable bool   `json:"openable"`
 	GroupID  string `json:"groupId,omitempty"` // the workspace showing it
+	// Removable: no workspace shows it and a remove with closed takes it
+	// (removable, worktree_closed.go); filled by the list route, for a full
+	// client only. An older server never says it.
+	Removable bool `json:"removable,omitempty"`
 	// Setup: the newest setup run in a linked worktree (its state only),
 	// filled by the list route.
 	Setup *setupRunRef `json:"setup,omitempty"`
@@ -281,6 +285,7 @@ func (a *worktreeAPI) handleList(w http.ResponseWriter, r *http.Request) {
 		case view:
 			list.Worktrees[i].Path = ""
 		case wt.Linked:
+			list.Worktrees[i].Removable = wt.removable()
 			list.Worktrees[i].Setup = a.setup.latestRef(wt.Path, "setup")
 		}
 	}
@@ -482,7 +487,10 @@ func (a *worktreeAPI) handleOpen(w http.ResponseWriter, r *http.Request) {
 
 // handleRemove removes the worktree the client confirmed: the request names
 // its path and branch, and nothing is removed unless the workspace still
-// shows that checkout.
+// shows that checkout. With closed, the workspace is only one of the
+// repository, and what is removed is a worktree no workspace shows
+// (worktree_closed.go); an older server ignores the field and answers
+// changed or not_linked.
 func (a *worktreeAPI) handleRemove(w http.ResponseWriter, r *http.Request) {
 	if !requireWriteRole(w, r) || !requireMethod(w, r, http.MethodDelete) {
 		return
@@ -500,6 +508,7 @@ func (a *worktreeAPI) handleRemove(w http.ResponseWriter, r *http.Request) {
 		Force  *bool   `json:"force"`
 		Path   *string `json:"path"`
 		Branch *string `json:"branch"`
+		Closed bool    `json:"closed"`
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxJSONBody)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Force == nil || body.Path == nil ||
@@ -507,13 +516,25 @@ func (a *worktreeAPI) handleRemove(w http.ResponseWriter, r *http.Request) {
 		worktreeFailure(w, "remove worktree", errWorktreeRequest)
 		return
 	}
+	confirmed := func(list WorktreeList) error {
+		if body.Closed {
+			return confirmedClosed(list, *body.Path, *body.Branch)
+		}
+		return a.confirmed(list, id, *body.Path, *body.Branch)
+	}
 	// The teardown runs first, out of the slot, in the worktree the client
 	// confirmed; the remove checks it again in the slot.
 	var teardown *setupRunMeta
 	if a.setup != nil {
 		repo, err := repoFor(r.Context(), a.wm, id)
 		if err == nil {
-			err = a.confirmed(repo.List, id, *body.Path, *body.Branch)
+			err = confirmed(repo.List)
+		}
+		if err == nil && body.Closed {
+			// Before the teardown too: it would run under those programs.
+			sctx, cancel := context.WithTimeout(r.Context(), worktreeCallTimeout)
+			err = listFailure(a.notOccupied(sctx, *body.Path))
+			cancel()
 		}
 		if err == nil {
 			// Before the teardown: the remove would be refused after it.
@@ -548,7 +569,10 @@ func (a *worktreeAPI) handleRemove(w http.ResponseWriter, r *http.Request) {
 	cancel()
 	err = listFailure(err)
 	if err == nil {
-		err = a.confirmed(list, id, *body.Path, *body.Branch)
+		err = confirmed(list)
+	}
+	if err == nil && body.Closed {
+		err = a.notOccupied(ctx, *body.Path)
 	}
 	if err == nil {
 		err = runsFromTree(*body.Path)
@@ -558,7 +582,11 @@ func (a *worktreeAPI) handleRemove(w http.ResponseWriter, r *http.Request) {
 		if !*body.Force {
 			a.dropSetupLinks(ctx, list, *body.Path)
 		}
-		err = a.wm.RemoveWorktree(ctx, id, *body.Force)
+		if body.Closed {
+			err = a.removeClosed(ctx, *body.Path, *body.Force)
+		} else {
+			err = a.wm.RemoveWorktree(ctx, id, *body.Force)
+		}
 	}
 	if err != nil {
 		worktreeFailure(w, "remove worktree", err)

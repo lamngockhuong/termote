@@ -369,7 +369,7 @@ DELETE /api/mux/groups/{id}                                     → {ok} | {erro
 GET    /api/mux/worktrees?groupId=                              → {repoName, worktrees:[{path?,branch?,linked,openable,groupId?,setup?}], branches} | {error, code}   (caps.worktrees; view-only: no path, no setup)
 POST   /api/mux/worktrees          body: {groupId, branch, base, label}  → {ok, id, setup?} | {error, code}
 POST   /api/mux/worktrees/open     body: {groupId, branch}      → {ok, id, alreadyOpen} | {error, code}
-DELETE /api/mux/worktrees/{id}     body: {force, path, branch}  → {ok, teardown?} | {error, code}
+DELETE /api/mux/worktrees/{id}     body: {force, path, branch, closed?}  → {ok, teardown?} | {error, code}   (closed: a worktree no group shows, id a group of its repository)
 GET    /api/mux/worktrees/{id}/nested-repos                     → {repos, total, cut} | {error, code}   (full client; repositories in ignored folders a remove deletes, names only)
 GET    /api/mux/worktree-setup?groupId=                     → {repoName, entry|null, readOnly, serverPath, herdrPlugin, canGrant, defaults}   (caps.worktreeSetup, full client)
 PUT    /api/mux/worktree-setup     body: {groupId, entry, updated}  → {ok, entry} | 409 worktree_setup_conflict {current}   (canGrant; DELETE: {groupId, updated})

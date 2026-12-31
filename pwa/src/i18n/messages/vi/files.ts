@@ -963,13 +963,18 @@ export default {
   'files.worktree.removeAnyway': 'Vẫn xóa',
   'files.worktree.forceBody':
     'Worktree này còn thay đổi chưa commit hoặc file chưa theo dõi. Vẫn xóa? Các thay đổi đó sẽ mất, và terminal của worktree sẽ bị đóng trước.',
+  'files.worktree.forceBodyClosed':
+    'Worktree này còn thay đổi chưa commit hoặc file chưa theo dõi. Vẫn xóa? Các thay đổi đó sẽ mất.',
   'files.worktree.removeTitle': 'Xóa worktree',
   'files.worktree.readingOne': 'Đang đọc worktree…',
   'files.worktree.ask': 'Xóa worktree "{name}"?',
   'files.worktree.remove': 'Xóa worktree',
+  'files.worktree.removeNamed': 'Xóa worktree {name}',
   'files.worktree.branchLine': 'Nhánh <name></name>',
   'files.worktree.deletes':
-    'Dừng terminal của worktree, xóa <name></name> rồi đóng workspace này. File git bỏ qua (.env, node_modules) cũng bị xóa. Nhánh vẫn giữ nguyên.',
+    'Dừng terminal của worktree, xóa <name></name> rồi đóng workspace của worktree. File git bỏ qua (.env, node_modules) cũng bị xóa. Nhánh vẫn giữ nguyên.',
+  'files.worktree.deletesClosed':
+    'Xóa <name></name>. File git bỏ qua (.env, node_modules) cũng bị xóa. Nhánh vẫn giữ nguyên.',
   // Các repo git riêng nằm trong thư mục bị git bỏ qua, nêu tên bên dưới
   'files.worktree.reposReading':
     'Đang tìm repo git trong các thư mục bị git bỏ qua…',

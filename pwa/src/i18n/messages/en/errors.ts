@@ -400,6 +400,8 @@ export default {
   'errors.worktree_failed': 'Could not change the worktree',
   'errors.worktree_not_pushed':
     'The worktree has commits that are neither pushed nor merged',
+  'errors.worktree_occupied':
+    'A terminal is working in this worktree. Close it or move it to another folder, then remove again',
   'errors.worktree_runs_termote':
     'Termote runs from this worktree: run termote start from another checkout or install first',
   'errors.worktree_setup_conflict':

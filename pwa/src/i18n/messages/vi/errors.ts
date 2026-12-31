@@ -397,6 +397,8 @@ export default {
     'Windows hiểu đường dẫn này theo cách khác (do có \\, dấu phẩy hoặc ký tự tương tự)',
   'errors.worktree_failed': 'Không thay đổi được worktree',
   'errors.worktree_not_pushed': 'Worktree có commit chưa push và chưa merge',
+  'errors.worktree_occupied':
+    'Có terminal đang làm việc trong worktree này. Hãy đóng terminal đó hoặc chuyển nó sang thư mục khác rồi xóa lại',
   'errors.worktree_runs_termote':
     'Termote đang chạy từ worktree này: hãy chạy termote start từ một checkout hoặc bản cài khác trước',
   'errors.worktree_setup_conflict':

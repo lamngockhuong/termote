@@ -606,7 +606,10 @@ It works with Herdr 0.9.2 or later, tmux, Zellij and herdr-core, and on Windows 
   you give a name; if a group of that name exists, the checkout is kept and **Open worktree** opens
   it.
 - **Open worktree** lists the repository's other worktrees: one already open is shown, a closed
-  one is opened.
+  one is opened. The bin at the end of a row removes that worktree, open or closed, with the same
+  questions as **Remove worktree** below; the list stays open, so several can go one after another. A
+  closed one is deleted without being opened first, and is refused while a terminal of any group works in
+  its folder. On a [machine](/usage/machines/) with an older Termote only the open ones have the bin.
 - **Remove worktree**, on a worktree's own group, names its branch and folder and asks first.
   It ends the group's terminals, closes the group and deletes the folder, files git ignores
   (`.env`, `node_modules`) included; the branch is kept. Another git repository or linked worktree in a
@@ -716,7 +719,7 @@ Sessions are managed via Termote's `/api/mux/*` endpoints:
 | `/api/mux/worktrees?groupId=`   | GET         | A group's worktrees and local branches (`caps.worktrees`) |
 | `/api/mux/worktrees`            | POST        | Create a worktree (body: `{groupId, branch, base, label}`) |
 | `/api/mux/worktrees/open`       | POST        | Open a worktree (body: `{groupId, branch}`) |
-| `/api/mux/worktrees/{id}`       | DELETE      | Remove a worktree group (body: `{force, path, branch}`) |
+| `/api/mux/worktrees/{id}`       | DELETE      | Remove a worktree group (body: `{force, path, branch}`; with `closed: true`, `{id}` is a group of the repository and the worktree is one no group shows) |
 
 ## Troubleshooting
 

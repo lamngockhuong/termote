@@ -311,6 +311,59 @@ test.describe('Worktrees from the PWA', () => {
     expect(await res.json()).toMatchObject({ ok: true, id: shown[0].id, alreadyOpen: true })
   })
 
+  test('a closed worktree is removed from the list, which stays open', async ({
+    page,
+    request,
+  }) => {
+    await open(page)
+    // Made by git alone, so no group shows them; enough to scroll the list
+    const branches = Array.from({ length: 8 }, fresh)
+    for (const b of branches) git('worktree', 'add', '-q', '-b', b, `${repo}-${b}`)
+    const [branch, dirty] = branches
+    writeFileSync(join(pathOf(dirty), 'untracked.txt'), 'work in progress\n')
+    const groups = async () =>
+      (await (await request.get('/api/mux/snapshot')).json()).groups.map(
+        (g: { id: string }) => g.id,
+      )
+    const before = await groups()
+    await page.setViewportSize({ width: 1280, height: 600 })
+    await menuOf(page, SOURCE).click()
+    await page.getByRole('menuitem', { name: 'Open worktree' }).click()
+    const list = page.getByRole('dialog', { name: 'Open worktree' })
+    const removeOf = (b: string) =>
+      list.getByRole('button', { name: `Remove worktree ${b}`, exact: true })
+    await expect(removeOf(branch)).toBeVisible({ timeout: 15000 })
+    // The last row is below the fold, the footer is not
+    await expect(list.getByRole('listitem').last()).not.toBeInViewport({ ratio: 1 })
+    await expect(list.getByRole('button', { name: 'Cancel' })).toBeInViewport({ ratio: 1 })
+
+    const path = pathOf(branch)
+    await removeOf(branch).click()
+    const ask = page.getByRole('dialog', { name: `Remove worktree "${branch}"?` })
+    await expect(ask).toContainText(path)
+    await ask.getByRole('button', { name: 'Remove worktree' }).click()
+    await expect(removeOf(branch)).toHaveCount(0, { timeout: 30000 })
+    expect(existsSync(path)).toBe(false)
+    expect(git('branch', '--list', branch)).toContain(branch)
+
+    const dirtyPath = pathOf(dirty)
+    await removeOf(dirty).click()
+    await page
+      .getByRole('dialog', { name: `Remove worktree "${dirty}"?` })
+      .getByRole('button', { name: 'Remove worktree' })
+      .click()
+    const second = page.getByRole('dialog', { name: `Remove worktree "${dirty}" anyway?` })
+    await expect(second).toContainText('uncommitted or untracked changes')
+    expect(existsSync(dirtyPath)).toBe(true)
+    await second.getByRole('button', { name: 'Remove anyway' }).click()
+    await expect(removeOf(dirty)).toHaveCount(0, { timeout: 30000 })
+    expect(existsSync(dirtyPath)).toBe(false)
+
+    await expect(list).toBeVisible()
+    // No group was opened or closed for it
+    expect(await groups()).toEqual(before)
+  })
+
   test('an invalid name is pointed out and nothing is sent', async ({ page }) => {
     await open(page)
     const posts: string[] = []

@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   type NestedRepos,
@@ -57,7 +64,8 @@ const defaults = (list: WorktreeList) => ({
 })
 
 const setup = (
-  over: Partial<ReturnType<typeof defaults>> = {},
+  over: Partial<ReturnType<typeof defaults>> &
+    Pick<DialogProps, 'onRemove'> = {},
   list: WorktreeList = LIST,
 ) => {
   const props = { ...defaults(list), ...over }
@@ -316,6 +324,91 @@ describe('WorktreeDialog — open', () => {
     expect(p.onClose).toHaveBeenCalled()
   })
 
+  describe('removing from the list', () => {
+    const REMOVABLE: WorktreeList = {
+      ...LIST,
+      worktrees: LIST.worktrees.map((w) =>
+        w.branch === 'old' ? { ...w, removable: true } : w,
+      ),
+    }
+    const removeOf = (name: string) =>
+      screen.queryByRole('button', { name: `Remove worktree ${name}` })
+
+    it('offers it on an open one, and on a closed one the server can remove', async () => {
+      const onRemove = vi.fn()
+      const p = setup({ mode: 'open', onRemove }, REMOVABLE)
+      await loaded()
+      fireEvent.click(removeOf('feat/x')!)
+      fireEvent.click(removeOf('old')!)
+      expect(onRemove.mock.calls.map(([w]) => w.branch)).toEqual([
+        'feat/x',
+        'old',
+      ])
+      // The list stays, and nothing was opened by it
+      expect(p.onClose).not.toHaveBeenCalled()
+      expect(p.onShow).not.toHaveBeenCalled()
+      expect(p.onOpen).not.toHaveBeenCalled()
+    })
+
+    it('offers none for a closed one an older server cannot remove', async () => {
+      setup({ mode: 'open', onRemove: vi.fn() })
+      await loaded()
+      expect(removeOf('feat/x')).toBeInTheDocument()
+      expect(removeOf('old')).toBeNull()
+    })
+
+    it('offers none without folders, nor without a handler', async () => {
+      setup(
+        { mode: 'open', onRemove: vi.fn() },
+        {
+          ...REMOVABLE,
+          worktrees: REMOVABLE.worktrees.map(({ path: _, ...w }) => w),
+        },
+      )
+      await loaded()
+      expect(removeOf('feat/x')).toBeNull()
+      cleanup()
+      setup({ mode: 'open' }, REMOVABLE)
+      await loaded()
+      expect(removeOf('old')).toBeNull()
+    })
+
+    it('shows one being removed, tells what went wrong, and reads the list again', async () => {
+      const props = {
+        ...defaults(REMOVABLE),
+        mode: 'open' as const,
+        onRemove: vi.fn(),
+      }
+      const { rerender } = render(
+        <WorktreeDialog
+          {...props}
+          version={0}
+          removing={new Set(['/wt/repo/old'])}
+        />,
+      )
+      await loaded()
+      expect(removeOf('old')).toBeDisabled()
+      expect(screen.getByRole('button', { name: /^old/ })).toBeDisabled()
+      expect(screen.getByText('Removing…')).toBeInTheDocument()
+      expect(removeOf('feat/x')).toBeEnabled()
+      props.load.mockResolvedValue({
+        ...REMOVABLE,
+        worktrees: REMOVABLE.worktrees.filter((w) => w.branch !== 'old'),
+      })
+      rerender(
+        <WorktreeDialog
+          {...props}
+          version={1}
+          removing={new Set()}
+          notice="Teardown: failed"
+        />,
+      )
+      expect(screen.getByRole('alert')).toHaveTextContent('Teardown: failed')
+      await waitFor(() => expect(removeOf('old')).toBeNull())
+      expect(props.load).toHaveBeenCalledTimes(2)
+    })
+  })
+
   it('ignores an entry without a branch', async () => {
     const p = setup(
       { mode: 'open' },
@@ -387,7 +480,7 @@ describe('WorktreeRemoveDialog', () => {
     ).toBeInTheDocument()
     // Terminals end first on Windows, even without force (#395)
     expect(screen.getByText('/wt/repo/feat-x').parentElement).toHaveTextContent(
-      'Ends its terminals, deletes /wt/repo/feat-x and closes this workspace.',
+      'Ends its terminals, deletes /wt/repo/feat-x and closes its workspace.',
     )
     // In full, where the title may be cut short
     expect(screen.getByText('feat/x', { selector: 'span' })).toBeInTheDocument()
@@ -396,6 +489,69 @@ describe('WorktreeRemoveDialog', () => {
       force: false,
       path: '/wt/repo/feat-x',
       branch: 'feat/x',
+    })
+  })
+
+  describe('a worktree no workspace shows', () => {
+    const closed = { path: '/wt/repo/old', branch: 'old' }
+    const CLOSED: WorktreeList = {
+      ...LIST,
+      worktrees: [
+        LIST.worktrees[0],
+        { ...closed, linked: true, openable: true, removable: true },
+      ],
+    }
+
+    it('names it, not the workspace the request goes through', async () => {
+      const p = renderRemove({ groupId: 'w1', closed }, CLOSED)
+      expect(
+        await screen.findByText('Remove worktree "old"?'),
+      ).toBeInTheDocument()
+      const line = screen.getByText('/wt/repo/old').parentElement
+      expect(line).toHaveTextContent('Deletes /wt/repo/old.')
+      expect(line).not.toHaveTextContent('terminals')
+      fireEvent.click(await enabledRemove())
+      expect(p.loadRepos).toHaveBeenCalledWith('w1', 'old')
+      expect(p.onConfirm).toHaveBeenCalledWith({
+        force: false,
+        ...closed,
+        closed: true,
+      })
+    })
+
+    it('offers no Remove once it was opened', async () => {
+      renderRemove(
+        { groupId: 'w1', closed },
+        {
+          ...CLOSED,
+          worktrees: [
+            { ...closed, linked: true, openable: true, groupId: 'w9' },
+          ],
+        },
+      )
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'This worktree changed; look again',
+      )
+      expect(
+        screen.getByRole('button', { name: 'Remove worktree' }),
+      ).toBeDisabled()
+    })
+
+    it('asks a second time without speaking of terminals', async () => {
+      const p = renderRemove({
+        groupId: 'w1',
+        force: { ...closed, closed: true },
+      })
+      expect(screen.getByText(/They are lost\.$/)).toBeInTheDocument()
+      const button = screen.getByRole('button', { name: 'Remove anyway' })
+      await waitFor(() => expect(button).toBeEnabled())
+      fireEvent.click(button)
+      expect(p.loadRepos).toHaveBeenCalledWith('w1', 'old')
+      expect(p.onConfirm).toHaveBeenCalledWith({
+        force: true,
+        ...closed,
+        closed: true,
+      })
     })
   })
 

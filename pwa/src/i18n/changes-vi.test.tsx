@@ -355,7 +355,7 @@ describe('the git dialogs in Vietnamese', () => {
       'Nhánh feat/x',
     )
     expect(screen.getByText('/wt/repo/feat-x').parentElement).toHaveTextContent(
-      'Dừng terminal của worktree, xóa /wt/repo/feat-x rồi đóng workspace này.',
+      'Dừng terminal của worktree, xóa /wt/repo/feat-x rồi đóng workspace của worktree.',
     )
   })
 

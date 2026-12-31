@@ -1368,6 +1368,9 @@ export interface Worktree {
   linked: boolean
   openable: boolean
   groupId?: string
+  // No workspace shows it, and removeWorktree takes it with closed. Absent
+  // from a server that cannot (an older one, a machine's say)
+  removable?: boolean
   // The newest setup run in a linked worktree, its state only
   setup?: SetupRunRef
 }
@@ -1401,12 +1404,17 @@ export interface NestedRepos {
   cut: boolean
 }
 
-// Reads them for the worktree groupId shows. Throws on any failure, an answer
+// Reads them for the worktree groupId shows, or, with closed (a branch), for
+// the one on it that no workspace shows, in groupId's repository. Throws on any failure, an answer
 // of another shape and a server that does not know the route included: none
 // found is only what a server said.
-export async function listNestedRepos(groupId: string): Promise<NestedRepos> {
+export async function listNestedRepos(
+  groupId: string,
+  closed?: string,
+): Promise<NestedRepos> {
+  const query = closed ? `?closed=${encodeURIComponent(closed)}` : ''
   const res = await fetch(
-    `${apiBase()}/worktrees/${encodeURIComponent(groupId)}/nested-repos`,
+    `${apiBase()}/worktrees/${encodeURIComponent(groupId)}/nested-repos${query}`,
     { signal: AbortSignal.timeout(NESTED_REPOS_TIMEOUT_MS) },
   )
   if (!res.ok) throw await requestError(res)
@@ -1481,17 +1489,24 @@ export async function openWorktree(
 
 // Deletes the worktree workspace groupId shows and closes it. path and
 // branch are what the user confirmed: the server removes nothing else.
+// closed: no workspace shows the worktree, and groupId is only one of its
+// repository, which stays.
 // teardownMs: how much longer the request may take for the repository's
 // teardown, which runs first. Resolves to that teardown's run, when one ran.
 export async function removeWorktree(
   groupId: string,
-  w: { force: boolean; path: string; branch: string },
+  w: { force: boolean; path: string; branch: string; closed?: boolean },
   teardownMs = 0,
 ): Promise<{ teardown?: SetupRunRef }> {
   const data = await worktreeWrite(
     'DELETE',
     `/worktrees/${encodeURIComponent(groupId)}`,
-    { force: w.force, path: w.path, branch: w.branch },
+    {
+      force: w.force,
+      path: w.path,
+      branch: w.branch,
+      ...(w.closed ? { closed: true } : {}),
+    },
     WORKTREE_REQUEST_TIMEOUT_MS + Math.max(0, teardownMs),
   )
   const teardown = setupRunRef(data.teardown)
