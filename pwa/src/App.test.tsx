@@ -1287,6 +1287,10 @@ vi.mock('./components/worktree-dialog', async (importOriginal) => ({
     onCreate,
     onOpen,
     onShow,
+    onRemove,
+    removing,
+    version,
+    notice,
   }: {
     mode: string
     groupId: string
@@ -1297,9 +1301,32 @@ vi.mock('./components/worktree-dialog', async (importOriginal) => ({
     ) => Promise<void>
     onOpen: (branch: string, isOpen: () => boolean) => Promise<void>
     onShow: (id: string) => void
+    onRemove: (w: { path: string; branch: string; groupId?: string }) => void
+    removing: ReadonlySet<string>
+    version: number
+    notice?: string
   }) => (
     <div data-testid="worktree-dialog">
       {mode} {groupId}
+      <span
+        data-testid="dlg-removing"
+        data-ids={[...removing].join()}
+        data-version={version}
+      >
+        {notice}
+      </span>
+      <button
+        onClick={() => onRemove({ path: '/wt/feat-x', branch: 'feat/x' })}
+      >
+        DlgRemoveClosed
+      </button>
+      <button
+        onClick={() =>
+          onRemove({ path: '/wt/feat-y', branch: 'feat/y', groupId: '$5' })
+        }
+      >
+        DlgRemoveOpen
+      </button>
       <button
         onClick={() =>
           onCreate(
@@ -1317,12 +1344,14 @@ vi.mock('./components/worktree-dialog', async (importOriginal) => ({
   ),
   WorktreeRemoveDialog: ({
     groupId,
+    closed,
     force,
     onConfirm,
     onCancel,
     children,
   }: {
     groupId: string
+    closed?: { path: string; branch: string }
     force?: { path: string; branch: string }
     onConfirm: (w: { force: boolean; path: string; branch: string }) => void
     onCancel: () => void
@@ -1330,6 +1359,19 @@ vi.mock('./components/worktree-dialog', async (importOriginal) => ({
   }) => (
     <div data-testid="worktree-remove">
       {force ? 'second' : 'first'} {groupId}
+      {closed && ` closed ${closed.path} ${closed.branch}`}
+      <button
+        onClick={() =>
+          onConfirm({
+            force: !!force,
+            path: '/wt/feat-x',
+            branch: 'feat/x',
+            closed: true,
+          } as { force: boolean; path: string; branch: string })
+        }
+      >
+        RemoveClosedYes
+      </button>
       {children}
       <button onClick={onCancel}>RemoveNo</button>
       <button
@@ -9759,6 +9801,55 @@ describe('App — group actions', () => {
         0,
       )
       expect(screen.queryByTestId('worktree-remove')).toBeNull()
+    })
+
+    it('removes a closed worktree from the open list, which tells how it went', async () => {
+      const { RequestError } = await import('./hooks/use-mux-api')
+      withWorktrees(true)
+      render(<App />)
+      fireEvent.click(await screen.findByText('WorktreeOpen'))
+      const list = () => screen.getByTestId('dlg-removing')
+      fireEvent.click(screen.getByText('DlgRemoveClosed'))
+      expect(screen.getByTestId('worktree-remove')).toHaveTextContent(
+        'first $3 closed /wt/feat-x feat/x',
+      )
+      removeWorktree.mockRejectedValueOnce(
+        new RequestError(409, 'dirty', 'dirty'),
+      )
+      await act(async () =>
+        fireEvent.click(screen.getByText('RemoveClosedYes')),
+      )
+      expect(screen.getByTestId('worktree-remove')).toHaveTextContent(
+        'second $3',
+      )
+      let fail!: (err: Error) => void
+      removeWorktree.mockImplementationOnce(
+        () => new Promise<void>((_, reject) => (fail = reject)),
+      )
+      await act(async () =>
+        fireEvent.click(screen.getByText('RemoveClosedYes')),
+      )
+      expect(removeWorktree).toHaveBeenLastCalledWith(
+        '$3',
+        { force: true, path: '/wt/feat-x', branch: 'feat/x', closed: true },
+        0,
+      )
+      // Marked by its folder: the group it goes through is not removed
+      expect(list()).toHaveAttribute('data-ids', '/wt/feat-x')
+      await act(async () =>
+        fail(new RequestError(409, 'worktree_occupied', 'x')),
+      )
+      expect(list()).toHaveAttribute('data-ids', '')
+      expect(list()).toHaveAttribute('data-version', '2')
+      expect(list()).toHaveTextContent('A terminal is working in this worktree')
+      // Under the dialog a toast would not be seen
+      expect(screen.queryByTestId('toast')).toBeNull()
+      // An open one goes through its own group; the notice is gone
+      fireEvent.click(screen.getByText('DlgRemoveOpen'))
+      expect(list()).toBeEmptyDOMElement()
+      expect(screen.getByTestId('worktree-remove')).toHaveTextContent(
+        'first $5',
+      )
     })
 
     it("tells a new worktree's setup: running, then how it ended", async () => {

@@ -743,7 +743,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   setup below); a view-only client gets no worktree's `path` and no `setup`, as a snapshot sends it no
   pane's folder (`withoutMeta`), `POST /api/mux/worktrees` `{groupId, branch, base, label}` → `{ok, id, setup?}`, `POST
   /api/mux/worktrees/open` `{groupId, branch}` → `{ok, id, alreadyOpen}`, `DELETE
-  /api/mux/worktrees/{id}` `{force, path, branch}` → `{ok, teardown?}`; `server/mux_worktrees.go`, two
+  /api/mux/worktrees/{id}` `{force, path, branch, closed?}` → `{ok, teardown?}`; `server/mux_worktrees.go`, two
   implementations behind `worktreeMux`, picked by `worktreeMuxFor`). `caps.worktrees`: Herdr ≥
   0.9.2 from the `ping` version, on every OS; tmux and psmux, Zellij and hc through Termote's own
   git (`gitWorktreeBackend`), on every OS they run on; any other backend 501 `unsupported`.
@@ -766,7 +766,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   way round (`test` and `test/x`): `show-ref --verify` of each prefix and `for-each-ref --count=1
   refs/heads/<branch>/` (the name passed `validBranchName`, so it holds no pattern character), and
   Herdr's `worktree_create_failed` with git's `cannot lock ref ... exists; cannot create` maps to it
-  too; a list or git failure there leaves the create to say what is wrong. The DELETE needs all three fields (400
+  too; a list or git failure there leaves the create to say what is wrong. The DELETE needs the first three fields (400
   `invalid_request`; only a JSON `true` forces) and lists again under the slot: unless the entry
   whose group is the id is linked with that path and branch → 409 `changed` (`not_linked` for the
   repo's own). A worktree holding the binary this server runs (`runningExe`, links resolved, in the
@@ -785,12 +785,24 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   `gitRunner` (`for-each-ref --count=500`, heavy, no backoff, 160 KiB, the last line dropped when
   cut, names failing `validBranchName` dropped, `[]` when git refuses). A remove deletes ignored
   files too; the branch is kept.
+  - _A worktree no workspace shows_ (the DELETE with `closed: true`, `server/worktree_closed.go`): the id is only a
+    workspace of the repository and is never closed. The path and branch pick an entry of the backend's own list, which
+    must be linked, on that branch, openable and shown by no workspace (`confirmedClosed`; `not_linked`, else
+    `changed`, one opened since included), before the teardown and again under the slot, as is `notOccupied`: a pane or
+    process of any workspace whose folder is in it is 409 `worktree_occupied`, `force` or not, since nothing here ends it (tmux: read afresh, `paneFolders`, never the
+    folders the snapshot keeps after a failed read; a read that fails, or tells no folder for a live pane, removes nothing). The folder is resolved
+    again (`repoInfo`: linked, that very work tree), `dirty` is checked without `force`, and git alone removes the
+    path of its own list, on Herdr too (`removeUnopenedWorktree`: hooks and filters off, a locked one refused).
+    `removable` in the list goes to a full client only. An older server ignores `closed` and refuses, since the id's own
+    checkout is not the one named. Accepted gap: a program with no pane (an editor, a server started elsewhere) is not seen, but on Windows a
+    file it holds is `in_use`.
   - _Repositories in ignored folders_ (`GET /api/mux/worktrees/{id}/nested-repos` → `{repos, total, cut}`,
     `server/worktree_nested_repos.go`): a git repository of its own in a folder git ignores goes with the
     worktree, any history stored in it too (a linked worktree's stays in its own repository), and git's status does not show it, so neither Termote's `dirty` check
     nor Herdr's (0.9.5 checked, with and without `force`) holds the remove back. The route is a same-site read
     (`crossSiteRejection`, `no-store`) for a full client only (`requireWriteRole`: it names folders). The client
-    names the group, never a folder: the worktree is the linked one the backend lists for it, resolved again
+    names the group, never a folder (with `?closed=<branch>`, checked by `validBranchName`, the one worktree on it that
+    no workspace shows, `closedOnBranch`): the worktree is the linked one the backend lists for it, resolved again
     by `repoInfo` (`not_linked`, `changed`). Names only, from `ls-files --others --ignored` through `gitRunner`
     (filters off, 1 MiB, no backoff, so a slow list never fails the remove's own check), at most 20 with the
     `total`; git does not enter such a repository and Termote opens nothing in it. A failure is an error (out of

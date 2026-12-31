@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-28
+updated: 2026-12-31
 ---
 
 # Worktrees
@@ -22,6 +22,7 @@ the user applies it, in the PWA.
 | Entry point                                                                                       | Who                                          | Note                                                                                                                                   |
 | ------------------------------------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | **New worktree**, **Open worktree**, **Remove worktree** in a group's **⋯** menu                  | Full-access device                           | `website/src/content/docs/usage/sessions.mdx` "Worktrees"                                                                              |
+| The bin on a row of **Open worktree**                                                             | Full-access device                           | `pwa/src/components/worktree-dialog.tsx#WorktreeDialog`; the list stays open                                                           |
 | **Setup** in the worktree dialog: read the form, Suggest ignored files, Log                       | Any full client                              | `server/worktree_setup_routes.go#worktreeSetupAPI.readGuard`                                                                           |
 | **Setup**: save the form, Rerun setup, apply a proposal                                           | Password sign-in or full paired device       | `server/worktree_setup_routes.go#worktreeSetupAPI.changeGuard`                                                                         |
 | `GET`/`POST /api/mux/worktrees`, `POST /api/mux/worktrees/open`, `DELETE /api/mux/worktrees/{id}` | Same, through the API                        | `server/mux_worktrees.go#registerWorktreeRoutes`                                                                                       |
@@ -104,6 +105,16 @@ create or remove and the mux timeout for an open (`server/mux_worktrees.go#workt
 - Without `force`, a worktree with uncommitted or untracked changes is refused with `dirty`; links
   the setup made do not count as changes and are removed first, never their targets
   (`server/mux_worktrees.go#worktreeAPI.handleRemove`, `#worktreeAPI.dropSetupLinks`).
+- **Open worktree** lists a bin on each row, always shown, and keeps Setup and Cancel in view under a long
+  list (`pwa/src/components/worktree-dialog.tsx#WorktreeDialog`). An open worktree goes through its own group,
+  as from its menu. One no group shows is sent with `closed: true` through a group of its repository, which
+  stays: Termote's own git removes it on every backend, Herdr included, and opens nothing
+  (`server/worktree_closed.go#confirmedClosed`, `#worktreeAPI.removeClosed`). The list marks those
+  `removable`, for a full client only, so the PWA offers no bin for one a server cannot remove
+  (`server/worktree_closed.go#Worktree.removable`).
+- A closed one is refused with `changed` once a group shows it, and with `worktree_occupied`, `force` too,
+  while a pane of any group works in its folder, before the teardown and again before the delete
+  (`server/worktree_closed.go#worktreeAPI.notOccupied`).
 - On tmux, Zellij and herdr-core every group working there closes first, then the folder is deleted,
   ignored files included; the branch stays. On Windows the delete waits for the closed group's
   programs to let go of the folder, else `in_use` and nothing is deleted
@@ -207,7 +218,8 @@ create or remove and the mux timeout for an open (`server/mux_worktrees.go#workt
 Worktree codes: `unsupported`, `invalid_name`, `invalid_request`, `not_found`, `not_git`,
 `linked_source`, `not_linked`, `changed`, `branch_exists`, `branch_clash`, `ambiguous`,
 `create_failed`, `open_failed`, `dirty`, `in_use`, `busy`, `unknown`, `worktree_failed`,
-`worktree_runs_termote` (`server/mux_worktrees.go#errWorktreeUnsupported`). Setup codes:
+`worktree_runs_termote` (`server/mux_worktrees.go#errWorktreeUnsupported`),
+`worktree_occupied` (`server/worktree_closed.go#errWorktreeOccupied`). Setup codes:
 `worktree_setup_unavailable`, `newer_format`, `busy`, `too_many`, `too_large`,
 `worktree_setup_pwa_only`, `invalid_worktree_setup`, `worktree_setup_conflict`
 (`server/worktree_setup_store.go#errSetupUnavailable`), `setup_running`

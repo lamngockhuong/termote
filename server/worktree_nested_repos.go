@@ -65,7 +65,8 @@ func listNestedRepos(ctx context.Context, git *gitRunner, repo gitRepoInfo) (nes
 	return found, nil
 }
 
-// handleNestedRepos answers for the linked worktree group id shows, on every
+// handleNestedRepos answers for the linked worktree group id shows, or, with
+// ?closed=<branch>, for the one on that branch no workspace shows, on every
 // backend alike: Herdr removes one with such a repository without a word too.
 // A full client's same-site read: only one that may remove needs it, and it
 // names folders.
@@ -91,9 +92,14 @@ func (a *worktreeAPI) handleNestedRepos(w http.ResponseWriter, r *http.Request) 
 		worktreeFailure(w, op, errInvalidGroupID)
 		return
 	}
+	closed := r.URL.Query().Get("closed")
+	if closed != "" && !validBranchName(closed) {
+		worktreeFailure(w, op, errWorktreeName)
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), nestedReposTimeout)
 	defer cancel()
-	found, err := a.waitNestedRepos(ctx, id)
+	found, err := a.waitNestedRepos(ctx, id, closed)
 	if err != nil {
 		// Nothing was changed: out of time is busy, not unknown. A git
 		// stopped by ctx says only that it was killed.
@@ -110,14 +116,14 @@ func (a *worktreeAPI) handleNestedRepos(w http.ResponseWriter, r *http.Request) 
 // shares with other callers (rootResolver.resolve, gitRunner.repoOverrides)
 // outlive ctx on purpose, so they are left to finish for those callers, each
 // git bounded by its own timeout, rather than cut short.
-func (a *worktreeAPI) waitNestedRepos(ctx context.Context, id string) (nestedRepos, error) {
+func (a *worktreeAPI) waitNestedRepos(ctx context.Context, id, closed string) (nestedRepos, error) {
 	type answer struct {
 		found nestedRepos
 		err   error
 	}
 	done := make(chan answer, 1)
 	go func() {
-		found, err := a.nestedRepos(ctx, id)
+		found, err := a.nestedRepos(ctx, id, closed)
 		done <- answer{found, err}
 	}()
 	select {
@@ -128,18 +134,29 @@ func (a *worktreeAPI) waitNestedRepos(ctx context.Context, id string) (nestedRep
 	}
 }
 
-func (a *worktreeAPI) nestedRepos(ctx context.Context, id string) (nestedRepos, error) {
+// nestedRepos reads them for the worktree id shows, or the closed one on
+// branch closed of id's repository when that is not empty.
+func (a *worktreeAPI) nestedRepos(ctx context.Context, id, closed string) (nestedRepos, error) {
 	lctx, cancel := context.WithTimeout(ctx, worktreeCallTimeout)
 	list, err := a.wm.ListWorktrees(lctx, id)
 	cancel()
 	if err != nil {
 		return nestedRepos{}, err
 	}
-	i := slices.IndexFunc(list.Worktrees, func(wt Worktree) bool { return wt.shownBy(id) })
-	if i < 0 || !list.Worktrees[i].Linked {
-		return nestedRepos{}, errWorktreeNotLinked
+	var path string
+	if closed != "" {
+		wt, err := closedOnBranch(list, closed)
+		if err != nil {
+			return nestedRepos{}, err
+		}
+		path = wt.Path
+	} else {
+		i := slices.IndexFunc(list.Worktrees, func(wt Worktree) bool { return wt.shownBy(id) })
+		if i < 0 || !list.Worktrees[i].Linked {
+			return nestedRepos{}, errWorktreeNotLinked
+		}
+		path = list.Worktrees[i].Path
 	}
-	path := list.Worktrees[i].Path
 	repo, ok, err := repoInfo(ctx, a.roots, path)
 	switch {
 	case err != nil:

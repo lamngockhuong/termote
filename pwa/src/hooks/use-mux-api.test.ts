@@ -1150,6 +1150,27 @@ describe('worktree API client', () => {
     await expect(listNestedRepos('w2')).rejects.toBeInstanceOf(RequestError)
   })
 
+  it('names a closed worktree by its branch, through a group of its repository', async () => {
+    const { calls } = mockFetch(
+      { body: { repos: [], total: 0, cut: false } },
+      { body: { ok: true } },
+    )
+    await listNestedRepos('w1', 'feat/x')
+    await removeWorktree('w1', {
+      force: false,
+      path: '/wt/x',
+      branch: 'feat/x',
+      closed: true,
+    })
+    expect(calls[0].url).toBe(
+      '/api/mux/worktrees/w1/nested-repos?closed=feat%2Fx',
+    )
+    expect([calls[1].url, calls[1].init?.body]).toEqual([
+      '/api/mux/worktrees/w1',
+      '{"force":false,"path":"/wt/x","branch":"feat/x","closed":true}',
+    ])
+  })
+
   it('answers an empty id when the server sends none', async () => {
     mockFetch({ body: { ok: true } })
     expect(

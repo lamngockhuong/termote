@@ -1068,16 +1068,23 @@ export default {
   'files.worktree.removeAnyway': 'Remove anyway',
   'files.worktree.forceBody':
     'This worktree has uncommitted or untracked changes. Remove it anyway? They are lost, and its terminals are ended first.',
+  'files.worktree.forceBodyClosed':
+    'This worktree has uncommitted or untracked changes. Remove it anyway? They are lost.',
   'files.worktree.removeTitle': 'Remove worktree',
   'files.worktree.readingOne': 'Reading the worktree…',
   'files.worktree.ask': 'Remove worktree "{name}"?',
   'files.worktree.remove': 'Remove worktree',
+  // A button of the worktree list. {name}: a branch
+  'files.worktree.removeNamed': 'Remove worktree {name}',
   // <name></name>: the branch
   'files.worktree.branchLine': 'Branch <name></name>',
   // <name></name>: the checkout's folder. On Windows Herdr ends the
   // terminals first even without force; elsewhere closing the workspace does
   'files.worktree.deletes':
-    'Ends its terminals, deletes <name></name> and closes this workspace. Files ignored by git (.env, node_modules) are deleted too. The branch is kept.',
+    'Ends its terminals, deletes <name></name> and closes its workspace. Files ignored by git (.env, node_modules) are deleted too. The branch is kept.',
+  // The same for a worktree no workspace shows: nothing to end or close
+  'files.worktree.deletesClosed':
+    'Deletes <name></name>. Files ignored by git (.env, node_modules) are deleted too. The branch is kept.',
   // Git repositories of their own in folders git ignores, named under it. One
   // may be a linked worktree, whose history stays in its own repository
   'files.worktree.reposReading':

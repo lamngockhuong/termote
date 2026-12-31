@@ -1189,19 +1189,20 @@ export function useLocalSessions(pollInterval = 5) {
   )
 
   // Remove a worktree workspace: its checkout is deleted and the workspace
-  // closed, like closeGroup.
+  // closed, like closeGroup. With closed no workspace shows the worktree:
+  // id is one of its repository, and stays.
   // teardownMs: how long the repository's teardown may add. Resolves to the
   // teardown run, when one ran.
   const removeWorktree = useCallback(
     async (
       id: string,
-      w: { force: boolean; path: string; branch: string },
+      w: { force: boolean; path: string; branch: string; closed?: boolean },
       teardownMs = 0,
     ): Promise<SetupRunRef | undefined> => {
       const removed = await apiRemoveWorktree(id, w, teardownMs).catch(
         refreshOnUnknown,
       )
-      forgetGroup(id)
+      if (!w.closed) forgetGroup(id)
       await refreshSessions()
       return removed.teardown
     },

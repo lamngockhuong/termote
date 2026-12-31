@@ -1638,6 +1638,26 @@ describe('useLocalSessions — worktrees', () => {
     expect(result.current.groups.map((g) => g.id)).toEqual(['w1'])
   })
 
+  it('keeps the group a closed worktree was removed through', async () => {
+    mockSnapshot.extra = { backend: 'herdr', groups: [repo] }
+    mockRemoveWorktree.mockResolvedValue({})
+    const { result } = renderHook(() => useLocalSessions(1))
+    await act(async () => {})
+    const w = { force: false, path: '/wt/old', branch: 'old', closed: true }
+    // Dropped before the next snapshot, it would be missing from it here
+    let during: string[] = []
+    mockFetchTabs.mockImplementationOnce(async () => {
+      during = result.current.groups.map((g) => g.id)
+      return []
+    })
+    await act(async () => {
+      await result.current.removeWorktree('w1', w)
+    })
+    expect(mockRemoveWorktree).toHaveBeenCalledWith('w1', w, 0)
+    expect(during).toEqual(['w1'])
+    expect(result.current.groups.map((g) => g.id)).toEqual(['w1'])
+  })
+
   it('a refusal other than unknown reaches the caller without a read', async () => {
     const { RequestError } = await import('./use-mux-api')
     mockCreateWorktree.mockRejectedValue(new RequestError(409, 'dirty', 'x'))

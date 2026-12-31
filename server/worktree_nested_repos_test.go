@@ -216,7 +216,7 @@ func TestNestedReposTimeoutLeavesSharedLookups(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	gaveUp := make(chan error, 1)
 	go func() {
-		_, err := a.waitNestedRepos(ctx, "w13")
+		_, err := a.waitNestedRepos(ctx, "w13", "")
 		gaveUp <- err
 	}()
 	<-entered

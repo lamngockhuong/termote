@@ -1,4 +1,4 @@
-import { ChevronDown, GitBranch, Settings2 } from 'lucide-react'
+import { ChevronDown, GitBranch, Settings2, Trash2 } from 'lucide-react'
 import {
   type FormEvent,
   type ReactNode,
@@ -25,7 +25,7 @@ import { validBranchName } from '../utils/git-ref'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { MAX_TEARDOWN_MS, teardownMs } from '../utils/worktree-setup'
 import { MAX_GROUP_NAME_BYTES, nameTooLong } from './group-dialog'
-import { Button } from './ui/button'
+import { Button, IconButton } from './ui/button'
 import { ConfirmDialog } from './ui/confirm-dialog'
 import { Sheet } from './ui/sheet'
 import { WorktreeSetupLogSheet } from './worktree-setup-log-sheet'
@@ -54,6 +54,7 @@ const WORKTREE_PROBLEMS: Record<string, MessageKey> = {
   unknown_group: 'dialogs.worktree.gone',
   busy: 'dialogs.worktree.busy',
   in_use: 'dialogs.worktree.inUse',
+  worktree_occupied: 'errors.worktree_occupied',
   unknown: 'dialogs.worktree.unknown',
   unsupported: 'dialogs.worktree.unsupported',
 }
@@ -78,25 +79,32 @@ const lastPart = (path: string) =>
     .split(/[/\\]/)
     .pop() || path
 
-// Reads a workspace's worktrees once, on open.
+// Reads a workspace's worktrees on open, and again when version changes: the
+// list shown stays until the new one is in.
 function useWorktreeList(
   groupId: string,
   load: (groupId: string) => Promise<WorktreeList>,
+  version = 0,
 ) {
   const { t } = useT()
   const [list, setList] = useState<WorktreeList>()
   // The refusal's code, told in the language shown
   const [refused, setRefused] = useState<string>()
+  // biome-ignore lint/correctness/useExhaustiveDependencies: version asks for another read
   useEffect(() => {
     let live = true
     load(groupId).then(
-      (l) => live && setList(l),
+      (l) => {
+        if (!live) return
+        setList(l)
+        setRefused(undefined)
+      },
       (err) => live && setRefused(codeOf(err)),
     )
     return () => {
       live = false
     }
-  }, [groupId, load])
+  }, [groupId, load, version])
   return {
     list,
     problem: refused === undefined ? undefined : worktreeProblem(refused, t),
@@ -104,22 +112,25 @@ function useWorktreeList(
 }
 
 // Reads, on open, the git repositories of their own that removing groupId's
-// worktree deletes. 'unread' when that failed, undefined until it ends.
+// worktree deletes, or the one on branch closed that no workspace shows.
+// 'unread' when that failed, undefined until it ends.
 function useNestedRepos(
   groupId: string,
-  load: (groupId: string) => Promise<NestedRepos>,
+  load: (groupId: string, closed?: string) => Promise<NestedRepos>,
+  closed?: string,
 ) {
   const [found, setFound] = useState<NestedRepos | 'unread'>()
   useEffect(() => {
     let live = true
-    load(groupId).then(
+    const read = closed ? load(groupId, closed) : load(groupId)
+    read.then(
       (r) => live && setFound(r),
       () => live && setFound('unread'),
     )
     return () => {
       live = false
     }
-  }, [groupId, load])
+  }, [groupId, load, closed])
   return found
 }
 
@@ -138,6 +149,16 @@ interface Props {
   onOpen: (branch: string, isOpen: () => boolean) => Promise<void>
   // Shows a worktree that already has a workspace
   onShow: (groupId: string) => void
+  // Asks to remove a worktree of the list, which stays open under the
+  // question. Absent: nothing can be removed from here
+  onRemove?: (w: { path: string; branch: string; groupId?: string }) => void
+  // The worktrees whose removal is under way, each by the workspace showing
+  // it, else by its folder
+  removing?: ReadonlySet<string>
+  // Changes when a removal ended: the list is read again
+  version?: number
+  // What a removal has to say: a toast would be under this sheet
+  notice?: string
   load?: (groupId: string) => Promise<WorktreeList>
   // The repository's worktree setup can be read here (caps.worktreeSetup):
   // a Setup button, and each linked worktree's last setup run
@@ -154,12 +175,16 @@ export function WorktreeDialog({
   onCreate,
   onOpen,
   onShow,
+  onRemove,
+  removing,
+  version,
+  notice,
   load = listWorktrees,
   setup = false,
 }: Props) {
   const { t } = useT()
   const [mode, setMode] = useState(initialMode)
-  const { list, problem: listProblem } = useWorktreeList(groupId, load)
+  const { list, problem: listProblem } = useWorktreeList(groupId, load, version)
   // The setup form, and the log of one run, over this sheet
   const [setupOpen, setSetupOpen] = useState(false)
   const [log, setLog] = useState<{
@@ -290,6 +315,11 @@ export function WorktreeDialog({
       {problem}
     </div>
   )
+  const noticeLine = notice && (
+    <p role="alert" className="m-0 text-sm text-warning">
+      {notice}
+    </p>
+  )
   const shown = filter
     ? branches.filter((b) => b.toLowerCase().includes(filter.toLowerCase()))
     : branches
@@ -339,45 +369,73 @@ export function WorktreeDialog({
           )}
           {openable.length > 0 && (
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
-              {openable.map((w) => (
-                <li
-                  key={w.path ?? w.branch}
-                  className="flex min-w-0 flex-col rounded-control border border-border bg-surface"
-                >
-                  <div className="p-1">
-                    <Button
-                      size="grow"
-                      variant="onSurface"
-                      disabled={sending}
-                      onClick={() => open(w)}
-                      className="w-full justify-start text-left"
-                    >
-                      <GitBranch size={14} aria-hidden="true" />
-                      <span className="min-w-0 flex-1 truncate text-fg">
-                        {visibleUnsafe(w.branch ?? '')}
-                        {w.path && (
-                          <span className="ml-2 text-fg-subtle">
-                            {visibleUnsafe(lastPart(w.path))}
+              {openable.map((w) => {
+                const { path, branch: name, groupId: shownIn } = w
+                const key = shownIn ?? path
+                const going = !!key && !!removing?.has(key)
+                return (
+                  <li
+                    key={w.path ?? w.branch}
+                    className="flex min-w-0 flex-col rounded-control border border-border bg-surface"
+                  >
+                    <div className="flex items-center gap-1 p-1">
+                      <div className="min-w-0 flex-1">
+                        <Button
+                          size="grow"
+                          variant="onSurface"
+                          disabled={sending || going}
+                          onClick={() => open(w)}
+                          className="w-full justify-start text-left"
+                        >
+                          <GitBranch size={14} aria-hidden="true" />
+                          <span className="min-w-0 flex-1 truncate text-fg">
+                            {visibleUnsafe(w.branch ?? '')}
+                            {w.path && (
+                              <span className="ml-2 text-fg-subtle">
+                                {visibleUnsafe(lastPart(w.path))}
+                              </span>
+                            )}
                           </span>
-                        )}
-                      </span>
-                      {w.groupId && (
-                        <span className="text-[12px] text-fg-subtle">
-                          {t('files.worktree.isOpen')}
-                        </span>
+                          {(going || w.groupId) && (
+                            <span className="text-[12px] text-fg-subtle">
+                              {going
+                                ? t('shell.sidebar.removingWorktree')
+                                : t('files.worktree.isOpen')}
+                            </span>
+                          )}
+                        </Button>
+                      </div>
+                      {/* A remove names the folder; a closed worktree is
+                          removed only by a server that says it can */}
+                      {onRemove && path && name && (shownIn || w.removable) && (
+                        <IconButton
+                          size="sm"
+                          variant="onSurface"
+                          disabled={sending || going}
+                          onClick={() =>
+                            onRemove({ path, branch: name, groupId: shownIn })
+                          }
+                          aria-label={t('files.worktree.removeNamed', {
+                            name: visibleUnsafe(name),
+                          })}
+                          title={t('files.worktree.remove')}
+                          className="hover:text-danger"
+                        >
+                          <Trash2 size={14} aria-hidden="true" />
+                        </IconButton>
                       )}
-                    </Button>
-                  </div>
-                  {setup && (
-                    <WorktreeSetupRow
-                      groupId={groupId}
-                      worktree={w}
-                      canRerun={canRerun}
-                      onLog={(run, kind, name) => setLog({ run, kind, name })}
-                    />
-                  )}
-                </li>
-              ))}
+                    </div>
+                    {setup && !going && (
+                      <WorktreeSetupRow
+                        groupId={groupId}
+                        worktree={w}
+                        canRerun={canRerun}
+                        onLog={(run, kind, name) => setLog({ run, kind, name })}
+                      />
+                    )}
+                  </li>
+                )
+              })}
             </ul>
           )}
           {setup && canRerun && openable.some((w) => w.branch) && (
@@ -385,10 +443,14 @@ export function WorktreeDialog({
               {t('worktree.run.rerunNote')}
             </p>
           )}
-          {problemLine}
-          <div className="flex justify-end gap-2">
-            {setupButton}
-            <Button onClick={close}>{t('common.cancel')}</Button>
+          {/* Stays in view under a long list, with what went wrong */}
+          <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-col gap-2 border-t border-border bg-bg px-4 py-3 ui-native:bg-surface">
+            {problemLine}
+            {noticeLine}
+            <div className="flex justify-end gap-2">
+              {setupButton}
+              <Button onClick={close}>{t('common.cancel')}</Button>
+            </div>
           </div>
         </div>
         {overlays}
@@ -507,6 +569,7 @@ export function WorktreeDialog({
           <p className="m-0 text-sm text-fg-subtle">{listProblem}</p>
         )}
         {problemLine}
+        {noticeLine}
         {openInstead && (
           <Button
             disabled={sending}
@@ -540,10 +603,17 @@ export interface WorktreeRemoval {
   path: string
   branch: string
   teardownMs?: number
+  // No workspace shows it: the one the request names is only one of its
+  // repository
+  closed?: boolean
 }
 
 interface RemoveProps {
+  // The workspace showing the worktree, or, with closed, one of its
+  // repository
   groupId: string
+  // The worktree asked about when no workspace shows it
+  closed?: { path: string; branch: string }
   // Set for the second confirmation (the worktree has changes): the checkout
   // the first one named
   force?: Omit<WorktreeRemoval, 'force'>
@@ -552,7 +622,7 @@ interface RemoveProps {
   // What runs in the workspace, as the last snapshot named it
   children?: ReactNode
   load?: (groupId: string) => Promise<WorktreeList>
-  loadRepos?: (groupId: string) => Promise<NestedRepos>
+  loadRepos?: (groupId: string, closed?: string) => Promise<NestedRepos>
   // The repository's worktree setup can be read (caps.worktreeSetup): its
   // teardown, which runs first, is named
   setup?: boolean
@@ -588,7 +658,10 @@ export function WorktreeRemoveDialog({ force, ...props }: RemoveProps) {
       {...props}
     />
   ) : (
-    <RemoveConfirm key={props.groupId} {...props} />
+    <RemoveConfirm
+      key={`${props.groupId}\n${props.closed?.path ?? ''}`}
+      {...props}
+    />
   )
 }
 
@@ -601,7 +674,11 @@ function ForceConfirm({
   loadRepos = listNestedRepos,
 }: RemoveProps & { force: Omit<WorktreeRemoval, 'force'> }) {
   const { t } = useT()
-  const found = useNestedRepos(groupId, loadRepos)
+  const found = useNestedRepos(
+    groupId,
+    loadRepos,
+    force.closed ? force.branch : undefined,
+  )
   return (
     <ConfirmDialog
       isOpen
@@ -615,7 +692,13 @@ function ForceConfirm({
       onConfirm={found && (() => onConfirm({ force: true, ...force }))}
       onCancel={onCancel}
     >
-      <p className="m-0">{t('files.worktree.forceBody')}</p>
+      <p className="m-0">
+        {t(
+          force.closed
+            ? 'files.worktree.forceBodyClosed'
+            : 'files.worktree.forceBody',
+        )}
+      </p>
       <NestedReposNote found={found} />
     </ConfirmDialog>
   )
@@ -665,6 +748,7 @@ function NestedReposNote({ found }: { found?: NestedRepos | 'unread' }) {
 
 function RemoveConfirm({
   groupId,
+  closed,
   onConfirm,
   onCancel,
   children,
@@ -674,7 +758,7 @@ function RemoveConfirm({
 }: Omit<RemoveProps, 'force'>) {
   const { t } = useT()
   const { list, problem } = useWorktreeList(groupId, load)
-  const found = useNestedRepos(groupId, loadRepos)
+  const found = useNestedRepos(groupId, loadRepos, closed?.branch)
   const { info, problem: setupProblem } = useWorktreeSetupInfo(groupId, setup)
   const teardown = teardownMs(info?.entry ?? null)
   // Confirmed before the setup was read: allow the longest teardown
@@ -687,7 +771,11 @@ function RemoveConfirm({
   // view-only device's) does not give
   const entry = list?.worktrees.find(
     (w): w is Worktree & { path: string } =>
-      w.groupId === groupId && w.linked && !!w.path,
+      w.linked &&
+      !!w.path &&
+      (closed
+        ? !!w.removable && w.path === closed.path && w.branch === closed.branch
+        : w.groupId === groupId),
   )
   // Shown only when the read is slow, so a quick one goes straight to the
   // question rather than through a line that flashes by
@@ -723,6 +811,7 @@ function RemoveConfirm({
                 path: entry.path,
                 branch,
                 ...(allowance ? { teardownMs: allowance } : {}),
+                ...(closed ? { closed: true } : {}),
               })
           : undefined
       }
@@ -733,13 +822,14 @@ function RemoveConfirm({
           path={entry.path}
           branch={branch}
           teardown={teardown}
+          closed={!!closed}
           t={t}
         >
           <NestedReposNote found={found} />
         </RemoveDetails>
       ) : problem || list ? (
         <p role="alert" className="m-0">
-          {problem ?? worktreeProblem('not_linked', t)}
+          {problem ?? worktreeProblem(closed ? 'changed' : 'not_linked', t)}
         </p>
       ) : (
         <p className={`m-0 ${slow ? '' : 'invisible'}`}>
@@ -755,12 +845,14 @@ function RemoveDetails({
   path,
   branch,
   teardown,
+  closed,
   children,
   t,
 }: {
   path: string
   branch: string
   teardown: number
+  closed: boolean
   children: ReactNode
   t: Translate<MessageKey>
 }) {
@@ -782,7 +874,7 @@ function RemoveDetails({
       )}
       <p className="m-0">
         <Trans
-          k="files.worktree.deletes"
+          k={closed ? 'files.worktree.deletesClosed' : 'files.worktree.deletes'}
           tags={{
             name: () => (
               <span className="break-all font-term text-fg">

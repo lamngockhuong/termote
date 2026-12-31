@@ -881,10 +881,19 @@ export default function App({
   } | null>(null)
   const [worktreeRemove, setWorktreeRemove] = useState<{
     groupId: string
+    // No group shows the worktree: groupId is one of its repository
+    closed?: { path: string; branch: string }
     force?: Omit<WorktreeRemoval, 'force'>
   } | null>(null)
-  // The worktree groups whose removal is under way: the sidebar shows each
-  // as being removed until the list drops it or the removal fails
+  // What a removal told while the Open dialog was over the toasts, and how
+  // many ended: the dialog reads its list again after each
+  const [worktreeNotice, setWorktreeNotice] = useState<string>()
+  const [worktreesRemoved, setWorktreesRemoved] = useState(0)
+  const worktreeDialogOpen = useRef(false)
+  worktreeDialogOpen.current = worktreeDialog !== null
+  // The worktrees whose removal is under way (the group, or the
+  // folder of a closed one): the sidebar and the Open dialog show each as
+  // being removed until the list drops it or the removal fails
   const [removingWorktrees, setRemovingWorktrees] = useState<
     ReadonlySet<string>
   >(() => new Set())
@@ -900,12 +909,15 @@ export default function App({
       toldRun(run),
     ),
   )
+  const openWorktreeDialog = (mode: 'new' | 'open', groupId: string) => {
+    setWorktreeNotice(undefined)
+    setWorktreeDialog({ mode, groupId })
+  }
   const worktreeActions = mux.caps.worktrees
     ? {
-        onNewWorktree: (groupId: string) =>
-          setWorktreeDialog({ mode: 'new', groupId }),
+        onNewWorktree: (groupId: string) => openWorktreeDialog('new', groupId),
         onOpenWorktree: (groupId: string) =>
-          setWorktreeDialog({ mode: 'open', groupId }),
+          openWorktreeDialog('open', groupId),
         onRemoveWorktree: (groupId: string) => setWorktreeRemove({ groupId }),
         removingIds: removingWorktrees,
       }
@@ -2035,20 +2047,30 @@ export default function App({
   // when it did not go well (the worktree is removed all the same).
   const confirmWorktreeRemove = (groupId: string, w: WorktreeRemoval) => {
     setWorktreeRemove(null)
+    setWorktreeNotice(undefined)
     const name = visibleUnsafe(w.branch)
-    if (w.teardownMs) showToast(t('worktree.remove.running', { name }), 'info')
-    setRemovingWorktrees((ids) => new Set(ids).add(groupId))
-    const settled = () =>
+    // The Open dialog covers the toasts, so it tells what went wrong itself
+    const tell = (text: string, variant: ToastVariant) => {
+      if (worktreeDialogOpen.current) setWorktreeNotice(text)
+      else showToast(text, variant)
+    }
+    if (w.teardownMs && !worktreeDialogOpen.current)
+      showToast(t('worktree.remove.running', { name }), 'info')
+    const key = w.closed ? w.path : groupId
+    setRemovingWorktrees((ids) => new Set(ids).add(key))
+    const settled = () => {
       setRemovingWorktrees((ids) => {
         const next = new Set(ids)
-        next.delete(groupId)
+        next.delete(key)
         return next
       })
+      setWorktreesRemoved((n) => n + 1)
+    }
     removeWorktree(groupId, w, w.teardownMs ?? 0)
       .then(
         (teardown) => {
           if (teardown && setupRunTone(teardown) !== 'ok') {
-            showToast(
+            tell(
               t('worktree.remove.done', {
                 name,
                 run: setupRunText(teardown, 'teardown', t),
@@ -2066,6 +2088,7 @@ export default function App({
                 path: w.path,
                 branch: w.branch,
                 teardownMs: w.teardownMs,
+                ...(w.closed ? { closed: true } : {}),
               },
             })
             return
@@ -2076,7 +2099,7 @@ export default function App({
               : code === 'unknown'
                 ? 'warning'
                 : 'danger'
-          showToast(worktreeProblem(code, t), variant)
+          tell(worktreeProblem(code, t), variant)
           if (code !== 'unknown') void refreshSessions()
         },
       )
@@ -3885,24 +3908,41 @@ export default function App({
             showGroup(id)
             if (isMobile) setSidebarOpen(false)
           }}
+          onRemove={(w) => {
+            setWorktreeNotice(undefined)
+            setWorktreeRemove(
+              w.groupId
+                ? { groupId: w.groupId }
+                : {
+                    groupId: worktreeDialog.groupId,
+                    closed: { path: w.path, branch: w.branch },
+                  },
+            )
+          }}
+          removing={removingWorktrees}
+          version={worktreesRemoved}
+          notice={worktreeNotice}
           setup={!!mux.caps.worktreeSetup}
         />
       )}
       {worktreeRemove && (
         <WorktreeRemoveDialog
           groupId={worktreeRemove.groupId}
+          closed={worktreeRemove.closed}
           force={worktreeRemove.force}
           onConfirm={(w) => confirmWorktreeRemove(worktreeRemove.groupId, w)}
           onCancel={() => setWorktreeRemove(null)}
           setup={!!mux.caps.worktreeSetup}
         >
-          <RunningLine
-            names={uniqueNames(
-              sessions
-                .filter((s) => s.groupId === worktreeRemove.groupId)
-                .flatMap((s) => s.commands ?? []),
-            )}
-          />
+          {!worktreeRemove.closed && (
+            <RunningLine
+              names={uniqueNames(
+                sessions
+                  .filter((s) => s.groupId === worktreeRemove.groupId)
+                  .flatMap((s) => s.commands ?? []),
+              )}
+            />
+          )}
         </WorktreeRemoveDialog>
       )}
       <ConfirmDialog
