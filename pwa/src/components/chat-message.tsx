@@ -19,6 +19,7 @@ import { fileRefFromHref, parseFileRef } from '../utils/chat-file-links'
 import { imageSegments, imageTokensIn } from '../utils/chat-image-tokens'
 import { CORRECTED, splitReply } from '../utils/chat-sections'
 import { splitTrailingPaths } from '../utils/file-drop'
+import { keepLineBreaks } from '../utils/markdown-breaks'
 import { type HastNode, rehypeMermaidIndex } from '../utils/markdown-links'
 import { htmlAsText, safeUrl } from '../utils/markdown-safety'
 import { exportName } from '../utils/mermaid-export'
@@ -197,7 +198,7 @@ export function MarkdownText({ text }: { text: string }) {
   return (
     <div data-chat-text="" className={MARKDOWN_CLASSES}>
       <Markdown
-        remarkPlugins={[remarkGfm, htmlAsText]}
+        remarkPlugins={[remarkGfm, htmlAsText, keepLineBreaks]}
         rehypePlugins={[rehypeMermaidIndex]}
         components={MD_COMPONENTS}
       >
