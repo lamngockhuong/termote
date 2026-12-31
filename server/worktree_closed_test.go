@@ -5,10 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // closedFixture is a linked worktree on branch feat/x that no group shows.
@@ -172,33 +175,101 @@ func TestRemoveClosedWorktreeTeardown(t *testing.T) {
 	}
 }
 
-// tmux: the folders are read now; a read that fails or misses a pane removes
-// nothing, whatever the snapshot kept from before.
+// tmux: the folders are read now, in one reply; one that fails, breaks off or
+// misses a live pane's folder removes nothing, whatever the snapshot kept
+// from before.
 func TestNotOccupiedTmux(t *testing.T) {
 	tree := t.TempDir()
-	in := tmuxPaneLine("$0", "0", "1", "0", "sh", tree)
-	out := tmuxPaneLine("$0", "0", "0", "1", "sh", "/")
-	lost := tmuxPaneLine("$0", "0", "1", "0", "sh", "")
+	pane := func(idx, dead, dir string) string { return tmuxPaneLine("$0", "0", idx, dead, "", dir) }
+	out := pane("0", "0", "/")
 	for name, c := range map[string]struct {
-		panes, ids fakeTmuxReply
-		occupied   bool
-		fails      bool
+		reply    fakeTmuxReply
+		occupied bool
+		fails    bool
 	}{
-		"elsewhere":      {panes: fakeTmuxReply{out: out}, ids: fakeTmuxReply{out: "%0:0\n"}},
-		"in it":          {panes: fakeTmuxReply{out: out + in}, ids: fakeTmuxReply{out: "%0:0\n%1:0\n"}, occupied: true},
-		"a pane missing": {panes: fakeTmuxReply{out: out}, ids: fakeTmuxReply{out: "%0:0\n%1:0\n"}, fails: true},
+		"elsewhere":      {reply: fakeTmuxReply{out: out}},
+		"in it":          {reply: fakeTmuxReply{out: out + pane("1", "0", tree)}, occupied: true},
+		"broken off":     {reply: fakeTmuxReply{out: out + "$0:0:1"}, fails: true},
 		"no pane":        {fails: true},
-		"unknown folder": {panes: fakeTmuxReply{out: out + lost}, ids: fakeTmuxReply{out: "%0:0\n%1:0\n"}, fails: true},
-		"a dead pane":    {panes: fakeTmuxReply{out: out + lost}, ids: fakeTmuxReply{out: "%0:0\n%1:1\n"}},
-		"read fails":     {panes: fakeTmuxReply{stderr: "boom", code: 1}, ids: fakeTmuxReply{out: "%0:0\n"}, fails: true},
-		"count fails":    {panes: fakeTmuxReply{out: out}, ids: fakeTmuxReply{stderr: "boom", code: 1}, fails: true},
+		"unknown folder": {reply: fakeTmuxReply{out: out + pane("1", "0", "")}, fails: true},
+		"a dead pane":    {reply: fakeTmuxReply{out: out + pane("1", "1", "")}},
+		// The dead pane does not stand for the live one
+		"unknown folder beside a dead pane": {
+			reply: fakeTmuxReply{out: pane("0", "1", "") + pane("1", "0", "")}, fails: true,
+		},
+		"read fails": {reply: fakeTmuxReply{stderr: "boom", code: 1}, fails: true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			useFakeTmuxScript(t, map[string]fakeTmuxReply{"-u list-panes": c.panes, "list-panes -a": c.ids})
+			args := useFakeTmuxScript(t, map[string]fakeTmuxReply{"list-panes": c.reply})
 			err := (&worktreeAPI{m: tmuxMux{}}).notOccupied(context.Background(), tree)
 			if got := errors.Is(err, errWorktreeOccupied); got != c.occupied || (err != nil) != (c.occupied || c.fails) {
 				t.Errorf("err = %v", err)
 			}
+			if n := strings.Count(args(), "list-panes"); n != 1 {
+				t.Errorf("%d list-panes calls, want 1", n)
+			}
 		})
+	}
+}
+
+// A real tmux server tells a live pane's folder, and that a kept one is dead.
+func TestPaneFoldersRealTmux(t *testing.T) {
+	bin, err := exec.LookPath("tmux")
+	if err != nil || runtime.GOOS != "linux" {
+		t.Skip("needs tmux on Linux")
+	}
+	dir := t.TempDir()
+	sock := filepath.Join(dir, "t")
+	orig, origSocket := tmuxBin, tmuxSocket
+	tmuxBin, tmuxSocket = bin, sock
+	resetTmuxVersion()
+	t.Cleanup(func() {
+		exec.Command(bin, "-S", sock, "kill-server").Run()
+		tmuxBin, tmuxSocket = orig, origSocket
+		resetTmuxVersion()
+	})
+	tree := filepath.Join(dir, "a:b\u00e9")
+	if err := os.Mkdir(tree, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	run := func(args ...string) {
+		t.Helper()
+		if out, err := exec.Command(bin, append([]string{"-S", sock, "-f", "/dev/null"}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("tmux %v: %v %s", args, err, out)
+		}
+	}
+	run("new-session", "-d", "-c", tree, "sleep 60")
+	run("set-option", "-g", "remain-on-exit", "on")
+	run("split-window", "-d", "-c", "/", "true")
+	var dirs []string
+	for range 50 {
+		// The live pane's, and none for the one that ended
+		if dirs, err = (tmuxMux{}).paneFolders(context.Background()); err == nil &&
+			slices.Contains(dirs, tree) && slices.Contains(dirs, "") {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Fatalf("folders = %q, %v", dirs, err)
+}
+
+// psmux: a folder it does not know is left out, a line it did not print whole
+// is an error.
+func TestPaneFoldersPsmux(t *testing.T) {
+	useFakeTmux(t, "")
+	was := tmuxIsPsmux
+	tmuxIsPsmux = true
+	t.Cleanup(func() { tmuxIsPsmux = was })
+	for last, want := range map[string][]string{"|$0|0|1|0|pwsh|": {"/w", ""}, "|$0|0": nil} {
+		// The format is the last argument, led by the nonce
+		script := "#!/bin/sh\nfor f; do :; done\nn=${f%%|*}\n" +
+			"printf '%s\\n' \"$n\"'|$0|0|0|1|pwsh|/w' \"$n\"'" + last + "'\n"
+		if err := os.WriteFile(tmuxBin, []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		dirs, err := tmuxMux{}.paneFolders(context.Background())
+		if !slices.Equal(dirs, want) || (err != nil) != (want == nil) {
+			t.Errorf("%q: folders = %q, %v", last, dirs, err)
+		}
 	}
 }
