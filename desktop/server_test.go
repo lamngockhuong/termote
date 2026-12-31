@@ -46,7 +46,7 @@ func TestServerInfo(t *testing.T) {
 	if _, err := td.serverAction(context.Background(), core.ActionStart); !errors.Is(err, errNoTarget) {
 		t.Fatalf("no target action: %v", err)
 	}
-	if td.startServerFromPage(context.Background()) {
+	if td.startServerFromPage(context.Background(), core.OfflineChoice{}) {
 		t.Fatal("started without a target")
 	}
 }
@@ -60,7 +60,7 @@ func TestServerActionBusy(t *testing.T) {
 	if _, err := td.serverAction(context.Background(), core.ActionStop); !core.IsBusy(err) {
 		t.Fatalf("stop under an update: %v", err)
 	}
-	if td.startServerFromPage(context.Background()) {
+	if td.startServerFromPage(context.Background(), core.OfflineChoice{}) {
 		t.Fatal("start from the page under an update")
 	}
 }
@@ -134,7 +134,7 @@ func waitStarts(t *testing.T, td *testDesktop, starts *[]string) {
 func TestStartServerFromPageMuxChoice(t *testing.T) {
 	dry := `{"command":"start","port":7680,"mux":"herdr","availableMuxes":["tmux","herdr","zellij"]}`
 	td, starts, asked := newFirstStartDesktop(t, dry, 0)
-	if !td.startServerFromPage(context.Background()) {
+	if !td.startServerFromPage(context.Background(), core.OfflineChoice{}) {
 		t.Fatal("not started")
 	}
 	waitStarts(t, td, starts)
@@ -148,12 +148,12 @@ func TestStartServerFromPageMuxChoice(t *testing.T) {
 
 	// Cancel starts nothing and lets the target go.
 	td, starts, _ = newFirstStartDesktop(t, dry, 3)
-	if td.startServerFromPage(context.Background()) || len(*starts) != 0 || td.gate.Busy(td.current().Target.ID) != "" {
+	if td.startServerFromPage(context.Background(), core.OfflineChoice{}) || len(*starts) != 0 || td.gate.Busy(td.current().Target.ID) != "" {
 		t.Fatalf("cancelled: %q", *starts)
 	}
 	// No answer (the dialog went away) is Cancel too.
 	td, starts, _ = newFirstStartDesktop(t, dry, -1)
-	if td.startServerFromPage(context.Background()) || len(*starts) != 0 {
+	if td.startServerFromPage(context.Background(), core.OfflineChoice{}) || len(*starts) != 0 {
 		t.Fatalf("no answer: %q", *starts)
 	}
 }
@@ -176,7 +176,7 @@ func TestStartServerFromPageConfirm(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			td, starts, asked := newFirstStartDesktop(t, c.dry, 0)
 			maxButtons = func() int { return c.max }
-			if !td.startServerFromPage(context.Background()) {
+			if !td.startServerFromPage(context.Background(), core.OfflineChoice{}) {
 				t.Fatal("not started")
 			}
 			waitStarts(t, td, starts)
@@ -189,9 +189,34 @@ func TestStartServerFromPageConfirm(t *testing.T) {
 			// Cancel of the confirmation starts nothing.
 			td, starts, _ = newFirstStartDesktop(t, c.dry, 1)
 			maxButtons = func() int { return c.max }
-			if td.startServerFromPage(context.Background()) || len(*starts) != 0 {
+			if td.startServerFromPage(context.Background(), core.OfflineChoice{}) || len(*starts) != 0 {
 				t.Fatalf("cancelled: %q", *starts)
 			}
 		})
+	}
+}
+
+// A link that names the backend asks once and starts with it: no choice in
+// a dialog, no dry run.
+func TestStartServerWithBackend(t *testing.T) {
+	dry := `{"mux":"tmux","availableMuxes":["tmux","herdr"]}`
+	td, starts, asked := newFirstStartDesktop(t, dry, 0)
+	failed := ""
+	td.servers.Failed = func(tg core.Target) { failed = tg.ID + " " + td.servers.Op(tg).State }
+	if !td.startServerFromPage(context.Background(), core.OfflineChoice{Mux: "herdr"}) {
+		t.Fatal("not started")
+	}
+	waitStarts(t, td, starts)
+	if len(*asked) != 1 || len((*asked)[0].buttons) != 2 || !strings.Contains((*asked)[0].message, "Herdr") ||
+		!slices.Equal(*starts, []string{"start --web=false --mux=herdr"}) {
+		t.Fatalf("asked %+v, starts %q", *asked, *starts)
+	}
+	// The server never answers: told before the page shows the failure.
+	if op := td.serverOp(); failed != "wsl:Ubuntu "+core.OpRunning || op.Mux != "herdr" || op.State != core.OpFailed {
+		t.Fatalf("%q %+v", failed, op)
+	}
+	td, starts, _ = newFirstStartDesktop(t, dry, 1)
+	if td.startServerFromPage(context.Background(), core.OfflineChoice{Mux: "herdr"}) || len(*starts) != 0 {
+		t.Fatalf("no: %q", *starts)
 	}
 }

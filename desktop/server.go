@@ -67,9 +67,10 @@ func (d *desktop) serverAction(ctx context.Context, action string) (core.ServerA
 }
 
 // startServerFromPage asks the user to start the current target's server
-// (the offline page's button), and starts it after yes; the progress page
-// follows it. False after no, or while another operation holds the target.
-func (d *desktop) startServerFromPage(ctx context.Context) bool {
+// (the offline page's button or one of its links), with the backend c names
+// on a first start, and starts it after yes; the progress page follows it.
+// False after no, or while another operation holds the target.
+func (d *desktop) startServerFromPage(ctx context.Context, c core.OfflineChoice) bool {
 	b := d.current()
 	if b == nil {
 		return false
@@ -79,7 +80,12 @@ func (d *desktop) startServerFromPage(ctx context.Context) bool {
 	if err != nil {
 		return false
 	}
-	mux, ok := d.askStart(ctx, t, true)
+	mux, ok := c.Mux, false
+	if mux != "" {
+		ok = d.ask(ctx, d.tr("server.title.start"), core.StartWithText(d.lang(), t, mux), d.tr("server.yes.start"))
+	} else {
+		mux, ok = d.askStart(ctx, t, true)
+	}
 	if !ok {
 		hold.Release()
 		return false
@@ -94,7 +100,9 @@ func (d *desktop) startServerFromPage(ctx context.Context) bool {
 	return true
 }
 
-// askStart asks the user to start t, and with which backend on its first
+// askStart asks the user to start t when the offline page offered no choice
+// of backend (it was started before, or its Termote cannot list them:
+// ServerControl.Backends), and with which backend on its first
 // start when it runs more than one (ServerControl.MuxOffer): a native
 // dialog with a button for each, the one start picks without --mux as the
 // default, in place of the confirmation. With one backend, start runs

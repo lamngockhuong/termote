@@ -88,6 +88,8 @@ var nativeTexts = map[string]map[string]string{
 		"server.yes.restart":   "Restart",
 		"server.confirm.start": "Start Termote on %s?\n\nThe first start registers it as a service of your account, without a web port: " +
 			"it starts again at each login. Turn web access on later from the Termote menu.",
+		"server.confirm.startWith": "Start Termote on %s with %s?\n\nThe first start registers it as a service of your account, without a web port: " +
+			"it starts again at each login. Change the backend later in Settings.",
 		// The first start's choice of terminal backend (MuxChoiceText).
 		"server.confirm.mux": "Start Termote on %s? Choose its terminal backend:\n\n%s\n\n" +
 			"The first start registers it as a service of your account, without a web port: it starts again at each login. " +
@@ -103,12 +105,30 @@ var nativeTexts = map[string]map[string]string{
 			"The programs running in the terminals keep running.",
 
 		// Install.
-		"install.title": "Install Termote",
-		"install.yes":   "Install",
+		"install.title":         "Install Termote",
+		"install.title.backend": "Install and start",
+		"install.yes":           "Install",
 		"install.confirm": "Install Termote on %s?\n\nThe app runs Termote's installer, the copy it carries of " +
 			"https://termote.ohnice.app/%s: it downloads the newest release from GitHub, checks its checksum and " +
 			"signature, and puts it in %s, without administrator rights. Then it starts Termote as a service of " +
 			"your account, without a web port: it starts again at each login.",
+		// What the install adds (withBackendText, BackendConfirmText): a
+		// backend's name, then its note.
+		"install.confirm.withNone": "Termote also needs a program that keeps your terminals open. When none is there, the app installs %s too. %s",
+		"install.confirm.with":     "The app installs %s too, unless it is there already, and Termote uses it. %s",
+		"backend.confirm": "Install %s on %s, then start Termote?\n\n%s\n\nThe first start registers Termote as a service of your account, " +
+			"without a web port: it starts again at each login.",
+		"backend.note.hc": "Termote runs the copy it carries of herdr-core's installer: it downloads the release from releases.herdr.dev, " +
+			"checks its SHA-256 and puts it in %s, for your account only. herdr-core is an early version.",
+		"backend.note.hc.linux": "Termote runs the copy it carries of herdr-core's installer: it downloads the release from releases.herdr.dev, " +
+			"checks its SHA-256 and puts it in %s, for your account only. herdr-core is an early version, and its files are not signed. " +
+			"When it starts it turns on systemd linger for your account: your services then keep running after you log out.",
+		"backend.note.hc.windows": "Termote runs the copy it carries of herdr-core's installer: it downloads the release from releases.herdr.dev, " +
+			"checks its SHA-256 and puts it in %s, for your account only. herdr-core is an early version, and its files are not signed.",
+		"backend.note.herdr": "Termote runs the copy it carries of Herdr's installer: it downloads the release that herdr.dev names, " +
+			"checks its SHA-256 and puts it in %s, for your account only.",
+		"backend.note.command": "Termote runs: %s",
+		"backend.note.winget":  "This accepts the agreements of winget's source and of the package.",
 
 		// Web access.
 		"web.title":      "Web access",
@@ -340,6 +360,8 @@ var nativeTexts = map[string]map[string]string{
 		"server.yes.restart":   "Khởi động lại",
 		"server.confirm.start": "Khởi động Termote trên %s?\n\nLần khởi động đầu tiên đăng ký Termote làm dịch vụ của tài khoản bạn và không mở cổng web; " +
 			"từ đó mỗi lần bạn đăng nhập máy, Termote sẽ tự chạy. Muốn bật truy cập web thì vào menu Termote.",
+		"server.confirm.startWith": "Khởi động Termote trên %s với %s?\n\nLần khởi động đầu tiên đăng ký Termote làm dịch vụ của tài khoản bạn và không mở cổng web; " +
+			"từ đó mỗi lần bạn đăng nhập máy, Termote sẽ tự chạy. Sau này muốn đổi backend thì vào Cài đặt.",
 		"server.confirm.mux": "Khởi động Termote trên %s? Hãy chọn backend terminal:\n\n%s\n\n" +
 			"Lần khởi động đầu tiên đăng ký Termote làm dịch vụ của tài khoản bạn và không mở cổng web; " +
 			"từ đó mỗi lần bạn đăng nhập máy, Termote sẽ tự chạy. Sau này muốn đổi backend thì vào Cài đặt.",
@@ -353,12 +375,28 @@ var nativeTexts = map[string]map[string]string{
 		"server.confirm.restart": "Khởi động lại Termote trên %s?\n\nMọi thiết bị đang kết nối sẽ kết nối lại sau giây lát. " +
 			"Các chương trình trong terminal vẫn tiếp tục chạy.",
 
-		"install.title": "Cài Termote",
-		"install.yes":   "Cài đặt",
+		"install.title":         "Cài Termote",
+		"install.title.backend": "Cài và khởi động",
+		"install.yes":           "Cài đặt",
 		"install.confirm": "Cài Termote trên %s?\n\nỨng dụng chạy trình cài đặt của Termote (bản sao của " +
 			"https://termote.ohnice.app/%s đi kèm ứng dụng): trình cài đặt tải bản phát hành mới nhất từ GitHub, kiểm tra checksum và " +
 			"chữ ký, rồi đặt vào %s mà không cần quyền quản trị. Sau đó ứng dụng khởi động Termote làm dịch vụ của " +
 			"tài khoản bạn và không mở cổng web; từ đó mỗi lần bạn đăng nhập máy, Termote sẽ tự chạy.",
+		"install.confirm.withNone": "Termote còn cần một chương trình giữ các terminal của bạn luôn mở. Nếu máy chưa có, ứng dụng cài thêm %s. %s",
+		"install.confirm.with":     "Ứng dụng cài thêm %s nếu máy chưa có, và Termote sẽ dùng nó. %s",
+		"backend.confirm": "Cài %s trên %s rồi khởi động Termote?\n\n%s\n\nLần khởi động đầu tiên đăng ký Termote làm dịch vụ của tài khoản bạn " +
+			"và không mở cổng web; từ đó mỗi lần bạn đăng nhập máy, Termote sẽ tự chạy.",
+		"backend.note.hc": "Termote chạy bản sao trình cài đặt của herdr-core đi kèm Termote: trình này tải bản phát hành từ releases.herdr.dev, " +
+			"kiểm tra SHA-256 rồi đặt vào %s, chỉ cho tài khoản của bạn. herdr-core còn là phiên bản sớm.",
+		"backend.note.hc.linux": "Termote chạy bản sao trình cài đặt của herdr-core đi kèm Termote: trình này tải bản phát hành từ releases.herdr.dev, " +
+			"kiểm tra SHA-256 rồi đặt vào %s, chỉ cho tài khoản của bạn. herdr-core còn là phiên bản sớm và các file của nó không có chữ ký. " +
+			"Khi khởi động, nó bật systemd linger cho tài khoản của bạn: các dịch vụ của bạn vẫn chạy sau khi bạn đăng xuất.",
+		"backend.note.hc.windows": "Termote chạy bản sao trình cài đặt của herdr-core đi kèm Termote: trình này tải bản phát hành từ releases.herdr.dev, " +
+			"kiểm tra SHA-256 rồi đặt vào %s, chỉ cho tài khoản của bạn. herdr-core còn là phiên bản sớm và các file của nó không có chữ ký.",
+		"backend.note.herdr": "Termote chạy bản sao trình cài đặt của Herdr đi kèm Termote: trình này tải bản phát hành mà herdr.dev công bố, " +
+			"kiểm tra SHA-256 rồi đặt vào %s, chỉ cho tài khoản của bạn.",
+		"backend.note.command": "Termote chạy: %s",
+		"backend.note.winget":  "Khi đó bạn đồng ý với các điều khoản của nguồn winget và của gói này.",
 
 		"web.title":      "Truy cập web",
 		"web.notRunning": "Server Termote chưa chạy.",

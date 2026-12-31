@@ -12,6 +12,9 @@ import (
 	"github.com/lamngockhuong/termote/desktop/internal/core"
 )
 
+// termoteChoice is the offline page's Install Termote.
+var termoteChoice = core.OfflineChoice{Termote: true}
+
 // newInstallDesktop is a desktop whose installer writes lines and ends with
 // failed's error, and whose CLI reads a running server.
 func newInstallDesktop(t *testing.T, failed error) (*testDesktop, *[][]string) {
@@ -41,10 +44,10 @@ func newInstallDesktop(t *testing.T, failed error) (*testDesktop, *[][]string) {
 func TestInstall(t *testing.T) {
 	td, ran := newInstallDesktop(t, nil)
 	tg := core.WSLTarget("Other") // not the current target: no check, no refresh
-	if !td.installs.Begin(tg) {
+	if !td.installs.Begin(tg, "") {
 		t.Fatal("Begin")
 	}
-	td.install(tg)
+	td.install(tg, termoteChoice)
 	st := td.installs.Status(tg)
 	if st.State != core.InstallDone || st.Lines[0] != "Termote 2.40.0 is installed" {
 		t.Fatalf("%+v", st)
@@ -61,8 +64,8 @@ func TestInstall(t *testing.T) {
 func TestInstallFails(t *testing.T) {
 	td, ran := newInstallDesktop(t, io.ErrUnexpectedEOF)
 	tg := core.WSLTarget("Other")
-	td.installs.Begin(tg)
-	td.install(tg)
+	td.installs.Begin(tg, "")
+	td.install(tg, termoteChoice)
 	if st := td.installs.Status(tg); st.State != core.InstallFailed || st.Installed {
 		t.Fatalf("%+v", st)
 	}
@@ -80,16 +83,16 @@ func TestInstallFromPageRefused(t *testing.T) {
 	if !td.isCurrent(cur) || td.isCurrent(core.WSLTarget("Other")) {
 		t.Fatal("isCurrent")
 	}
-	td.installs.Begin(cur)
+	td.installs.Begin(cur, "")
 	if st := td.installStatus(); st.State != core.InstallConfirming {
 		t.Fatalf("%+v", st)
 	}
-	if td.startInstallFromPage(context.Background()) {
+	if td.startInstallFromPage(context.Background(), termoteChoice) {
 		t.Fatal("a second install while one is asked")
 	}
 	td.installs.Cancel(cur)
 	hold, _ := td.gate.Hold(cur.ID, core.OpServer, 0)
-	if td.startInstallFromPage(context.Background()) {
+	if td.startInstallFromPage(context.Background(), termoteChoice) {
 		t.Fatal("install while the server starts")
 	}
 	hold.Release()
@@ -97,7 +100,7 @@ func TestInstallFromPageRefused(t *testing.T) {
 		t.Fatal("a refused install holds the target")
 	}
 	td.backend = nil
-	if td.startInstallFromPage(context.Background()) || td.isCurrent(cur) {
+	if td.startInstallFromPage(context.Background(), termoteChoice) || td.isCurrent(cur) {
 		t.Fatal("install without a target")
 	}
 	if st := td.installStatus(); st.State != core.InstallIdle || st.Target != "" {
@@ -124,8 +127,8 @@ func TestInstallMuxChoice(t *testing.T) {
 			return func() error { return nil }, nil
 		}
 		tg := core.WSLTarget("Other")
-		td.installs.Begin(tg)
-		td.install(tg)
+		td.installs.Begin(tg, "")
+		td.install(tg, termoteChoice)
 		if len(*asked) != 1 || len((*asked)[0].buttons) != 3 || !slices.Equal(*starts, c.want) {
 			t.Fatalf("answer %d: asked %+v, starts %q", c.answer, *asked, *starts)
 		}
@@ -133,4 +136,147 @@ func TestInstallMuxChoice(t *testing.T) {
 			t.Fatalf("answer %d: %+v", c.answer, st)
 		}
 	}
+}
+
+const noBackends = `{"backends":[{"id":"hc","recommended":true,"install":{"action":"button"}},
+{"id":"herdr","install":{"action":"button"}},{"id":"zellij","install":{"action":"command","command":"brew install zellij"}}]}`
+
+// newBackendDesktop is newFirstStartDesktop whose target lists its backends
+// as list; its backend installers end with failed. It keeps what they ran.
+func newBackendDesktop(t *testing.T, list string, failed error, answer int) (td *testDesktop, starts, ran *[]string, asked *[]question) {
+	td, starts, asked = newFirstStartDesktop(t, `{}`, answer)
+	run := td.servers.RunEnv
+	td.servers.RunEnv = func(ctx context.Context, argv, environ []string) ([]byte, error) {
+		if i := slices.Index(argv, "backend"); i >= 0 {
+			if !slices.Equal(argv[i:], []string{"backend", "list", "--json"}) {
+				t.Errorf("ran %q", argv)
+			}
+			return []byte(list), nil
+		}
+		return run(ctx, argv, environ)
+	}
+	var mu sync.Mutex
+	ran = &[]string{}
+	td.installs = core.NewInstalls()
+	td.installs.Spawn = func(argv, _ []string, _ *os.File, _ io.Writer) (func() error, error) {
+		what, end := "termote", error(nil)
+		if i := slices.Index(argv, "backend"); i >= 0 {
+			what, end = strings.Join(argv[i:], " "), failed
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		*ran = append(*ran, what)
+		return func() error { return end }, nil
+	}
+	return td, starts, ran, asked
+}
+
+// Install Termote brings a backend along only when none is there, the one
+// its question named, and starts with it; nothing else is asked.
+func TestInstallWithBackend(t *testing.T) {
+	const tmuxThere = `{"pick":"tmux","backends":[{"id":"hc","install":{"action":"button"}},{"id":"tmux","installed":true,"usable":true}]}`
+	const noWay = `{"backends":[{"id":"hc","install":{"action":"none","reason":"root"}},{"id":"herdr","install":{"action":"button"}}]}`
+	for _, c := range []struct {
+		name, list, mux string
+		failed          error
+		ran, starts     []string
+	}{
+		{"none there", noBackends, "", nil, []string{"termote", "backend install hc --yes"}, []string{"start --web=false --mux=hc"}},
+		{"one there", tmuxThere, "", nil, []string{"termote"}, []string{"start --web=false --mux=tmux"}},
+		{"Herdr chosen", noBackends, "herdr", nil, []string{"termote", "backend install herdr --yes"}, []string{"start --web=false --mux=herdr"}},
+		{"its install fails", noBackends, "", io.ErrUnexpectedEOF, []string{"termote", "backend install hc --yes"}, nil},
+		// The question named herdr-core: Herdr is not installed in its place.
+		{"no way", noWay, "", nil, []string{"termote"}, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			td, starts, ran, asked := newBackendDesktop(t, c.list, c.failed, 0)
+			tg := core.WSLTarget("Other")
+			td.installs.Begin(tg, c.mux)
+			td.install(tg, core.OfflineChoice{Termote: true, Mux: c.mux})
+			if !slices.Equal(*ran, c.ran) || !slices.Equal(*starts, c.starts) || len(*asked) != 0 {
+				t.Fatalf("ran %q, starts %q, asked %+v", *ran, *starts, *asked)
+			}
+			// The server never answers here.
+			if st := td.installs.Status(tg); st.State != core.InstallFailed || !st.Installed || st.BackendFailed != (c.failed != nil) {
+				t.Fatalf("%+v", st)
+			}
+		})
+	}
+}
+
+// Install and start asks once, in a native dialog, and installs nothing
+// after no; what is there is read again before a failure shows.
+func TestInstallBackendFromPage(t *testing.T) {
+	offer := func(td *testDesktop) {
+		td.offline = core.OfflineInfo{Target: "WSL: Ubuntu", Backends: td.servers.Backends(context.Background(), td.current().Target)}
+	}
+	hc := core.OfflineChoice{Mux: "hc", Install: true}
+	td, _, ran, asked := newBackendDesktop(t, noBackends, nil, 1)
+	offer(td)
+	if td.startInstallFromPage(context.Background(), hc) || len(*ran) != 0 || td.gate.Busy(td.current().Target.ID) != "" {
+		t.Fatalf("no: ran %q", *ran)
+	}
+	if len(*asked) != 1 || !strings.Contains((*asked)[0].message, "herdr-core") || (*asked)[0].def != 1 {
+		t.Fatalf("asked %+v", *asked)
+	}
+	// One the page did not offer to install is not even asked.
+	for _, mux := range []string{"tmux", "zellij"} {
+		if td.startInstallFromPage(context.Background(), core.OfflineChoice{Mux: mux, Install: true}) || len(*asked) != 1 {
+			t.Fatalf("%s: asked %+v", mux, *asked)
+		}
+	}
+
+	td, starts, ran, asked := newBackendDesktop(t, noBackends, io.ErrUnexpectedEOF, 0)
+	offer(td)
+	checks := 0
+	origProbe, orig := probeWSL, linkCheck
+	t.Cleanup(func() { probeWSL, linkCheck = origProbe, orig })
+	probeWSL = func(context.Context, string) error { return io.EOF }
+	linkCheck = func(context.Context, *core.Backend) (string, error) {
+		checks++
+		if st := td.installStatus(); st.State != core.InstallBackend {
+			t.Errorf("read again after the failure shows: %+v", st)
+		}
+		return "", &core.LinkError{NotRunning: true}
+	}
+	if !td.startInstallFromPage(context.Background(), hc) {
+		t.Fatal("not started")
+	}
+	waitStarts(t, td, starts)
+	if len(*asked) != 1 || !slices.Equal(*ran, []string{"backend install hc --yes"}) || len(*starts) != 0 || checks != 1 {
+		t.Fatalf("asked %+v, ran %q, starts %q, checks %d", *asked, *ran, *starts, checks)
+	}
+	if st := td.installStatus(); st.State != core.InstallFailed || !st.BackendFailed || !st.Only {
+		t.Fatalf("%+v", st)
+	}
+	if td.offlineInfo().Backends == nil {
+		t.Fatal("the choices were lost")
+	}
+}
+
+// A target that was never started tells its backends when it cannot be
+// reached; a link that failed for another reason, or found no Termote, asks
+// nothing.
+func TestCheckReadsBackends(t *testing.T) {
+	td, _, _, _ := newBackendDesktop(t, noBackends, nil, 0)
+	origProbe, orig := probeWSL, linkCheck
+	t.Cleanup(func() { probeWSL, linkCheck = origProbe, orig })
+	probeWSL = func(context.Context, string) error { return io.EOF }
+	for _, c := range []struct {
+		err   *core.LinkError
+		reads bool
+		up    bool
+	}{
+		{&core.LinkError{NotRunning: true}, true, true},
+		{&core.LinkError{Missing: true}, false, true},
+		{&core.LinkError{Timeout: true}, false, false},
+	} {
+		linkCheck = func(context.Context, *core.Backend) (string, error) { return "", c.err }
+		b, seq := td.beginConnect()
+		_ = td.check(context.Background(), b, seq)
+		if info := td.offlineInfo(); (info.Backends != nil) != c.reads || info.WSLUp != c.up || info.Distro != "Ubuntu" {
+			t.Fatalf("%+v: %+v", c.err, info)
+		}
+	}
+	td.bg.Wait()
 }

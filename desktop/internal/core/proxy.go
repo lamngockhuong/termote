@@ -130,18 +130,18 @@ type Proxy struct {
 	// link: only the page Go served last can start it, not a link any
 	// content of the window loads (an image).
 	appOldKey atomic.Pointer[string]
-	// serverKey is the offline page's "Start Termote" link's, likewise;
-	// lastServerStart is when that link was last taken.
-	serverKey       atomic.Pointer[string]
+	// offlineKeys are the one-time keys of the offline page's button and
+	// links, likewise, with what each asks for (backends.go). lastServerStart
+	// and lastInstall are when a link that starts, or installs, was last
+	// taken.
+	offlineKeys     atomic.Pointer[map[string]OfflineChoice]
 	lastServerStart atomic.Int64
-	// installKey is the offline page's "Install Termote" link's, likewise;
-	// lastInstall is when that link was last taken.
-	installKey  atomic.Pointer[string]
-	lastInstall atomic.Int64
-	// StartInstall asks the user, in a native dialog, to install Termote on
-	// the current target (the offline page's button): true once they said
-	// yes and it started (it runs on, InstallStatus tells how it goes).
-	StartInstall func(ctx context.Context) bool
+	lastInstall     atomic.Int64
+	// StartInstall asks the user, in a native dialog, to install what the
+	// choice says on the current target, Termote or a backend (the offline
+	// page's button or links): true once they said yes and it started (it
+	// runs on, InstallStatus tells how it goes).
+	StartInstall func(ctx context.Context, c OfflineChoice) bool
 	// InstallStatus is the current target's last install.
 	InstallStatus func() InstallStatus
 	// ServerInfo reads the current target's status (server_page.go); nil
@@ -154,7 +154,7 @@ type Proxy struct {
 	// StartServer asks the user, in a native dialog, to start the current
 	// target's server (the offline page's button): true once they said yes
 	// and it started (it runs on, ServerOp tells how it goes).
-	StartServer func(ctx context.Context) bool
+	StartServer func(ctx context.Context, c OfflineChoice) bool
 	// ServerOp is the current target's last server action.
 	ServerOp func() ServerOpStatus
 	// StartOptions reads and changes the current target's start options
@@ -475,6 +475,14 @@ type OfflineInfo struct {
 	Old     bool
 	Version string
 	Message string
+	// Distro is a WSL target's distro, WSLUp whether it answered.
+	Distro string
+	WSLUp  bool
+	// Backends are the target's terminal backends, nil when they are not
+	// known (it was started before, or its Termote cannot tell); Default is
+	// the one installed with Termote (DefaultBackend).
+	Backends *BackendList
+	Default  string
 }
 
 // signedUpdateVersion is the first Termote whose update checks the
@@ -507,7 +515,7 @@ func (p *Proxy) servePage(w http.ResponseWriter, r *http.Request) {
 		p.writeGoTo(w, "/")
 		return
 	}
-	writePage(w, offlinePageWith(p.lang(), info, p.StartUpdate != nil, p.offlineButton(info)))
+	writePage(w, offlinePageWith(p.lang(), info, p.StartUpdate != nil, p.offlineChoices(info, nil)))
 }
 
 // getOnly answers 405 to anything but GET and HEAD: false then.
@@ -642,7 +650,11 @@ func offlinePageWith(lang string, info OfflineInfo, canUpdate bool, button strin
 		b.WriteString(`<pre>termote update</pre>` +
 			`<p>` + tr("offline.homebrew") + `</p><pre>brew upgrade termote &amp;&amp; termote restart</pre>`)
 	case button != "":
-		b.WriteString(button + `<p>` + tr("offline.orStart") + `</p><pre>termote start --web=false</pre>`)
+		b.WriteString(button)
+		// Without a backend, start would only refuse.
+		if info.Backends == nil || info.Backends.Pick != "" {
+			b.WriteString(`<p>` + tr("offline.orStart") + `</p><pre>termote start --web=false</pre>`)
+		}
 	default:
 		b.WriteString(`<p>` + tr("offline.start") + `</p><pre>termote start --web=false</pre>`)
 	}
@@ -651,7 +663,31 @@ func offlinePageWith(lang string, info OfflineInfo, canUpdate bool, button strin
 	}
 	b.WriteString(`<p><a href="/desktop/retry">` + tr("page.retry") + `</a> · <a href="` + AppLogViewPath + `">` +
 		tr("offline.showLog") + `</a></p>`)
-	return pageShell(lang, "", "", what, []pageRow{row}, b.String())
+	return pageShell(lang, "", "", what, offlineRows(lang, info, row), b.String())
+}
+
+// offlineRows are the offline page's rows, the startup page's in the same
+// order: WSL for a distro, server (made by the caller), then the terminal
+// backend.
+func offlineRows(lang string, info OfflineInfo, server pageRow) []pageRow {
+	tr := func(key string) string { return NativeText(lang, key) }
+	var rows []pageRow
+	if info.Distro != "" {
+		r := pageRow{Name: tr("row.wsl"), Detail: info.Distro, State: rowDone, Status: tr("row.ready")}
+		if !info.WSLUp {
+			r.State, r.Status = rowFailed, tr("row.failed")
+		}
+		rows = append(rows, r)
+	}
+	term := pageRow{Name: tr("row.terminals"), State: rowWaiting, Status: tr("row.notRunning")}
+	if l := info.Backends; l != nil {
+		if l.Pick != "" {
+			term.Detail, term.State, term.Status = BackendName(info.GOOS, l.Pick), rowDone, tr("row.installed")
+		} else {
+			term.State, term.Status = rowFailed, tr("row.notInstalled")
+		}
+	}
+	return append(rows, server, term)
 }
 
 func writeJSON(w http.ResponseWriter, v any) {

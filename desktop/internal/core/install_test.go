@@ -117,7 +117,7 @@ func TestInstallsRun(t *testing.T) {
 	if err := in.Run(tg); !errors.Is(err, errNoInstall) {
 		t.Fatalf("run without Begin: %v", err)
 	}
-	if !in.Begin(tg) || in.Begin(tg) {
+	if !in.Begin(tg, "") || in.Begin(tg, "") {
 		t.Fatal("Begin: one asked at a time")
 	}
 	if st := in.Status(tg); st.State != InstallConfirming {
@@ -143,7 +143,7 @@ func TestInstallsRun(t *testing.T) {
 	if st.State != InstallStarting || !st.Installed || len(st.Lines) != 2 || st.Lines[1] != "Signature verified." {
 		t.Fatalf("starting %+v", st)
 	}
-	if in.Begin(tg) {
+	if in.Begin(tg, "") {
 		t.Fatal("Begin while it starts")
 	}
 	in.Finish(tg, "the PATH could not be read", nil)
@@ -151,7 +151,7 @@ func TestInstallsRun(t *testing.T) {
 		t.Fatalf("done %+v", st)
 	}
 	// Once ended, another may start; a start that fails says so.
-	if !in.Begin(tg) || in.Run(tg) != nil {
+	if !in.Begin(tg, "") || in.Run(tg) != nil {
 		t.Fatal("second install")
 	}
 	in.Finish(tg, "", errors.New("restart refused\nmore"))
@@ -166,7 +166,7 @@ func TestInstallsRunFails(t *testing.T) {
 	f := &fakeInstall{out: "termote install: CHECKSUM MISMATCH\n", err: errors.New("exit status 1")}
 	in := newFakeInstalls(f, nil)
 	tg := NativeTarget("")
-	in.Begin(tg)
+	in.Begin(tg, "")
 	if err := in.Run(tg); err == nil {
 		t.Fatal("no error")
 	}
@@ -179,7 +179,7 @@ func TestInstallsRunFails(t *testing.T) {
 		t.Fatal("Finish changed a failed install")
 	}
 	f.spawnErr = errors.New("powershell.exe: not found")
-	in.Begin(tg)
+	in.Begin(tg, "")
 	if err := in.Run(tg); err == nil || in.Status(tg).Lines[0] != "powershell.exe: not found" {
 		t.Fatalf("%v %+v", err, in.Status(tg))
 	}
@@ -192,13 +192,13 @@ func TestInstallsAskExpires(t *testing.T) {
 	now := time.Unix(1000, 0)
 	in.now = func() time.Time { return now }
 	tg := NativeTarget("")
-	in.Begin(tg)
+	in.Begin(tg, "")
 	in.Cancel(tg)
-	if in.Status(tg).State != InstallIdle || !in.Begin(tg) {
+	if in.Status(tg).State != InstallIdle || !in.Begin(tg, "") {
 		t.Fatal("cancel")
 	}
 	now = now.Add(updateAskWait)
-	if in.Status(tg).State != InstallIdle || !in.Begin(tg) {
+	if in.Status(tg).State != InstallIdle || !in.Begin(tg, "") {
 		t.Fatal("an old question still holds the target")
 	}
 	in.Cancel(NativeTarget("")) // asked: dropped
@@ -231,16 +231,16 @@ func TestSpawnInstaller(t *testing.T) {
 }
 
 func TestInstallConfirmText(t *testing.T) {
-	if s := installConfirmText("en", NativeTarget(""), "windows"); !strings.Contains(s, "install.ps1") || !strings.Contains(s, `%LOCALAPPDATA%\termote`) {
+	if s := installConfirmText("en", NativeTarget(""), "windows", "amd64", ""); !strings.Contains(s, "install.ps1") || !strings.Contains(s, `%LOCALAPPDATA%\termote`) {
 		t.Fatal(s)
 	}
-	for _, s := range []string{installConfirmText("en", WSLTarget("Ubuntu"), "windows"), installConfirmText("en", NativeTarget(""), "darwin")} {
+	for _, s := range []string{installConfirmText("en", WSLTarget("Ubuntu"), "windows", "amd64", ""), installConfirmText("en", NativeTarget(""), "darwin", "amd64", "")} {
 		if !strings.Contains(s, "install.sh") || !strings.Contains(s, "~/.local/share/termote") || !strings.Contains(s, "without a web port") {
 			t.Fatal(s)
 		}
 	}
-	if !strings.HasPrefix(InstallConfirmText("en", WSLTarget("Ubuntu")), "Install Termote on WSL: Ubuntu?") {
-		t.Fatal(InstallConfirmText("en", WSLTarget("Ubuntu")))
+	if !strings.HasPrefix(InstallConfirmText("en", WSLTarget("Ubuntu"), ""), "Install Termote on WSL: Ubuntu?") {
+		t.Fatal(InstallConfirmText("en", WSLTarget("Ubuntu"), ""))
 	}
 }
 
@@ -258,7 +258,7 @@ func TestProxyInstallFromOfflinePage(t *testing.T) {
 	}
 	var asks atomic.Int32
 	take := true
-	p.StartInstall = func(context.Context) bool { asks.Add(1); return take }
+	p.StartInstall = func(context.Context, OfflineChoice) bool { asks.Add(1); return take }
 	page := func() string {
 		t.Helper()
 		body := do(h, http.MethodGet, "/desktop/offline", nil, nil).Body.String()
