@@ -74,7 +74,7 @@ func TestFindHc(t *testing.T) {
 		t.Fatalf("no version = %v", err)
 	}
 	tc.runner.outputs[testHcBin+" --version"] = "hc 0.1.15\n"
-	if _, err := tc.findHc(); err == nil || !strings.Contains(err.Error(), "hc update") {
+	if _, err := tc.findHc(); err == nil || !strings.Contains(err.Error(), testHcBin+" update") {
 		t.Fatalf("0.1.15 = %v", err)
 	}
 	tc.runner.outputs[testHcBin+" --version"] = "hc 0.1.16 (built 2026-11-01)\n"

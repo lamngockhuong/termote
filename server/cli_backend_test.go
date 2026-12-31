@@ -130,7 +130,7 @@ func TestBackendListInstalled(t *testing.T) {
 	for _, b := range l.Backends {
 		by[b.ID] = b
 	}
-	if b := by["hc"]; !b.Installed || b.Usable || b.Version != "0.1.15" || !strings.Contains(b.Problem, "hc update") || b.Install.Action != muxActionNone {
+	if b := by["hc"]; !b.Installed || b.Usable || b.Version != "0.1.15" || !strings.Contains(b.Problem, testHcBin+" update") || b.Install.Action != muxActionNone {
 		t.Errorf("old hc: %+v", b)
 	}
 	if b := by["herdr"]; !b.Usable || b.Version != "0.9.5" || b.Install != nil {
