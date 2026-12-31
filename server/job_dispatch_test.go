@@ -816,7 +816,7 @@ func TestDispatchWorktreeOpenFailed(t *testing.T) {
 	jt.agent.worktreeSlot = newWorktreeSlot()
 	self := askSelfClaim()
 	j := approvedJob(t, jt.agent.jobs, "a", "")
-	j.Run.Worktree = &jobRunTree{Branch: "fix"}
+	j.Repo, j.Run.Worktree = main, &jobRunTree{Branch: "fix"}
 	leaseJob(t, jt.agent.jobs, j.ID, jobLease{At: time.Now(), PID: self.PID, ProcStart: self.ProcStart, Step: leaseTaken})
 	if _, _, err := jt.agent.dispatchWorktree(context.Background(), j, Group{ID: "w1"}, "", self); !errors.Is(err, errWorktreeOpenFailed) {
 		t.Fatalf("err %v", err)
@@ -824,6 +824,50 @@ func TestDispatchWorktreeOpenFailed(t *testing.T) {
 	l := jt.stored(j.ID).Dispatch.Lease
 	if wm.opened != 1 || l == nil || !l.TreeMade || l.Tree != tree || l.Step != leaseWorktree {
 		t.Errorf("opened %d lease %+v", wm.opened, l)
+	}
+}
+
+// A worktree is never made in another repository than the job's; one of the
+// repository's linked checkouts is the job's repository too (a bare one).
+func TestDispatchWorktreeOtherRepo(t *testing.T) {
+	main, tree, other := t.TempDir(), t.TempDir(), t.TempDir()
+	for _, c := range []struct {
+		name, repo string
+		want       error
+		opened     int
+	}{
+		{"main checkout", main, errWorktreeOpenFailed, 1},
+		{"linked checkout", tree, errWorktreeOpenFailed, 1},
+		{"another repository", other, errWorktreeChanged, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			jt := newJobsTest(t)
+			jt.agent.dispatch = newDispatcher(jt.dir)
+			jt.f.caps = &Caps{Worktrees: true}
+			wm := &openFailWM{fakeWorktreeMux: fakeWorktreeMux{list: WorktreeList{Worktrees: []Worktree{
+				{Path: main, Branch: "main"},
+				{Path: tree, Branch: "fix", Linked: true},
+			}}}}
+			jt.agent.wm, jt.agent.worktreeSlot = wm, newWorktreeSlot()
+			self := askSelfClaim()
+			j := approvedJob(t, jt.agent.jobs, "a", "")
+			j.Repo, j.Run.Worktree = c.repo, &jobRunTree{Branch: "fix"}
+			leaseJob(t, jt.agent.jobs, j.ID, jobLease{At: time.Now(), PID: self.PID, ProcStart: self.ProcStart, Step: leaseTaken})
+			if _, _, err := jt.agent.dispatchWorktree(t.Context(), j, Group{ID: "w1"}, "", self); !errors.Is(err, c.want) {
+				t.Fatalf("err %v, want %v", err, c.want)
+			} else if code := startCode(err, "worktree"); (code == "no_workspace") != (c.opened == 0) {
+				t.Errorf("kept as %q", code)
+			}
+			if l := jt.stored(j.ID).Dispatch.Lease; wm.opened != c.opened || l.TreeMade != (c.opened == 1) {
+				t.Errorf("opened %d, lease %+v", wm.opened, l)
+			}
+			// The slot is free again.
+			release, ok := jt.agent.worktreeSlot.take(t.Context())
+			if !ok {
+				t.Fatal("the worktree slot stayed taken")
+			}
+			release()
+		})
 	}
 }
 

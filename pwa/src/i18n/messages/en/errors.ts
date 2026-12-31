@@ -398,6 +398,8 @@ export default {
   'errors.windows_name':
     'Windows reads this path differently (a \\, comma or similar character)',
   'errors.worktree_failed': 'Could not change the worktree',
+  'errors.worktree_folder_moved':
+    'The folder of this repository was renamed or moved. Go to it in the first terminal of this workspace, or close the workspace and create it again',
   'errors.worktree_not_pushed':
     'The worktree has commits that are neither pushed nor merged',
   'errors.worktree_occupied':

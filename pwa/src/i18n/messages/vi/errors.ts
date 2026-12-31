@@ -396,6 +396,8 @@ export default {
   'errors.windows_name':
     'Windows hiểu đường dẫn này theo cách khác (do có \\, dấu phẩy hoặc ký tự tương tự)',
   'errors.worktree_failed': 'Không thay đổi được worktree',
+  'errors.worktree_folder_moved':
+    'Thư mục của repo này đã bị đổi tên hoặc di chuyển. Hãy chuyển terminal đầu tiên của workspace vào thư mục mới, hoặc đóng workspace rồi tạo lại',
   'errors.worktree_not_pushed': 'Worktree có commit chưa push và chưa merge',
   'errors.worktree_occupied':
     'Có terminal đang làm việc trong worktree này. Hãy đóng terminal đó hoặc chuyển nó sang thư mục khác rồi xóa lại',

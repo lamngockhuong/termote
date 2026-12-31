@@ -204,6 +204,23 @@ describe('WorktreeDialog — new', () => {
     expect(create()).toBeEnabled()
   })
 
+  it.each([
+    ['worktree_failed', 'Could not read the worktrees'],
+    ['worktree_folder_moved', /^The folder of this repository was renamed/],
+  ])(
+    'says of a list refused with %s that reading failed',
+    async (code, text) => {
+      setup({
+        load: vi.fn(async (_groupId: string): Promise<WorktreeList> => {
+          throw new RequestError(409, code, 'x')
+        }),
+      })
+      await loaded()
+      expect(screen.getByText(text)).toBeInTheDocument()
+      expect(screen.queryByText('Could not change the worktree')).toBeNull()
+    },
+  )
+
   it('disables the base for an existing branch and sends none', async () => {
     const p = setup()
     await loaded()

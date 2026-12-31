@@ -126,6 +126,10 @@ var (
 	errWorktreeBusy         = &codedError{"busy", "another worktree change is still running; try again", http.StatusServiceUnavailable}
 	errWorktreeUnknown      = &codedError{"unknown", "the worktree change did not finish in time; check the list", http.StatusGatewayTimeout}
 	errWorktreeFailed       = &codedError{"worktree_failed", "could not change the worktree", http.StatusInternalServerError}
+	// errWorktreeFolderMoved: the backend keeps a folder of the repository
+	// that is gone (renamed or moved since), and the workspace's first pane
+	// is in no repository to go on from.
+	errWorktreeFolderMoved = &codedError{"worktree_folder_moved", "the repository's folder was renamed or moved: go to it in the workspace's first terminal, or close the workspace and create it again", http.StatusConflict}
 	// errWorktreeRunsTermote: the worktree holds the binary this server
 	// runs (its dev shim ran termote start). Removed, the service could not
 	// start again at the next reboot or stop.

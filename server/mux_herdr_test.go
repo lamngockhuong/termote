@@ -101,6 +101,10 @@ type fakeHerdr struct {
 	wtFail    map[string]string
 	wtMessage string
 	wtDelay   time.Duration
+	// wtGone: worktree.* calls naming a workspace fail as git does in a
+	// folder renamed since; wtCwdFail is the code of those naming a cwd.
+	wtGone    bool
+	wtCwdFail string
 	// pane.split, pane.zoom, pane.swap, pane.resize, pane.layout and
 	// pane.rename answer
 	// layoutReply's result for the method (a default shape when missing),
@@ -259,6 +263,14 @@ func (f *fakeHerdr) handle(c net.Conn) {
 		f.mu.Lock()
 		delay, code, msg, list := f.wtDelay, f.wtFail[req.Method], f.wtMessage, f.wtList
 		delete(f.wtFail, req.Method)
+		if f.wtGone && p["workspace_id"] != nil {
+			code, msg = map[string]string{"worktree.create": "worktree_create_failed"}[req.Method], "fatal: cannot change to '/old/repo': No such file or directory"
+			code = cmp.Or(code, "worktree_list_failed")
+		} else if p["cwd"] != nil && f.wtCwdFail != "" {
+			code = f.wtCwdFail
+		} else if p["path"] != nil {
+			f.wtGone = false // Herdr read the folder again
+		}
 		f.mu.Unlock()
 		time.Sleep(delay)
 		if code != "" {

@@ -1112,6 +1112,27 @@ func (a *agentAPI) awaitPane(ctx context.Context, match func(snapPane) bool, dir
 	}
 }
 
+// inJobRepo refuses (errWorktreeChanged) when the backend would make group
+// id's worktree in another repository than repo, the job's. The two are read
+// from different folders: repo from the pane's program, the backend's from
+// its shell or what it kept (herdrMux.callWorktree). repo may be any of the
+// repository's checkouts: a bare one has no main checkout.
+func (a *agentAPI) inJobRepo(ctx context.Context, id, repo string) error {
+	if repo == "" {
+		return nil
+	}
+	r, err := repoFor(ctx, a.wm, id)
+	if err != nil {
+		return err
+	}
+	if sameFolder(r.Main, repo) || slices.ContainsFunc(r.List.Worktrees, func(w Worktree) bool {
+		return w.Path != "" && sameFolder(w.Path, repo)
+	}) {
+		return nil
+	}
+	return failedAs("no_workspace", errWorktreeChanged)
+}
+
 // dispatchWorktree makes the worktree j's run names, from base (the run's,
 // or a trigger's fetched base), runs its setup when the run says full, and
 // returns it with its first pane. A job with a worktree already is never
@@ -1130,6 +1151,11 @@ func (a *agentAPI) dispatchWorktree(ctx context.Context, j job, g Group, base st
 		return nil, snapPane{}, errors.New("another worktree change is under way")
 	}
 	wctx, cancel := context.WithTimeout(ctx, worktreeTimeout)
+	if err := a.inJobRepo(wctx, g.ID, j.Repo); err != nil {
+		cancel()
+		release()
+		return nil, snapPane{}, err
+	}
 	id, err := a.wm.CreateWorktree(wctx, g.ID, branch, base, j.startLabel())
 	// A checkout made whose workspace did not open is this start's all the
 	// same: opened again here, or left for the user (never made twice).

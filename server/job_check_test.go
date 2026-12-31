@@ -813,6 +813,7 @@ func TestJobCheckLeaseKeepsTheTree(t *testing.T) {
 		return nil
 	})
 	leaseJob(t, jt.agent.jobs, j.ID, jobLease{At: time.Now(), PID: self.PID, ProcStart: self.ProcStart, Step: leaseTaken})
+	j.Repo = repo
 	// Its workspace shows no pane: the lease stays as it was written.
 	jt.agent.dispatchWorktree(t.Context(), j, Group{ID: "w1"}, "main", self)
 	l := jt.stored(j.ID).Dispatch.Lease
