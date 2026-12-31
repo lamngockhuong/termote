@@ -45,7 +45,7 @@ are in [session-tabs](session-tabs.md), the stream in [terminal-stream](terminal
     machine's own processor counts, not the emulated Termote's (`server/host_arch_windows.go#hostArch`).
   - One candidate: it is used. Several, at an interactive terminal: it asks, the first being the default.
   - Several, not interactive: the first, with a line that says how to switch.
-  - None: an error that names what to install, the preferred one first.
+  - None: an error that names what to install, the preferred one first, and `termote backend install`.
 - `start` and `restart` start a stopped Herdr or herdr-core at once and wait for it, up to 40 s
   (`server/cli_start.go#cli.waitStarted`, `server/backend_start.go#registerBackendStartRoute`). One that does not
   start is a warning: Termote keeps running and tries again when a page opens. The service's own start at
@@ -53,14 +53,32 @@ are in [session-tabs](session-tabs.md), the stream in [terminal-stream](terminal
 - While the backend's server is on its way, `/api/mux/health` answers `degraded` with `starting`
   (`server/backend_start.go#serverStarter`). The desktop app takes a `degraded` server as started and
   opens it (`desktop/internal/core/webtoggle.go#ServerStatus.answers`).
+- A backend is looked for on `PATH`, then where its installer puts it (`server/backend_find.go#backendSearch.dirs`), by
+  `start` and by the service (`#addBackendToPath`), so one just installed is found before `PATH` names it.
 - Each backend has a check before it is accepted (`server/cli_start.go#cli.preflight`): tmux or
-  psmux on `PATH`; `herdr` on `PATH`; `zellij` on `PATH` at 0.45.0 or later
+  psmux found; `herdr` found; `zellij` found at 0.45.0 or later
   (`server/mux_zellij_cmd.go#zellijMinVersion`); a usable `hc` for herdr-core, 0.1.16 or later
   (`server/hc_conn.go#hcMinVersion`).
 - `availableMuxes` lists the backends whose check passes on this OS
   (`server/cli_start.go#cli.availableMuxes`).
 - The service process builds the backend from `TERMOTE_MUX`; an unknown value stops it with
   "unsupported TERMOTE_MUX" (`server/serve.go#newMux`).
+
+### Listing and installing a backend
+
+- `termote backend list [--json]` tells, for each backend of this OS, whether it is there, whether Termote can use
+  it and why not, and how to install it here: by Termote, by a command to run, or not at all
+  (`server/cli_backend.go#cli.backendList`). It never fails for lack of a backend, and marks the preferred one and
+  the one a first start would pick.
+- `termote backend install <hc|herdr|tmux|zellij> [--yes] [--json]` installs one for this user after a yes
+  (`server/cli_backend_install.go#cli.backendInstall`). herdr-core and Herdr go through the copy of their own installer
+  that Termote carries (`server/backend_scripts/README.md`), once the newest release is one this Termote drives
+  (`#cli.backendRelease`); tmux and Zellij through a Homebrew this user may write, psmux through winget.
+- It ends with 3 when nothing was tried (root, a container, no yes, one too old is there), 4 for a release this Termote does not
+  drive, 5 when it could not be downloaded, 6 when the installer failed or what it left does not run
+  (`#backendRefused`).
+- It never changes the saved backend.
+- The desktop app runs both for its startup screen ([desktop-app.md](desktop-app.md)).
 
 ### Refusals
 

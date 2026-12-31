@@ -115,7 +115,8 @@ Termote needs a terminal backend. The first `termote start` uses a herdr-core or
 runs, else the first one installed of [herdr-core](https://herdr.dev/core/) (recommended),
 [Herdr](https://herdr.dev/#install), tmux (psmux on Windows) and
 [Zellij](https://zellij.dev/documentation/installation); with several installed and a terminal, it asks. On
-Windows on ARM Herdr comes first, since herdr-core has no build there. The choice is saved: change it with
+Windows on ARM Herdr comes first, since herdr-core has no build there. With none installed, run
+`termote backend install hc` (or `herdr`); `termote backend list` shows what is there. The choice is saved: change it with
 `termote restart --mux <backend>`.
 
 Termote organises terminals in three levels: **group → tab → pane**. With tmux,

@@ -55,6 +55,7 @@ termote start --allow-host box.local       # native, add a Host allowlist entry
 termote start --allow-path ~/notes         # native, offer a folder as a Place in Files
 termote restart --lan --port 7700          # change saved options without registering the service again
 termote start --dry-run --json             # only check; print the options it would run with (no password)
+termote backend install hc                 # install a terminal backend (or herdr); backend list: what is here
 termote container up                       # container mode (podman/docker)
 termote container up --lan --port 7681     # container, LAN + custom port
 termote container up --mux herdr           # container, Herdr inside it instead of tmux
@@ -245,6 +246,11 @@ skills <cmd>         The embedded orchestrator skill for Claude Code and Codex: 
                      refresh (what an update runs with the new binary, and start and restart do: rewrites an installed one nobody
                      changed, by the SHA-256 of each file in its marker; never from a checkout)
                      (the same skill ships as the termote-plugins marketplace, scripts/termote-plugins.sh)
+backend <cmd>        The terminal backends of this computer (native only): list [--json] (here, usable, how to get the others, `pick`: what a
+                     first start takes), install <hc|herdr|tmux|zellij> [--yes] [--json] (for this user after a yes, never sudo:
+                     the reviewed copy of upstream's installer in server/backend_scripts; tmux, zellij with a writable
+                     Homebrew, psmux with winget; never changes the saved backend), license
+                     (server/cli_backend.go, server/cli_backend_install.go, server/backend_find.go)
 gate [options] -- <cmd> A heavy command run once the machine has room: slots shared by every process of the user (2 to 6, by its CPUs and memory), a wait
                      while it is overloaded, then the command unchanged, with its own status (75: it did not run);
                      --max-wait, --run-anyway, --low-priority, --pause-on-hold, --max-pause, --min-free, --label

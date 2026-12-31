@@ -40,6 +40,11 @@ Manual testing checklist for Termote features before release.
       with hc first; Enter takes it, prints "Starting herdr-core..." and `termote status` says `ok` with no page open.
       The same first start from the desktop app opens the terminals on the first try
 - [ ] No saved config, hc and tmux installed: `termote start --no-auth` runs on tmux
+- [ ] No backend installed: `termote backend list` says so without an error; `termote backend install hc` names what it installs and
+      asks; after yes `termote start` finds it in the same terminal, and the terminals still open after a reboot
+- [ ] Desktop app, no Termote and no backend: **Install Termote** ends in an open terminal without a terminal window of your own.
+      With Termote but no backend: **Install herdr-core and start** (Herdr on Windows on ARM) does too
+- [ ] Desktop app, network off: the install's page says what went wrong, with **Try again** and the other choices
 
 ### Native Mode (Windows)
 
