@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.54.0](https://github.com/lamngockhuong/termote/compare/v2.53.0...v2.54.0) (2026-12-31)
+
+
+### Features
+
+* **worktrees:** remove worktrees from the Open worktree list ([#1669](https://github.com/lamngockhuong/termote/issues/1669)) ([93e43c8](https://github.com/lamngockhuong/termote/commit/93e43c86e40e245a95619929f9b9f082dd6da444))
+
+
+### Bug Fixes
+
+* **pwa:** keep the line breaks an agent wrote in Chat ([#1667](https://github.com/lamngockhuong/termote/issues/1667)) ([653ad12](https://github.com/lamngockhuong/termote/commit/653ad120d008fb83f0046e42659c0826b21a0926))
+* **pwa:** leave Cloudflare's own pages to the network ([#1665](https://github.com/lamngockhuong/termote/issues/1665)) ([bd7a497](https://github.com/lamngockhuong/termote/commit/bd7a497760c258e6c2e2da332a40f93383487fa6))
+* **worktrees:** follow a repository's renamed folder on Herdr ([#1671](https://github.com/lamngockhuong/termote/issues/1671)) ([2fe9f78](https://github.com/lamngockhuong/termote/commit/2fe9f789d30bc56492330dcbcd30dceb78eb4353))
+* **worktrees:** read tmux's pane folders and dead panes in one reply ([#1670](https://github.com/lamngockhuong/termote/issues/1670)) ([098bc6c](https://github.com/lamngockhuong/termote/commit/098bc6c1888d7abc13c79ac839eef7599f703be4))
+
 ## [2.53.0](https://github.com/lamngockhuong/termote/compare/v2.52.0...v2.53.0) (2026-12-30)
 
 

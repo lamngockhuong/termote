@@ -5400,13 +5400,13 @@ A group in a git repository can open git worktrees as groups of their own, from 
 
   On tmux, Zellij and herdr-core the slug is the branch with every run of characters other than letters, digits, `.`, `_` and `-` turned into one `-`. Either way `feat/x` and `feat-x` share one folder, and the second is refused. On tmux and Zellij the new group is named after the slug unless you give a name; if a group of that name exists, the checkout is kept and **Open worktree** opens it.
 
-* **Open worktree** lists the repository’s other worktrees: one already open is shown, a closed one is opened.
+* **Open worktree** lists the repository’s other worktrees: one already open is shown, a closed one is opened. The bin at the end of a row removes that worktree, open or closed, with the same questions as **Remove worktree** below; the list stays open, so several can go one after another. A closed one is deleted without being opened first, and is refused while a terminal of any group works in its folder. On a [machine](/usage/machines/) with an older Termote only the open ones have the bin.
 
 * **Remove worktree**, on a worktree’s own group, names its branch and folder and asks first. It ends the group’s terminals, closes the group and deletes the folder, files git ignores (`.env`, `node_modules`) included; the branch is kept. Another git repository or linked worktree in a folder git ignores (a clone, a demo) goes too: its files, and any git history stored inside the deleted folder, commits never pushed included. The question names up to ten of those Termote finds and counts the rest, or says that it could not check. It does not find bare repositories: look for them in the ignored folders yourself before you remove. A worktree with uncommitted or untracked changes is asked about a second time: removing it then loses those changes. On tmux, Zellij and herdr-core the group closes first; if git still refuses then, the checkout stays and the group stays closed. On Windows (psmux, herdr-core) a folder cannot be deleted while a program still has a file in it open: Termote waits up to 10 seconds for the closed group’s programs to end, and if one still holds a file (an editor, a dev server started elsewhere), it says so and deletes nothing. Close that program and remove again.
 
 A worktree’s group shows its branch next to its name, indented under its repository’s group as in Herdr; collapsing the repository’s group hides its worktrees too, and its status badge then shows theirs as well. On tmux, Zellij and herdr-core a group counts as a worktree when its first pane (first tab) works in one; a group just opened or moved with `cd` can take a few seconds to show under its repository.
 
-With Herdr, creating and removing run git with your own config, hooks included, as typing the command would. On tmux, Zellij and herdr-core Termote runs git itself with hooks off (no `post-checkout`) and filters off for the checkout: a Git LFS repository gets pointer files, so run `git lfs pull` in the new worktree’s terminal. Branch names with spaces, control or invisible characters are refused.
+With Herdr, creating and removing run git with your own config, hooks included, as typing the command would, except for a closed worktree removed from the **Open worktree** list: Termote’s own git removes it, so your hooks do not run. On tmux, Zellij and herdr-core Termote runs git itself with hooks off (no `post-checkout`) and filters off for the checkout: a Git LFS repository gets pointer files, so run `git lfs pull` in the new worktree’s terminal. Branch names with spaces, control or invisible characters are refused.
 
 #### Setup and teardown
 
@@ -5435,27 +5435,27 @@ An agent can read a repository’s setup and propose one (`termote worktree-setu
 
 Sessions are managed via Termote’s `/api/mux/*` endpoints:
 
-| Endpoint                      | Method | Description                                                                            |
-| ----------------------------- | ------ | -------------------------------------------------------------------------------------- |
-| `/api/mux/snapshot`           | GET    | List all groups/tabs/panes                                                             |
-| `/api/mux/tabs`               | POST   | Create tab (body: `{groupId, name}`)                                                   |
-| `/api/mux/tabs/{id}/select`   | POST   | Switch tab (tmux; Herdr and Zellij select client-side and answer 501)                  |
-| `/api/mux/tabs/{id}`          | PATCH  | Rename tab (body: `{name, key}`; the tab’s `key` refuses a stale id with 409)          |
-| `/api/mux/tabs/{id}?key=`     | DELETE | Remove tab (same `key` check)                                                          |
-| `/api/mux/tabs/{id}/move`     | POST   | Move a tab within its group (body: `{index}`; answers its new `id`)                    |
-| `/api/mux/groups/{id}/move`   | POST   | Move a Herdr workspace (body: `{index}`)                                               |
-| `/api/mux/panes/{id}`         | DELETE | Close a pane (psmux answers 501)                                                       |
-| `/api/mux/panes/{id}/split`   | POST   | Split a pane (body: `{direction: right\|down, cwd?}`; answers the new pane’s `id`)     |
-| `/api/mux/panes/{id}/zoom`    | POST   | Zoom a pane (body: `{mode: toggle\|on\|off}`)                                          |
-| `/api/mux/panes/{id}/swap`    | POST   | Swap with a neighbour (body: `{direction: prev\|next}`; 409 `no_neighbor` past an end) |
-| `/api/mux/panes/{id}/resize`  | POST   | Resize (body: `{direction: left\|right\|up\|down, amount}`, 1–50 cells)                |
-| `/api/mux/groups`             | POST   | Create a group (body: `{name, cwd}`)                                                   |
-| `/api/mux/groups/{id}`        | PATCH  | Rename a group (body: `{name}`)                                                        |
-| `/api/mux/groups/{id}`        | DELETE | Close a group and everything in it                                                     |
-| `/api/mux/worktrees?groupId=` | GET    | A group’s worktrees and local branches (`caps.worktrees`)                              |
-| `/api/mux/worktrees`          | POST   | Create a worktree (body: `{groupId, branch, base, label}`)                             |
-| `/api/mux/worktrees/open`     | POST   | Open a worktree (body: `{groupId, branch}`)                                            |
-| `/api/mux/worktrees/{id}`     | DELETE | Remove a worktree group (body: `{force, path, branch}`)                                |
+| Endpoint                      | Method | Description                                                                                                                                              |
+| ----------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/api/mux/snapshot`           | GET    | List all groups/tabs/panes                                                                                                                               |
+| `/api/mux/tabs`               | POST   | Create tab (body: `{groupId, name}`)                                                                                                                     |
+| `/api/mux/tabs/{id}/select`   | POST   | Switch tab (tmux; Herdr and Zellij select client-side and answer 501)                                                                                    |
+| `/api/mux/tabs/{id}`          | PATCH  | Rename tab (body: `{name, key}`; the tab’s `key` refuses a stale id with 409)                                                                            |
+| `/api/mux/tabs/{id}?key=`     | DELETE | Remove tab (same `key` check)                                                                                                                            |
+| `/api/mux/tabs/{id}/move`     | POST   | Move a tab within its group (body: `{index}`; answers its new `id`)                                                                                      |
+| `/api/mux/groups/{id}/move`   | POST   | Move a Herdr workspace (body: `{index}`)                                                                                                                 |
+| `/api/mux/panes/{id}`         | DELETE | Close a pane (psmux answers 501)                                                                                                                         |
+| `/api/mux/panes/{id}/split`   | POST   | Split a pane (body: `{direction: right\|down, cwd?}`; answers the new pane’s `id`)                                                                       |
+| `/api/mux/panes/{id}/zoom`    | POST   | Zoom a pane (body: `{mode: toggle\|on\|off}`)                                                                                                            |
+| `/api/mux/panes/{id}/swap`    | POST   | Swap with a neighbour (body: `{direction: prev\|next}`; 409 `no_neighbor` past an end)                                                                   |
+| `/api/mux/panes/{id}/resize`  | POST   | Resize (body: `{direction: left\|right\|up\|down, amount}`, 1–50 cells)                                                                                  |
+| `/api/mux/groups`             | POST   | Create a group (body: `{name, cwd}`)                                                                                                                     |
+| `/api/mux/groups/{id}`        | PATCH  | Rename a group (body: `{name}`)                                                                                                                          |
+| `/api/mux/groups/{id}`        | DELETE | Close a group and everything in it                                                                                                                       |
+| `/api/mux/worktrees?groupId=` | GET    | A group’s worktrees and local branches (`caps.worktrees`)                                                                                                |
+| `/api/mux/worktrees`          | POST   | Create a worktree (body: `{groupId, branch, base, label}`)                                                                                               |
+| `/api/mux/worktrees/open`     | POST   | Open a worktree (body: `{groupId, branch}`)                                                                                                              |
+| `/api/mux/worktrees/{id}`     | DELETE | Remove a worktree group (body: `{force, path, branch}`; with `closed: true`, `{id}` is a group of the repository and the worktree is one no group shows) |
 
 ## Troubleshooting
 
