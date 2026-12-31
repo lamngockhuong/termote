@@ -29,6 +29,23 @@ const renderRow = (active?: string, onAdd?: () => void) => {
 const row = (name: RegExp) => screen.getByRole('tab', { name })
 
 describe('TabGroupRows', () => {
+  it('+ asks for a workspace, and opens no form, while there is none', () => {
+    const onAddFirst = vi.fn()
+    render(
+      <TabGroupRows
+        rows={ROWS}
+        onSelect={vi.fn()}
+        onAdd={vi.fn()}
+        onAddFirst={onAddFirst}
+      />,
+    )
+    const add = screen.getByRole('button', { name: 'New tab group' })
+    expect(add).not.toHaveAttribute('aria-expanded')
+    fireEvent.click(add)
+    expect(onAddFirst).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('textbox')).toBeNull()
+  })
+
   it('lists the groups, the tabs in none as No group, the picked one selected', () => {
     renderRow('review')
     expect(screen.getByRole('tablist', { name: 'Tab groups' })).toBeVisible()

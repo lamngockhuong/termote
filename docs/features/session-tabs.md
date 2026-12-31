@@ -54,11 +54,14 @@ elsewhere, in another device or in the backend itself, shows at the next read.
 - When Zellij has no client attached to the workspace, the server refuses with code `no_client` and
   the PWA shows that refusal in a toast (`server/mux_zellij.go#errZellijNoClient`,
   `pwa/src/hooks/use-local-sessions.ts#addSession`, `pwa/src/App.tsx#addTab`).
-- When the server refuses for any other reason, nothing is shown: `createTab` returns no id, the
-  list is read again and no tab appears (`pwa/src/hooks/use-mux-api.ts#createTab`,
-  `pwa/src/hooks/use-local-sessions.ts#addSession`, `pwa/src/App.tsx#addTab`). The toast
-  `shell.addTabFailed` shows only for an unexpected error thrown inside the add
-  (`pwa/src/App.tsx#addTab`).
+- When no tab is made for any other reason, the toast `shell.addTabFailed` says so, never with the
+  server's own words, and a phone's sheet stays open (`pwa/src/hooks/use-mux-api.ts#createTab`,
+  `pwa/src/hooks/use-local-sessions.ts#addSession`, `pwa/src/App.tsx#addTab`).
+- With no workspace to put a tab in (herdr-core's other terminals are none), + and New open the New
+  workspace dialog instead of a form, on a desktop, on the folded sidebar and on a phone; a form
+  still open then does the same (`pwa/src/App.tsx#addTab`,
+  `pwa/src/components/session-tabs.tsx#SessionTabs`, `pwa/src/components/tab-group-row.tsx#TabGroupRows`,
+  `pwa/src/components/session-sidebar.tsx#SessionSidebar`).
 - On a desktop the new tab's terminal takes the keyboard focus, unless the person moved the focus
   elsewhere in the meantime (`pwa/src/App.tsx#addTab`).
 

@@ -107,6 +107,9 @@ interface Props {
   onSelect: (id: string) => void
   // Unset (view-only role): no way to add or close a tab is shown.
   onAdd?: (name: string, icon?: string, description?: string) => void
+  // Set while there is no workspace to put a tab in: New asks for one with
+  // this, and no form opens
+  onAddFirst?: () => void
   onRemove?: (id: string) => void
   onUpdate?: (id: string, updates: Partial<Omit<Session, 'id'>>) => void
   // The edit form may change a tab's name (caps.renameTab); false keeps the
@@ -311,6 +314,7 @@ export function SessionSidebar({
   activeId,
   onSelect,
   onAdd,
+  onAddFirst,
   onRemove,
   onUpdate,
   renameTab = true,
@@ -350,6 +354,7 @@ export function SessionSidebar({
   })
   const [showAddForm, setShowAddForm] = useState(false)
   const canAdd = !!onAdd
+  const startAdd = onAddFirst ?? (() => setShowAddForm(true))
   const canRemove = !!onRemove && sessions.length > 1
   const [newName, setNewName] = useState('')
   // Only an icon the user picked; a tab without one shows its agent's logo
@@ -1634,7 +1639,7 @@ export function SessionSidebar({
               <Button
                 variant="primary"
                 size="sm"
-                onClick={() => setShowAddForm(true)}
+                onClick={startAdd}
                 title={t('shell.sidebar.addNew')}
                 className="ui-native:rounded-full"
               >
@@ -1785,8 +1790,9 @@ export function SessionSidebar({
             <IconButton
               variant="primary"
               onClick={() => {
-                onToggleCollapse?.()
-                setShowAddForm(true)
+                // The rail has no room for the form
+                if (!onAddFirst) onToggleCollapse?.()
+                startAdd()
               }}
               title={t('shell.sidebar.addNew')}
               aria-label={t('shell.sidebar.addNew')}
@@ -1880,7 +1886,7 @@ export function SessionSidebar({
               !compact && (
                 <Button
                   variant="primary"
-                  onClick={() => setShowAddForm(true)}
+                  onClick={startAdd}
                   title={t('shell.sidebar.addNew')}
                   className="w-full ui-native:rounded-full"
                 >

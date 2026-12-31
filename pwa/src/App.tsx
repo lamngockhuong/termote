@@ -2106,15 +2106,31 @@ export default function App({
       .finally(settled)
   }
 
-  // A refusal the user can act on (Zellij: no client attached to the
-  // session) is told in a toast; resolves to whether the tab was asked for.
+  // A tab needs a workspace to go in: without one, "new" asks for that
+  // first. herdr-core's other terminals take no tab, so they count as none.
+  const needsGroup = !!groupActions && !groups.some((g) => !g.other)
+  // What a + does then, in place of its form
+  const addFirst = needsGroup ? groupActions.onNew : undefined
+
+  // A tab that was not made is told in a toast, with the reason where the
+  // user can act on it (Zellij: no client attached to the session); resolves
+  // to whether it was made, or its workspace asked for.
   // On a desktop the new tab's terminal takes the keys, from the + or the
   // form left with the focus: its xterm may come frames after the add, and
   // a focus moved elsewhere meanwhile stays there.
   const addTab = useCallback(
     async (...args: Parameters<typeof addSession>) => {
+      // A form left open while the last workspace closed, too
+      if (needsGroup) {
+        setNewGroupOpen(true)
+        return true
+      }
       try {
-        if (!(await addSession(...args)) || isMobile) return true
+        if (!(await addSession(...args))) {
+          showToast(t('shell.addTabFailed'), 'warning')
+          return false
+        }
+        if (isMobile) return true
         const from = document.activeElement
         let frames = NEW_TAB_FOCUS_FRAMES
         const focusNew = () => {
@@ -2138,16 +2154,10 @@ export default function App({
         return false
       }
     },
-    [addSession, isMobile, getTerminal, showToast, t],
+    [needsGroup, addSession, isMobile, getTerminal, showToast, t],
   )
 
-  // A tab needs a workspace to go in: without one, "new" asks for that
-  // first. herdr-core's other terminals take no tab, so they count as none.
-  const needsGroup = !!groupActions && !groups.some((g) => !g.other)
-  const startSession = useCallback(() => {
-    if (needsGroup) setNewGroupOpen(true)
-    else void addTab('')
-  }, [needsGroup, addTab])
+  const startSession = useCallback(() => void addTab(''), [addTab])
 
   const handleMobileAdd = async (
     name: string,
@@ -3128,6 +3138,7 @@ export default function App({
             activeId={activeSession.id}
             onSelect={selectFromList}
             onAdd={readOnly ? undefined : addTab}
+            onAddFirst={addFirst}
             onRemove={readOnly ? undefined : requestRemove}
             onUpdate={readOnly ? undefined : updateSession}
             renameTab={mux.caps.renameTab !== false}
@@ -3181,6 +3192,7 @@ export default function App({
             activeId={activeSession.id}
             onSelect={handleMobileSelect}
             onAdd={readOnly ? undefined : handleMobileAdd}
+            onAddFirst={addFirst}
             onRemove={readOnly ? undefined : requestRemove}
             onUpdate={readOnly ? undefined : updateSession}
             renameTab={mux.caps.renameTab !== false}
@@ -3240,6 +3252,7 @@ export default function App({
             tabGroups={settings.tabGroups}
             tabGroupsLayout={settings.tabGroupsLayout}
             tabGroupsSort={settings.tabGroupsSort}
+            onAddTabFirst={addFirst}
             addTabAsksName={compactSidebar}
             onUpdateTab={readOnly ? undefined : updateSession}
             renameTab={mux.caps.renameTab !== false}

@@ -25,6 +25,8 @@ interface Props {
   // Unset (view-only role): no New tab group button. name: the tab's whole
   // name, its group first
   onAdd?: (name: string, icon?: string) => void
+  // Set while there is no workspace to put a tab in: + asks for one instead
+  onAddFirst?: () => void
   // Unset (view-only role, or a backend that moves no tab): the row keeps
   // its order. The line at from to place to of the lines without it; what
   // it returns settles once the move is over, done or not
@@ -41,7 +43,14 @@ const DRAG_SLOP = 4
 // focus; Enter or Space picks, since a pick switches the tab on screen. +
 // asks for a new group and its first tab. A group moves along the row by a
 // drag (a mouse or a pen) or Alt+Arrow, the others making room.
-export function TabGroupRows({ rows, active, onSelect, onAdd, onMove }: Props) {
+export function TabGroupRows({
+  rows,
+  active,
+  onSelect,
+  onAdd,
+  onAddFirst,
+  onMove,
+}: Props) {
   const { t } = useT()
   const scrollRef = useRef<HTMLDivElement>(null)
   useWheelScrollX(scrollRef)
@@ -297,8 +306,10 @@ export function TabGroupRows({ rows, active, onSelect, onAdd, onMove }: Props) {
           size="sm"
           // Not a press outside the form: + itself closes it
           data-new-tab-group-toggle
-          onClick={() => (formOpen ? closeForm() : setFormOpen(true))}
-          aria-expanded={formOpen}
+          onClick={
+            onAddFirst ?? (() => (formOpen ? closeForm() : setFormOpen(true)))
+          }
+          aria-expanded={onAddFirst ? undefined : formOpen}
           className="size-6 pointer-coarse:size-8"
           aria-label={t('shell.tabGroups.add')}
           title={t('shell.tabGroups.add')}

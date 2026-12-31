@@ -768,8 +768,7 @@ export function useLocalSessions(pollInterval = 5) {
 
   // A refusal the user can act on (RequestError 'no_client': Zellij needs a
   // client attached to the session) reaches the caller, after the refresh;
-  // other failures show on the next snapshot. Resolves to whether the tab
-  // was made.
+  // after any other failure it resolves to false. True: the tab was made.
   const addSession = useCallback(
     async (asked: string, icon?: string, description = '') => {
       const meta = newMeta(icon, description)

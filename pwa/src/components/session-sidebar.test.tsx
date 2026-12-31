@@ -389,6 +389,19 @@ describe('SessionSidebar — desktop expanded (default)', () => {
     expect(screen.getByTitle('Add new session')).toBeInTheDocument()
   })
 
+  it.each([
+    ['desktop', {}],
+    ['the rail', { isCollapsed: true }],
+    ['the phone’s sheet', { isMobile: true, isOpen: true }],
+  ])('New asks for a workspace while there is none: %s', (_, overrides) => {
+    const onAddFirst = vi.fn()
+    renderDesktop([], { onAddFirst, ...overrides })
+    fireEvent.click(screen.getByTitle('Add new session'))
+    expect(onAddFirst).toHaveBeenCalledOnce()
+    expect(onToggleCollapse).not.toHaveBeenCalled()
+    expect(screen.queryByPlaceholderText('Session name')).toBeNull()
+  })
+
   it('shows add form when Add button clicked', () => {
     renderDesktop()
     fireEvent.click(screen.getByTitle('Add new session'))
