@@ -98,6 +98,11 @@ type cli struct {
 
 	run  commandRunner
 	http *http.Client
+	// brewPrefixes are where Homebrew may live; a test's cli has none.
+	brewPrefixes []string
+	// backendHost is what termote backend needs to know of the machine
+	// besides the fields here; nil is the real one.
+	backendHost *backendHost
 	// machine: the machine termote agents --machine reaches (zero: this
 	// server), for one command.
 	machine agentsTarget
@@ -210,6 +215,7 @@ func newCLI() (*cli, error) {
 		getenv:       os.Getenv,
 	}
 	c.hcRunning = c.hcReachable
+	c.brewPrefixes = muxBrewPrefixesFor(home)
 	c.readPassword = func() (string, error) { return readPasswordNoEcho(os.Stdin, c.in) }
 	c.projectDir = findProjectDir(exe, os.Getenv("TERMOTE_PROJECT_DIR"))
 	c.version = cliVersion
@@ -311,6 +317,8 @@ func (c *cli) dispatch(cmd string, args []string) error {
 		return c.cmdSkills(args)
 	case "gate":
 		return c.cmdGate(args)
+	case "backend":
+		return c.cmdBackend(args)
 	case "debug":
 		return c.cmdDebug(args)
 	case "menu":
@@ -593,6 +601,12 @@ Commands:
                        it on that machine itself, or use the PWA);
                        --machine <label|id>: the same on one of your machines, but for ask
                        and automation
+  backend <cmd>        The terminal backends of this computer (native only):
+                       list [--json] says which are here, whether Termote can use them and how
+                       to get the others; install <hc|herdr|tmux|zellij> [--yes] [--json]
+                       installs one for this user after a yes, never with sudo (tmux, zellij:
+                       with your Homebrew, on Windows psmux with winget); license prints where
+                       the installers it carries come from
   skills <cmd>         The orchestrator skill for Claude Code and Codex, embedded here:
                        install, uninstall [--agent claude|codex|all], status [--json],
                        refresh (what an update runs: rewrites one installed before that

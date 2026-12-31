@@ -27,10 +27,14 @@ var testHcBin = func() string {
 	return "/usr/bin/hc"
 }()
 
-// absHcRunner finds hc, once on the fake PATH, at testHcBin.
+// absHcRunner finds hc, once on the fake PATH, at testHcBin, and the others
+// as fakeRunner does.
 type absHcRunner struct{ *fakeRunner }
 
 func (r absHcRunner) LookPath(name string) (string, error) {
+	if name != "hc" {
+		return r.fakeRunner.LookPath(name)
+	}
 	if !r.paths[name] {
 		return "", exec.ErrNotFound
 	}

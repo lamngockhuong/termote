@@ -949,6 +949,9 @@ func startServeMode(cfg serveConfig) {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if !runningInContainer() {
+		addBackendToPath(cfg.MuxBackend, hostBackendSearch())
+	}
 	m, err := newMux(ctx, cfg)
 	if err != nil {
 		fatal(err)
