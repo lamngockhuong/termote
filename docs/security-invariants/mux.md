@@ -790,7 +790,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     must be linked, on that branch, openable and shown by no workspace (`confirmedClosed`; `not_linked`, else
     `changed`, one opened since included), before the teardown and again under the slot, as is `notOccupied`: a pane or
     process of any workspace whose folder is in it is 409 `worktree_occupied`, `force` or not, since nothing here ends it (tmux: read afresh, `paneFolders`, never the
-    folders the snapshot keeps after a failed read; a read that fails removes nothing). The folder is resolved
+    folders the snapshot keeps after a failed read; a read that fails, or tells no folder for a live pane, removes nothing). The folder is resolved
     again (`repoInfo`: linked, that very work tree), `dirty` is checked without `force`, and git alone removes the
     path of its own list, on Herdr too (`removeUnopenedWorktree`: hooks and filters off, a locked one refused).
     `removable` in the list goes to a full client only. An older server ignores `closed` and refuses, since the id's own

@@ -1094,8 +1094,9 @@ func tmuxPaneProcesses(ctx context.Context) map[tmuxWindowKey][]tmuxPaneProc {
 }
 
 // paneFolders reads the folder of every pane now, past what
-// tmuxPaneProcesses keeps: a reply that failed, or that could not be read for
-// every pane there is, is an error.
+// tmuxPaneProcesses keeps: a reply that failed, or that does not tell the
+// folder of every live pane, is an error. psmux may not know a pane's folder,
+// which is left out there: Windows deletes no folder a process works in.
 func (tmuxMux) paneFolders(ctx context.Context) ([]string, error) {
 	args, parse := tmuxPaneListing()
 	out, err := tmuxCmd(ctx, args...).Output()
@@ -1103,17 +1104,32 @@ func (tmuxMux) paneFolders(ctx context.Context) ([]string, error) {
 		return nil, fmt.Errorf("tmux list-panes: %w", err)
 	}
 	var dirs []string
+	unknown := 0
 	for _, panes := range parse(out) {
 		for _, p := range panes {
 			dirs = append(dirs, p.proc.Cwd)
+			if p.proc.Cwd == "" {
+				unknown++
+			}
 		}
 	}
-	ids, err := tmuxCmd(ctx, "list-panes", "-a", "-F", "#{pane_id}").Output()
+	ids, err := tmuxCmd(ctx, "list-panes", "-a", "-F", "#{pane_id}:#{pane_dead}").Output()
 	if err != nil {
 		return nil, fmt.Errorf("tmux list-panes: %w", err)
 	}
-	if n := len(strings.Fields(string(ids))); n == 0 || len(dirs) < n {
-		return nil, fmt.Errorf("tmux list-panes: read %d of %d panes", len(dirs), n)
+	panes := strings.Fields(string(ids))
+	if len(panes) == 0 || len(dirs) < len(panes) {
+		return nil, fmt.Errorf("tmux list-panes: read %d of %d panes", len(dirs), len(panes))
+	}
+	// A pane kept after its program ended has no folder.
+	dead := 0
+	for _, p := range panes {
+		if strings.HasSuffix(p, ":1") {
+			dead++
+		}
+	}
+	if unknown > dead && !tmuxIsPsmux {
+		return nil, fmt.Errorf("tmux list-panes: no folder for %d live panes", unknown-dead)
 	}
 	return dirs, nil
 }

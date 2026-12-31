@@ -178,16 +178,19 @@ func TestNotOccupiedTmux(t *testing.T) {
 	tree := t.TempDir()
 	in := tmuxPaneLine("$0", "0", "1", "0", "sh", tree)
 	out := tmuxPaneLine("$0", "0", "0", "1", "sh", "/")
+	lost := tmuxPaneLine("$0", "0", "1", "0", "sh", "")
 	for name, c := range map[string]struct {
 		panes, ids fakeTmuxReply
 		occupied   bool
 		fails      bool
 	}{
-		"elsewhere":      {panes: fakeTmuxReply{out: out}, ids: fakeTmuxReply{out: "%0\n"}},
-		"in it":          {panes: fakeTmuxReply{out: out + in}, ids: fakeTmuxReply{out: "%0\n%1\n"}, occupied: true},
-		"a pane missing": {panes: fakeTmuxReply{out: out}, ids: fakeTmuxReply{out: "%0\n%1\n"}, fails: true},
+		"elsewhere":      {panes: fakeTmuxReply{out: out}, ids: fakeTmuxReply{out: "%0:0\n"}},
+		"in it":          {panes: fakeTmuxReply{out: out + in}, ids: fakeTmuxReply{out: "%0:0\n%1:0\n"}, occupied: true},
+		"a pane missing": {panes: fakeTmuxReply{out: out}, ids: fakeTmuxReply{out: "%0:0\n%1:0\n"}, fails: true},
 		"no pane":        {fails: true},
-		"read fails":     {panes: fakeTmuxReply{stderr: "boom", code: 1}, ids: fakeTmuxReply{out: "%0\n"}, fails: true},
+		"unknown folder": {panes: fakeTmuxReply{out: out + lost}, ids: fakeTmuxReply{out: "%0:0\n%1:0\n"}, fails: true},
+		"a dead pane":    {panes: fakeTmuxReply{out: out + lost}, ids: fakeTmuxReply{out: "%0:0\n%1:1\n"}},
+		"read fails":     {panes: fakeTmuxReply{stderr: "boom", code: 1}, ids: fakeTmuxReply{out: "%0:0\n"}, fails: true},
 		"count fails":    {panes: fakeTmuxReply{out: out}, ids: fakeTmuxReply{stderr: "boom", code: 1}, fails: true},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -316,8 +316,9 @@ test.describe('Worktrees from the PWA', () => {
     request,
   }) => {
     await open(page)
-    // Made by git alone, so no group shows them; enough to scroll the list
-    const branches = Array.from({ length: 8 }, fresh)
+    // Made by git alone, so no group shows them. Taller than the page: a row
+    // only under the footer still counts as in the viewport
+    const branches = Array.from({ length: 14 }, fresh)
     for (const b of branches) git('worktree', 'add', '-q', '-b', b, `${repo}-${b}`)
     const [branch, dirty] = branches
     writeFileSync(join(pathOf(dirty), 'untracked.txt'), 'work in progress\n')

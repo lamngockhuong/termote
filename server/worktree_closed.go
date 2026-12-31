@@ -68,8 +68,8 @@ type paneFolderer interface {
 	paneFolders(ctx context.Context) ([]string, error)
 }
 
-// notOccupied refuses the worktree at path while a pane works in it. A
-// folder the backend cannot tell for a pane is not counted.
+// notOccupied refuses the worktree at path while a pane works in it. But
+// for tmux, a folder the backend cannot tell for a pane is not counted.
 func (a *worktreeAPI) notOccupied(ctx context.Context, path string) error {
 	if m, ok := a.m.(paneFolderer); ok {
 		dirs, err := m.paneFolders(ctx)
