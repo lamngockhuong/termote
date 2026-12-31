@@ -101,6 +101,11 @@ func (d *desktop) installBackend(t core.Target, c core.OfflineChoice) (mux strin
 	mux = c.Mux
 	if c.Termote {
 		l := d.servers.Backends(ctx, t)
+		if l == nil && mux != "" {
+			// The user chose it: a first start runs with it or says why not
+			// (DoStart leaves a saved backend alone), never with another.
+			return mux, true
+		}
 		if l == nil {
 			// Started before, or a Termote that cannot list its backends: the
 			// user said yes to the start, and is asked only which backend when

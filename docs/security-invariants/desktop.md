@@ -879,7 +879,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `muxChoices`, only when the CLI said it can, and only the one the dialog named: with **Install Termote** that is
   `DefaultBackend` (herdr-core; Herdr on Windows on ARM, by the machine's own processor) or the link's, and only when it is
   not there; when that one cannot be installed the install fails and the page offers the others, it never takes
-  another by itself. The dialog says that herdr-core is an early version, that its files are not signed (Linux,
+  another by itself; when the backends cannot be read, a first start gets the chosen one, or fails. The dialog says that herdr-core is an early version, that its files are not signed (Linux,
   Windows), and that it turns on systemd linger (Linux, WSL). No route of the server installs a backend, and the
   app's are links of its own page: a browser or a phone cannot. The run holds the operation gate (kind `install`), its environment
   is the app's without `TERMOTE_*`, `GH_TOKEN` and `GITHUB_TOKEN`, its output goes through a file, and it is never killed.

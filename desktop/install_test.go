@@ -187,6 +187,8 @@ func TestInstallWithBackend(t *testing.T) {
 		{"its install fails", noBackends, "", io.ErrUnexpectedEOF, []string{"termote", "backend install hc --yes"}, nil},
 		// The question named herdr-core: Herdr is not installed in its place.
 		{"no way", noWay, "", nil, []string{"termote"}, nil},
+		// Herdr was asked for: start runs with it, or says why not.
+		{"Herdr chosen, no list", "", "herdr", nil, []string{"termote"}, []string{"start --web=false --mux=herdr"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			td, starts, ran, asked := newBackendDesktop(t, c.list, c.failed, 0)
