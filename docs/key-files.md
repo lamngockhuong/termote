@@ -425,6 +425,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/mux_herdr.go`                             | Herdr backend                                                       |
 | `server/mux_herdr_layout.go`                      | Herdr pane layout: `pane.split/zoom/swap/resize`                    |
 | `server/herdr_autostart.go`                       | Starts `herdr server` from a full client's snapshot                 |
+| `server/backend_start.go`                         | `start`/`restart` have the server start Herdr or herdr-core at once |
 | `server/herdr_autostart_{unix,windows}.go`        | Per-OS detach flags and not-listening check                         |
 | `server/mux_zellij.go`                            | Zellij backend: snapshot, tabs, sessions, input, text, attach       |
 | `server/mux_zellij_cmd.go`                        | zellij runner (gate, retries), ids, names, version, sockets         |

@@ -36,6 +36,10 @@ Manual testing checklist for Termote features before release.
 - [ ] Process running: `pgrep -f "termote serve"`
 - [ ] PWA accessible at <http://127.0.0.1:7680>
 - [ ] `termote stop` then a login (or `loginctl enable-linger`/reboot) starts it again
+- [ ] No saved config, hc and tmux installed, hc's core stopped and no Herdr running: `termote start` in a terminal asks for the backend
+      with hc first; Enter takes it, prints "Starting herdr-core..." and `termote status` says `ok` with no page open.
+      The same first start from the desktop app opens the terminals on the first try
+- [ ] No saved config, hc and tmux installed: `termote start --no-auth` runs on tmux
 
 ### Native Mode (Windows)
 

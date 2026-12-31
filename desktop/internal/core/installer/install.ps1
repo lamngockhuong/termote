@@ -132,6 +132,16 @@ function Complete-Install {
     Write-Host ""
     Write-Host "  termote start"
     Write-Host ""
+    # start needs one; it says so too, but only once it runs.
+    if (-not (Get-Command hc, herdr, tmux -CommandType Application -ErrorAction SilentlyContinue)) {
+        # herdr-core has no build for Windows on ARM. The registry names the
+        # machine's processor; an emulated PowerShell's own variables do not.
+        $arch = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment' -ErrorAction SilentlyContinue).PROCESSOR_ARCHITECTURE
+        $backends = if ($arch -eq 'ARM64') { 'Herdr (https://herdr.dev, recommended) or psmux (winget install psmux)' }
+            else { 'herdr-core (https://herdr.dev/core/, recommended), Herdr (https://herdr.dev) or psmux (winget install psmux)' }
+        Write-Host "It needs a terminal backend, and none was found here. Install one first: $backends."
+        Write-Host ""
+    }
     Write-Host "Setting this up with a coding agent? It can read: termote help agent"
     Write-Host ""
 }

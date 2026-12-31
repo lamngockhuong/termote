@@ -71,7 +71,8 @@ class Termote < Formula
 
   def caveats
     <<~EOS
-      Termote needs a terminal backend: brew install tmux (or Herdr, or Zellij with --mux zellij).
+      Termote needs a terminal backend: herdr-core (https://herdr.dev/core/, recommended),
+      Herdr (https://herdr.dev), tmux (brew install tmux) or Zellij (brew install zellij).
       Start the server and register it to run at login:
         termote start
       Upgrade:   brew upgrade termote && termote restart

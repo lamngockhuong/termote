@@ -159,13 +159,21 @@ func serverRow(lang, target string, state rowState, status string) pageRow {
 	return pageRow{Name: NativeText(lang, "row.server"), Detail: TargetName(lang, target), State: state, Status: status}
 }
 
+// HealthStarting stands for the health of a degraded server whose backend is
+// being started, or is once a page opens ("starting" in /api/mux/health).
+const HealthStarting = "starting"
+
 // terminalsRow is the "Terminals" row for the server's health, in lang:
-// backend and status as /api/mux/health answers them. It only tells that
-// the server answered (ready), or that its health is degraded; never that
-// a terminal runs, which the health of every backend does not check.
+// backend and status as /api/mux/health answers them (HealthStarting for a
+// backend on its way). It only tells that the server answered (ready), that
+// its backend is starting, or that its health is degraded; never that a
+// terminal runs, which the health of every backend does not check.
 func terminalsRow(lang, backend, status string) pageRow {
 	r := pageRow{Name: NativeText(lang, "row.terminals"), Detail: backend, State: rowDone, Status: NativeText(lang, "row.ready")}
-	if status == "degraded" {
+	switch status {
+	case HealthStarting:
+		r.State, r.Status = rowRunning, NativeText(lang, "row.backendStarting")
+	case healthDegraded:
 		r.State, r.Status = rowFailed, NativeText(lang, "row.degraded")
 	}
 	return r

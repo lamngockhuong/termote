@@ -52,6 +52,7 @@ Covers tmux, psmux, Herdr, Zellij and herdr-core, panes, groups, worktrees and t
 
 - Herdr guard
 - Herdr autostart
+- Backend start
 - Zellij sessions
 - herdr-core
 - herdr-core restore_screen

@@ -14,11 +14,16 @@ nên không phải cài thêm tiến trình terminal nào khác.
 
 ## Yêu cầu
 
-Termote cần một backend terminal: **tmux** (trên Windows là **psmux**) hoặc một server
-**[Herdr](https://herdr.dev/#install)** đang chạy (xem [Backend Herdr](#backend-herdr)); chỉ cần một trong hai. Trên Linux và macOS,
-**[Zellij](https://zellij.dev/documentation/installation)** 0.45.0 trở lên là lựa chọn thứ ba (xem
-[Backend Zellij](#backend-zellij)). Lựa chọn thứ tư, có trên mọi hệ điều hành, là **[herdr-core](https://herdr.dev/core/)**
-(`hc`) 0.1.16 trở lên, tức phần lõi mà ứng dụng herdr kết nối tới (xem [Backend herdr-core](#backend-herdr-core)).
+Termote cần một backend terminal. Thứ tự Termote ưu tiên:
+
+1. **[herdr-core](https://herdr.dev/core/)** (`hc`) 0.1.16 trở lên, tức phần lõi mà ứng dụng herdr kết nối tới (xem
+   [Backend herdr-core](#backend-herdr-core)). herdr-core chưa có bản cho Windows ARM: trên máy đó Herdr đứng đầu.
+2. **[Herdr](https://herdr.dev/#install)** (xem [Backend Herdr](#backend-herdr)).
+3. **tmux** (trên Windows là **psmux**).
+4. **[Zellij](https://zellij.dev/documentation/installation)** 0.45.0 trở lên, trên Linux và macOS (xem
+   [Backend Zellij](#backend-zellij)).
+
+Bạn chỉ cần một trong số này.
 
 File và Changes dùng **git** của bạn; để đi theo link sang một work tree khác của cùng repository cần git 2.36
 trở lên (Ubuntu 22.04 đi kèm 2.34). Với git cũ hơn, những link đó không được đi theo.
@@ -27,25 +32,29 @@ trở lên (Ubuntu 22.04 đi kèm 2.34). Với git cũ hơn, những link đó k
   <TabItem label="Linux">
 
     ```bash
-    # tmux
+    # herdr-core (nên dùng): xem https://herdr.dev/core/
+    # hoặc Herdr: xem https://herdr.dev/#install
+    # hoặc tmux:
     sudo apt install tmux
-    # hoặc dùng Herdr: xem https://herdr.dev/#install
     # hoặc Zellij 0.45+: xem https://zellij.dev/documentation/installation
     ```
   </TabItem>
   <TabItem label="macOS">
 
     ```bash
-    # tmux
+    # herdr-core (nên dùng): xem https://herdr.dev/core/
+    # hoặc Herdr: xem https://herdr.dev/#install
+    # hoặc tmux:
     brew install tmux
-    # hoặc dùng Herdr: xem https://herdr.dev/#install
     # hoặc Zellij 0.45+: brew install zellij
     ```
   </TabItem>
   <TabItem label="Windows">
 
     ```powershell
-    # psmux: tmux-compatible multiplexer for Windows
+    # herdr-core (nên dùng; không có bản cho ARM): xem https://herdr.dev/core/
+    # hoặc Herdr: xem https://herdr.dev/#install
+    # hoặc psmux, bản tương thích tmux cho Windows:
     winget install psmux
     ```
   </TabItem>
@@ -118,13 +127,15 @@ nháp chưa lưu vẫn nằm ở `localhost`, và app đã cài phải được 
 ## `termote start` làm những gì
 
 <Steps>
-1. **Chọn backend** ở lần đầu: Herdr nếu server của nó trả lời trên socket (`$HERDR_SOCKET_PATH`, nếu không có
-   thì `herdr.sock` trong thư mục config của Herdr: `$XDG_CONFIG_HOME/herdr` hoặc `~/.config/herdr`; trên Windows
-   là `%APPDATA%\herdr`, kết nối qua named pipe), tmux (trên Windows là psmux) nếu đã được cài. Khi có cả hai, nó hỏi bạn; nếu không có terminal để
-   hỏi, nó chọn tmux và in ra cách đổi. Khi không có cả hai, nó lấy backend đầu tiên mà `--mux` chấp nhận, theo
-   thứ tự Herdr (đã cài nhưng chưa chạy thì Termote tự mở), Zellij, herdr-core, rồi in ra cách đổi; không có cái
-   nào thì nó dừng lại và gợi ý cách cài từng cái. Lựa chọn được lưu lại và không dò lại nữa, trừ khi bạn truyền
-   `--mux`. Muốn dùng backend khác thì truyền `--mux`, hoặc chọn qua menu (`termote` không kèm lệnh).
+1. **Chọn backend** ở lần đầu: herdr-core hoặc Herdr nếu đang chạy (socket của Herdr là `$HERDR_SOCKET_PATH`, nếu không có
+   thì là `herdr.sock` trong thư mục config của Herdr: `$XDG_CONFIG_HOME/herdr` hoặc `~/.config/herdr`; trên Windows
+   là `%APPDATA%\herdr`, kết nối qua named pipe), nếu không thì backend đã cài đầu tiên theo thứ tự herdr-core, Herdr,
+   tmux (trên Windows là psmux), Zellij; trên Windows ARM thì Herdr đứng trước herdr-core. Khi máy có nhiều backend, nó hỏi
+   bạn và lấy backend đó làm mặc định; nếu không có terminal để hỏi, nó dùng luôn backend đó và in ra cách đổi. Với
+   `--no-auth`, nó bỏ qua herdr-core và Herdr, trừ khi có `--allow-hc-no-auth` hoặc `--allow-herdr-no-auth`. Không có
+   backend nào thì nó dừng lại và cho biết cần cài gì. Lựa chọn được lưu lại và không dò lại nữa, trừ khi bạn truyền
+   `--mux`. Muốn đổi thì chạy `termote restart --mux <backend>`, hoặc chọn qua menu (`termote` không kèm lệnh). Nếu
+   herdr-core hay Herdr chưa chạy, `start` khởi động luôn; khởi động không được thì Termote vẫn chạy và in cảnh báo.
 
 2. **Tạo mật khẩu admin** ở lần đầu (hoặc khi có `--fresh`): gõ một mật khẩu, hoặc nhấn Enter để tự sinh. Mật
    khẩu chỉ được in ra một lần, và chỉ khi `start` chạy trong terminal: khi agent lập trình, script hay một pipe
@@ -230,8 +241,7 @@ macOS không kiểm tra user của kết nối, còn WSL 2 để mọi user Wind
 ## Backend Herdr
 
 Linux, macOS và Windows đều có thể điều khiển workspace của Herdr thay cho tmux (trên Windows là psmux). Herdr phải được cài trên máy này
-([cài Herdr](https://herdr.dev/#install)); Termote giao tiếp qua socket của Herdr và tự chạy `herdr server` khi Herdr chưa chạy. Nếu Herdr đang chạy ở lần
-`start` đầu tiên, nó được chọn tự động; nếu không thì chạy:
+([cài Herdr](https://herdr.dev/#install)); Termote giao tiếp qua socket của Herdr và tự chạy `herdr server` khi Herdr chưa chạy. Để chọn backend này:
 
 ```bash
 termote start --mux herdr
@@ -242,9 +252,9 @@ termote start --mux herdr
   mà chỉ đổi pane mà client đang nhận luồng. Không có nút "hiện trên desktop".
   - Mỗi pane có một huy hiệu trạng thái agent (`idle`/`working`/`blocked`/`done`), được làm mới
   nhiều nhất một lần mỗi chu kỳ poll đã cấu hình; trạng thái không cập nhật ngay lập tức.
-  - Herdr không cần chạy sẵn. Khi bạn mở trang mà không có gì trả lời trên socket của Herdr, Termote chạy `herdr server`
-  ở nền; trang kết nối được sau vài giây (15 giây đầu sau khi server khởi động dành cho bạn hoặc cho một dịch vụ
-  khởi động Herdr, và sau một lần khởi động thất bại Termote chờ 30 giây, tăng gấp đôi mỗi lần đến tối đa 10 phút). Thiết bị chỉ xem
+  - Herdr không cần chạy sẵn. Khi không có gì trả lời trên socket của Herdr, `termote start` và `termote restart` chạy
+  `herdr server` ở nền; mở trang cũng vậy, và trang kết nối được sau vài giây (khi Termote tự khởi động lúc đăng nhập, 15 giây
+  đầu dành cho bạn hoặc cho một dịch vụ khởi động Herdr; sau một lần khởi động thất bại Termote chờ 30 giây, tăng gấp đôi mỗi lần đến tối đa 10 phút). Thiết bị chỉ xem
   không bao giờ khởi động Herdr. Không có tùy chọn nào để tắt tính năng này.
   - Herdr chạy theo cách này vẫn chạy sau `termote stop`, `restart` và `update`, giống tmux, và `termote stop` không dừng nó.
   Khi còn một trang toàn quyền đang mở, Herdr đã dừng bằng `herdr server stop` sẽ được chạy lại. Đầu ra của nó nằm trong `herdr-autostart.log`,
@@ -252,8 +262,6 @@ termote start --mux herdr
   - Các pane của nó nhận môi trường của dịch vụ: biến do phiên đăng nhập hoặc terminal đặt (`SSH_AUTH_SOCK`,
   `DISPLAY`/`WAYLAND_DISPLAY`, đôi khi `DBUS_SESSION_BUS_ADDRESS`, `COLORTERM`) có thể thiếu, còn biến trong file rc của shell vẫn có.
   Hãy tự chạy Herdr từ phiên đó nếu cần giữ chúng.
-  - Trên máy đã cài Herdr nhưng chưa chạy và không có tmux hay psmux, lần `termote start` đầu tiên vẫn báo không tìm thấy backend:
-  hãy chạy `termote start --mux herdr`.
   - Đây là Herdr trên máy của bạn. Container chạy Herdr riêng của nó, xem
   [Cài đặt Container](/vi/installation/docker/#backend-terminal).
   - `--mux herdr --no-auth` bị từ chối nếu không kèm `--allow-herdr-no-auth`. Herdr để lộ mọi
@@ -265,7 +273,7 @@ termote start --mux herdr
 
 Linux và macOS có thể điều khiển các phiên [Zellij](https://zellij.dev/documentation/installation) của bạn thay
 cho tmux. Cần Zellij 0.45.0 trở lên (đã thử với 0.45.1); `start` kiểm tra `zellij` có trong PATH và phiên bản của
-nó. Zellij không bao giờ được chọn tự động:
+nó. Lần `start` đầu tiên xếp Zellij cuối cùng, sau mọi backend khác dùng được; để chọn backend này:
 
 ```bash
 termote start --mux zellij
@@ -296,8 +304,8 @@ và, trên macOS, `TMPDIR` từ shell của bạn sang service, để service th
 [herdr-core](https://herdr.dev/core/) giữ các terminal chạy cho ứng dụng herdr và mọi client khác. Với
 `--mux hc`, Termote cũng là một client như thế: nó hiện các space, tab và pane của terminal trên máy này, theo
 bố cục riêng của Termote hoặc theo bố cục của ứng dụng herdr. Cần có `hc` 0.1.16 trở lên trong PATH (bản phát hành của hc chỉ kèm
-mã băm để đối chiếu, không có chữ ký); `start` kiểm tra phiên bản rồi lưu lại đường dẫn tới `hc`. Termote không bao giờ tự
-chọn backend này:
+mã băm để đối chiếu, không có chữ ký); `start` kiểm tra phiên bản rồi lưu lại đường dẫn tới `hc`. Lần `start` đầu tiên
+ưu tiên backend này; để chọn nó về sau:
 
 ```bash
 termote start --mux hc
@@ -336,7 +344,7 @@ termote start --mux hc
   không còn hiện "done" bên ứng dụng, và ngược lại.
 - **Group mới mang tên thư mục** khi ứng dụng herdr giữ bố cục (ứng dụng tự đặt tên); với bố cục riêng của
   Termote, group lấy tên bạn nhập.
-- **Termote tự khởi động phần lõi** khi bạn mở trang mà nó chưa chạy, giống cách Termote khởi động Herdr. Phần
+- **Termote tự khởi động phần lõi** khi bạn chạy `termote start`, `termote restart`, hoặc mở trang mà nó chưa chạy, giống cách Termote khởi động Herdr. Phần
   lõi do Termote khởi động mang môi trường của service, và terminal ứng dụng mở sau đó thừa hưởng môi trường
   ấy. `termote stop` và `termote uninstall` không bao giờ dừng phần lõi.
 - `start` lưu `HC_SESSION` và `HC_SOCKET` của shell vào config, để service nói chuyện với đúng phần lõi mà shell
@@ -461,7 +469,7 @@ termote logs server     # last server log lines
 | Sự cố                                    | Cách xử lý                                                                                  |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `termote: command not found`             | Mở terminal mới, hoặc thêm `~/.local/bin` vào PATH như trình cài đặt đã in ra                |
-| Không tìm thấy backend terminal          | Cài tmux (Windows: `winget install psmux`) hoặc Herdr, rồi chạy `termote start --mux herdr`   |
+| Không tìm thấy backend terminal          | Cài [một trong các backend](#yêu-cầu), ưu tiên herdr-core, rồi chạy `termote start`          |
 | `zellij not found` / `is too old`        | Cài Zellij 0.45.0 trở lên, rồi chạy `termote start --mux zellij`                             |
 | Thiếu phiên Zellij                       | Chạy `termote start` từ shell thấy các phiên đó (`zellij list-sessions`); phiên EXITED không được liệt kê |
 | `zellij_version_mismatch` sau khi nâng cấp | Khởi động lại các phiên Zellij của bản cũ (hoặc Termote)                                   |

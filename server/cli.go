@@ -91,7 +91,10 @@ type cli struct {
 	exe        string // path of the running binary
 	goos       string
 	goarch     string
-	version    string
+	// hostArch is the machine's architecture: goarch, but for an emulated
+	// Termote on Windows ARM64.
+	hostArch string
+	version  string
 
 	run  commandRunner
 	http *http.Client
@@ -120,6 +123,9 @@ type cli struct {
 	lanSys func() lanSystem
 	// herdrRunning reports whether herdr's server answers on its socket.
 	herdrRunning func() bool
+	// hcRunning reports whether a herdr-core core answers for the session
+	// start would use (saved, or the shell's); it starts none.
+	hcRunning func(saved hcEnv) bool
 	// detachedExited closes when a server this CLI started detached exits.
 	detachedExited <-chan struct{}
 	// degradedWarned is set once waitForServer has warned that the backend
@@ -184,6 +190,7 @@ func newCLI() (*cli, error) {
 		exe:         exe,
 		goos:        runtime.GOOS,
 		goarch:      runtime.GOARCH,
+		hostArch:    hostArch(),
 		run:         execRunner{},
 		// Bound the wait for headers only; a large tarball on a slow link
 		// may take longer than any fixed total timeout.
@@ -202,6 +209,7 @@ func newCLI() (*cli, error) {
 		pid:          os.Getpid(),
 		getenv:       os.Getenv,
 	}
+	c.hcRunning = c.hcReachable
 	c.readPassword = func() (string, error) { return readPasswordNoEcho(os.Stdin, c.in) }
 	c.projectDir = findProjectDir(exe, os.Getenv("TERMOTE_PROJECT_DIR"))
 	c.version = cliVersion
@@ -648,8 +656,10 @@ Options of start (saved; a flag not given keeps its saved value):
                              X-Forwarded-For takes its last entry)
   --no-proxy-client-header   Stop reading it
   --no-auth[=false]          Disable authentication
-  --mux <tmux|herdr|zellij|hc>  Terminal backend (default: herdr when it runs, else
-                             tmux; zellij: Linux and macOS; hc: herdr-core, native only)
+  --mux <tmux|herdr|zellij|hc>  Terminal backend. Default: the saved one; the first time
+                             a running herdr-core or herdr, else the first installed
+                             of hc, herdr, tmux, zellij (asked when there are several).
+                             zellij: Linux and macOS; hc: herdr-core, native only
   --allow-host <name>        Allow another Host name (repeatable)
   --remove-host <name>       Remove an allowed Host name (repeatable)
   --allow-local-user <name>  Serve connections of another OS user of this machine, e.g.

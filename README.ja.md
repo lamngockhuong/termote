@@ -188,7 +188,7 @@ termote start
 
 インストーラーに必要なのは`curl`、`tar`、`sha256sum`/`shasum`（WindowsではPowerShell）だけで、sudoや管理者権限は不要です。アーカイブのチェックサムを検証して`termote`コマンドをインストールしますが、何も起動しません。`termote start`はオプションを保存し、初回はパスワードを作成して（ターミナルで実行したときに一度だけ表示されます。Termoteはハッシュしか保存しないため、忘れた場合は`termote restart --fresh`で新しく設定します）、サービスを登録して起動します。`http://127.0.0.1:7680`（Windowsでは`http://127.0.0.1:7690`）を開いてください。
 
-先にターミナルバックエンドをインストールしておく必要があります: tmux（`sudo apt install tmux`、`brew install tmux`）、Windowsではpsmux（`winget install psmux`）、または[Herdr](https://termote.ohnice.app/installation/native/)。どれを使うかは最初の`start`が検出します。[Zellij](https://zellij.dev/documentation/installation) 0.45.0以降（Linux、macOS）は検出されないため、`--mux zellij`で選択します。[herdr-core](https://herdr.dev/core/)（`hc` 0.1.16以降、全OS、ネイティブのみ）も検出されないため、`--mux hc`で選択します。
+先にターミナルバックエンドをインストールしておく必要があります。Termoteが優先する順に、[herdr-core](https://herdr.dev/core/)（`hc` 0.1.16以降、ネイティブのみ）、[Herdr](https://termote.ohnice.app/installation/native/)、tmux（`sudo apt install tmux`、`brew install tmux`。Windowsではpsmux、`winget install psmux`）、[Zellij](https://zellij.dev/documentation/installation) 0.45.0以降（Linux、macOS）です。ARM版Windowsにはherdr-coreのビルドがないため、Herdrが最優先になります。最初の`start`は、すでに動作中のherdr-coreまたはHerdrを使い、なければインストール済みのうち最初のものを使います。ターミナルで実行していて複数ある場合は確認します。後から変更するには`termote restart --mux <backend>`を実行します。
 
 ### よく使うオプション
 
@@ -323,28 +323,28 @@ flowchart LR
 
 ### `start`のオプション
 
-| フラグ                            | 説明                                                                                                             |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `--port <port>`                   | ポート（デフォルト: 7680、Windows: 7690）                                                                        |
-| `--lan[=false]`                   | すべてのインターフェースで待ち受け（デフォルト: localhostのみ）                                                  |
-| `--tailscale <host[:port]>`       | Tailscale HTTPSで公開（デフォルトポート443）                                                                     |
-| `--no-tailscale`                  | Tailscaleでの公開を停止                                                                                          |
-| `--cloudflare <host>`             | 自分で運用するCloudflare Tunnelのホスト名。前段にCloudflare Accessがない場合は警告                               |
-| `--no-cloudflare`                 | Cloudflareのホスト名を破棄                                                                                       |
-| `--proxy-client-header <name>`    | プロキシがクライアントのアドレスを設定するヘッダー（`--cloudflare`使用時のデフォルト: `CF-Connecting-IP`）       |
-| `--no-proxy-client-header`        | このヘッダーを読まない                                                                                           |
-| `--no-auth[=false]`               | Basic認証を無効化                                                                                                |
-| `--mux <tmux\|herdr\|zellij\|hc>` | ターミナルバックエンド（デフォルト: herdrが動作中ならherdr、なければtmux；zellij：Linux、macOS；hc：herdr-core） |
-| `--allow-host <name>`             | 追加のHostヘッダー値を許可（複数指定可。ワイルドカードなし、セキュリティ注意を参照）                             |
-| `--remove-host <name>`            | 許可済みのHost名を削除（複数指定可）                                                                             |
-| `--allow-local-user <name>`       | このマシンの別のOSユーザー（リバースプロキシなど）の接続を許可（複数指定可、Linux・Windows）                     |
-| `--remove-local-user <name>`      | そのユーザーの接続許可を取り消す（複数指定可）                                                                   |
-| `--allow-path <dir>`              | フォルダをFilesのPlacesに表示（複数指定可）                                                                      |
-| `--remove-path <dir>`             | 許可済みのフォルダを削除（複数指定可）                                                                           |
-| `--allow-herdr-no-auth`           | `--mux herdr --no-auth`と併用する場合に必須                                                                      |
-| `--allow-hc-no-auth`              | `--mux hc --no-auth`と併用する場合に必須                                                                         |
-| `--user <name>`                   | ログインユーザー名（デフォルト: `admin`、コンテナと共有）                                                        |
-| `--fresh`                         | 新しいパスワードを設定                                                                                           |
+| フラグ                            | 説明                                                                                                                                                                                                                                           |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--port <port>`                   | ポート（デフォルト: 7680、Windows: 7690）                                                                                                                                                                                                      |
+| `--lan[=false]`                   | すべてのインターフェースで待ち受け（デフォルト: localhostのみ）                                                                                                                                                                                |
+| `--tailscale <host[:port]>`       | Tailscale HTTPSで公開（デフォルトポート443）                                                                                                                                                                                                   |
+| `--no-tailscale`                  | Tailscaleでの公開を停止                                                                                                                                                                                                                        |
+| `--cloudflare <host>`             | 自分で運用するCloudflare Tunnelのホスト名。前段にCloudflare Accessがない場合は警告                                                                                                                                                             |
+| `--no-cloudflare`                 | Cloudflareのホスト名を破棄                                                                                                                                                                                                                     |
+| `--proxy-client-header <name>`    | プロキシがクライアントのアドレスを設定するヘッダー（`--cloudflare`使用時のデフォルト: `CF-Connecting-IP`）                                                                                                                                     |
+| `--no-proxy-client-header`        | このヘッダーを読まない                                                                                                                                                                                                                         |
+| `--no-auth[=false]`               | Basic認証を無効化                                                                                                                                                                                                                              |
+| `--mux <tmux\|herdr\|zellij\|hc>` | ターミナルバックエンド（デフォルト: 保存済みのもの。初回は動作中のhcまたはherdr、なければhc、herdr、tmux、zellijのうちインストール済みの最初のもの；`--no-auth`ではhcとherdrは許可フラグがある場合のみ；zellij：Linux、macOS；hc：herdr-core） |
+| `--allow-host <name>`             | 追加のHostヘッダー値を許可（複数指定可。ワイルドカードなし、セキュリティ注意を参照）                                                                                                                                                           |
+| `--remove-host <name>`            | 許可済みのHost名を削除（複数指定可）                                                                                                                                                                                                           |
+| `--allow-local-user <name>`       | このマシンの別のOSユーザー（リバースプロキシなど）の接続を許可（複数指定可、Linux・Windows）                                                                                                                                                   |
+| `--remove-local-user <name>`      | そのユーザーの接続許可を取り消す（複数指定可）                                                                                                                                                                                                 |
+| `--allow-path <dir>`              | フォルダをFilesのPlacesに表示（複数指定可）                                                                                                                                                                                                    |
+| `--remove-path <dir>`             | 許可済みのフォルダを削除（複数指定可）                                                                                                                                                                                                         |
+| `--allow-herdr-no-auth`           | `--mux herdr --no-auth`と併用する場合に必須                                                                                                                                                                                                    |
+| `--allow-hc-no-auth`              | `--mux hc --no-auth`と併用する場合に必須                                                                                                                                                                                                       |
+| `--user <name>`                   | ログインユーザー名（デフォルト: `admin`、コンテナと共有）                                                                                                                                                                                      |
+| `--fresh`                         | 新しいパスワードを設定                                                                                                                                                                                                                         |
 
 ### Tailscale HTTPS付き
 
@@ -367,7 +367,7 @@ sudo tailscale set --operator=$USER                    # Linux, once: let Termot
 | macOS            | ✓        | ✓          | `install.sh`   |
 | Windows          | ✓        | ✓          | `install.ps1`  |
 
-> **Windowsサポート**: コンテナモードにはDocker DesktopまたはPodman Desktopが必要です。ネイティブモードには[psmux](https://github.com/psmux/psmux)（Windows用のtmux互換ターミナルマルチプレクサー）が必要で、`winget install psmux`でインストールします。代わりに[Herdr](https://herdr.dev/#install)のサーバーを起動しておいても使えます。
+> **Windowsサポート**: コンテナモードにはDocker DesktopまたはPodman Desktopが必要です。ネイティブモードにはターミナルバックエンドが必要です: [herdr-core](https://herdr.dev/core/)（ARMを除く）、[Herdr](https://herdr.dev/#install)、または[psmux](https://github.com/psmux/psmux)（Windows用のtmux互換ターミナルマルチプレクサー、`winget install psmux`でインストール）。
 
 ## モバイルでの使い方
 

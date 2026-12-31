@@ -90,7 +90,9 @@ PWA chạy được khi không có mạng và dùng như một ứng dụng gố
 
 ### Phiên
 
-Termote sắp xếp terminal theo ba cấp: **group → tab → pane**. Với tmux (mặc định), mỗi group là một phiên tmux (Termote liệt kê mọi phiên trên tmux server, kể cả phiên bạn tự mở) và mỗi tab là một window tmux:
+Termote cần một backend terminal. Lần `termote start` đầu tiên dùng herdr-core hoặc Herdr nếu đang chạy, nếu không thì dùng backend đã cài đầu tiên theo thứ tự [herdr-core](https://herdr.dev/core/) (nên dùng), [Herdr](https://herdr.dev/#install), tmux (psmux trên Windows), [Zellij](https://zellij.dev/documentation/installation); máy có nhiều backend và lệnh chạy trong terminal thì nó hỏi bạn. Trên Windows ARM, Herdr đứng đầu vì herdr-core chưa có bản cài. Lựa chọn được lưu lại; muốn đổi thì chạy `termote restart --mux <backend>`.
+
+Termote sắp xếp terminal theo ba cấp: **group → tab → pane**. Với tmux, mỗi group là một phiên tmux (Termote liệt kê mọi phiên trên tmux server, kể cả phiên bạn tự mở) và mỗi tab là một window tmux:
 
 - **Tạo mới:** Nhấn nút "+" trong thanh bên
 - **Chuyển phiên:** Nhấn tên phiên trong thanh bên
@@ -98,11 +100,11 @@ Termote sắp xếp terminal theo ba cấp: **group → tab → pane**. Với tm
 
 Các phiên độc lập với nhau: chạy Claude Code ở phiên này, một tiến trình build ở phiên khác.
 
-Bạn có thể dùng [Herdr](https://herdr.dev/#install) thay cho tmux bằng `termote start --mux herdr` (native) hoặc `termote container up --mux herdr` (container). Khi đó một tab có thể có nhiều pane, và mỗi pane hiện một nhãn cho biết trạng thái của agent lập trình đang chạy trong đó. Trong container, Herdr chạy ngay bên trong nên chỉ thấy các terminal của container.
+Để dùng [Herdr](https://herdr.dev/#install), chạy `termote start --mux herdr` (native) hoặc `termote container up --mux herdr` (container). Khi đó một tab có thể có nhiều pane, và mỗi pane hiện một nhãn cho biết trạng thái của agent lập trình đang chạy trong đó. Trong container, Herdr chạy ngay bên trong nên chỉ thấy các terminal của container.
 
-Trên Linux và macOS, bạn cũng có thể dùng [Zellij](https://zellij.dev/documentation/installation) 0.45.0 trở lên bằng `termote start --mux zellij`, hoặc `termote container up --mux zellij` trên mọi máy (image đã có sẵn Zellij). Khi đó một group là một phiên Zellij (Termote liệt kê mọi phiên đang chạy của bạn), một tab là một tab Zellij và một pane là một pane terminal. Termote không bao giờ tự chọn Zellij: bạn chọn nó bằng `--mux zellij`, menu (`termote` không kèm lệnh) hoặc câu hỏi ở lần chạy đầu của container.
+Trên Linux và macOS, bạn cũng có thể dùng [Zellij](https://zellij.dev/documentation/installation) 0.45.0 trở lên bằng `termote start --mux zellij`, hoặc `termote container up --mux zellij` trên mọi máy (image đã có sẵn Zellij). Khi đó một group là một phiên Zellij (Termote liệt kê mọi phiên đang chạy của bạn), một tab là một tab Zellij và một pane là một pane terminal.
 
-Nếu bạn dùng ứng dụng herdr, `termote start --mux hc` hiện đúng các space, tab và pane mà ứng dụng đang hiện trên máy này; Termote khi đó là thêm một client của [herdr-core](https://herdr.dev/core/) (`hc` 0.1.16 trở lên, trên mọi hệ điều hành). Tab hay pane chia mới tạo trong Termote hiện trong ứng dụng sau khoảng một giây, và ngược lại. Termote không bao giờ tự chọn herdr-core, và herdr-core không bao giờ chạy trong container.
+Nếu bạn dùng ứng dụng herdr, `termote start --mux hc` hiện đúng các space, tab và pane mà ứng dụng đang hiện trên máy này; Termote khi đó là thêm một client của [herdr-core](https://herdr.dev/core/) (`hc` 0.1.16 trở lên, trên mọi hệ điều hành). Tab hay pane chia mới tạo trong Termote hiện trong ứng dụng sau khoảng một giây, và ngược lại. herdr-core không bao giờ chạy trong container.
 
 ### Cử chỉ cảm ứng
 

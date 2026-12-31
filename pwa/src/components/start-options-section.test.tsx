@@ -184,8 +184,8 @@ describe('muxOptions', () => {
   it('keeps the backends the machine runs and the one in use', () => {
     expect(muxOptions('linux', undefined, 'tmux')).toEqual(muxChoices('linux'))
     expect(muxOptions('linux', ['hc', 'tmux', 'bogus'], 'tmux')).toEqual([
-      'tmux',
       'hc',
+      'tmux',
     ])
     // The one in use stays, though it no longer runs
     expect(muxOptions('linux', ['tmux'], 'zellij')).toEqual(['tmux', 'zellij'])
@@ -314,7 +314,7 @@ describe('StartOptionsSection', () => {
     const select = (await screen.findByLabelText(
       'Terminal backend',
     )) as HTMLSelectElement
-    expect([...select.options].map((o) => o.value)).toEqual(['tmux', 'herdr'])
+    expect([...select.options].map((o) => o.value)).toEqual(['herdr', 'tmux'])
   })
   it('offers every backend of the OS to a Termote without the list', async () => {
     mock.read.mockResolvedValue(ok({}, 'windows'))

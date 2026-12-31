@@ -115,7 +115,7 @@ func TestInstallMuxChoice(t *testing.T) {
 		state  string
 	}{
 		// The server never answers here: the start that ran ends failed.
-		{1, []string{"start --web=false --mux=hc"}, core.InstallFailed},
+		{0, []string{"start --web=false --mux=hc"}, core.InstallFailed},
 		{2, nil, core.InstallFailed},
 	} {
 		td, starts, asked := newFirstStartDesktop(t, dry, c.answer)

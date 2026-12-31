@@ -180,13 +180,15 @@ func IsCLIRefusal(err error) bool {
 	return errors.As(err, &e)
 }
 
-// muxChoices are the backends a target may run, by its OS: zellij has no
-// Windows build.
+// muxChoices are the backends a target may run, by its OS, in the order the
+// CLI prefers them (osMuxes in server/cli_start.go): zellij has no Windows
+// build. On Windows ARM64 the CLI prefers Herdr: its dry run's pick is the
+// default there.
 func muxChoices(goos string) []string {
 	if goos == "windows" {
-		return []string{"tmux", "herdr", "hc"}
+		return []string{"hc", "herdr", "tmux"}
 	}
-	return []string{"tmux", "herdr", "zellij", "hc"}
+	return []string{"hc", "herdr", "tmux", "zellij"}
 }
 
 func hasControl(s string) bool {
@@ -661,7 +663,7 @@ func (s *StartOptions) Apply(ctx context.Context, t Target, p StartPreview, conf
 		if s.waitFor(ctx, t, p.Next, namesPort(p.Flags)) {
 			return done, nil
 		}
-	} else if now, err := s.Read(ctx, t); err == nil && sameOptions(now, p.Current) && s.healthy(ctx, t) {
+	} else if now, err := s.Read(ctx, t); err == nil && sameOptions(now, p.Current) && s.answers(ctx, t) {
 		// Refused before anything changed: the server runs as before.
 		done.DevicesSignedOut = false
 		return done, cliRefusal(runErr)
@@ -697,9 +699,9 @@ func sameOptions(a, b StartOptionsInfo) bool {
 	return string(ja) == string(jb)
 }
 
-func (s *StartOptions) healthy(ctx context.Context, t Target) bool {
+func (s *StartOptions) answers(ctx context.Context, t Target) bool {
 	st, err := ReadStatus(ctx, s.Run, t)
-	return err == nil && st.healthy()
+	return err == nil && st.answers()
 }
 
 // waitFor reports whether t's server answers with want's web mode, and with
@@ -709,7 +711,7 @@ func (s *StartOptions) healthy(ctx context.Context, t Target) bool {
 func (s *StartOptions) waitFor(ctx context.Context, t Target, want StartOptionsInfo, checkPort bool) bool {
 	deadline := time.Now().Add(s.Wait)
 	for {
-		if st, err := ReadStatus(ctx, s.Run, t); err == nil && st.healthy() && st.Web == want.Web && (!want.Web || !checkPort || st.Port == want.Port) {
+		if st, err := ReadStatus(ctx, s.Run, t); err == nil && st.answers() && st.Web == want.Web && (!want.Web || !checkPort || st.Port == want.Port) {
 			return true
 		}
 		if !time.Now().Before(deadline) {

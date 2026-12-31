@@ -385,18 +385,18 @@ func TestMenuStartCloudflare(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	tc.procs = func() ([]procInfo, error) { t.Fatal("services touched"); return nil, nil }
 	// tmux, no LAN, auth on, no Tailscale, a Cloudflare hostname start refuses.
-	tc.in = bufio.NewReader(strings.NewReader("2\nn\nn\nn\ny\nnot a host\n"))
+	tc.in = bufio.NewReader(strings.NewReader("4\nn\nn\nn\ny\nnot a host\n"))
 	if err := tc.menuStart(); err == nil || !strings.Contains(err.Error(), "invalid --cloudflare") {
 		t.Fatalf("hostname not passed: %v", err)
 	}
 	// Declined: start goes on (and stops at the missing tmux).
-	tc.in = bufio.NewReader(strings.NewReader("2\nn\nn\nn\nn\n"))
+	tc.in = bufio.NewReader(strings.NewReader("4\nn\nn\nn\nn\n"))
 	if err := tc.menuStart(); err == nil || !strings.Contains(err.Error(), "tmux not found") {
 		t.Fatalf("declined: %v", err)
 	}
 	// Auth off: not asked, the hostname is dropped (start refuses the pair).
 	tc.saveConfig(savedConfig{Port: 7680, Mux: "tmux", Cloudflare: "term.example.com", PasswordHash: testHash("p")})
-	tc.in = bufio.NewReader(strings.NewReader("2\nn\ny\nn\n"))
+	tc.in = bufio.NewReader(strings.NewReader("4\nn\ny\nn\n"))
 	if err := tc.menuStart(); err == nil || !strings.Contains(err.Error(), "tmux not found") {
 		t.Fatalf("auth off: %v", err)
 	}

@@ -107,17 +107,35 @@ func (c *cli) choose(header string, options []string) string {
 	}
 }
 
+// chooseDefault is choose taking Enter (or the end of the input) as the first
+// option; it returns the index chosen.
+func (c *cli) chooseDefault(header string, options []string) int {
+	fmt.Fprintln(c.out, c.paint(ansiCyan, header))
+	for i, o := range options {
+		fmt.Fprintf(c.out, "  [%d] %s\n", i+1, o)
+	}
+	for {
+		a := c.prompt(fmt.Sprintf("Select (1-%d, Enter for 1): ", len(options)))
+		if a == "" {
+			return 0
+		}
+		if n, err := strconv.Atoi(a); err == nil && n >= 1 && n <= len(options) {
+			fmt.Fprintln(c.out)
+			return n - 1
+		}
+	}
+}
+
 // menuStart asks every option and passes each answer explicitly, so the
 // answers replace the saved values.
 func (c *cli) menuStart() error {
 	var args []string
-	backend, _, _ := strings.Cut(c.choose("Terminal backend:", []string{
-		"auto - herdr when it runs, else tmux",
-		"tmux - tmux (psmux on Windows)",
-		"herdr - Herdr workspaces",
-		"zellij - Zellij sessions (Linux, macOS)",
-		"hc - herdr-core, the terminals herdr-app shows",
-	}), " ")
+	muxes := osMuxes(c.goos, c.hostArch)
+	lines := []string{"auto - the one used before; the first time, of those installed: " + strings.Join(muxes, ", ")}
+	for _, mux := range muxes {
+		lines = append(lines, c.muxLine(mux))
+	}
+	backend, _, _ := strings.Cut(c.choose("Terminal backend:", lines), " ")
 	if backend == "" {
 		return errors.New("cancelled")
 	}

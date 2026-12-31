@@ -1,6 +1,7 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -27,6 +28,8 @@ type fakeServerCLI struct {
 	calls       []string
 	envs        [][]string
 	block       chan struct{} // status waits on it when set
+	// upStatus is the running server's health; "" is ok.
+	upStatus string
 	// dryRun is what start --dry-run --json prints; dryRunFail its refusal.
 	dryRun     string
 	dryRunFail string
@@ -60,7 +63,7 @@ func (f *fakeServerCLI) runEnv(_ context.Context, argv, env []string) ([]byte, e
 		return nil, &CommandError{Message: "flag provided but not defined: -no-probe"}
 	case strings.HasPrefix(args, "status --json"):
 		out := fmt.Appendf(nil, `{"running":%v,"status":%q,"supervisor":%q,"configured":%v,"backend":"tmux","version":"2.40.0"}`,
-			f.running, map[bool]string{true: "ok", false: "not running"}[f.running], f.supervisor, f.configured)
+			f.running, map[bool]string{true: cmp.Or(f.upStatus, "ok"), false: "not running"}[f.running], f.supervisor, f.configured)
 		if !f.running {
 			return out, &CommandError{Message: ""}
 		}
@@ -353,7 +356,7 @@ func TestServerControlMuxOffer(t *testing.T) {
 	f := &fakeServerCLI{dryRun: dry("tmux", "zellij", "tmux", "herdr", "bogus")}
 	s := newTestControl(f, UserPath{Path: "/home/u/bin:/usr/bin", Full: true})
 	o := s.MuxOffer(ctx, tg)
-	if !slices.Equal(o.Choices, []string{"tmux", "herdr", "zellij"}) || o.Recommended != "tmux" {
+	if !slices.Equal(o.Choices, []string{"herdr", "tmux", "zellij"}) || o.Recommended != "tmux" {
 		t.Fatalf("offer %+v", o)
 	}
 	if !slices.Equal(f.calls, []string{"start --dry-run --json --web=false"}) || !slices.Contains(f.envs[0], "PATH=/home/u/bin:/usr/bin") {

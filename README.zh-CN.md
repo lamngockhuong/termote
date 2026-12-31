@@ -188,7 +188,7 @@ termote start
 
 安装程序只需要 `curl`、`tar` 和 `sha256sum`/`shasum`（Windows 上为 PowerShell），不需要 sudo 或管理员权限。它会校验压缩包的校验和，安装 `termote` 命令，但不会启动任何东西。`termote start` 会保存选项，首次运行时创建密码（仅在终端中运行时显示一次；Termote 只保存其哈希，忘记时用 `termote restart --fresh` 设置新密码），然后注册服务并启动。打开 `http://127.0.0.1:7680`（Windows：`http://127.0.0.1:7690`）。
 
-需要先安装终端后端：tmux（`sudo apt install tmux`、`brew install tmux`），Windows 上为 psmux（`winget install psmux`），或者 [Herdr](https://termote.ohnice.app/installation/native/)。首次 `start` 会检测使用哪一个。[Zellij](https://zellij.dev/documentation/installation) 0.45.0 或更高版本（Linux、macOS）不会被自动检测，请用 `--mux zellij` 选择。[herdr-core](https://herdr.dev/core/)（`hc` 0.1.16 或更高版本，所有操作系统，仅原生模式）同样不会被检测，请用 `--mux hc` 选择。
+需要先安装终端后端，Termote 的优先顺序为：[herdr-core](https://herdr.dev/core/)（`hc` 0.1.16 或更高版本，仅原生模式）、[Herdr](https://termote.ohnice.app/installation/native/)、tmux（`sudo apt install tmux`、`brew install tmux`；Windows 上为 psmux，`winget install psmux`），或者 [Zellij](https://zellij.dev/documentation/installation) 0.45.0 或更高版本（Linux、macOS）。在 ARM 版 Windows 上 Herdr 排在第一位，因为 herdr-core 没有对应的构建。首次 `start` 会使用已在运行的 herdr-core 或 Herdr，否则使用已安装的第一个；在终端中运行且有多个时会询问。之后可用 `termote restart --mux <backend>` 更改。
 
 ### 常用选项
 
@@ -323,28 +323,28 @@ flowchart LR
 
 ### `start` 的选项
 
-| 参数                              | 说明                                                                                          |
-| --------------------------------- | --------------------------------------------------------------------------------------------- |
-| `--port <port>`                   | 端口（默认：7680，Windows：7690）                                                             |
-| `--lan[=false]`                   | 在所有网络接口上监听（默认：仅 localhost）                                                    |
-| `--tailscale <host[:port]>`       | 通过 Tailscale HTTPS 发布（默认端口 443）                                                     |
-| `--no-tailscale`                  | 停止通过 Tailscale 发布                                                                       |
-| `--cloudflare <host>`             | 你自己运行的 Cloudflare Tunnel 的主机名；前面没有 Cloudflare Access 时发出警告                |
-| `--no-cloudflare`                 | 清除 Cloudflare 主机名                                                                        |
-| `--proxy-client-header <name>`    | 代理用来传递客户端地址的请求头（使用 `--cloudflare` 时默认：`CF-Connecting-IP`）              |
-| `--no-proxy-client-header`        | 不再读取该请求头                                                                              |
-| `--no-auth[=false]`               | 禁用基本认证                                                                                  |
-| `--mux <tmux\|herdr\|zellij\|hc>` | 终端后端（默认：herdr 正在运行时用 herdr，否则用 tmux；zellij：Linux、macOS；hc：herdr-core） |
-| `--allow-host <name>`             | 允许额外的 Host 头值（可重复；无通配符，参见安全说明）                                        |
-| `--remove-host <name>`            | 移除已允许的 Host 名称（可重复）                                                              |
-| `--allow-local-user <name>`       | 允许本机的另一个系统用户连接，例如反向代理（可重复；Linux、Windows）                          |
-| `--remove-local-user <name>`      | 不再允许该用户连接（可重复）                                                                  |
-| `--allow-path <dir>`              | 在 Files 的 Places 中提供一个文件夹（可重复）                                                 |
-| `--remove-path <dir>`             | 移除已允许的文件夹（可重复）                                                                  |
-| `--allow-herdr-no-auth`           | 与 `--mux herdr --no-auth` 一起使用时必需                                                     |
-| `--allow-hc-no-auth`              | 与 `--mux hc --no-auth` 一起使用时必需                                                        |
-| `--user <name>`                   | 登录用户名（默认：`admin`；与容器共用）                                                       |
-| `--fresh`                         | 设置新密码                                                                                    |
+| 参数                              | 说明                                                                                                                                                                                                           |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--port <port>`                   | 端口（默认：7680，Windows：7690）                                                                                                                                                                              |
+| `--lan[=false]`                   | 在所有网络接口上监听（默认：仅 localhost）                                                                                                                                                                     |
+| `--tailscale <host[:port]>`       | 通过 Tailscale HTTPS 发布（默认端口 443）                                                                                                                                                                      |
+| `--no-tailscale`                  | 停止通过 Tailscale 发布                                                                                                                                                                                        |
+| `--cloudflare <host>`             | 你自己运行的 Cloudflare Tunnel 的主机名；前面没有 Cloudflare Access 时发出警告                                                                                                                                 |
+| `--no-cloudflare`                 | 清除 Cloudflare 主机名                                                                                                                                                                                         |
+| `--proxy-client-header <name>`    | 代理用来传递客户端地址的请求头（使用 `--cloudflare` 时默认：`CF-Connecting-IP`）                                                                                                                               |
+| `--no-proxy-client-header`        | 不再读取该请求头                                                                                                                                                                                               |
+| `--no-auth[=false]`               | 禁用基本认证                                                                                                                                                                                                   |
+| `--mux <tmux\|herdr\|zellij\|hc>` | 终端后端（默认：已保存的；首次为正在运行的 hc 或 herdr，否则为 hc、herdr、tmux、zellij 中已安装的第一个；使用 `--no-auth` 时，hc 和 herdr 仅在带有其允许选项时才会选用；zellij：Linux、macOS；hc：herdr-core） |
+| `--allow-host <name>`             | 允许额外的 Host 头值（可重复；无通配符，参见安全说明）                                                                                                                                                         |
+| `--remove-host <name>`            | 移除已允许的 Host 名称（可重复）                                                                                                                                                                               |
+| `--allow-local-user <name>`       | 允许本机的另一个系统用户连接，例如反向代理（可重复；Linux、Windows）                                                                                                                                           |
+| `--remove-local-user <name>`      | 不再允许该用户连接（可重复）                                                                                                                                                                                   |
+| `--allow-path <dir>`              | 在 Files 的 Places 中提供一个文件夹（可重复）                                                                                                                                                                  |
+| `--remove-path <dir>`             | 移除已允许的文件夹（可重复）                                                                                                                                                                                   |
+| `--allow-herdr-no-auth`           | 与 `--mux herdr --no-auth` 一起使用时必需                                                                                                                                                                      |
+| `--allow-hc-no-auth`              | 与 `--mux hc --no-auth` 一起使用时必需                                                                                                                                                                         |
+| `--user <name>`                   | 登录用户名（默认：`admin`；与容器共用）                                                                                                                                                                        |
+| `--fresh`                         | 设置新密码                                                                                                                                                                                                     |
 
 ### 使用 Tailscale HTTPS
 
@@ -367,7 +367,7 @@ sudo tailscale set --operator=$USER                    # Linux, once: let Termot
 | macOS   | ✓        | ✓        | `install.sh`  |
 | Windows | ✓        | ✓        | `install.ps1` |
 
-> **Windows 支持**：容器模式需要 Docker Desktop 或 Podman Desktop；原生模式需要 [psmux](https://github.com/psmux/psmux)（Windows 上兼容 tmux 的终端复用器），可通过 `winget install psmux` 安装，也可以改用正在运行的 [Herdr](https://herdr.dev/#install) 服务器。
+> **Windows 支持**：容器模式需要 Docker Desktop 或 Podman Desktop；原生模式需要一个终端后端：[herdr-core](https://herdr.dev/core/)（ARM 除外）、[Herdr](https://herdr.dev/#install) 或 [psmux](https://github.com/psmux/psmux)（Windows 上兼容 tmux 的终端复用器），可通过 `winget install psmux` 安装。
 
 ## 移动端使用
 

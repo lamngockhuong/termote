@@ -188,7 +188,7 @@ termote start
 
 설치 프로그램에는 `curl`, `tar`, `sha256sum`/`shasum`(Windows에서는 PowerShell)만 필요하며 sudo나 관리자 권한은 필요 없습니다. 아카이브의 체크섬을 검증한 뒤 `termote` 명령을 설치하고, 아무것도 실행하지 않습니다. `termote start`는 옵션을 저장하고, 처음 실행할 때 비밀번호를 만들고(터미널에서 실행할 때 한 번만 표시됨. Termote는 해시만 저장하므로 잊어버리면 `termote restart --fresh`로 새로 설정), 서비스를 등록해 시작합니다. `http://127.0.0.1:7680`(Windows: `http://127.0.0.1:7690`)을 여세요.
 
-터미널 백엔드를 먼저 설치해야 합니다: tmux(`sudo apt install tmux`, `brew install tmux`), Windows에서는 psmux(`winget install psmux`), 또는 [Herdr](https://termote.ohnice.app/installation/native/). 어떤 것을 쓸지는 첫 `start`가 감지합니다. [Zellij](https://zellij.dev/documentation/installation) 0.45.0 이상(Linux, macOS)은 감지되지 않으므로 `--mux zellij`로 선택합니다. [herdr-core](https://herdr.dev/core/)(`hc` 0.1.16 이상, 모든 OS, 네이티브 전용)도 감지되지 않으므로 `--mux hc`로 선택합니다.
+터미널 백엔드를 먼저 설치해야 합니다. Termote가 우선하는 순서는 [herdr-core](https://herdr.dev/core/)(`hc` 0.1.16 이상, 네이티브 전용), [Herdr](https://termote.ohnice.app/installation/native/), tmux(`sudo apt install tmux`, `brew install tmux`; Windows에서는 psmux, `winget install psmux`), [Zellij](https://zellij.dev/documentation/installation) 0.45.0 이상(Linux, macOS)입니다. ARM용 Windows에는 herdr-core 빌드가 없어 Herdr가 먼저입니다. 첫 `start`는 이미 실행 중인 herdr-core나 Herdr를 쓰고, 없으면 설치된 것 중 첫 번째를 쓰며, 터미널에서 실행했고 여러 개가 있으면 물어봅니다. 나중에 바꾸려면 `termote restart --mux <backend>`를 실행합니다.
 
 ### 자주 쓰는 옵션
 
@@ -323,28 +323,28 @@ flowchart LR
 
 ### `start` 옵션
 
-| 플래그                            | 설명                                                                                                 |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `--port <port>`                   | 포트 (기본값: 7680, Windows: 7690)                                                                   |
-| `--lan[=false]`                   | 모든 인터페이스에서 수신 (기본값: localhost만)                                                       |
-| `--tailscale <host[:port]>`       | Tailscale HTTPS로 공개 (기본 포트 443)                                                               |
-| `--no-tailscale`                  | Tailscale 공개 중지                                                                                  |
-| `--cloudflare <host>`             | 직접 운영하는 Cloudflare Tunnel의 호스트 이름. 앞단에 Cloudflare Access가 없으면 경고                |
-| `--no-cloudflare`                 | Cloudflare 호스트 이름 삭제                                                                          |
-| `--proxy-client-header <name>`    | 프록시가 클라이언트 주소를 담는 헤더 (`--cloudflare` 사용 시 기본값: `CF-Connecting-IP`)             |
-| `--no-proxy-client-header`        | 이 헤더를 더 이상 읽지 않음                                                                          |
-| `--no-auth[=false]`               | 기본 인증 비활성화                                                                                   |
-| `--mux <tmux\|herdr\|zellij\|hc>` | 터미널 백엔드 (기본값: herdr가 실행 중이면 herdr, 아니면 tmux; zellij: Linux, macOS; hc: herdr-core) |
-| `--allow-host <name>`             | 추가 Host 헤더 값 허용 (반복 가능, 와일드카드 없음, 보안 참고 참조)                                  |
-| `--remove-host <name>`            | 허용된 Host 이름 제거 (반복 가능)                                                                    |
-| `--allow-local-user <name>`       | 이 머신의 다른 OS 사용자(예: 리버스 프록시)의 연결 허용 (반복 가능; Linux, Windows)                  |
-| `--remove-local-user <name>`      | 해당 사용자의 연결 허용 해제 (반복 가능)                                                             |
-| `--allow-path <dir>`              | 폴더를 Files의 Places에 표시 (반복 가능)                                                             |
-| `--remove-path <dir>`             | 허용된 폴더 제거 (반복 가능)                                                                         |
-| `--allow-herdr-no-auth`           | `--mux herdr --no-auth`와 함께 쓸 때 필수                                                            |
-| `--allow-hc-no-auth`              | `--mux hc --no-auth`와 함께 쓸 때 필수                                                               |
-| `--user <name>`                   | 로그인 사용자 이름 (기본값: `admin`, 컨테이너와 공유)                                                |
-| `--fresh`                         | 새 비밀번호 설정                                                                                     |
+| 플래그                            | 설명                                                                                                                                                                                                             |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--port <port>`                   | 포트 (기본값: 7680, Windows: 7690)                                                                                                                                                                               |
+| `--lan[=false]`                   | 모든 인터페이스에서 수신 (기본값: localhost만)                                                                                                                                                                   |
+| `--tailscale <host[:port]>`       | Tailscale HTTPS로 공개 (기본 포트 443)                                                                                                                                                                           |
+| `--no-tailscale`                  | Tailscale 공개 중지                                                                                                                                                                                              |
+| `--cloudflare <host>`             | 직접 운영하는 Cloudflare Tunnel의 호스트 이름. 앞단에 Cloudflare Access가 없으면 경고                                                                                                                            |
+| `--no-cloudflare`                 | Cloudflare 호스트 이름 삭제                                                                                                                                                                                      |
+| `--proxy-client-header <name>`    | 프록시가 클라이언트 주소를 담는 헤더 (`--cloudflare` 사용 시 기본값: `CF-Connecting-IP`)                                                                                                                         |
+| `--no-proxy-client-header`        | 이 헤더를 더 이상 읽지 않음                                                                                                                                                                                      |
+| `--no-auth[=false]`               | 기본 인증 비활성화                                                                                                                                                                                               |
+| `--mux <tmux\|herdr\|zellij\|hc>` | 터미널 백엔드 (기본값: 저장된 것, 처음에는 실행 중인 hc나 herdr, 없으면 hc, herdr, tmux, zellij 중 설치된 첫 번째; `--no-auth`에서는 hc와 herdr는 허용 플래그가 있을 때만; zellij: Linux, macOS; hc: herdr-core) |
+| `--allow-host <name>`             | 추가 Host 헤더 값 허용 (반복 가능, 와일드카드 없음, 보안 참고 참조)                                                                                                                                              |
+| `--remove-host <name>`            | 허용된 Host 이름 제거 (반복 가능)                                                                                                                                                                                |
+| `--allow-local-user <name>`       | 이 머신의 다른 OS 사용자(예: 리버스 프록시)의 연결 허용 (반복 가능; Linux, Windows)                                                                                                                              |
+| `--remove-local-user <name>`      | 해당 사용자의 연결 허용 해제 (반복 가능)                                                                                                                                                                         |
+| `--allow-path <dir>`              | 폴더를 Files의 Places에 표시 (반복 가능)                                                                                                                                                                         |
+| `--remove-path <dir>`             | 허용된 폴더 제거 (반복 가능)                                                                                                                                                                                     |
+| `--allow-herdr-no-auth`           | `--mux herdr --no-auth`와 함께 쓸 때 필수                                                                                                                                                                        |
+| `--allow-hc-no-auth`              | `--mux hc --no-auth`와 함께 쓸 때 필수                                                                                                                                                                           |
+| `--user <name>`                   | 로그인 사용자 이름 (기본값: `admin`, 컨테이너와 공유)                                                                                                                                                            |
+| `--fresh`                         | 새 비밀번호 설정                                                                                                                                                                                                 |
 
 ### Tailscale HTTPS 사용
 
@@ -367,7 +367,7 @@ sudo tailscale set --operator=$USER                    # Linux, once: let Termot
 | macOS   | ✓        | ✓        | `install.sh`  |
 | Windows | ✓        | ✓        | `install.ps1` |
 
-> **Windows 지원**: 컨테이너 모드에는 Docker Desktop 또는 Podman Desktop이 필요하고, 네이티브 모드에는 [psmux](https://github.com/psmux/psmux)(Windows용 tmux 호환 터미널 멀티플렉서)가 필요하며 `winget install psmux`로 설치합니다. 대신 실행 중인 [Herdr](https://herdr.dev/#install) 서버를 사용할 수도 있습니다.
+> **Windows 지원**: 컨테이너 모드에는 Docker Desktop 또는 Podman Desktop이 필요하고, 네이티브 모드에는 터미널 백엔드가 필요합니다: [herdr-core](https://herdr.dev/core/)(ARM 제외), [Herdr](https://herdr.dev/#install) 또는 [psmux](https://github.com/psmux/psmux)(Windows용 tmux 호환 터미널 멀티플렉서, `winget install psmux`로 설치).
 
 ## 모바일 사용법
 

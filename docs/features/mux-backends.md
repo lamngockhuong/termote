@@ -37,10 +37,22 @@ are in [session-tabs](session-tabs.md), the stream in [terminal-stream](terminal
   (`server/cli_start.go#mergeSaved`).
 - When no backend was ever chosen, start picks one (`server/cli_start.go#cli.planStart`,
   `#cli.detectMux`):
-  - Herdr running and tmux installed, at an interactive terminal: it asks which one.
-  - Both, not interactive: tmux, with a hint to switch.
-  - Only Herdr running: Herdr. Only tmux installed: tmux.
-  - Neither: the first other backend whose check passes, else an error that names what to install.
+  - The candidates are the backends whose check passes (`#cli.availableMuxes`). With sign-in off,
+    Herdr and herdr-core are left out unless their flag accepts it (`#validateMux`); when nothing else
+    is installed, start is refused, naming that flag.
+  - Their order: a herdr-core or Herdr whose server already runs, then herdr-core, Herdr, tmux or psmux,
+    Zellij (`#osMuxes`). On Windows on ARM, where herdr-core has no build, Herdr comes first; the
+    machine's own processor counts, not the emulated Termote's (`server/host_arch_windows.go#hostArch`).
+  - One candidate: it is used. Several, at an interactive terminal: it asks, the first being the default.
+  - Several, not interactive: the first, with a line that says how to switch.
+  - None: an error that names what to install, the preferred one first.
+- `start` and `restart` start a stopped Herdr or herdr-core at once and wait for it, up to 40 s
+  (`server/cli_start.go#cli.waitStarted`, `server/backend_start.go#registerBackendStartRoute`). One that does not
+  start is a warning: Termote keeps running and tries again when a page opens. The service's own start at
+  login, and `update`, leave it to the page.
+- While the backend's server is on its way, `/api/mux/health` answers `degraded` with `starting`
+  (`server/backend_start.go#serverStarter`). The desktop app takes a `degraded` server as started and
+  opens it (`desktop/internal/core/webtoggle.go#ServerStatus.answers`).
 - Each backend has a check before it is accepted (`server/cli_start.go#cli.preflight`): tmux or
   psmux on `PATH`; `herdr` on `PATH`; `zellij` on `PATH` at 0.45.0 or later
   (`server/mux_zellij_cmd.go#zellijMinVersion`); a usable `hc` for herdr-core, 0.1.16 or later
@@ -128,16 +140,17 @@ Each pane's snapshot may carry the agent running in it and its status (`idle`, `
   (`server/herdr_socket_unix.go#herdrSocketPath`), a named pipe on Windows
   (`server/herdr_socket_windows.go#herdrSocketPath`). A Unix socket served by another user (not this
   uid or root) is refused (`server/herdr_socket_unix.go#dialHerdr`). When Herdr is not running,
-  Termote may start `herdr server` itself: only when a full client opens the page, never in the
-  first 15 seconds after it starts, never where starting is disabled (the container's entrypoint
+  Termote may start `herdr server` itself: when `termote start` or `restart` asks, at once, or when a full
+  client opens the page, but not in the first 15 seconds after Termote starts unless `start` or `restart`
+  asked before; never where starting is disabled (the container's entrypoint
   starts it), and after a failure only after a delay of 30 s doubling to 10 minutes
   (`server/herdr_autostart.go#errHerdrStarting`, `#herdrStartBackoffMin`, `#herdrStartBackoffMax`,
   `#herdrStartServer`, `#herdrStarter`). Closing a workspace's last tab may need Herdr's own
   confirmation (see [session-tabs](session-tabs.md)).
 - **Zellij**: a new tab needs a client attached to that session, else the server answers 409
   `no_client` (`server/mux_zellij.go#errZellijNoClient`).
-- **herdr-core**: only a full client's snapshot may start the core when it is not running
-  (`server/hc_autostart.go#hcClient.get`). The layout (spaces, tabs, panes) is kept either by
+- **herdr-core**: only a full client's snapshot, or `termote start` and `restart`, may start the core when it is
+  not running (`server/hc_autostart.go#hcClient.get`, `server/backend_start.go#registerBackendStartRoute`). The layout (spaces, tabs, panes) is kept either by
   Termote or by herdr-app; the choice is shared by every client of the core
   (`server/hc_layout_source.go#registerHcLayoutSourceRoute`, `server/mux_hc_ops.go#hcMux.Caps`).
   Reading the choice is refused to a view-only client; changing it needs the write role and a

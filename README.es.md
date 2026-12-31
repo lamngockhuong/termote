@@ -190,7 +190,7 @@ termote start
 
 El instalador solo necesita `curl`, `tar` y `sha256sum`/`shasum` (PowerShell en Windows), sin sudo ni permisos de administrador. Verifica el checksum del archivo, instala el comando `termote` y no inicia nada. `termote start` guarda las opciones, crea una contraseña la primera vez (se muestra una sola vez, y solo en una terminal; Termote guarda solo su hash, así que si la olvidas, `termote restart --fresh` crea una nueva), registra el servicio y lo inicia. Abre `http://127.0.0.1:7680` (Windows: `http://127.0.0.1:7690`).
 
-Antes hay que instalar un backend de terminal: tmux (`sudo apt install tmux`, `brew install tmux`), psmux en Windows (`winget install psmux`) o [Herdr](https://termote.ohnice.app/installation/native/). El primer `start` detecta cuál usar. [Zellij](https://zellij.dev/documentation/installation) 0.45.0 o posterior (Linux, macOS) nunca se detecta: elígelo con `--mux zellij`. [herdr-core](https://herdr.dev/core/) (`hc` 0.1.16 o posterior, cualquier SO, solo nativo) tampoco se detecta: elígelo con `--mux hc`.
+Antes hay que instalar un backend de terminal, en el orden que prefiere Termote: [herdr-core](https://herdr.dev/core/) (`hc` 0.1.16 o posterior, solo nativo), [Herdr](https://termote.ohnice.app/installation/native/), tmux (`sudo apt install tmux`, `brew install tmux`; en Windows psmux, `winget install psmux`) o [Zellij](https://zellij.dev/documentation/installation) 0.45.0 o posterior (Linux, macOS). En Windows sobre ARM, Herdr va primero: allí no hay versión de herdr-core. El primer `start` usa un herdr-core o Herdr que ya esté en ejecución o, si no, el primero instalado, y, en una terminal, pregunta cuando hay varios; cámbialo después con `termote restart --mux <backend>`.
 
 ### Opciones comunes
 
@@ -325,28 +325,28 @@ El servidor nativo se ejecuta como servicio de usuario: una unidad de usuario de
 
 ### Opciones de `start`
 
-| Flag                              | Descripción                                                                                                         |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `--port <port>`                   | Puerto (por defecto: 7680, Windows: 7690)                                                                           |
-| `--lan[=false]`                   | Escuchar en todas las interfaces (por defecto: solo localhost)                                                      |
-| `--tailscale <host[:port]>`       | Publicar por Tailscale HTTPS (puerto por defecto 443)                                                               |
-| `--no-tailscale`                  | Dejar de publicar por Tailscale                                                                                     |
-| `--cloudflare <host>`             | Nombre de host de un Cloudflare Tunnel que ejecutas tú; avisa cuando Cloudflare Access no está delante              |
-| `--no-cloudflare`                 | Olvidar el nombre de host de Cloudflare                                                                             |
-| `--proxy-client-header <name>`    | Cabecera en la que un proxy pone la dirección del cliente (por defecto con `--cloudflare`: `CF-Connecting-IP`)      |
-| `--no-proxy-client-header`        | Dejar de leerla                                                                                                     |
-| `--no-auth[=false]`               | Deshabilitar autenticación básica                                                                                   |
-| `--mux <tmux\|herdr\|zellij\|hc>` | Backend de terminal (por defecto: herdr si está en ejecución, si no tmux; zellij: Linux, macOS; hc: herdr-core)     |
-| `--allow-host <name>`             | Permitir un valor adicional de la cabecera Host (repetible; sin comodines, ver notas de seguridad)                  |
-| `--remove-host <name>`            | Quitar un nombre de Host permitido (repetible)                                                                      |
-| `--allow-local-user <name>`       | Permitir conectarse a otro usuario del sistema de esta máquina, p. ej. un proxy inverso (repetible; Linux, Windows) |
-| `--remove-local-user <name>`      | Dejar de permitir que ese usuario se conecte (repetible)                                                            |
-| `--allow-path <dir>`              | Ofrecer una carpeta en Files, en Places (repetible)                                                                 |
-| `--remove-path <dir>`             | Quitar una carpeta permitida (repetible)                                                                            |
-| `--allow-herdr-no-auth`           | Obligatorio junto con `--mux herdr --no-auth`                                                                       |
-| `--allow-hc-no-auth`              | Obligatorio junto con `--mux hc --no-auth`                                                                          |
-| `--user <name>`                   | Nombre de usuario de acceso (por defecto: `admin`; compartido con el container)                                     |
-| `--fresh`                         | Establecer una nueva contraseña                                                                                     |
+| Flag                              | Descripción                                                                                                                                                                                                                                      |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--port <port>`                   | Puerto (por defecto: 7680, Windows: 7690)                                                                                                                                                                                                        |
+| `--lan[=false]`                   | Escuchar en todas las interfaces (por defecto: solo localhost)                                                                                                                                                                                   |
+| `--tailscale <host[:port]>`       | Publicar por Tailscale HTTPS (puerto por defecto 443)                                                                                                                                                                                            |
+| `--no-tailscale`                  | Dejar de publicar por Tailscale                                                                                                                                                                                                                  |
+| `--cloudflare <host>`             | Nombre de host de un Cloudflare Tunnel que ejecutas tú; avisa cuando Cloudflare Access no está delante                                                                                                                                           |
+| `--no-cloudflare`                 | Olvidar el nombre de host de Cloudflare                                                                                                                                                                                                          |
+| `--proxy-client-header <name>`    | Cabecera en la que un proxy pone la dirección del cliente (por defecto con `--cloudflare`: `CF-Connecting-IP`)                                                                                                                                   |
+| `--no-proxy-client-header`        | Dejar de leerla                                                                                                                                                                                                                                  |
+| `--no-auth[=false]`               | Deshabilitar autenticación básica                                                                                                                                                                                                                |
+| `--mux <tmux\|herdr\|zellij\|hc>` | Backend de terminal (por defecto: el guardado; la primera vez, un hc o herdr en ejecución o, si no, el primero instalado de hc, herdr, tmux, zellij; con `--no-auth`, hc y herdr solo con su opción allow; zellij: Linux, macOS; hc: herdr-core) |
+| `--allow-host <name>`             | Permitir un valor adicional de la cabecera Host (repetible; sin comodines, ver notas de seguridad)                                                                                                                                               |
+| `--remove-host <name>`            | Quitar un nombre de Host permitido (repetible)                                                                                                                                                                                                   |
+| `--allow-local-user <name>`       | Permitir conectarse a otro usuario del sistema de esta máquina, p. ej. un proxy inverso (repetible; Linux, Windows)                                                                                                                              |
+| `--remove-local-user <name>`      | Dejar de permitir que ese usuario se conecte (repetible)                                                                                                                                                                                         |
+| `--allow-path <dir>`              | Ofrecer una carpeta en Files, en Places (repetible)                                                                                                                                                                                              |
+| `--remove-path <dir>`             | Quitar una carpeta permitida (repetible)                                                                                                                                                                                                         |
+| `--allow-herdr-no-auth`           | Obligatorio junto con `--mux herdr --no-auth`                                                                                                                                                                                                    |
+| `--allow-hc-no-auth`              | Obligatorio junto con `--mux hc --no-auth`                                                                                                                                                                                                       |
+| `--user <name>`                   | Nombre de usuario de acceso (por defecto: `admin`; compartido con el container)                                                                                                                                                                  |
+| `--fresh`                         | Establecer una nueva contraseña                                                                                                                                                                                                                  |
 
 ### Con Tailscale HTTPS
 
@@ -369,7 +369,7 @@ La asignación se aplica cada vez que arranca el servidor. `stop`, `start --no-t
 | macOS      | ✓         | ✓      | `install.sh`  |
 | Windows    | ✓         | ✓      | `install.ps1` |
 
-> **Soporte de Windows**: El modo container requiere Docker Desktop o Podman Desktop; el modo nativo requiere [psmux](https://github.com/psmux/psmux) (multiplexor de terminal compatible con tmux para Windows), que se instala con `winget install psmux`, o un servidor [Herdr](https://herdr.dev/#install) en ejecución.
+> **Soporte de Windows**: El modo container requiere Docker Desktop o Podman Desktop; el modo nativo requiere un backend de terminal: [herdr-core](https://herdr.dev/core/) (no en ARM), [Herdr](https://herdr.dev/#install) o [psmux](https://github.com/psmux/psmux) (multiplexor de terminal compatible con tmux para Windows), que se instala con `winget install psmux`.
 
 ## Uso en Móvil
 

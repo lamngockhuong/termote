@@ -238,6 +238,9 @@ try {
     Write-TestResult "Archive laid down as versions\<v>" (Test-Path (Join-Path $Dir 'versions\1.10.10\bin\termote.exe'))
     Write-TestResult "Runs termote link" ((Get-Content $BinLog -Raw) -match 'link')
     Write-TestResult "Prints the next step" ($script:Out -match 'termote start')
+    # A backend this machine has needs no hint.
+    $hasBackend = [bool](Get-Command hc, herdr, tmux -CommandType Application -ErrorAction SilentlyContinue)
+    Write-TestResult "Names a backend to install only when none is there" (($script:Out -match 'needs a terminal backend') -ne $hasBackend) $script:Out
     Write-TestResult "Points a coding agent at its guide" ($script:Out -match 'termote help agent')
 
     $ok = Invoke-Installer

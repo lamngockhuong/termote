@@ -190,7 +190,7 @@ termote start
 
 Installer hanya membutuhkan `curl`, `tar` dan `sha256sum`/`shasum` (PowerShell di Windows), tanpa sudo atau hak admin. Installer memverifikasi checksum arsip, memasang perintah `termote`, dan tidak menjalankan apa pun. `termote start` menyimpan opsi, membuat password saat pertama kali (ditampilkan sekali, dan hanya di terminal; Termote hanya menyimpan hash-nya, jadi jika lupa, `termote restart --fresh` membuat yang baru), mendaftarkan service lalu menjalankannya. Buka `http://127.0.0.1:7680` (Windows: `http://127.0.0.1:7690`).
 
-Backend terminal harus sudah terpasang lebih dulu: tmux (`sudo apt install tmux`, `brew install tmux`), psmux di Windows (`winget install psmux`), atau [Herdr](https://termote.ohnice.app/installation/native/). `start` yang pertama mendeteksi backend mana yang dipakai. [Zellij](https://zellij.dev/documentation/installation) 0.45.0 atau lebih baru (Linux, macOS) tidak pernah dideteksi: pilih dengan `--mux zellij`. [herdr-core](https://herdr.dev/core/) (`hc` 0.1.16 atau lebih baru, semua OS, hanya native) juga tidak pernah dideteksi: pilih dengan `--mux hc`.
+Backend terminal harus sudah terpasang lebih dulu, menurut urutan yang diutamakan Termote: [herdr-core](https://herdr.dev/core/) (`hc` 0.1.16 atau lebih baru, hanya native), [Herdr](https://termote.ohnice.app/installation/native/), tmux (`sudo apt install tmux`, `brew install tmux`; di Windows psmux, `winget install psmux`), atau [Zellij](https://zellij.dev/documentation/installation) 0.45.0 atau lebih baru (Linux, macOS). Di Windows ARM, Herdr yang pertama karena herdr-core tidak tersedia di sana. `start` yang pertama memakai herdr-core atau Herdr yang sudah berjalan, jika tidak ada maka yang pertama terpasang, dan bertanya jika ada beberapa dan dijalankan di terminal; ubah nanti dengan `termote restart --mux <backend>`.
 
 ### Opsi umum
 
@@ -325,28 +325,28 @@ Server native berjalan sebagai service pengguna: unit systemd user di Linux (pro
 
 ### Opsi `start`
 
-| Flag                              | Deskripsi                                                                                                         |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `--port <port>`                   | Port (default: 7680, Windows: 7690)                                                                               |
-| `--lan[=false]`                   | Mendengarkan di semua interface (default: hanya localhost)                                                        |
-| `--tailscale <host[:port]>`       | Publikasikan melalui Tailscale HTTPS (port default 443)                                                           |
-| `--no-tailscale`                  | Berhenti memublikasikan melalui Tailscale                                                                         |
-| `--cloudflare <host>`             | Hostname Cloudflare Tunnel yang Anda jalankan; memberi peringatan bila Cloudflare Access tidak berada di depannya |
-| `--no-cloudflare`                 | Lupakan hostname Cloudflare                                                                                       |
-| `--proxy-client-header <name>`    | Header yang diisi proxy dengan alamat klien (default dengan `--cloudflare`: `CF-Connecting-IP`)                   |
-| `--no-proxy-client-header`        | Berhenti membacanya                                                                                               |
-| `--no-auth[=false]`               | Nonaktifkan basic authentication                                                                                  |
-| `--mux <tmux\|herdr\|zellij\|hc>` | Backend terminal (default: herdr jika sedang berjalan, selain itu tmux; zellij: Linux, macOS; hc: herdr-core)     |
-| `--allow-host <name>`             | Izinkan nilai header Host tambahan (dapat diulang; tanpa wildcard, lihat catatan keamanan)                        |
-| `--remove-host <name>`            | Hapus nama Host yang diizinkan (dapat diulang)                                                                    |
-| `--allow-local-user <name>`       | Izinkan pengguna OS lain di mesin ini terhubung, mis. reverse proxy (dapat diulang; Linux, Windows)               |
-| `--remove-local-user <name>`      | Berhenti mengizinkan pengguna itu terhubung (dapat diulang)                                                       |
-| `--allow-path <dir>`              | Tawarkan folder di Files, di bawah Places (dapat diulang)                                                         |
-| `--remove-path <dir>`             | Hapus folder yang diizinkan (dapat diulang)                                                                       |
-| `--allow-herdr-no-auth`           | Wajib bersama `--mux herdr --no-auth`                                                                             |
-| `--allow-hc-no-auth`              | Wajib bersama `--mux hc --no-auth`                                                                                |
-| `--user <name>`                   | Username login (default: `admin`; sama dengan container)                                                          |
-| `--fresh`                         | Buat password baru                                                                                                |
+| Flag                              | Deskripsi                                                                                                                                                                                                                                                            |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--port <port>`                   | Port (default: 7680, Windows: 7690)                                                                                                                                                                                                                                  |
+| `--lan[=false]`                   | Mendengarkan di semua interface (default: hanya localhost)                                                                                                                                                                                                           |
+| `--tailscale <host[:port]>`       | Publikasikan melalui Tailscale HTTPS (port default 443)                                                                                                                                                                                                              |
+| `--no-tailscale`                  | Berhenti memublikasikan melalui Tailscale                                                                                                                                                                                                                            |
+| `--cloudflare <host>`             | Hostname Cloudflare Tunnel yang Anda jalankan; memberi peringatan bila Cloudflare Access tidak berada di depannya                                                                                                                                                    |
+| `--no-cloudflare`                 | Lupakan hostname Cloudflare                                                                                                                                                                                                                                          |
+| `--proxy-client-header <name>`    | Header yang diisi proxy dengan alamat klien (default dengan `--cloudflare`: `CF-Connecting-IP`)                                                                                                                                                                      |
+| `--no-proxy-client-header`        | Berhenti membacanya                                                                                                                                                                                                                                                  |
+| `--no-auth[=false]`               | Nonaktifkan basic authentication                                                                                                                                                                                                                                     |
+| `--mux <tmux\|herdr\|zellij\|hc>` | Backend terminal (default: yang tersimpan; pertama kali, hc atau herdr yang sedang berjalan, jika tidak ada yang pertama terpasang dari hc, herdr, tmux, zellij; dengan `--no-auth`, hc dan herdr hanya dengan flag allow-nya; zellij: Linux, macOS; hc: herdr-core) |
+| `--allow-host <name>`             | Izinkan nilai header Host tambahan (dapat diulang; tanpa wildcard, lihat catatan keamanan)                                                                                                                                                                           |
+| `--remove-host <name>`            | Hapus nama Host yang diizinkan (dapat diulang)                                                                                                                                                                                                                       |
+| `--allow-local-user <name>`       | Izinkan pengguna OS lain di mesin ini terhubung, mis. reverse proxy (dapat diulang; Linux, Windows)                                                                                                                                                                  |
+| `--remove-local-user <name>`      | Berhenti mengizinkan pengguna itu terhubung (dapat diulang)                                                                                                                                                                                                          |
+| `--allow-path <dir>`              | Tawarkan folder di Files, di bawah Places (dapat diulang)                                                                                                                                                                                                            |
+| `--remove-path <dir>`             | Hapus folder yang diizinkan (dapat diulang)                                                                                                                                                                                                                          |
+| `--allow-herdr-no-auth`           | Wajib bersama `--mux herdr --no-auth`                                                                                                                                                                                                                                |
+| `--allow-hc-no-auth`              | Wajib bersama `--mux hc --no-auth`                                                                                                                                                                                                                                   |
+| `--user <name>`                   | Username login (default: `admin`; sama dengan container)                                                                                                                                                                                                             |
+| `--fresh`                         | Buat password baru                                                                                                                                                                                                                                                   |
 
 ### Dengan Tailscale HTTPS
 
@@ -369,7 +369,7 @@ Pemetaan diterapkan setiap kali server dijalankan. `stop`, `start --no-tailscale
 | macOS    | ✓         | ✓      | `install.sh`  |
 | Windows  | ✓         | ✓      | `install.ps1` |
 
-> **Dukungan Windows**: Mode container membutuhkan Docker Desktop atau Podman Desktop; mode native membutuhkan [psmux](https://github.com/psmux/psmux) (terminal multiplexer yang kompatibel dengan tmux untuk Windows), dipasang dengan `winget install psmux`, atau server [Herdr](https://herdr.dev/#install) yang sedang berjalan.
+> **Dukungan Windows**: Mode container membutuhkan Docker Desktop atau Podman Desktop; mode native membutuhkan backend terminal: [herdr-core](https://herdr.dev/core/) (tidak untuk ARM), [Herdr](https://herdr.dev/#install), atau [psmux](https://github.com/psmux/psmux) (terminal multiplexer yang kompatibel dengan tmux untuk Windows), dipasang dengan `winget install psmux`.
 
 ## Penggunaan Mobile
 
