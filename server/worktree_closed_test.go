@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -167,5 +169,33 @@ func TestRemoveClosedWorktreeTeardown(t *testing.T) {
 		if c != "list wR" {
 			t.Errorf("the backend was asked to %q", c)
 		}
+	}
+}
+
+// tmux: the folders are read now; a read that fails or misses a pane removes
+// nothing, whatever the snapshot kept from before.
+func TestNotOccupiedTmux(t *testing.T) {
+	tree := t.TempDir()
+	in := tmuxPaneLine("$0", "0", "1", "0", "sh", tree)
+	out := tmuxPaneLine("$0", "0", "0", "1", "sh", "/")
+	for name, c := range map[string]struct {
+		panes, ids fakeTmuxReply
+		occupied   bool
+		fails      bool
+	}{
+		"elsewhere":      {panes: fakeTmuxReply{out: out}, ids: fakeTmuxReply{out: "%0\n"}},
+		"in it":          {panes: fakeTmuxReply{out: out + in}, ids: fakeTmuxReply{out: "%0\n%1\n"}, occupied: true},
+		"a pane missing": {panes: fakeTmuxReply{out: out}, ids: fakeTmuxReply{out: "%0\n%1\n"}, fails: true},
+		"no pane":        {fails: true},
+		"read fails":     {panes: fakeTmuxReply{stderr: "boom", code: 1}, ids: fakeTmuxReply{out: "%0\n"}, fails: true},
+		"count fails":    {panes: fakeTmuxReply{out: out}, ids: fakeTmuxReply{stderr: "boom", code: 1}, fails: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			useFakeTmuxScript(t, map[string]fakeTmuxReply{"-u list-panes": c.panes, "list-panes -a": c.ids})
+			err := (&worktreeAPI{m: tmuxMux{}}).notOccupied(context.Background(), tree)
+			if got := errors.Is(err, errWorktreeOccupied); got != c.occupied || (err != nil) != (c.occupied || c.fails) {
+				t.Errorf("err = %v", err)
+			}
+		})
 	}
 }

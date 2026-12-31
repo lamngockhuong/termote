@@ -409,6 +409,18 @@ describe('WorktreeDialog — open', () => {
     })
   })
 
+  it('tells what a removal said in New worktree too', async () => {
+    render(
+      <WorktreeDialog
+        {...defaults(LIST)}
+        mode="new"
+        notice="Teardown: failed"
+      />,
+    )
+    await loaded()
+    expect(screen.getByRole('alert')).toHaveTextContent('Teardown: failed')
+  })
+
   it('a list that comes after the box is gone is dropped', async () => {
     let arrive!: (l: WorktreeList) => void
     const load = vi.fn(

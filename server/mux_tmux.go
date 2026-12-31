@@ -1093,6 +1093,31 @@ func tmuxPaneProcesses(ctx context.Context) map[tmuxWindowKey][]tmuxPaneProc {
 	return all
 }
 
+// paneFolders reads the folder of every pane now, past what
+// tmuxPaneProcesses keeps: a reply that failed, or that could not be read for
+// every pane there is, is an error.
+func (tmuxMux) paneFolders(ctx context.Context) ([]string, error) {
+	args, parse := tmuxPaneListing()
+	out, err := tmuxCmd(ctx, args...).Output()
+	if err != nil {
+		return nil, fmt.Errorf("tmux list-panes: %w", err)
+	}
+	var dirs []string
+	for _, panes := range parse(out) {
+		for _, p := range panes {
+			dirs = append(dirs, p.proc.Cwd)
+		}
+	}
+	ids, err := tmuxCmd(ctx, "list-panes", "-a", "-F", "#{pane_id}").Output()
+	if err != nil {
+		return nil, fmt.Errorf("tmux list-panes: %w", err)
+	}
+	if n := len(strings.Fields(string(ids))); n == 0 || len(dirs) < n {
+		return nil, fmt.Errorf("tmux list-panes: read %d of %d panes", len(dirs), n)
+	}
+	return dirs, nil
+}
+
 // attachTmuxProcesses gives each pane its process, matched by pane index
 // (a tab with its active pane only: the active one's), and the tab every
 // pane's, in pane order.

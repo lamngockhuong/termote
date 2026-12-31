@@ -61,8 +61,28 @@ func closedOnBranch(list WorktreeList, branch string) (Worktree, error) {
 	return Worktree{}, errWorktreeAmbiguous
 }
 
-// notOccupied refuses the worktree at path while a pane works in it.
+// paneFolderer is a backend whose snapshot may tell a pane's last known
+// folder when reading it failed (tmux, tmuxProcKeep): paneFolders reads every
+// pane's now, or fails.
+type paneFolderer interface {
+	paneFolders(ctx context.Context) ([]string, error)
+}
+
+// notOccupied refuses the worktree at path while a pane works in it. A
+// folder the backend cannot tell for a pane is not counted.
 func (a *worktreeAPI) notOccupied(ctx context.Context, path string) error {
+	if m, ok := a.m.(paneFolderer); ok {
+		dirs, err := m.paneFolders(ctx)
+		if err != nil {
+			return err
+		}
+		for _, dir := range dirs {
+			if dirInTree(path, dir) {
+				return errWorktreeOccupied
+			}
+		}
+		return nil
+	}
 	snap, err := peekSnapshot(ctx, a.m)
 	if err != nil {
 		return err

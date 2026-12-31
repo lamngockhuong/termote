@@ -315,6 +315,11 @@ export function WorktreeDialog({
       {problem}
     </div>
   )
+  const noticeLine = notice && (
+    <p role="alert" className="m-0 text-sm text-warning">
+      {notice}
+    </p>
+  )
   const shown = filter
     ? branches.filter((b) => b.toLowerCase().includes(filter.toLowerCase()))
     : branches
@@ -441,11 +446,7 @@ export function WorktreeDialog({
           {/* Stays in view under a long list, with what went wrong */}
           <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-col gap-2 border-t border-border bg-bg px-4 py-3 ui-native:bg-surface">
             {problemLine}
-            {notice && (
-              <p role="alert" className="m-0 text-sm text-warning">
-                {notice}
-              </p>
-            )}
+            {noticeLine}
             <div className="flex justify-end gap-2">
               {setupButton}
               <Button onClick={close}>{t('common.cancel')}</Button>
@@ -568,6 +569,7 @@ export function WorktreeDialog({
           <p className="m-0 text-sm text-fg-subtle">{listProblem}</p>
         )}
         {problemLine}
+        {noticeLine}
         {openInstead && (
           <Button
             disabled={sending}

@@ -618,7 +618,8 @@ gọn group của repo thì các worktree của nó cũng ẩn theo, và badge t
 tính là worktree khi pane đầu tiên của nó (ở tab đầu tiên) làm việc trong một worktree; group vừa
 mở hoặc vừa `cd` sang có thể mất vài giây mới hiện dưới repo của nó.
 
-Với Herdr, tạo và xóa chạy git với cấu hình của chính bạn, kể cả hook, như khi bạn tự gõ lệnh. Với
+Với Herdr, tạo và xóa chạy git với cấu hình của chính bạn, kể cả hook, như khi bạn tự gõ lệnh. Riêng
+worktree đã đóng xóa từ danh sách **Mở worktree** thì do git của Termote xóa, nên hook của bạn không chạy. Với
 tmux, Zellij và herdr-core, Termote tự chạy git, tắt hook (không có `post-checkout`) và tắt filter
 khi checkout: repo dùng Git LFS sẽ chỉ có các file pointer, hãy chạy `git lfs pull` trong terminal
 của worktree mới. Tên nhánh có khoảng trắng, ký tự điều khiển hoặc ký tự vô hình bị từ chối.

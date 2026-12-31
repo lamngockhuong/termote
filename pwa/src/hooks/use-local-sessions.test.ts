@@ -1639,7 +1639,6 @@ describe('useLocalSessions — worktrees', () => {
   })
 
   it('keeps the group a closed worktree was removed through', async () => {
-    const repo = { id: 'w1', name: 'repo', tabs: [] }
     mockSnapshot.extra = { backend: 'herdr', groups: [repo] }
     mockRemoveWorktree.mockResolvedValue({})
     const { result } = renderHook(() => useLocalSessions(1))

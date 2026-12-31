@@ -631,7 +631,8 @@ theirs as well. On tmux, Zellij and herdr-core a group counts as a worktree when
 under its repository.
 
 With Herdr, creating and removing run git with your own config, hooks included, as typing the
-command would. On tmux, Zellij and herdr-core Termote runs git itself with hooks off (no
+command would, except for a closed worktree removed from the **Open worktree** list: Termote's own git
+removes it, so your hooks do not run. On tmux, Zellij and herdr-core Termote runs git itself with hooks off (no
 `post-checkout`) and filters off for the checkout: a Git LFS repository gets pointer files, so run
 `git lfs pull` in the new worktree's terminal. Branch names with spaces, control or invisible
 characters are refused.
