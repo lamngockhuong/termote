@@ -7,10 +7,11 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
+	"time"
 )
 
 // The exit statuses of termote backend install, besides 2 for its usage.
@@ -39,16 +40,6 @@ type backendResult struct {
 	Version string `json:"version,omitempty"`
 	Code    string `json:"code,omitempty"`
 	Error   string `json:"error,omitempty"`
-}
-
-// backendRunner runs an installer: argv with stdin as its input and env as
-// its whole environment, both outputs to out. Tests replace it.
-var backendRunner = func(out io.Writer, stdin string, env, argv []string) error {
-	cmd := exec.Command(argv[0], argv[1:]...)
-	cmd.Stdin = strings.NewReader(stdin)
-	cmd.Stdout, cmd.Stderr = out, out
-	cmd.Env = env
-	return cmd.Run()
 }
 
 func (c *cli) backendInstall(args []string) error {
@@ -261,6 +252,25 @@ func backendScriptEnv(env []string, goos, home, mux, version string) []string {
 	return out
 }
 
+// withTempDir is env with dir as the folder for temporary files.
+func withTempDir(env []string, goos, dir string) []string {
+	names := []string{"TMPDIR"}
+	if goos == "windows" {
+		names = []string{"TMP", "TEMP"}
+	}
+	var out []string
+	for _, kv := range env {
+		k, _, _ := strings.Cut(kv, "=")
+		if !slices.ContainsFunc(names, func(n string) bool { return strings.EqualFold(n, k) }) {
+			out = append(out, kv)
+		}
+	}
+	for _, n := range names {
+		out = append(out, n+"="+dir)
+	}
+	return out
+}
+
 // backendDownloadRe is what the carried scripts and curl say when the
 // release could not be had; backendSpaceRe a full disk, which curl reports
 // while downloading too.
@@ -273,8 +283,17 @@ var (
 // script: on standard input for sh, as its authors have it run, and as a
 // file for PowerShell, whose exit status then says how it went.
 func (c *cli) runBackendInstaller(mux, version string, way backendWay) error {
-	argv, stdin := way.argv, ""
+	argv, stdin, env, limit := way.argv, "", os.Environ(), time.Duration(0)
+	var absent []string
 	if argv == nil {
+		limit, absent = backendTimeLimits[mux], c.backendLeftovers(mux)
+		// Its temporary files go here, so none stay when it is ended.
+		tmp, err := os.MkdirTemp("", "termote-backend-*")
+		if err != nil {
+			return backendErr(backendFailed, "could not make a temporary folder: %v", err)
+		}
+		defer os.RemoveAll(tmp)
+		env = withTempDir(env, c.goos, tmp)
 		ext := ".sh"
 		if c.goos == "windows" {
 			ext = ".ps1"
@@ -284,16 +303,11 @@ func (c *cli) runBackendInstaller(mux, version string, way backendWay) error {
 			return err
 		}
 		if c.goos == "windows" {
-			f, err := os.CreateTemp("", "termote-backend-*.ps1")
-			if err != nil {
+			file := filepath.Join(tmp, "install.ps1")
+			if err := os.WriteFile(file, script, 0o600); err != nil {
 				return backendErr(backendFailed, "could not write the installer: %v", err)
 			}
-			defer os.Remove(f.Name())
-			_, err = f.Write(script)
-			if err = errors.Join(err, f.Close()); err != nil {
-				return backendErr(backendFailed, "could not write the installer: %v", err)
-			}
-			argv = []string{"powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", f.Name()}
+			argv = []string{"powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", file}
 			if mux == "herdr" {
 				// Named, it never runs a herdr it finds to ask for its channel.
 				argv = append(argv, "-Channel", "stable")
@@ -303,9 +317,18 @@ func (c *cli) runBackendInstaller(mux, version string, way backendWay) error {
 		}
 	}
 	tail := &tailWriter{max: 4 << 10}
-	err := backendRunner(io.MultiWriter(c.out, tail), stdin, backendScriptEnv(os.Environ(), c.goos, c.home, mux, version), argv)
+	err := backendRunner(io.MultiWriter(c.out, tail), stdin, backendScriptEnv(env, c.goos, c.home, mux, version), argv, limit)
 	if err == nil {
 		return nil
+	}
+	for _, p := range absent {
+		os.Remove(p)
+	}
+	switch name := c.backendName(mux); {
+	case errors.Is(err, errBackendTime):
+		return backendErr(backendDownload, "%s was not installed: its installer did not end within %d minutes and was stopped", name, int(limit.Minutes()))
+	case errors.Is(err, errBackendStopped):
+		return backendErr(backendFailed, "%s was not installed: its installer was stopped", name)
 	}
 	said := tail.lastLine()
 	if said == "" {

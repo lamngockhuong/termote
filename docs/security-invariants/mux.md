@@ -71,7 +71,12 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   the user's or of Termote's is in it, and it is kept because the copies stay as upstream published them. The scripts run as `/bin/sh -s`
   with the script on stdin, or on Windows as `powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File
   <temporary copy>`, without `TERMOTE_*` and without every variable that would change what they download, check or
-  write (`backendScriptDrop`); on Windows `PSModulePath` goes too. tmux and Zellij are installed only by a Homebrew
+  write (`backendScriptDrop`); on Windows `PSModulePath` goes too. A script gets 10 minutes (herdr-core, which sets no
+  limit of its own) or 30 (Herdr): then, or when the command is told to end, it is ended with every process it started
+  (its process group, on Windows a kill-on-close job), and the lock is released (`runBackendProgram`,
+  `TestBackendInstallThatHangs`, `TestBackendRunnerEndsTheTree`). After any failure the program files that were not there
+  before the run are removed, so a half-copied one never counts as a backend, and its temporary folder too. Homebrew and
+  winget have no limit. tmux and Zellij are installed only by a Homebrew
   whose Cellar this user may write (absolute path, argv), psmux only by winget (`--id marlocarlo.psmux --exact`);
   everywhere else `list` gives the command for the user to run. One install at a time (`backend-install.lock` in the
   state dir); a success writes an `audit:` line `backend_install` with the backend and version. Afterwards the program has to run

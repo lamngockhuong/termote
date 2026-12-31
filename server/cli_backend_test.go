@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The carried installers are the ones that were reviewed.
@@ -290,7 +291,9 @@ func installWith(t *testing.T, tc *testCLI, run func(out io.Writer, stdin string
 	t.Helper()
 	orig := backendRunner
 	t.Cleanup(func() { backendRunner = orig })
-	backendRunner = run
+	backendRunner = func(out io.Writer, stdin string, env, argv []string, _ time.Duration) error {
+		return run(out, stdin, env, argv)
+	}
 	return tc.dispatch("backend", append([]string{"install"}, args...))
 }
 

@@ -19,6 +19,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // releases is a local stand-in for both release servers. The carried
@@ -30,7 +31,11 @@ type releases struct {
 	// down: the servers do not answer the scripts (the check before them
 	// did).
 	down bool
+	// hang: the archive starts and then stalls, until the client is gone.
+	hang bool
 	hits []string
+	// gone: its client went away; over: the test ended.
+	gone, over chan struct{}
 }
 
 const herdrProgram = "#!/bin/sh\necho 'herdr 0.9.5'\n"
@@ -74,6 +79,17 @@ func (r *releases) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		}{r.hcVersion, r.generation, all(map[string]string{
 			"url": "https://releases.herdr.dev/core/hc.tar.gz", "sha256": sum(r.hcArchive())})}
 	case "/core/hc.tar.gz":
+		if r.hang {
+			w.Header().Set("Content-Length", "1000000")
+			w.Write([]byte("part"))
+			w.(http.Flusher).Flush()
+			select {
+			case <-req.Context().Done():
+				close(r.gone)
+			case <-r.over:
+			}
+			return
+		}
 		w.Write(r.hcArchive())
 		return
 	case "/latest.json":
@@ -237,6 +253,63 @@ func TestBackendInstallFails(t *testing.T) {
 	muxHcManifestURL = "http://127.0.0.1:1/core/latest.json"
 	if err := tc.dispatch("backend", []string{"install", "hc", "--yes"}); exitCode(err) != backendDownload {
 		t.Errorf("no manifest: %v", err)
+	}
+}
+
+// An installer that does not end is ended with all it started, and leaves
+// nothing start would take; the next try works.
+func TestBackendInstallThatHangs(t *testing.T) {
+	orig := backendTimeLimits
+	t.Cleanup(func() { backendTimeLimits = orig })
+	for _, at := range []string{"the download", "putting it in place"} {
+		t.Run(at, func(t *testing.T) {
+			backendTimeLimits = map[string]time.Duration{"hc": 3 * time.Second}
+			r := &releases{generation: hcGeneration, protocol: herdrProtocol, hcVersion: "0.1.23", gone: make(chan struct{}), over: make(chan struct{})}
+			tc := newInstallCLI(t, r)
+			t.Cleanup(func() { close(r.over) })
+			bin, _, _ := strings.Cut(os.Getenv("PATH"), ":")
+			ln, pid := filepath.Join(bin, "ln"), filepath.Join(bin, "pid")
+			if at == "the download" {
+				r.hang = true
+			} else if err := os.WriteFile(ln, []byte("#!/bin/sh\nsleep 40 &\necho $! > '"+pid+"'\nwait\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			done := make(chan error, 1)
+			go func() { done <- tc.dispatch("backend", []string{"install", "hc", "--yes", "--json"}) }()
+			select {
+			case err := <-done:
+				if exitCode(err) != backendDownload || !strings.Contains(tc.stdout.String(), `"code": "download"`) {
+					t.Fatalf("%v %s", err, tc.stdout.String())
+				}
+			case <-time.After(20 * time.Second):
+				t.Fatal("it still runs")
+			}
+			if r.hang {
+				select {
+				case <-r.gone:
+				case <-time.After(5 * time.Second):
+					t.Error("curl still runs")
+				}
+			} else if p := strings.TrimSpace(string(mustRead(t, pid))); setupProcAlive(t, p) {
+				t.Error("what the installer started still runs")
+			}
+			if left, _ := os.ReadDir(filepath.Join(tc.home, ".local", "bin")); len(left) != 0 {
+				t.Errorf("left %v", left)
+			}
+			if left, _ := os.ReadDir(os.Getenv("TMPDIR")); len(left) != 0 {
+				t.Errorf("left %v in the temporary folder", left)
+			}
+			if b := tc.backendState("hc"); b.Installed || b.Usable {
+				t.Errorf("start takes what is left: %+v", b)
+			}
+			r.hang = false
+			os.Remove(ln)
+			backendTimeLimits = orig
+			tc.stdout.Reset()
+			if err := tc.dispatch("backend", []string{"install", "hc", "--yes"}); err != nil {
+				t.Fatalf("again: %v", err)
+			}
+		})
 	}
 }
 

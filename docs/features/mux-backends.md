@@ -75,7 +75,7 @@ are in [session-tabs](session-tabs.md), the stream in [terminal-stream](terminal
   that Termote carries (`server/backend_scripts/README.md`), once the newest release is one this Termote drives
   (`#cli.backendRelease`); tmux and Zellij through a Homebrew this user may write, psmux through winget.
 - It ends with 3 when nothing was tried (root, a container, no yes, one too old is there), 4 for a release this Termote does not
-  drive, 5 when it could not be downloaded, 6 when the installer failed or what it left does not run
+  drive, 5 when it could not be downloaded or did not end in time (`server/backend_run.go#backendTimeLimits`), 6 when the installer failed or what it left does not run
   (`#backendRefused`).
 - It never changes the saved backend.
 - The desktop app runs both for its startup screen ([desktop-app.md](desktop-app.md)).

@@ -882,7 +882,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   another by itself; when the backends cannot be read, a first start gets the chosen one, or fails. The dialog says that herdr-core is an early version, that its files are not signed (Linux,
   Windows), and that it turns on systemd linger (Linux, WSL). No route of the server installs a backend, and the
   app's are links of its own page: a browser or a phone cannot. The run holds the operation gate (kind `install`), its environment
-  is the app's without `TERMOTE_*`, `GH_TOKEN` and `GITHUB_TOKEN`, its output goes through a file, and it is never killed.
+  is the app's without `TERMOTE_*`, `GH_TOKEN` and `GITHUB_TOKEN`, its output goes through a file, and
+  the app never kills it: the CLI ends an installer that hangs (Backend install), which the page shows as a failed
+  download.
   A failure shows what the installer said, a retry and the same choices, read again first; the app never
   retries on its own (`TestOfflineChoiceKeys`, `TestInstallWithBackend`, `TestInstallBackendFromPage`).
 - **Desktop install** (`desktop/internal/core/install.go`, `install_page.go`, `installer/`,

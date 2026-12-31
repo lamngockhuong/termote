@@ -200,7 +200,8 @@ và trên Linux nó bật systemd linger cho tài khoản của bạn, nên các
 
 Trang hiện từng bước và những gì bộ cài in ra. Cài xong, ứng dụng khởi động server mới không có cổng web, giống nút
 **Khởi động Termote**, rồi tự đăng nhập. Khi một bộ cài dừng giữa chừng (mất mạng, checksum không khớp), trang hiện nguyên
-văn lời bộ cài, kèm nút **Thử lại** và các lựa chọn như trước. Ứng dụng không bao giờ tự ngắt bộ cài khi nó đang chạy.
+văn lời bộ cài, kèm nút **Thử lại** và các lựa chọn như trước. Ứng dụng không bao giờ ngắt
+bộ cài của Termote giữa chừng; bộ cài của backend nếu bị treo thì được dừng sau 10 phút (Herdr là 30 phút).
 
 ## Khởi động và dừng server
 

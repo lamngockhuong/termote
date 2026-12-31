@@ -198,8 +198,8 @@ log out.
 
 The page shows each step and what the installer writes. Once it is done the app starts the new server without a web
 port, as **Start Termote** does, and signs in to it. When an installer stops (no network, a checksum that does not
-match), the page shows what it said, with **Try again** and the same choices. The app never stops an installer
-halfway.
+match), the page shows what it said, with **Try again** and the same choices. The app never stops Termote's
+installer halfway; a backend's that gets stuck is stopped after 10 minutes (30 for Herdr).
 
 ## Starting and stopping the server
 

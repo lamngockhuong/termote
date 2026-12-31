@@ -95,10 +95,12 @@ var pageTexts = map[string]map[string]string{
 		"install.msg.startCancelled":     "no backend was chosen; start it from the page Termote shows when it is not running",
 		"install.page.confirmingBackend": "Install %s on %s?",
 		"install.page.runningBackend":    "Installing %s on %s…",
-		"install.page.failedBackend":     "%s was not installed on %s.",
-		"install.msg.backendStopped":     "%s was not installed, and nothing was started. The installer said:",
-		"install.msg.backendDownload":    "%s could not be downloaded. Check the internet connection, then try again. The installer said:",
-		"install.msg.noWay":              "%s cannot be installed by the app there",
+		"install.page.backendNote": "The installer downloads the newest release and checks it. " +
+			"If it gets stuck, Termote stops it after a while and you can try again.",
+		"install.page.failedBackend":  "%s was not installed on %s.",
+		"install.msg.backendStopped":  "%s was not installed, and nothing was started. The installer said:",
+		"install.msg.backendDownload": "%s could not be downloaded. Check the internet connection, then try again. The installer said:",
+		"install.msg.noWay":           "%s cannot be installed by the app there",
 
 		"server.page.start":          "Starting Termote on %s…",
 		"server.page.stop":           "Stopping Termote on %s…",
@@ -250,10 +252,12 @@ var pageTexts = map[string]map[string]string{
 		"install.msg.startCancelled":     "chưa chọn backend nào; hãy khởi động Termote từ trang hiện ra khi nó chưa chạy",
 		"install.page.confirmingBackend": "Cài %s trên %s?",
 		"install.page.runningBackend":    "Đang cài %s trên %s…",
-		"install.page.failedBackend":     "%s chưa được cài trên %s.",
-		"install.msg.backendStopped":     "%s chưa được cài và chưa có gì được khởi động. Trình cài đặt báo:",
-		"install.msg.backendDownload":    "Không tải được %s. Hãy kiểm tra kết nối mạng rồi thử lại. Trình cài đặt báo:",
-		"install.msg.noWay":              "ứng dụng không cài được %s trên máy đó",
+		"install.page.backendNote": "Trình cài đặt tải bản phát hành mới nhất rồi kiểm tra. " +
+			"Nếu nó bị treo, Termote sẽ dừng nó sau một lúc và bạn có thể thử lại.",
+		"install.page.failedBackend":  "%s chưa được cài trên %s.",
+		"install.msg.backendStopped":  "%s chưa được cài và chưa có gì được khởi động. Trình cài đặt báo:",
+		"install.msg.backendDownload": "Không tải được %s. Hãy kiểm tra kết nối mạng rồi thử lại. Trình cài đặt báo:",
+		"install.msg.noWay":           "ứng dụng không cài được %s trên máy đó",
 
 		"server.page.start":          "Đang khởi động Termote trên %s…",
 		"server.page.stop":           "Đang dừng Termote trên %s…",

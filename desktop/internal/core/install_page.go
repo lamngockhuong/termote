@@ -92,7 +92,7 @@ func installPage(lang string, st InstallStatus, choices string) string {
 	case InstallBackend:
 		title = tr("install.page.runningBackend", st.Backend, st.Target)
 		term.State, term.Status = rowRunning, tr("row.installing")
-		b.WriteString(`<p>` + tr("install.page.runningNote") + `</p>`)
+		b.WriteString(`<p>` + tr("install.page.backendNote") + `</p>`)
 	case InstallStarting:
 		title = tr("install.page.starting", st.Target)
 		if st.Only {
