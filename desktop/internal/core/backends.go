@@ -83,7 +83,7 @@ func (s *ServerControl) Backends(ctx context.Context, t Target) *BackendList {
 	ctx, cancel := context.WithTimeout(ctx, backendsTimeout)
 	defer cancel()
 	st, err := ReadStatus(ctx, s.Run, t)
-	if err != nil || st.answers() || st.Configured || st.Supervisor != "" {
+	if err != nil || st.nativeAnswers() || st.Configured || st.Supervisor != "" {
 		return nil
 	}
 	argv, env := t.StartCommand(s.userPath(ctx, t).Path, "backend", "list", "--json")

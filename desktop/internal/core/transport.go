@@ -46,8 +46,9 @@ var helpLineRe = regexp.MustCompile(`^Termote v([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-
 // desktop-link, else Message, the first line the command wrote to stderr
 // (it names what is wrong: no Termote set up there, or no server running),
 // or what went wrong reading its greeting. NotRunning: a line of stderr
-// said the server is not running there (not always the first: wsl.exe may
-// warn first); Timeout: no greeting came within greetTimeout.
+// said the server is not running there, or that Termote was never started
+// there (not always the first: wsl.exe may warn first); Timeout: no greeting
+// came within greetTimeout.
 type LinkError struct {
 	Missing    bool
 	Old        bool
@@ -60,6 +61,11 @@ type LinkError struct {
 // notRunningText is what desktop-link writes when no server holds the
 // socket (server/cli_desktop_link.go).
 const notRunningText = "is not running here"
+
+// neverStartedText is what it writes where start saved no options: there is a
+// Termote, but no server of its own, and never was. cli_messages.txt ties
+// both to the CLI.
+const neverStartedText = "no native Termote here"
 
 func (e *LinkError) Error() string {
 	switch {
@@ -318,7 +324,7 @@ func (l *Link) spawn(ctx context.Context) (*yamux.Session, string, error) {
 			reason = msg
 		}
 		return nil, "", &LinkError{Message: reason, Missing: l.Shell && shellMissing(werr, msg),
-			NotRunning: stderr.contains(notRunningText), Timeout: timeout}
+			NotRunning: stderr.contains(notRunningText) || stderr.contains(neverStartedText), Timeout: timeout}
 	}
 	timer := time.NewTimer(l.greetTimeout)
 	defer timer.Stop()

@@ -4,6 +4,8 @@ import (
 	"context"
 	"io"
 	"os"
+	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -281,4 +283,40 @@ func TestCheckReadsBackends(t *testing.T) {
 		}
 	}
 	td.bg.Wait()
+}
+
+// The same from what the CLI writes on a machine where Termote was never
+// started, through the link the app runs, for this computer and for WSL.
+func TestCheckNeverStarted(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs /bin/sh")
+	}
+	msgs, err := os.ReadFile("internal/core/cli_messages.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, said, _ := strings.Cut(string(msgs), "\ndesktop-link-never-started: ")
+	said, _, ok := strings.Cut(said, "\n")
+	if !ok || said == "" {
+		t.Fatal("cli_messages.txt lacks the text")
+	}
+	origProbe := probeWSL
+	t.Cleanup(func() { probeWSL = origProbe })
+	probeWSL = func(context.Context, string) error { return io.EOF }
+	for _, tg := range []core.Target{core.NativeTarget("termote"), core.WSLTarget("Ubuntu")} {
+		td, _, _, _ := newBackendDesktop(t, noBackends, nil, 0)
+		link := core.NewLink([]string{"/bin/sh", "-c", `echo "[ERROR] $1: run it" >&2; exit 1`, "sh", said}, nil)
+		link.Shell = tg.Distro != ""
+		b := core.NewBackend(tg, link, core.OpenCookieStore(filepath.Join(t.TempDir(), "cookies.json")))
+		t.Cleanup(b.Close)
+		td.backend = b
+		cur, seq := td.beginConnect()
+		if err := td.check(context.Background(), cur, seq); core.FailKind(err) != core.FailNotRunning {
+			t.Errorf("%s: %v is %s", tg.ID, err, core.FailKind(err))
+		}
+		if info := td.offlineInfo(); info.Backends == nil || info.Missing || tg.Distro != "" && !info.WSLUp {
+			t.Errorf("%s: %+v", tg.ID, info)
+		}
+		td.bg.Wait()
+	}
 }

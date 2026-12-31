@@ -439,3 +439,41 @@ func TestBackendQuestions(t *testing.T) {
 		has(StartWithText(lang, WSLTarget("U"), "herdr"), "Herdr", "WSL: U")
 	}
 }
+
+// Never started there, but a container's server, or one of the user's own,
+// answers `termote status`: the target still has no Termote to join.
+func TestNeverStartedBesideAnotherServer(t *testing.T) {
+	tg := WSLTarget("Ubuntu")
+	for _, via := range []string{"exec", "tcp"} {
+		status := `{"running":true,"status":"ok","via":"` + via + `","supervisor":"","configured":false}`
+		s, _ := newBackendControl(status, noBackendJSON, nil)
+		if s.Backends(context.Background(), tg) == nil {
+			t.Errorf("%s: no backends", via)
+		}
+		s, ran := newBackendControl(status, "", nil)
+		s.Wait, s.Poll = time.Millisecond, time.Millisecond
+		_, _ = s.DoStart(context.Background(), tg, "hc")
+		if len(*ran) != 1 || !strings.HasSuffix(strings.Join((*ran)[0], " "), "start --web=false --mux=hc") {
+			t.Errorf("%s: start ran %q", via, *ran)
+		}
+	}
+	// Its own server answers over its socket.
+	s, ran := newBackendControl(`{"running":true,"status":"ok","via":"socket"}`, noBackendJSON, nil)
+	if _, err := s.DoStart(context.Background(), tg, ""); err != nil || len(*ran) != 0 || s.Backends(context.Background(), tg) != nil {
+		t.Errorf("its own server: %v %q", err, *ran)
+	}
+}
+
+// The page does not send the user to a terminal beside the button that
+// spares them one.
+func TestOfflinePageNeverStarted(t *testing.T) {
+	const said = "[ERROR] no native Termote here: run 'termote start' on this machine first"
+	page := offlinePage("en", OfflineInfo{Target: "box", GOOS: "linux", Message: said}, false)
+	if strings.Contains(page, "no native Termote") {
+		t.Errorf("%s", page)
+	}
+	page = offlinePage("en", OfflineInfo{Target: "box", GOOS: "linux", Message: "another user holds it"}, false)
+	if !strings.Contains(page, "another user holds it") {
+		t.Errorf("%s", page)
+	}
+}

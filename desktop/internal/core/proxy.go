@@ -658,7 +658,9 @@ func offlinePageWith(lang string, info OfflineInfo, canUpdate bool, button strin
 	default:
 		b.WriteString(`<p>` + tr("offline.start") + `</p><pre>termote start --web=false</pre>`)
 	}
-	if info.Message != "" {
+	// Never started: the page says so, and its button does what this would
+	// have the user do in a terminal.
+	if info.Message != "" && !strings.Contains(info.Message, neverStartedText) {
 		b.WriteString(`<p>` + tr("page.termoteSaid") + ` <code>` + html.EscapeString(info.Message) + `</code></p>`)
 	}
 	b.WriteString(`<p><a href="/desktop/retry">` + tr("page.retry") + `</a> · <a href="` + AppLogViewPath + `">` +

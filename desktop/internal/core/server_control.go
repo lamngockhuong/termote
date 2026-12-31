@@ -262,7 +262,7 @@ type MuxOffer struct {
 // The caller holds t in the operation gate.
 func (s *ServerControl) MuxOffer(ctx context.Context, t Target) MuxOffer {
 	st, err := ReadStatus(ctx, s.Run, t)
-	if err != nil || st.answers() || st.Configured || st.Supervisor != "" {
+	if err != nil || st.nativeAnswers() || st.Configured || st.Supervisor != "" {
 		return MuxOffer{}
 	}
 	argv, env := t.StartCommand(s.userPath(ctx, t).Path, "start", "--dry-run", "--json", "--web=false")
@@ -307,7 +307,7 @@ func (s *ServerControl) start(ctx context.Context, t Target, mux string) (string
 	if err != nil {
 		return "", err
 	}
-	if st.answers() {
+	if st.nativeAnswers() {
 		// Already running: nothing to start (the page asked late).
 		return "", nil
 	}

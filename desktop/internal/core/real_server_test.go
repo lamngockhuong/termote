@@ -5,6 +5,7 @@ package core
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"os"
@@ -254,6 +255,47 @@ func TestRealServer(t *testing.T) {
 	}
 	if w := do(h, http.MethodGet, "/api/mux/health", nil, withToken()); w.Code != http.StatusOK {
 		t.Fatalf("health signed in again: %d", w.Code)
+	}
+}
+
+// TestRealNeverStarted reads a real Termote that was never started, as the
+// startup screen does: the link's refusal, then the backends to choose from.
+func TestRealNeverStarted(t *testing.T) {
+	bin := os.Getenv("TERMOTE_DESKTOP_TEST_BIN")
+	if bin == "" || testing.Short() {
+		t.Skip("set TERMOTE_DESKTOP_TEST_BIN to a Termote binary")
+	}
+	env := isolatedEnv(t, t.TempDir())
+	tg := NativeTarget(bin)
+	ctx := context.Background()
+	link := NewLink(tg.Command("desktop-link"), env)
+	defer link.Close()
+	var le *LinkError
+	if err := link.Check(ctx); !errors.As(err, &le) || !le.NotRunning || le.Missing || le.Old {
+		t.Fatalf("the link: %+v", err)
+	}
+	run := func(ctx context.Context, argv, _ []string) ([]byte, error) {
+		cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+		cmd.Env = env
+		out, err := cmd.Output()
+		if err != nil {
+			return out, &CommandError{Message: err.Error()}
+		}
+		return out, nil
+	}
+	s := &ServerControl{Run: func(ctx context.Context, argv []string) ([]byte, error) { return run(ctx, argv, nil) }, RunEnv: run}
+	l := s.Backends(ctx, tg)
+	if l == nil {
+		t.Fatal("no backends")
+	}
+	hc, ok := l.Find("hc")
+	if !ok || !hc.Recommended || !hc.Usable && !hc.CanInstall() && hc.Problem == "" {
+		t.Fatalf("%+v", l)
+	}
+	info := OfflineInfo{Target: tg.Label, GOOS: runtime.GOOS, Message: le.Message, Backends: l, Default: "hc"}
+	offers := offlineOffers("en", info, true, true)
+	if len(offers) == 0 || offers[0].choice.Install != (l.Pick == "") {
+		t.Fatalf("offers %+v for %+v", offers, l)
 	}
 }
 

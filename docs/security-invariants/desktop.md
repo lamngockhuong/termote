@@ -866,8 +866,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   ends writes nothing (`TestMainStalled`, `TestWatchdogStartStop`, `TestWatchdogStopsOnShouldQuitAndShutdown`). Its log lines run off the main thread.
 - **Desktop backend choice** (`desktop/internal/core/backends.go`, `install.go`, `install_page.go`, `desktop/install.go`,
   `desktop/main.go` `check`): the offline page tells which terminal backends the target has, and has one main button
-  and links for the others. When the link fails because no server runs there, and status names no service and
-  nothing `configured`, the app runs `backend list --json` with the PATH `start` gets, at most 20 s in all, its
+  and links for the others. When the link fails because no server runs there or Termote was never started there
+  (the two texts of `desktop-link` in `cli_messages.txt`, which a test on each side ties to the app and the CLI), and status
+  names no service and nothing `configured`, the app runs `backend list --json` with the PATH `start` gets, at most 20 s in all, its
   output at most 1 MB; only ids of `muxChoices` are kept, each once, and every text of it is cut to 200
   characters, one line, and HTML-escaped. An older Termote, an error or a timeout gives the Start of before. Each
   button and link carries a 128-bit key of its own, made for the page Go served last, and Go keeps what it
