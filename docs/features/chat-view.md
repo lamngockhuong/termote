@@ -112,6 +112,9 @@ condition drops, while the session list catches up with an agent that is startin
 - A view-only device gets the user's and the agent's words and pasted images only. It gets no tool
   calls or their output, no notes such as `!` command output or hook output, and a compaction
   summary reads "Context compacted" (`server/agent.go#viewTranscript`).
+- An agent's text is drawn as Markdown, and a line it ended stays a line, as in the terminal
+  (`pwa/src/utils/markdown-breaks.ts#keepLineBreaks`). A Markdown file in Files joins such lines, as CommonMark
+  does.
 
 ### Finding in the conversation
 

@@ -216,6 +216,23 @@ describe('ChatMessage', () => {
     expect(container.querySelector('h1')?.closest('.md-styled')).not.toBeNull()
   })
 
+  it('keeps the line breaks an agent wrote, as the terminal does', () => {
+    const { container } = render(
+      <ChatMessage
+        entry={assistant(
+          '> Fixed\n> • one **bold**\n> • two\n\n- item\n  more\n\n```\na\nb\n```',
+        )}
+      />,
+    )
+    const quote = container.querySelector('blockquote p')
+    expect(quote?.innerHTML).toBe(
+      'Fixed<br>\n• one <strong>bold</strong><br>\n• two',
+    )
+    expect(container.querySelector('li')?.innerHTML).toBe('item<br>\nmore')
+    expect(container.querySelector('pre br')).toBeNull()
+    expect(container.querySelector('pre')).toHaveTextContent('a b')
+  })
+
   it('shows raw HTML as text, never as elements', () => {
     const { container } = render(
       <ChatMessage
