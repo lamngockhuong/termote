@@ -75,6 +75,7 @@ func TestOpencodeHistoryHungReadSpaced(t *testing.T) {
 	opencodeHistoryTimeout = 100 * time.Millisecond
 	t.Cleanup(func() { opencodeHistoryTimeout = prev })
 	var lists atomic.Int32
+	var answers atomic.Bool
 	hang := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/info" {
 			json.NewEncoder(w).Encode(map[string]any{"version": "2.3.0", "pid": fx.oc.pid})
@@ -82,6 +83,10 @@ func TestOpencodeHistoryHungReadSpaced(t *testing.T) {
 		}
 		if r.URL.Path == "/api/session" {
 			lists.Add(1)
+			if answers.Load() {
+				w.Write([]byte(`{"data":[]}`))
+				return
+			}
 		}
 		<-r.Context().Done()
 	}))
@@ -103,6 +108,11 @@ func TestOpencodeHistoryHungReadSpaced(t *testing.T) {
 	if n := lists.Load(); n != 1 {
 		t.Errorf("list reads within opencodeRetry = %d, want 1", n)
 	}
+	// The read cut off closed its connection, so the next one makes and checks
+	// a new one, which can take longer than the short timeout: the service
+	// answers now, within the usual timeout.
+	answers.Store(true)
+	opencodeHistoryTimeout = prev
 	opencodeListDown.forgetPrefix("")
 	listHistory(t, fx.h, "")
 	if n := lists.Load(); n != 2 {
