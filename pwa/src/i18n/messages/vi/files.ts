@@ -947,6 +947,7 @@ export default {
   'files.worktree.badLabel': 'Không dùng được tên workspace này',
   'files.worktree.openTitle': 'Mở worktree',
   'files.worktree.reading': 'Đang đọc các worktree…',
+  'files.worktree.readFailed': 'Không đọc được danh sách worktree',
   'files.worktree.noneOther':
     'Không có worktree nào khác. Hãy tạo bằng Tạo worktree',
   'files.worktree.isOpen': 'đang mở',

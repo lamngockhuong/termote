@@ -55,6 +55,7 @@ const WORKTREE_PROBLEMS: Record<string, MessageKey> = {
   busy: 'dialogs.worktree.busy',
   in_use: 'dialogs.worktree.inUse',
   worktree_occupied: 'errors.worktree_occupied',
+  worktree_folder_moved: 'errors.worktree_folder_moved',
   unknown: 'dialogs.worktree.unknown',
   unsupported: 'dialogs.worktree.unsupported',
 }
@@ -62,11 +63,13 @@ const WORKTREE_PROBLEMS: Record<string, MessageKey> = {
 export function worktreeProblem(
   code: string,
   t: Translate<MessageKey>,
+  // What to say of a code without a sentence of its own
+  otherwise: MessageKey = 'errors.worktree_failed',
 ): string {
   return t(
     Object.hasOwn(WORKTREE_PROBLEMS, code)
       ? WORKTREE_PROBLEMS[code]
-      : 'errors.worktree_failed',
+      : otherwise,
   )
 }
 
@@ -107,7 +110,10 @@ function useWorktreeList(
   }, [groupId, load, version])
   return {
     list,
-    problem: refused === undefined ? undefined : worktreeProblem(refused, t),
+    problem:
+      refused === undefined
+        ? undefined
+        : worktreeProblem(refused, t, 'files.worktree.readFailed'),
   }
 }
 

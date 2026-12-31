@@ -38,6 +38,10 @@ the user applies it, in the PWA.
 - Herdr 0.9.2 or later makes and removes worktrees itself, over its own RPC
   (`server/mux_herdr.go#herdrWorktreesMin`, `#herdrCanWorktrees`, `#herdrMux.CreateWorktree`,
   `#herdrMux.RemoveWorktree`).
+- Herdr keeps the folder a workspace's repository had when it was opened. Once that folder is renamed or
+  moved, Termote lists, creates and opens from the folder of the workspace's first pane instead
+  (`server/mux_herdr.go#herdrMux.callWorktree`), and answers `worktree_folder_moved` when that is in no
+  repository.
 - tmux (psmux on Windows), Zellij and herdr-core: Termote runs git itself and opens or closes the
   group through the backend (`server/git_worktree_mux.go#gitWorktreeMux`, `#gitWorktreeBackend`).
 - Any other backend, or an older Herdr, answers 501 `unsupported`
@@ -218,7 +222,7 @@ create or remove and the mux timeout for an open (`server/mux_worktrees.go#workt
 Worktree codes: `unsupported`, `invalid_name`, `invalid_request`, `not_found`, `not_git`,
 `linked_source`, `not_linked`, `changed`, `branch_exists`, `branch_clash`, `ambiguous`,
 `create_failed`, `open_failed`, `dirty`, `in_use`, `busy`, `unknown`, `worktree_failed`,
-`worktree_runs_termote` (`server/mux_worktrees.go#errWorktreeUnsupported`),
+`worktree_folder_moved`, `worktree_runs_termote` (`server/mux_worktrees.go#errWorktreeUnsupported`),
 `worktree_occupied` (`server/worktree_closed.go#errWorktreeOccupied`). Setup codes:
 `worktree_setup_unavailable`, `newer_format`, `busy`, `too_many`, `too_large`,
 `worktree_setup_pwa_only`, `invalid_worktree_setup`, `worktree_setup_conflict`
@@ -251,6 +255,9 @@ Worktree codes: `unsupported`, `invalid_name`, `invalid_request`, `not_found`, `
 - With Herdr, creating and removing run git with the user's own config and hooks; the
   herdr-worktree-setup plugin may also set up each new worktree, which Termote only warns about
   (`server/worktree_setup_herdr.go`, `website/src/content/docs/usage/sessions.mdx` "Setup and teardown").
+- With Herdr, when a workspace already had worktrees before its repository's folder was renamed, the next
+  one created or opened also opens a second workspace of the main checkout: Herdr keeps the first under the old
+  folder. The worktrees made before the rename need `git worktree repair`, run in the repository.
 - Setup commands run the branch's own code with the user's rights
   (`website/src/content/docs/usage/sessions.mdx#setup-and-teardown`).
 

@@ -622,6 +622,107 @@ func waitBranchRefresh(t *testing.T, m *herdrMux) {
 	}
 }
 
+// setPaneCwd puts every pane of workspace ws in cwd.
+func setPaneCwd(f *fakeHerdr, ws, cwd string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, p := range f.snapshot["panes"].([]any) {
+		if pane := p.(map[string]any); pane["workspace_id"] == ws {
+			pane["cwd"] = cwd
+		}
+	}
+}
+
+// Herdr keeps the folder a repository had: a renamed one is listed, made and
+// opened from the folder the workspace's first pane is in.
+func TestHerdrWorktreeFolderRenamed(t *testing.T) {
+	f, m := newWorktreeHerdr(t)
+	ctx := context.Background()
+	setPaneCwd(f, "wR", "/new/repo")
+	f.mu.Lock()
+	f.wtGone = true
+	f.mu.Unlock()
+	m.invalidate()
+
+	if l, err := m.ListWorktrees(ctx, "wR"); err != nil || len(l.Worktrees) != 2 {
+		t.Fatalf("ListWorktrees = %+v, %v", l, err)
+	}
+	if p := f.lastParams(t, "worktree.list"); len(p) != 1 || p["cwd"] != "/new/repo" {
+		t.Errorf("list params = %v", p)
+	}
+	if id, _, err := m.OpenWorktree(ctx, "wR", "feat/x"); err != nil || id != "wWT" {
+		t.Fatalf("OpenWorktree = %q, %v", id, err)
+	}
+	if p := f.lastParams(t, "worktree.open"); len(p) != 3 || p["cwd"] != "/new/repo" {
+		t.Errorf("open params = %v", p)
+	}
+
+	// Herdr reads the folder again first, then creates by workspace.
+	if id, err := m.CreateWorktree(ctx, "wR", "feat/new", "main", ""); err != nil || id != "wWT" {
+		t.Fatalf("CreateWorktree = %q, %v", id, err)
+	}
+	if p := f.lastParams(t, "worktree.open"); len(p) != 3 || p["cwd"] != "/new/repo" || p["path"] != "/repo" || p["focus"] != false {
+		t.Errorf("relearn params = %v", p)
+	}
+	if p := f.lastParams(t, "worktree.create"); len(p) != 4 || p["workspace_id"] != "wR" || p["branch"] != "feat/new" || p["base"] != "main" {
+		t.Errorf("create params = %v", p)
+	}
+
+	// Another workspace shows the main checkout: made from the folder.
+	list := fakeWorktreeList()
+	list["worktrees"].([]any)[0].(map[string]any)["open_workspace_id"] = "w9"
+	f.mu.Lock()
+	f.wtGone, f.wtList = true, list
+	f.mu.Unlock()
+	opens := f.count("worktree.open")
+	if id, err := m.CreateWorktree(ctx, "wR", "feat/new", "", ""); err != nil || id != "wWT" {
+		t.Fatalf("CreateWorktree = %q, %v", id, err)
+	}
+	if p := f.lastParams(t, "worktree.create"); len(p) != 3 || p["cwd"] != "/new/repo" || f.count("worktree.open") != opens {
+		t.Errorf("create params = %v", p)
+	}
+
+	// The pane is in no repository, or in a folder never handed back.
+	f.mu.Lock()
+	f.wtCwdFail = "not_git_worktree"
+	f.mu.Unlock()
+	if _, err := m.ListWorktrees(ctx, "wR"); err != errWorktreeFolderMoved {
+		t.Errorf("pane outside a repository: %v", err)
+	}
+	calls := f.count("worktree.list")
+	for _, cwd := range []string{"", "relative", "/a\u202eb"} {
+		setPaneCwd(f, "wR", cwd)
+		m.invalidate()
+		if _, err := m.ListWorktrees(ctx, "wR"); err != errWorktreeFolderMoved {
+			t.Errorf("pane in %q: %v", cwd, err)
+		}
+	}
+	if n := f.count("worktree.list") - calls; n != 3 {
+		t.Errorf("%d list calls, want one for each and none from a pane's folder", n)
+	}
+	rec := httptest.NewRecorder()
+	worktreeFailure(rec, "test", errWorktreeFolderMoved)
+	if code := codeOf(t, rec); rec.Code != 409 || code != "worktree_folder_moved" {
+		t.Errorf("%d %q", rec.Code, code)
+	}
+}
+
+// A hook that fails with git's words ran after the worktree was made: the
+// list still works, so nothing is made twice.
+func TestHerdrWorktreeCreateHookNotRetried(t *testing.T) {
+	f, m := newWorktreeHerdr(t)
+	f.mu.Lock()
+	f.wtFail = map[string]string{"worktree.create": "worktree_create_failed"}
+	f.wtMessage = "fatal: cannot change to '/x': No such file or directory"
+	f.mu.Unlock()
+	if _, err := m.CreateWorktree(context.Background(), "wR", "feat/new", "", ""); err != errWorktreeCreateFailed {
+		t.Errorf("err = %v", err)
+	}
+	if n := f.count("worktree.create"); n != 1 {
+		t.Errorf("%d creates", n)
+	}
+}
+
 func TestHerdrWorktreeCalls(t *testing.T) {
 	f, m := newWorktreeHerdr(t)
 	ctx := context.Background()

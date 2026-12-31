@@ -1049,6 +1049,7 @@ export default {
   'files.worktree.badLabel': "This workspace name can't be used",
   'files.worktree.openTitle': 'Open worktree',
   'files.worktree.reading': 'Reading the worktrees…',
+  'files.worktree.readFailed': 'Could not read the worktrees',
   'files.worktree.noneOther':
     'No other worktrees. Create one with New worktree',
   // A worktree that already has a workspace

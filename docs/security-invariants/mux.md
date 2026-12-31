@@ -778,7 +778,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   repository's setup made there (`heldSetupLinks`, the worktree's path as the list names it, never
   the body's alone) are unlinked through the worktree's `os.Root` (`dropSetupLinks`), only when the
   worktree is clean but for them (`worktreeDirtyExcept`); any other change keeps them, and the
-  remove refuses as `dirty`. Codes: `unknown_group`, `not_found`, `not_git`, `linked_source`, `not_linked`, `worktree_runs_termote`,
+  remove refuses as `dirty`. Codes: `unknown_group`, `not_found`, `not_git`, `linked_source`, `not_linked`, `worktree_folder_moved`, `worktree_runs_termote`,
   `ambiguous`, `create_failed`, `open_failed`, `dirty` (the PWA asks again, then sends `force`),
   `in_use` (409, git backend on Windows, below), `busy`, `unsupported`, else 500 `worktree_failed`; the backend's or git's message (git's stderr,
   with paths) is logged, never returned. The GET's `branches` come from the files routes'
@@ -816,8 +816,14 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     repository there as plain ignored files, so it is not named.
   - _Herdr_ (`server/mux_herdr.go`): on Windows Herdr ends the panes before git runs even without
     `force`, and reports `dirty` itself. Herdr codes map to the list above (`unsupported` also for
-    `invalid_request` naming a `worktree.` method). Herdr never gets `trust_repository`, `path`,
-    `cwd` or `close_group`. Create and remove run git with the user's config (hooks, LFS
+    `invalid_request` naming a `worktree.` method). Herdr never gets `trust_repository`
+    or `close_group`, and a `cwd` or `path` only from `callWorktree`: when git cannot enter the folder Herdr keeps for the
+    workspace (renamed since), list, create and open go again from the folder Herdr itself reports for the
+    workspace's first pane, never one the client names, and not one `processCwd` would change. A create or open
+    goes again only once a `worktree.list` by workspace fails the same way, so a hook's failure never makes a
+    second one; a create first opens, by `path`, the main checkout Herdr's own list says the workspace shows
+    (`relearnFolder`), so Herdr reads its folder again. In no repository: 409 `worktree_folder_moved`. The pane's folder is what its programs report, as in
+    Herdr's own reading of a workspace's repository. Create and remove run git with the user's config (hooks, LFS
     filters), as typing the command would; with `force` (on Windows always) the panes end first.
     The snapshot's `worktree: {linked, branch?, parent?}` comes from `session.snapshot`'s
     membership (kept across a Herdr restart); the branch from a cache apart from the view

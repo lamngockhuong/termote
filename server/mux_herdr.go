@@ -120,6 +120,8 @@ type herdrView struct {
 	zoomed    map[string]bool // tabs showing one zoomed pane
 	cwds      map[string]string
 	worktrees map[string]worktreeRef
+	// folders: each workspace's folder as Herdr tells it, its first pane's.
+	folders map[string]string
 	// asked: an OpenCode pane's blocked was checked with its service.
 	asked bool
 }
@@ -828,8 +830,13 @@ func mapHerdrSnapshot(s herdrSnapshot) herdrView {
 
 	panesByTab := map[string][]Pane{}
 	cwds := map[string]string{}
+	shellCwds := map[string]string{}
 	asked := false
 	for _, p := range s.Panes {
+		// Handed back to Herdr as it is, so never one cleaning would change.
+		if p.Cwd != "" && processCwd(p.Cwd) == p.Cwd {
+			shellCwds[p.ID] = p.Cwd
+		}
 		dir := p.ForegroundCwd
 		if dir == "" {
 			dir = p.Cwd
@@ -894,6 +901,7 @@ func mapHerdrSnapshot(s herdrSnapshot) herdrView {
 	sort.SliceStable(wss, func(i, j int) bool { return wss[i].Number < wss[j].Number })
 	groups := make([]Group, 0, len(wss))
 	worktrees := map[string]worktreeRef{}
+	folders := map[string]string{}
 	for _, w := range wss {
 		if w.Worktree != nil && w.Worktree.RepoKey != "" {
 			worktrees[w.ID] = worktreeRef{repoKey: w.Worktree.RepoKey, linked: w.Worktree.IsLinked}
@@ -905,9 +913,12 @@ func mapHerdrSnapshot(s herdrSnapshot) herdrView {
 		for i := range tabs {
 			tabs[i].Active = tabs[i].ID == w.ActiveTabID
 		}
+		if len(tabs) > 0 && len(tabs[0].Panes) > 0 {
+			folders[w.ID] = shellCwds[tabs[0].Panes[0].ID]
+		}
 		groups = append(groups, Group{ID: w.ID, Name: cleanLabel(w.Label), Tabs: tabs, Meta: cleanMeta(w.Tokens)})
 	}
-	return herdrView{snap: Snapshot{Groups: groups}, sizes: sizes, zoomed: zoomed, cwds: cwds, worktrees: worktrees, asked: asked}
+	return herdrView{snap: Snapshot{Groups: groups}, sizes: sizes, zoomed: zoomed, cwds: cwds, worktrees: worktrees, folders: folders, asked: asked}
 }
 
 func sameKeys(a map[string]bool, b map[string]Size) bool {
@@ -1588,8 +1599,79 @@ type herdrWorktreeList struct {
 // nothing in Herdr.
 func (m *herdrMux) listWorktrees(ctx context.Context, sourceID string) (herdrWorktreeList, error) {
 	var res herdrWorktreeList
-	err := m.rpc.call(ctx, "worktree.list", map[string]string{"workspace_id": sourceID}, &res)
+	err := m.callWorktree(ctx, "worktree.list", sourceID, map[string]any{}, &res)
 	return res, err
+}
+
+// herdrFolderGone reports whether err is git refusing to enter the folder
+// Herdr runs it in. Herdr runs git with LC_ALL=C, so the text is git's own.
+func herdrFolderGone(err error) bool {
+	var he *herdrError
+	return errors.As(err, &he) && strings.HasPrefix(strings.TrimSpace(he.Message), "fatal: cannot change to '")
+}
+
+// callWorktree calls worktree.list, create or open with sourceID as the
+// source. Herdr keeps a workspace's repository folder and reads it again only
+// while its own interface is attached, so once the folder is renamed every
+// call fails (0.9.5 checked). Then the call is made again from the folder the
+// workspace's first pane is in, which is where Herdr itself would read it.
+// errWorktreeFolderMoved when that is in no repository.
+//
+// A create first has Herdr read the folder again (relearnFolder).
+func (m *herdrMux) callWorktree(ctx context.Context, method, sourceID string, params map[string]any, res any) error {
+	params["workspace_id"] = sourceID
+	err := m.rpc.call(ctx, method, params, res)
+	if !herdrFolderGone(err) {
+		return err
+	}
+	if method != "worktree.list" {
+		// The text may be a hook's, run once the worktree was made: only a
+		// list that fails the same way says nothing was.
+		var list herdrWorktreeList
+		if !herdrFolderGone(m.rpc.call(ctx, "worktree.list", map[string]string{"workspace_id": sourceID}, &list)) {
+			return err
+		}
+	}
+	v, verr := m.view(ctx)
+	if verr != nil {
+		return verr
+	}
+	folder := v.folders[sourceID]
+	if folder == "" {
+		return fmt.Errorf("%w (%v)", errWorktreeFolderMoved, err)
+	}
+	// A create from a folder would open a second workspace of the main checkout.
+	if method != "worktree.create" || !m.relearnFolder(ctx, sourceID, folder) {
+		delete(params, "workspace_id")
+		params["cwd"] = folder
+	}
+	again := m.rpc.call(ctx, method, params, res)
+	var he *herdrError
+	if herdrFolderGone(again) || errors.As(again, &he) && he.Code == "not_git_worktree" {
+		return fmt.Errorf("%w (%v; from its pane's folder: %v)", errWorktreeFolderMoved, err, again)
+	}
+	return again
+}
+
+// relearnFolder has Herdr read again the repository of workspace id, whose
+// first pane is in folder: opening the checkout a workspace already shows
+// changes only the folder Herdr keeps for it. false when Herdr does not say
+// that id shows the main checkout, or refuses.
+func (m *herdrMux) relearnFolder(ctx context.Context, id, folder string) bool {
+	var list herdrWorktreeList
+	if err := m.rpc.call(ctx, "worktree.list", map[string]string{"cwd": folder}, &list); err != nil {
+		return false
+	}
+	for _, w := range list.Worktrees {
+		if !w.IsLinked && w.OpenWorkspaceID == id && w.Path != "" {
+			err := m.rpc.call(ctx, "worktree.open", map[string]any{"cwd": folder, "path": w.Path, "focus": false}, nil)
+			if err != nil {
+				log.Printf("herdr worktree: open the renamed checkout: %v", err)
+			}
+			return err == nil
+		}
+	}
+	return false
 }
 
 // ListWorktrees lists the worktrees of the source's repository. A branch
@@ -1644,7 +1726,7 @@ func (m *herdrMux) CreateWorktree(ctx context.Context, sourceID, branch, base, l
 	if err := m.requireGroupCoded(ctx, sourceID); err != nil {
 		return "", err
 	}
-	params := map[string]any{"workspace_id": sourceID, "branch": branch, "focus": false}
+	params := map[string]any{"branch": branch, "focus": false}
 	if base != "" {
 		params["base"] = base
 	}
@@ -1656,7 +1738,7 @@ func (m *herdrMux) CreateWorktree(ctx context.Context, sourceID, branch, base, l
 			ID string `json:"workspace_id"`
 		} `json:"workspace"`
 	}
-	err := m.rpc.call(ctx, "worktree.create", params, &res)
+	err := m.callWorktree(ctx, "worktree.create", sourceID, params, &res)
 	m.worktreesChanged()
 	if err != nil {
 		return "", herdrWorktreeError(err)
@@ -1678,7 +1760,7 @@ func (m *herdrMux) OpenWorktree(ctx context.Context, sourceID, branch string) (s
 		} `json:"workspace"`
 		AlreadyOpen bool `json:"already_open"`
 	}
-	err := m.rpc.call(ctx, "worktree.open", map[string]any{"workspace_id": sourceID, "branch": branch, "focus": false}, &res)
+	err := m.callWorktree(ctx, "worktree.open", sourceID, map[string]any{"branch": branch, "focus": false}, &res)
 	m.worktreesChanged()
 	if err != nil {
 		return "", false, herdrWorktreeError(err)
@@ -1714,6 +1796,10 @@ func (m *herdrMux) worktreesChanged() {
 // herdrWorktreeError maps Herdr's replies to a worktree call to the routes'
 // codes. Its message (often git's, with paths) is logged by the route.
 func herdrWorktreeError(err error) error {
+	if errors.Is(err, errWorktreeFolderMoved) {
+		log.Printf("herdr worktree: %v", err)
+		return errWorktreeFolderMoved
+	}
 	var he *herdrError
 	if !errors.As(err, &he) {
 		return err
