@@ -822,7 +822,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     workspace's first pane, never one the client names, and not one `processCwd` would change. A create or open
     goes again only once a `worktree.list` by workspace fails the same way, so a hook's failure never makes a
     second one; a create first opens, by `path`, the main checkout Herdr's own list says the workspace shows
-    (`relearnFolder`), so Herdr reads its folder again. In no repository: 409 `worktree_folder_moved`. The pane's folder is what its programs report, as in
+    (`relearnFolder`), so Herdr reads its folder again. A job's worktree is made only when the backend's list
+    for the workspace holds the job's repository (`inJobRepo`, `server/job_dispatch.go`), else the start fails. In no repository: 409 `worktree_folder_moved`. The pane's folder is what its programs report, as in
     Herdr's own reading of a workspace's repository. Create and remove run git with the user's config (hooks, LFS
     filters), as typing the command would; with `force` (on Windows always) the panes end first.
     The snapshot's `worktree: {linked, branch?, parent?}` comes from `session.snapshot`'s
