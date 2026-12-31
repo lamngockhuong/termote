@@ -2141,6 +2141,14 @@ export default function App({
     [addSession, isMobile, getTerminal, showToast, t],
   )
 
+  // A tab needs a workspace to go in: without one, "new" asks for that
+  // first. herdr-core's other terminals take no tab, so they count as none.
+  const needsGroup = !!groupActions && !groups.some((g) => !g.other)
+  const startSession = useCallback(() => {
+    if (needsGroup) setNewGroupOpen(true)
+    else void addTab('')
+  }, [needsGroup, addTab])
+
   const handleMobileAdd = async (
     name: string,
     icon?: string,
@@ -2740,7 +2748,7 @@ export default function App({
           // Offered only with a pane (panelIds is empty without one)
           requestFilesFocus(searchPaneId as string, 'search')
         },
-        newTab: () => void addTab(''),
+        newTab: startSession,
         selectTab: (id) => void selectFromList(id),
         openSettings,
         openHelp: () => setHelpOpen(true),
@@ -2811,7 +2819,7 @@ export default function App({
       togglePanel,
       openOverview,
       filesPanelOpen,
-      addTab,
+      startSession,
       selectFromList,
       toggleSidebarCollapsed,
       toggleFullscreen,
@@ -4140,7 +4148,7 @@ export default function App({
           // Once the closed dialog has given the focus back
           requestAnimationFrame(() => focusTerminal(getTerminal()))
         }}
-        onStartSession={() => void addTab('')}
+        onStartSession={startSession}
         onOpenSettings={openSettings}
         onTour={focus ? undefined : startTour}
       />

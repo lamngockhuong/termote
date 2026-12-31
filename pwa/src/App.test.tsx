@@ -9361,6 +9361,34 @@ describe('App — group actions', () => {
     expect(screen.queryByText('GroupNew')).toBeNull()
   })
 
+  it('the welcome screen’s New asks for a workspace while there is none to put a tab in', async () => {
+    const addSession = vi.fn(async () => true)
+    const show = (groups: { id: string; name: string; other?: boolean }[]) => {
+      withGroups('hc', { renameGroup: false })
+      mockUseLocalSessions.mockReturnValue({
+        ...mockUseLocalSessions(),
+        sessions: [],
+        groups,
+        addSession,
+      } as any)
+      return render(<App />)
+    }
+    // herdr-core's other terminals take no new tab: they are no workspace
+    for (const groups of [[], [{ id: 'other', name: 'Other', other: true }]]) {
+      const { unmount } = show(groups)
+      await screen.findByTestId('welcome-host')
+      act(() => welcomeProps.onStartSession())
+      expect(screen.getByLabelText(/^Directory/)).toBeInTheDocument()
+      expect(addSession).not.toHaveBeenCalled()
+      unmount()
+    }
+    show([{ id: 'w1', name: 'api' }])
+    await screen.findByTestId('welcome-host')
+    act(() => welcomeProps.onStartSession())
+    await waitFor(() => expect(addSession).toHaveBeenCalledWith(''))
+    expect(screen.queryByLabelText(/^Directory/)).toBeNull()
+  })
+
   it('tmux: names them tmux sessions; the default one cannot be renamed', async () => {
     withGroups()
     render(<App />)
