@@ -910,7 +910,8 @@ tmux new-session -d -s main
 
 With `--mux herdr` in native mode, Termote starts `herdr server` itself, detached, on `termote start` and
 `restart`, and when a full PWA tab opens and nothing answers on Herdr's socket (in a container the entrypoint starts Herdr; serve never
-does). A page does not start it earlier than 15 s after the server starts (`termote start` and `restart` do), and after a failed start (or a
+does). When the service starts by itself, at login, a page does not start Herdr in the first 15 s (`termote start` and
+`restart` end that wait), and after a failed start (or a
 Herdr that dies within a minute) waits 30 s, doubling to 10 minutes. Herdr outlives `Termote
 stop`, `restart` and `update` (as tmux does), so `termote stop` does not stop it; a Herdr stopped with
 `herdr server stop` comes back while a full PWA tab is open. View-only devices never start it. There is

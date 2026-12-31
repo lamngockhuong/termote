@@ -141,7 +141,8 @@ Each pane's snapshot may carry the agent running in it and its status (`idle`, `
   (`server/herdr_socket_windows.go#herdrSocketPath`). A Unix socket served by another user (not this
   uid or root) is refused (`server/herdr_socket_unix.go#dialHerdr`). When Herdr is not running,
   Termote may start `herdr server` itself: when `termote start` or `restart` asks, at once, or when a full
-  client opens the page, then never in the first 15 seconds after it starts; never where starting is disabled (the container's entrypoint
+  client opens the page, but not in the first 15 seconds after Termote starts unless `start` or `restart`
+  asked before; never where starting is disabled (the container's entrypoint
   starts it), and after a failure only after a delay of 30 s doubling to 10 minutes
   (`server/herdr_autostart.go#errHerdrStarting`, `#herdrStartBackoffMin`, `#herdrStartBackoffMax`,
   `#herdrStartServer`, `#herdrStarter`). Closing a workspace's last tab may need Herdr's own
