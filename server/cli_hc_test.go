@@ -237,13 +237,13 @@ func TestMenuStartHcNoAuth(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	tc.procs = func() ([]procInfo, error) { t.Fatal("services touched"); return nil, nil }
 	// hc, no LAN, no auth, then decline exposing every terminal.
-	tc.in = bufio.NewReader(strings.NewReader("5\nn\ny\nn\n"))
+	tc.in = bufio.NewReader(strings.NewReader("2\nn\ny\nn\n"))
 	if err := tc.menuStart(); err == nil || err.Error() != "cancelled" {
 		t.Fatalf("declined: %v", err)
 	}
 	// Accepted: start runs with --allow-hc-no-auth (and fails on the
 	// missing hc, before any service is touched).
-	tc.in = bufio.NewReader(strings.NewReader("5\nn\ny\ny\nn\n"))
+	tc.in = bufio.NewReader(strings.NewReader("2\nn\ny\ny\nn\n"))
 	if err := tc.menuStart(); err == nil || !strings.Contains(err.Error(), "hc not found") {
 		t.Fatalf("accepted: %v", err)
 	}

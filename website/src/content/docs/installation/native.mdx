@@ -14,11 +14,16 @@ terminal process to install.
 
 ## Prerequisites
 
-Termote needs one terminal backend: **tmux** (on Windows, **psmux**) or a running
-**[Herdr](https://herdr.dev/#install)** server (see [Herdr Backend](#herdr-backend)); you do not need both. On Linux and macOS,
-**[Zellij](https://zellij.dev/documentation/installation)** 0.45.0 or later is a third choice (see
-[Zellij Backend](#zellij-backend)). **[herdr-core](https://herdr.dev/core/)** (`hc`) 0.1.16 or later, the core the
-herdr app talks to, is a fourth, on every OS (see [herdr-core Backend](#herdr-core-backend)).
+Termote needs one terminal backend. In the order it prefers them:
+
+1. **[herdr-core](https://herdr.dev/core/)** (`hc`) 0.1.16 or later, the core the herdr app talks to (see
+   [herdr-core Backend](#herdr-core-backend)). It has no build for Windows on ARM: there, Herdr comes first.
+2. **[Herdr](https://herdr.dev/#install)** (see [Herdr Backend](#herdr-backend)).
+3. **tmux** (on Windows, **psmux**).
+4. **[Zellij](https://zellij.dev/documentation/installation)** 0.45.0 or later, on Linux and macOS (see
+   [Zellij Backend](#zellij-backend)).
+
+You need only one of them.
 
 Files and Changes use your **git**; following a link into another work tree of the same repository needs git
 2.36 or later (Ubuntu 22.04 ships 2.34). With an older git such links are not followed.
@@ -27,25 +32,29 @@ Files and Changes use your **git**; following a link into another work tree of t
   <TabItem label="Linux">
 
     ```bash
-    # tmux
-    sudo apt install tmux
-    # or Herdr instead: see https://herdr.dev/#install
+    # herdr-core (recommended): see https://herdr.dev/core/
+    # or Herdr: see https://herdr.dev/#install
     # or Zellij 0.45+: see https://zellij.dev/documentation/installation
+    # or tmux:
+    sudo apt install tmux
     ```
   </TabItem>
   <TabItem label="macOS">
 
     ```bash
-    # tmux
-    brew install tmux
-    # or Herdr instead: see https://herdr.dev/#install
+    # herdr-core (recommended): see https://herdr.dev/core/
+    # or Herdr: see https://herdr.dev/#install
     # or Zellij 0.45+: brew install zellij
+    # or tmux:
+    brew install tmux
     ```
   </TabItem>
   <TabItem label="Windows">
 
     ```powershell
-    # psmux: tmux-compatible multiplexer for Windows
+    # herdr-core (recommended; not on ARM): see https://herdr.dev/core/
+    # or Herdr: see https://herdr.dev/#install
+    # or psmux, a tmux-compatible multiplexer for Windows:
     winget install psmux
     ```
   </TabItem>
@@ -118,13 +127,15 @@ unsaved drafts stay with `localhost`, and an installed app has to be installed a
 ## What `termote start` Does
 
 <Steps>
-1. **Picks the backend** the first time: Herdr when its server answers on its socket (`$HERDR_SOCKET_PATH`, else
-   `herdr.sock` in Herdr's config directory: `$XDG_CONFIG_HOME/herdr`, or `~/.config/herdr`; on Windows
-   `%APPDATA%\herdr`, reached as a named pipe), tmux (psmux on Windows) when it is installed. When both are there it asks, or, without a
-   terminal to ask in, picks tmux and prints how to switch. When neither is there it takes the first of Herdr
-   (installed, not running: Termote starts it), Zellij and herdr-core that `--mux` would accept, and prints how
-   to switch; with none of them it stops with install hints for each. The choice is saved and not detected
-   again unless you pass `--mux`. Choose another one with `--mux`, or the menu (`termote` with no command).
+1. **Picks the backend** the first time: a herdr-core or Herdr that already runs (Herdr's socket is `$HERDR_SOCKET_PATH`,
+   else `herdr.sock` in its config directory: `$XDG_CONFIG_HOME/herdr`, or `~/.config/herdr`; on Windows
+   `%APPDATA%\herdr`, reached as a named pipe), else the first one installed of herdr-core, Herdr, tmux (psmux on
+   Windows) and Zellij; on Windows on ARM, Herdr before herdr-core. When several are installed it asks, that one
+   being the default, or, without a terminal to ask in, takes it and prints how to switch. With `--no-auth` it leaves
+   out herdr-core and Herdr, unless `--allow-hc-no-auth` or `--allow-herdr-no-auth` is given. With none installed it
+   stops and says what to install. The choice is saved and not detected again unless you pass `--mux`. Choose
+   another one with `termote restart --mux <backend>`, or the menu (`termote` with no command). A herdr-core or Herdr
+   that is not running is started too; when it does not start, Termote runs all the same and warns.
 
 2. **Creates the admin password** the first time (or with `--fresh`): type one, or press Enter to generate
    one. Without a terminal, `--password-stdin` takes it from the first line of standard input instead (at least
@@ -230,7 +241,7 @@ macOS does not check the user of a connection, and WSL 2 lets every Windows user
 ## Herdr Backend
 
 Linux, macOS and Windows can drive Herdr workspaces instead of tmux (psmux on Windows). Herdr must be installed on this host
-([install Herdr](https://herdr.dev/#install)); Termote talks to its socket, and starts `herdr server` itself when it is not running. When Herdr is running at the first `start` it is picked for you; otherwise:
+([install Herdr](https://herdr.dev/#install)); Termote talks to its socket, and starts `herdr server` itself when it is not running. To choose it:
 
 ```bash
 termote start --mux herdr
@@ -241,9 +252,9 @@ termote start --mux herdr
   — it only changes which pane the client streams. There is no "show on desktop" button.
   - Each pane gets an agent-status badge (idle/working/blocked/done) refreshed at most once
   per the configured poll interval; it is not pushed instantly.
-  - Herdr need not be running. When you open the page and nothing answers on its socket, Termote starts `herdr server` in
-  the background; the page connects within a few seconds (the first 15 s after the server starts are left to you or to a service
-  that starts Herdr, and after a failed start Termote waits 30 s, doubling to 10 minutes). Devices that can only view never
+  - Herdr need not be running. `termote start` and `termote restart` start `herdr server` in the background when nothing answers on
+  its socket, and so does opening the page, which connects within a few seconds (when Termote starts by itself at login, the first
+  15 s are left to you or to a service that starts Herdr; after a failed start Termote waits 30 s, doubling to 10 minutes). Devices that can only view never
   start it. There is no option to turn this off.
   - A Herdr started this way keeps running after `termote stop`, `restart` and `update`, like tmux, and `termote stop` does not stop it.
   While a full page is open, a Herdr stopped with `herdr server stop` is started again. Its output goes to `herdr-autostart.log`,
@@ -251,8 +262,6 @@ termote start --mux herdr
   - Its panes get the service's environment: variables set by a login session or terminal (`SSH_AUTH_SOCK`,
   `DISPLAY`/`WAYLAND_DISPLAY`, sometimes `DBUS_SESSION_BUS_ADDRESS`, `COLORTERM`) may be missing, while variables from your shell's rc
   files are there. Start Herdr yourself from that session to keep them.
-  - On a machine where Herdr is installed but not running, with no tmux or psmux, the first `termote start` still says no backend is found:
-  run `termote start --mux herdr`.
   - This is the Herdr on your host. The container runs its own Herdr instead, see
   [Container Installation](/installation/docker/#terminal-backend).
   - `--mux herdr --no-auth` is refused unless `--allow-herdr-no-auth` is also given: Herdr
@@ -264,7 +273,7 @@ termote start --mux herdr
 
 Linux and macOS can drive your [Zellij](https://zellij.dev/documentation/installation) sessions instead of tmux.
 It needs Zellij 0.45.0 or later (tested with 0.45.1); `start` checks that `zellij` is on your PATH and its version.
-Zellij is never picked for you:
+The first `start` picks it only when no other backend is installed; to choose it:
 
 ```bash
 termote start --mux zellij
@@ -295,7 +304,8 @@ from the shell whose sessions you want.
 [herdr-core](https://herdr.dev/core/) keeps terminals running for the herdr app and any other client. With
 `--mux hc`, Termote is one more of those clients: it shows the spaces, tabs and panes of this machine's
 terminals, in a layout of its own or as the herdr app arranges them. It needs `hc` 0.1.16 or later on your PATH (its releases carry a checksum,
-not a signature); `start` checks the version and saves where `hc` is. It is never picked for you:
+not a signature); `start` checks the version and saves where `hc` is. The first `start` prefers it;
+to choose it later:
 
 ```bash
 termote start --mux hc
@@ -333,7 +343,7 @@ termote start --mux hc
   agent you look at in Termote is no longer "done" in the app, and the other way round.
 - **A new group is named after its folder** while the herdr app keeps the layout (the app names it); in Termote's
   own layout it takes the name you type.
-- **The core is started for you** when you open the page and it does not run, the way Termote starts Herdr. A core
+- **The core is started for you** by `termote start` and `termote restart`, and when you open the page and it does not run, the way Termote starts Herdr. A core
   Termote started runs with the service's environment, and terminals the app opens afterwards inherit it.
   `termote stop` and `termote uninstall` never stop the core.
 - `start` saves `HC_SESSION` and `HC_SOCKET` from your shell in the config, so the service talks to the same core
@@ -458,7 +468,7 @@ termote logs server     # last server log lines
 | Issue                                    | Solution                                                                                    |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `termote: command not found`             | Open a new terminal, or add `~/.local/bin` to your PATH as the installer printed             |
-| No terminal backend found                | Install tmux (Windows: `winget install psmux`) or Herdr, then `termote start --mux herdr`     |
+| No terminal backend found                | Install [one of them](#prerequisites), herdr-core first, then `termote start`                |
 | `zellij not found` / `is too old`        | Install Zellij 0.45.0 or later, then `termote start --mux zellij`                            |
 | Zellij sessions missing                  | Run `termote start` from the shell that sees them (`zellij list-sessions`); EXITED ones are not listed |
 | `zellij_version_mismatch` after an upgrade | Restart the Zellij sessions of the old version (or Termote)                                |

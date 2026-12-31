@@ -147,6 +147,7 @@ func newTestCLI(t *testing.T, goos string) *testCLI {
 		procs:        func() ([]procInfo, error) { return nil, nil },
 		localIPv4s:   func() []string { return []string{"192.168.1.20", "10.0.0.5"} },
 		herdrRunning: func() bool { return false },
+		hcRunning:    func(hcEnv) bool { return false },
 		lanSys: func() lanSystem {
 			return lanSystem{supported: func() (bool, error) { return false, nil }}
 		},

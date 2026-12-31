@@ -723,6 +723,7 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 	}
 	agent.registerClaudeHookRoutes(mux)
 	registerDebugProfileRoute(mux)
+	registerBackendStartRoute(mux, m)
 	registerHcRestoreScreenRoute(mux, m)
 	registerHcLayoutSourceRoute(mux, m)
 	agent.settings = newSettingsProposals()

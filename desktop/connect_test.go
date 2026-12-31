@@ -574,3 +574,16 @@ func TestRefreshTakesTheHealthsVersion(t *testing.T) {
 		t.Fatalf("%+v %q %q", c, h.version, h.versionItem.Label())
 	}
 }
+
+// A backend on its way reaches the startup page as starting, not as an error.
+func TestHealthWord(t *testing.T) {
+	for want, h := range map[string]serverHealth{
+		"ok":                {Status: "ok"},
+		"degraded":          {Status: "degraded"},
+		core.HealthStarting: {Status: "degraded", Starting: true},
+	} {
+		if got := h.word(); got != want {
+			t.Errorf("%+v = %q, want %q", h, got, want)
+		}
+	}
+}

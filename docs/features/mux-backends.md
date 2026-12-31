@@ -37,10 +37,22 @@ are in [session-tabs](session-tabs.md), the stream in [terminal-stream](terminal
   (`server/cli_start.go#mergeSaved`).
 - When no backend was ever chosen, start picks one (`server/cli_start.go#cli.planStart`,
   `#cli.detectMux`):
-  - Herdr running and tmux installed, at an interactive terminal: it asks which one.
-  - Both, not interactive: tmux, with a hint to switch.
-  - Only Herdr running: Herdr. Only tmux installed: tmux.
-  - Neither: the first other backend whose check passes, else an error that names what to install.
+  - The candidates are the backends whose check passes (`#cli.availableMuxes`). With sign-in off,
+    Herdr and herdr-core are left out unless their flag accepts it (`#validateMux`); when nothing else
+    is installed, start is refused, naming that flag.
+  - Their order: a herdr-core or Herdr whose server already runs, then herdr-core, Herdr, tmux or psmux,
+    Zellij (`#osMuxes`). On Windows on ARM, where herdr-core has no build, Herdr comes first; the
+    machine's own processor counts, not the emulated Termote's (`server/host_arch_windows.go#hostArch`).
+  - One candidate: it is used. Several, at an interactive terminal: it asks, the first being the default.
+  - Several, not interactive: the first, with a line that says how to switch.
+  - None: an error that names what to install, the preferred one first.
+- `start` and `restart` start a stopped Herdr or herdr-core at once and wait for it, up to 40 s
+  (`server/cli_start.go#cli.waitStarted`, `server/backend_start.go#registerBackendStartRoute`). One that does not
+  start is a warning: Termote keeps running and tries again when a page opens. The service's own start at
+  login, and `update`, leave it to the page.
+- While the backend's server is on its way, `/api/mux/health` answers `degraded` with `starting`
+  (`server/backend_start.go#serverStarter`). The desktop app takes a `degraded` server as started and
+  opens it (`desktop/internal/core/webtoggle.go#ServerStatus.answers`).
 - Each backend has a check before it is accepted (`server/cli_start.go#cli.preflight`): tmux or
   psmux on `PATH`; `herdr` on `PATH`; `zellij` on `PATH` at 0.45.0 or later
   (`server/mux_zellij_cmd.go#zellijMinVersion`); a usable `hc` for herdr-core, 0.1.16 or later

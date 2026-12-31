@@ -214,9 +214,10 @@ Nút **Khởi động** chạy `termote restart` khi service của server đã �
 dụng sẽ báo: khi đó hãy chạy `termote stop` rồi `termote start` trong terminal để server dùng đúng `PATH` của
 bạn.
 
-Ở lần khởi động đầu tiên đó, nếu máy có từ hai backend terminal mà Termote chạy được trở lên (tmux hoặc psmux,
-Herdr, Zellij trên Linux và macOS, herdr-core), ứng dụng hỏi bạn dùng backend nào, mỗi backend một nút, nút mặc
-định là backend mà `termote start` sẽ tự chọn. Chỉ có một thì ứng dụng dùng luôn backend đó; không có cái nào, hoặc
+Ở lần khởi động đầu tiên đó, nếu máy có từ hai backend terminal mà Termote chạy được trở lên (herdr-core,
+Herdr, tmux hoặc psmux, Zellij trên Linux và macOS), ứng dụng hỏi bạn dùng backend nào, mỗi backend một nút, nút mặc
+định là backend mà `termote start` sẽ tự chọn: herdr-core, rồi tới Herdr (trên Windows ARM thì Herdr trước). Nếu
+herdr-core hay Herdr chưa chạy, Termote khởi động luôn, và dòng **Terminal** hiện **Đang khởi động…** trong lúc đó. Chỉ có một thì ứng dụng dùng luôn backend đó; không có cái nào, hoặc
 Termote cũ chưa liệt kê được, thì ứng dụng khởi động như `termote start` và hiện lời Termote báo. Sau này muốn đổi
 backend thì vào Cài đặt; danh sách ở đó chỉ gồm các backend máy chạy được và backend đang dùng.
 

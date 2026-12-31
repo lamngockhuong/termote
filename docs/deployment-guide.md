@@ -12,14 +12,21 @@
 | Docker/Podman | -                                                 | -                         | Required       |
 | git 2.36+     | For Files and Changes                             | For Files and Changes     | In the image   |
 
-Native mode needs one terminal backend, not both: tmux (psmux on Windows), or
-[Herdr](https://herdr.dev/#install). Herdr need not be running: Termote starts its server when a page opens (see [Herdr backend issues](#herdr-backend-issues)). The first `termote start` detects which one is there (a Herdr that answers, or tmux/psmux installed), and asks when it finds both. On Linux and
-macOS, [Zellij](https://zellij.dev/documentation/installation) 0.45.0 or later (tested with
-0.45.1) is a third choice; it is never detected: pick it with `--mux zellij` or the menu
-(`termote` with no command). `start --mux zellij` checks that `zellij` is on `PATH` and its
-version; on Windows it is refused before anything is saved. On every OS,
-[herdr-core](https://herdr.dev/core/) (`hc` 0.1.16 or later) is a fourth choice, native only and
-never detected either: pick it with `--mux hc` (see [herdr-core backend](#herdr-core-backend)).
+Native mode needs one terminal backend. In the order Termote prefers them:
+
+1. [herdr-core](https://herdr.dev/core/) (`hc` 0.1.16 or later), native only, on every OS but Windows on
+   ARM, where it has no build and Herdr comes first (see [herdr-core backend](#herdr-core-backend))
+2. [Herdr](https://herdr.dev/#install) (see [Herdr backend issues](#herdr-backend-issues))
+3. tmux (psmux on Windows)
+4. [Zellij](https://zellij.dev/documentation/installation) 0.45.0 or later (tested with 0.45.1), on Linux and
+   macOS; on Windows `start --mux zellij` is refused before anything is saved
+
+The first `termote start` takes a herdr-core or Herdr that already runs, else the first one installed; with
+several installed and a terminal it asks, that one being the default. Without a terminal it prints what it took
+and how to change it (`termote restart --mux <backend>`). With `--no-auth` it leaves out herdr-core and Herdr,
+unless `--allow-hc-no-auth` or `--allow-herdr-no-auth` is given. The choice is saved, and a saved backend never
+changes by itself. herdr-core and Herdr need not be running: `start` and `restart` start them, and so does
+opening a page.
 
 Files and Changes in a git repository use the host's git; following a link into another work tree of the
 repository needs git 2.36 or later (`git worktree list -z`). With an older git such links are not followed,
@@ -170,7 +177,9 @@ termote start --mux hc      # the herdr app's terminals, through herdr-core
 **Windows (PowerShell):**
 
 ```powershell
-winget install psmux   # tmux-compatible backend for Windows (or use Herdr instead)
+# A terminal backend: herdr-core (https://herdr.dev/core/, recommended), Herdr (https://herdr.dev)
+# or psmux, a tmux for Windows:
+winget install psmux
 
 termote start
 termote start --lan
@@ -259,7 +268,7 @@ setup wizard, tips or release notes) and starts the session `main`.
 | `--no-proxy-client-header`        | Stop reading it                                                                             | ✓       | ✓              |
 | `--no-auth[=false]`               | Disable basic authentication                                                                | ✓       | ✓              |
 | `--port <port\|auto>`             | Listen port (default 7680, Windows 7690 for `start`); see Port in use below                 | ✓       | ✓              |
-| `--mux <tmux\|herdr\|zellij\|hc>` | Terminal backend (`start`: detected, zellij and hc never; container: asked; hc native only) | ✓       | ✓              |
+| `--mux <tmux\|herdr\|zellij\|hc>` | Terminal backend (`start`: detected the first time; container: asked; hc native only)       | ✓       | ✓              |
 | `--allow-host <name>`             | Allow an extra Host header value (repeatable, no wildcard)                                  | ✓       | ✓              |
 | `--remove-host <name>`            | Remove a previously allowed name (repeatable)                                               | ✓       | ✓              |
 | `--allow-local-user <name>`       | Serve connections of another local OS user (repeatable)                                     | ✓       | -              |
@@ -899,8 +908,8 @@ tmux new-session -d -s main
 
 #### Herdr backend issues
 
-With `--mux herdr` in native mode, Termote starts `herdr server` itself, detached, when a full PWA tab
-opens and nothing answers on Herdr's socket (in a container the entrypoint starts Herdr; serve never
+With `--mux herdr` in native mode, Termote starts `herdr server` itself, detached, on `termote start` and
+`restart`, and when a full PWA tab opens and nothing answers on Herdr's socket (in a container the entrypoint starts Herdr; serve never
 does). It does not start it earlier than 15 s after the server starts, and after a failed start (or a
 Herdr that dies within a minute) waits 30 s, doubling to 10 minutes. Herdr outlives `Termote
 stop`, `restart` and `update` (as tmux does), so `termote stop` does not stop it; a Herdr stopped with
@@ -916,7 +925,7 @@ Known gap: the first `termote start` on a machine with Herdr installed but not r
 tmux or psmux, still reports that no backend was found; run `termote start --mux herdr`.
 
 ```bash
-# herdr must be on PATH (Termote starts `herdr server` itself when a full PWA tab opens
+# herdr must be on PATH (Termote starts `herdr server` itself on start, restart and when a full PWA tab opens
 # and nothing answers; its output is in herdr-autostart.log, see `termote logs`)
 which herdr
 

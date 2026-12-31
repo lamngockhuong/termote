@@ -1105,7 +1105,7 @@ func (d *desktop) unreached(b *core.Backend, seq uint64) {
 func (d *desktop) connectionEnded(ctx context.Context, b *core.Backend, seq uint64, mode leaveMode) (string, bool) {
 	version := b.Link.Version()
 	if h, ok := readHealth(ctx, b); ok {
-		d.connect.Healthy(seq, h.Version, h.Backend, h.Status)
+		d.connect.Healthy(seq, h.Version, h.Backend, h.word())
 		if v := core.CleanVersion(h.Version); v != "" {
 			version = v
 		}
@@ -1202,6 +1202,16 @@ type serverHealth struct {
 	Version string `json:"version"`
 	Backend string `json:"backend"`
 	Status  string `json:"status"`
+	// Starting: degraded, but the backend is on its way.
+	Starting bool `json:"starting"`
+}
+
+// word is h's status for the Terminals row.
+func (h serverHealth) word() string {
+	if h.Starting {
+		return core.HealthStarting
+	}
+	return h.Status
 }
 
 // readHealth reads b's health, ok when it answered 200; a test replaces it.

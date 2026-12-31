@@ -62,9 +62,14 @@ The installer verifies the download, installs the `termote` command and starts n
 its directory is not on `PATH`, it prints the full path of the command: use that path in place
 of `termote` below. Never run the installer or Termote with `sudo`.
 
-Native mode needs a terminal backend: tmux on Linux and macOS, psmux on Windows
-(`winget install psmux`), or Herdr. If none is installed, tell the user which package to install
-and let them run the package manager when it needs `sudo`.
+Native mode needs a terminal backend. In the order Termote prefers them: herdr-core (`hc`,
+https://herdr.dev/core/), Herdr (https://herdr.dev), tmux (psmux on Windows: `winget install psmux`) and
+Zellij (Linux, macOS). On Windows on ARM, where herdr-core has no build, Herdr comes first. If none is
+installed, tell the user which one to install and let them run its installer, or the package manager when
+it needs `sudo`. The first `termote start` you run cannot ask: it takes the first one in that order (one that
+already runs before the others) and prints how to change it. When several are installed, ask the user which
+one they want and pass it as `--mux`. With `--no-auth`, herdr-core and Herdr are left out.
+`start` and `restart` also start a herdr-core or Herdr that is not running.
 
 ## Choose and start
 
@@ -76,7 +81,7 @@ and let them run the package manager when it needs `sudo`.
 | Behind their Cloudflare Tunnel     | `termote start --cloudflare <host>` |
 | Isolated in a container            | `termote container up`              |
 | Container, phone on the same Wi-Fi | `termote container up --lan`        |
-| Herdr workspaces instead of tmux   | `termote start --mux herdr`         |
+| Herdr workspaces                   | `termote start --mux herdr`         |
 | Zellij sessions (Linux, macOS)     | `termote start --mux zellij`        |
 | Another port (pinned)              | `termote start --port <port>`       |
 | Only the desktop app, no TCP port  | `termote start --web=false`         |

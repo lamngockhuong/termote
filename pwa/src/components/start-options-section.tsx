@@ -156,11 +156,12 @@ export function changeOf(o: StartOptions, d: Draft): StartChange | null {
   return c
 }
 
-// The backends an OS can run (zellij has no Windows build)
+// The backends an OS can run, in the order Termote prefers them (osMuxes in
+// server/cli_start.go; zellij has no Windows build)
 export function muxChoices(goos: string): string[] {
   return goos === 'windows'
-    ? ['tmux', 'herdr', 'hc']
-    : ['tmux', 'herdr', 'zellij', 'hc']
+    ? ['hc', 'herdr', 'tmux']
+    : ['hc', 'herdr', 'tmux', 'zellij']
 }
 
 // muxOptions are the backends Settings offers: those the machine runs

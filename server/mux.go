@@ -520,16 +520,24 @@ func registerMuxRoutes(mux *http.ServeMux, m Mux, tokens *tokenStore, uploads *u
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), muxTimeout)
 		defer cancel()
-		status := "ok"
+		status, starting := "ok", false
 		if err := m.Health(ctx); err != nil {
 			log.Printf("%s health: %v", m.Name(), err)
 			status = "degraded"
+			if s, ok := m.(serverStarter); ok {
+				starting = s.serverStarting(err)
+			}
 		}
 		// version and pid let the CLI tell this server from an older one
 		// still holding the port (start, restart, update); the PWA compares
 		// version with its own build and names the update for install.
 		h := map[string]any{"status": status, "apiVersion": apiVersion, "backend": m.Name(),
 			"version": cliVersion, "pid": os.Getpid(), "install": serverInstall}
+		// Degraded, but the backend's own server is on its way (Herdr,
+		// herdr-core): start waits for it, the desktop app says so.
+		if starting {
+			h["starting"] = true
+		}
 		// The id a machine's audit log names this server by (termote status);
 		// the snapshot gives it to the same clients.
 		if agent.instanceID != "" {

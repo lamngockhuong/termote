@@ -147,6 +147,9 @@ func TestTerminalsRow(t *testing.T) {
 	if r := terminalsRow("vi", "herdr", "degraded"); r.State != rowFailed || r.Status != "Có lỗi" || r.Name != "Terminal" {
 		t.Fatalf("%+v", r)
 	}
+	if r := terminalsRow("en", "hc", HealthStarting); r.State != rowRunning || r.Status != "Starting…" || r.Detail != "hc" {
+		t.Fatalf("%+v", r)
+	}
 	page := pageShell("en", "", "", "t", []pageRow{terminalsRow("en", evil, "ok")}, "")
 	if strings.Contains(page, evil) || !strings.Contains(page, evilEscaped) {
 		t.Fatal(page)

@@ -111,7 +111,14 @@ The PWA works offline and feels like a native app.
 
 ### Sessions
 
-Termote organises terminals in three levels: **group → tab → pane**. With tmux (the default),
+Termote needs a terminal backend. The first `termote start` uses a herdr-core or Herdr that already
+runs, else the first one installed of [herdr-core](https://herdr.dev/core/) (recommended),
+[Herdr](https://herdr.dev/#install), tmux (psmux on Windows) and
+[Zellij](https://zellij.dev/documentation/installation); with several installed and a terminal, it asks. On
+Windows on ARM Herdr comes first, since herdr-core has no build there. The choice is saved: change it with
+`termote restart --mux <backend>`.
+
+Termote organises terminals in three levels: **group → tab → pane**. With tmux,
 a group is a tmux session (every session on the tmux server is listed, ones you started
 yourself included) and each tab is a tmux window:
 
@@ -121,7 +128,7 @@ yourself included) and each tab is a tmux window:
 
 Each session is independent — run Claude Code in one, a build process in another.
 
-You can use [Herdr](https://herdr.dev/#install) instead of tmux with `termote start --mux herdr`
+To use [Herdr](https://herdr.dev/#install), run `termote start --mux herdr`
 (native) or `termote container up --mux herdr` (container). A tab can then hold several panes,
 and each pane shows a badge with the status of the coding agent running in it. In the
 container, Herdr runs inside it and sees only the container's terminals.
@@ -129,14 +136,12 @@ container, Herdr runs inside it and sees only the container's terminals.
 On Linux and macOS you can also use [Zellij](https://zellij.dev/documentation/installation)
 0.45.0 or later with `termote start --mux zellij`, or `termote container up --mux zellij` on
 any host (the image ships Zellij). A group is then a Zellij session (every running session of
-yours is listed), a tab a Zellij tab and a pane a terminal pane. Zellij is never picked
-automatically: choose it with `--mux zellij`, the menu (`termote` with no command) or the
-container's first-run question.
+yours is listed), a tab a Zellij tab and a pane a terminal pane.
 
 If you use the herdr app, `termote start --mux hc` shows the spaces, tabs and panes the app shows
 on this machine, as one more client of [herdr-core](https://herdr.dev/core/) (`hc` 0.1.16 or later,
 on every OS). A tab or split made in Termote shows in the app within about a second, and the other
-way round. herdr-core is never picked automatically and never runs in the container.
+way round. herdr-core never runs in the container.
 
 ### Touch Gestures
 

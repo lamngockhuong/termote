@@ -604,7 +604,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `restart`, any other value 400 `bad_action`: the page names a verb, never an argument, so nothing of the
   page reaches an argv. Stop and restart ask first in a native dialog a page cannot click (every device
   connected loses its terminals); start from Settings runs at once, and does nothing when status already
-  reads a healthy server. Start runs `restart` when status names a service, else `start` (keeping the saved
+  reads a server that answers (`ServerStatus.answers`: health `ok`, or `degraded`, only its terminal backend not
+  answering; the waits after a start, a change of options and of web access take the same). Start runs `restart` when status names a service, else `start` (keeping the saved
   options when `configured`) or `start --web=false`; restart's "not set up yet" moves on to `start`. Before
   the first start (no service, nothing `configured`) the offline page's Start runs `start --dry-run --json
   --web=false` with the same PATH `start` gets, and keeps of its `availableMuxes` only the backends the

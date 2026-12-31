@@ -220,7 +220,7 @@ func (c *cli) validateStart(o *startOptions) error {
 	if err := validateMux(o.mux, o.noAuth, o.herdrNoAuth, o.hcNoAuth); err != nil {
 		return err
 	}
-	if o.mux == "zellij" && !slices.Contains(osMuxes(c.goos), o.mux) {
+	if o.mux == "zellij" && !slices.Contains(osMuxes(c.goos, c.hostArch), o.mux) {
 		return usageError("%v", errZellijWindows)
 	}
 	if err := validateUserName(o.user); err != nil {
@@ -293,13 +293,19 @@ func validateMux(mux string, noAuth, herdrNoAuth, hcNoAuth bool) error {
 	return nil
 }
 
-// osMuxes are the backends start accepts on goos, in the order they are
-// offered: zellij runs natively on Linux and macOS only.
-func osMuxes(goos string) []string {
-	if goos == "windows" {
-		return []string{"tmux", "herdr", "hc"}
+// osMuxes are the backends start accepts on goos, in the order a first start
+// prefers them and every list offers them: herdr-core, Herdr, tmux (psmux on
+// Windows), Zellij. arch is the machine's: herdr-core has no build for Windows
+// ARM64, where Herdr comes first (an emulated hc still runs there). Zellij
+// runs natively on Linux and macOS only.
+func osMuxes(goos, arch string) []string {
+	switch {
+	case goos == "windows" && arch == "arm64":
+		return []string{"herdr", "hc", "tmux"}
+	case goos == "windows":
+		return []string{"hc", "herdr", "tmux"}
 	}
-	return []string{"tmux", "herdr", "zellij", "hc"}
+	return []string{"hc", "herdr", "tmux", "zellij"}
 }
 
 // availableMuxes are the backends start --mux X would accept here: the same
@@ -309,7 +315,7 @@ func osMuxes(goos string) []string {
 // (herdr_autostart.go, hc_autostart.go). It prints and saves nothing.
 func (c *cli) availableMuxes() []string {
 	muxes := []string{}
-	for _, mux := range osMuxes(c.goos) {
+	for _, mux := range osMuxes(c.goos, c.hostArch) {
 		if c.preflight(mux) == nil {
 			muxes = append(muxes, mux)
 		}
@@ -317,45 +323,91 @@ func (c *cli) availableMuxes() []string {
 	return muxes
 }
 
-// detectMux picks the backend the first time: herdr when its server answers
-// on the socket, tmux (psmux on Windows) when installed, and asks when both
-// are there; with neither, the first other backend start would accept. The
-// choice is saved; later starts keep it unless --mux is given.
-func (c *cli) detectMux() (string, error) {
-	herdr := c.herdrRunning()
-	_, tmuxErr := c.run.LookPath("tmux")
-	tmux := tmuxErr == nil
-	switch {
-	case herdr && tmux && c.interactive:
-		if strings.HasPrefix(c.choose("Terminal backend (both are available):", []string{
-			"herdr - Herdr workspaces (running now)",
-			"tmux - one tmux session",
-		}), "tmux") {
-			return "tmux", nil
-		}
-		return "herdr", nil
-	case herdr && tmux:
-		c.infof("Backend: tmux (herdr is running too; switch with: termote start --mux herdr)")
-		return "tmux", nil
-	case herdr:
-		c.infof("Backend: herdr (its server is running at %s)", herdrSocketPath())
-		return "herdr", nil
-	case tmux:
-		c.infof("Backend: tmux (herdr is not running)")
-		return "tmux", nil
+// detectMux picks the backend the first time, among those start would accept
+// here (availableMuxes): a Herdr or herdr-core that runs, else the first
+// installed one, in osMuxes' order. With several and a terminal it asks,
+// that one being the default. With sign-in off, Herdr and herdr-core count
+// only when o accepts exposing them (validateMux), so start --no-auth keeps
+// running on tmux. The choice is saved; later starts keep it unless --mux is
+// given. It only reads: --dry-run runs it too.
+func (c *cli) detectMux(o startOptions) (string, error) {
+	installed := c.availableMuxes()
+	if len(installed) == 0 {
+		return "", errors.New("no terminal backend found. " + c.muxInstallHint())
 	}
-	if muxes := c.availableMuxes(); len(muxes) > 0 {
-		tmuxName := "tmux"
-		if c.goos == "windows" {
-			tmuxName = "psmux"
+	var muxes, left []string
+	for _, mux := range installed {
+		if validateMux(mux, o.noAuth, o.herdrNoAuth, o.hcNoAuth) == nil {
+			muxes = append(muxes, mux)
+		} else {
+			left = append(left, mux)
 		}
-		c.infof("Backend: %s (%s is not installed and herdr is not running; switch with: termote start --mux <backend>)", muxes[0], tmuxName)
-		return muxes[0], nil
+	}
+	if len(muxes) == 0 {
+		// The caller's check refuses it, naming the flag that accepts it.
+		return installed[0], nil
+	}
+	running := map[string]bool{}
+	if len(muxes) > 1 {
+		var up, rest []string
+		for _, mux := range muxes {
+			if mux == "herdr" && c.herdrRunning() || mux == "hc" && c.hcRunning(o.hcEnv) {
+				running[mux] = true
+				up = append(up, mux)
+			} else {
+				rest = append(rest, mux)
+			}
+		}
+		muxes = append(up, rest...)
+	}
+	if len(muxes) > 1 && c.interactive {
+		lines := make([]string, len(muxes))
+		for i, mux := range muxes {
+			lines[i] = c.muxLine(mux)
+			if running[mux] {
+				lines[i] += " (running now)"
+			}
+		}
+		return muxes[c.chooseDefault("Terminal backend (several are available):", lines)], nil
+	}
+	note := ""
+	if len(left) > 0 {
+		note = fmt.Sprintf("; %s left out, since sign-in is off", strings.Join(left, " and "))
+	}
+	if len(muxes) > 1 {
+		note += fmt.Sprintf("; also here: %s; switch with: termote restart --mux %s", strings.Join(muxes[1:], ", "), muxes[1])
+	}
+	c.infof("Backend: %s%s", muxes[0], note)
+	return muxes[0], nil
+}
+
+// muxLine is mux in a list to choose from: its --mux value, then what it is.
+func (c *cli) muxLine(mux string) string {
+	switch mux {
+	case "hc":
+		return "hc - herdr-core, the terminals herdr-app shows"
+	case "herdr":
+		return "herdr - Herdr workspaces"
+	case "zellij":
+		return "zellij - Zellij sessions"
 	}
 	if c.goos == "windows" {
-		return "", errors.New("no terminal backend found. Install one: psmux (winget install psmux, https://github.com/psmux/psmux), herdr (https://herdr.dev) or herdr-core " + hcMinVersion + " or later (https://herdr.dev/core/)")
+		return "tmux - psmux, tmux for Windows"
 	}
-	return "", errors.New("no terminal backend found. Install one: tmux (brew install tmux, or sudo apt install tmux), herdr (https://herdr.dev), Zellij 0.45 or later (brew install zellij, or https://zellij.dev/documentation/installation) or herdr-core " + hcMinVersion + " or later (https://herdr.dev/core/)")
+	return "tmux - tmux sessions"
+}
+
+// muxInstallHint names the backends to install here, the preferred first.
+func (c *cli) muxInstallHint() string {
+	const hc, herdr = "herdr-core " + hcMinVersion + " or later (https://herdr.dev/core/)", "Herdr (https://herdr.dev)"
+	const psmux = "psmux (winget install psmux, https://github.com/psmux/psmux)"
+	switch {
+	case c.goos == "windows" && c.hostArch == "arm64":
+		return "Install one: " + herdr + ", recommended, or " + psmux
+	case c.goos == "windows":
+		return "Install one: " + hc + ", recommended, " + herdr + " or " + psmux
+	}
+	return "Install one: " + hc + ", recommended, " + herdr + ", tmux (brew install tmux, or sudo apt install tmux) or Zellij 0.45 or later (brew install zellij, or https://zellij.dev/documentation/installation)"
 }
 
 // herdrReachable reports whether herdr's socket (named pipe on Windows)
@@ -369,6 +421,13 @@ func herdrReachable() bool {
 	}
 	conn.Close()
 	return true
+}
+
+// hcReachable reports whether a core answers for the session start would use.
+// A socket another user serves is not one.
+func (c *cli) hcReachable(saved hcEnv) bool {
+	running, err := hcCoreRunning(context.Background(), hcChildEnv(c.shellHcEnv(saved)))
+	return err == nil && running
 }
 
 // hcInstall is how to get hc, the herdr-core client.
@@ -555,7 +614,7 @@ func (c *cli) planStart(o startOptions, set map[string]bool, restart, dryRun boo
 		return nil, err
 	}
 	if o.mux == "" {
-		if o.mux, err = c.detectMux(); err != nil {
+		if o.mux, err = c.detectMux(o); err != nil {
 			return nil, err
 		}
 	}
@@ -853,7 +912,7 @@ func (c *cli) cmdStart(args []string) error {
 	if err := sup.Start(); err != nil {
 		return err
 	}
-	if err := c.waitForServer(p.o.port, c.version, serverStartWait, c.detachedExited); err != nil {
+	if err := c.waitStarted(p.o.port, c.version, serverStartWait, c.detachedExited); err != nil {
 		return c.startFailure(err, sup, mark)
 	}
 	c.infof("Server running under %s (backend: %s)", sup.Name(), p.o.mux)
@@ -885,7 +944,7 @@ func (c *cli) restartWithOptions(o startOptions, set map[string]bool) error {
 	if err := sup.Start(); err != nil {
 		return err
 	}
-	if err := c.waitForServer(p.o.port, c.restartVersion(), serverStartWait, c.detachedExited); err != nil {
+	if err := c.waitStarted(p.o.port, c.restartVersion(), serverStartWait, c.detachedExited); err != nil {
 		return c.startFailure(err, sup, mark)
 	}
 	c.infof("Termote restarted (%s, backend: %s)", sup.Name(), p.o.mux)
@@ -1304,6 +1363,9 @@ type serverHealth struct {
 	Devices *bool `json:"devices"`
 	// InstanceID: the server's instance id ("" from an older server).
 	InstanceID string `json:"instanceId"`
+	// Starting: degraded, but the backend's own server is being started or
+	// may be (never from an older server).
+	Starting bool `json:"starting"`
 }
 
 // How the CLI reached the server.
@@ -1522,8 +1584,13 @@ func checkedRequest(port int, method, path string, body []byte) (resp *http.Resp
 // taken as running anyway.
 var degradedGrace = 3 * time.Second
 
+// backendStartWait bounds how long start and restart wait for the backend the
+// server starts for them: longer than either starter takes to give up
+// (hcStartWait, herdrStartWait).
+var backendStartWait = 40 * time.Second
+
 // degradedBackendMsg is the warning for a server whose backend does not
-// answer: Termote starts herdr itself once a page opens.
+// answer: Termote starts herdr and herdr-core itself once a page opens.
 func degradedBackendMsg(backend string) string {
 	if backend == "herdr" {
 		return "The server runs, but herdr does not answer yet; Termote starts it when you open the page (see: termote logs)"
@@ -1534,16 +1601,74 @@ func degradedBackendMsg(backend string) string {
 	return fmt.Sprintf("The server runs, but its %s backend does not answer yet; it connects once that runs (see: termote logs)", backend)
 }
 
+// backendNotStartedMsg is the warning when the backend start asked for did
+// not come up.
+func backendNotStartedMsg(backend string) string {
+	name := backend
+	if backend == "hc" {
+		name = "herdr-core"
+	}
+	return fmt.Sprintf("The server runs, but %s could not be started; Termote tries again when you open the page (see: termote logs)", name)
+}
+
+// warnDegraded warns once that the server runs without its backend; asked:
+// it was asked to start it.
+func (c *cli) warnDegraded(backend string, asked bool) {
+	if c.degradedWarned {
+		return
+	}
+	c.degradedWarned = true
+	if asked {
+		c.warnf("%s", backendNotStartedMsg(backend))
+		return
+	}
+	c.warnf("%s", degradedBackendMsg(backend))
+}
+
+// askBackendStart asks the server on port to start its backend now, and says
+// so. False when it was not asked: a backend whose server is not Termote's to
+// start, or a server from before the route.
+func (c *cli) askBackendStart(port int, backend string) bool {
+	name := map[string]string{"herdr": "herdr", "hc": "herdr-core"}[backend]
+	if name == "" {
+		return false
+	}
+	// Over the local socket only: the route is nowhere else.
+	resp, out := c.socketRequestWithin(port, http.MethodPost, backendStartRoute, nil, muxTimeout+2*time.Second)
+	if out != socketAnswered {
+		return out == socketMaybeSent
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return false
+	}
+	c.infof("Starting %s...", name)
+	return true
+}
+
 // waitForServer waits until the health endpoint reports ok for version (any
 // version when empty), the process exits (exited closes) or the timeout
 // passes. A server of that version still degraded degradedGrace (at most
 // half the timeout) after it first said so runs: it connects to its backend
 // once that answers, so this warns instead of failing.
 func (c *cli) waitForServer(port int, version string, timeout time.Duration, exited <-chan struct{}) error {
+	return c.waitServer(port, version, timeout, exited, false)
+}
+
+// waitStarted is waitForServer for start and restart, which the user asked
+// for: once the server answers, it is asked to start a stopped Herdr or
+// herdr-core (backend_start.go), and gets up to backendStartWait more for it.
+// A backend that does not start is a warning: the server runs.
+func (c *cli) waitStarted(port int, version string, timeout time.Duration, exited <-chan struct{}) error {
+	return c.waitServer(port, version, timeout, exited, true)
+}
+
+func (c *cli) waitServer(port int, version string, timeout time.Duration, exited <-chan struct{}, startBackend bool) error {
 	deadline := time.Now().Add(timeout)
 	last := "no answer"
 	grace := min(degradedGrace, timeout/2)
 	var degradedSince time.Time
+	asked, backend := false, ""
 	for time.Now().Before(deadline) {
 		h, code := c.fetchHealth(port)
 		answered := code == http.StatusOK && (version == "" || h.Version == version)
@@ -1553,12 +1678,17 @@ func (c *cli) waitForServer(port int, version string, timeout time.Duration, exi
 		case answered && h.Status == "degraded":
 			if degradedSince.IsZero() {
 				degradedSince = time.Now()
+				if startBackend && c.askBackendStart(port, h.Backend) {
+					asked, backend = true, h.Backend
+					deadline = time.Now().Add(backendStartWait)
+				}
+			}
+			if asked && h.Starting {
+				// Still on its way: the grace counts from when it is not.
+				degradedSince = time.Now()
 			}
 			if time.Since(degradedSince) >= grace {
-				if !c.degradedWarned {
-					c.degradedWarned = true
-					c.warnf("%s", degradedBackendMsg(h.Backend))
-				}
+				c.warnDegraded(h.Backend, asked)
 				return nil
 			}
 			last = fmt.Sprintf("HTTP %d, status %q", code, h.Status)
@@ -1578,6 +1708,11 @@ func (c *cli) waitForServer(port int, version string, timeout time.Duration, exi
 			return errors.New("the server exited right after starting")
 		case <-time.After(200 * time.Millisecond):
 		}
+	}
+	if asked {
+		// The server answered; only its backend did not come up in time.
+		c.warnDegraded(backend, true)
+		return nil
 	}
 	return fmt.Errorf("the server did not become healthy within %s (%s)", timeout, last)
 }
@@ -1769,7 +1904,7 @@ func (c *cli) cmdRestart(args []string) error {
 	if err := sup.Start(); err != nil {
 		return err
 	}
-	if err := c.waitForServer(port, c.restartVersion(), serverStartWait, c.detachedExited); err != nil {
+	if err := c.waitStarted(port, c.restartVersion(), serverStartWait, c.detachedExited); err != nil {
 		return c.startFailure(err, sup, mark)
 	}
 	c.infof("Termote restarted (%s)", sup.Name())

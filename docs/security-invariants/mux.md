@@ -7,7 +7,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
 - **Herdr autostart** (`server/herdr_autostart*.go`; the only place serve starts `herdr`): `GET
   /api/mux/snapshot` of a full client (not a view-only device, not `peek=1`) starts `herdr server`
   when nothing listens on Herdr's socket (Unix: `ENOENT` or `ECONNREFUSED`; Windows: pipe not
-  found). Never from the stream route, `viewSnapshot`, `peekSnapshot`, the event subscription or a
+  found), and so does the CLI's start request (Backend start, below). Never from the stream route, `viewSnapshot`, `peekSnapshot`, the event subscription or a
   write route, never in a container (the entrypoint starts Herdr with a config dir serve does not
   know), and no flag turns it off. The request answers its old error at once; the start runs
   in the background, one at a time. argv is `[herdr|herdr.exe resolved through PATH, "server"]`,
@@ -22,7 +22,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   neither this user nor root (`dialHerdr`, as `HERDR_SOCKET_PATH` in a shared directory could let another user make it
   first), is never treated as missing: it writes an `audit: herdr pipe refused` line (once per reason) and never
   starts Herdr. Not
-  within `herdrStartGrace` (15 s) after serve starts; a failed start (not started, no ping within
+  within `herdrStartGrace` (15 s) after serve starts, unless the CLI asked; a failed start (not started, no ping within
   `herdrStartWait` (10 s), exited before answering, exited within `herdrStableAfter` (1 min) after
   answering) backs the next one off 30 s, doubling to 10 minutes, reset by an answer only once the
   Herdr Termote started has run `herdrStableAfter`; a Herdr that never answers is killed before the
@@ -36,6 +36,19 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   `FILE_SHARE_DELETE`, so `logs clean` empties it and `uninstall --purge` deletes it while Herdr runs; a log that cannot be opened discards the output,
   Herdr still starts); errors are logged only, never returned. Windows flags are
   not yet verified on a real machine
+- **Backend start** (`server/backend_start.go`; `POST /api/mux/backend/start`): `termote start` and
+  `restart`, which the user ran, ask the server they started to start a stopped Herdr or herdr-core at once.
+  Only a request that arrived on the CLI local socket reaches it: over TCP, the desktop socket, the machine
+  bridge and the container's CLI socket the route answers 404, whatever the sign-in, so no browser, paired
+  device or other Termote starts a program with it (a full client's snapshot does, as before). It takes no
+  input: which program, argv, environment and socket are the autostart's own. It goes through the same
+  starters as the snapshot, so one start runs at a time, a failed one keeps its backoff, and a socket served by
+  another user is refused and audited, never answered with a start; it only ends the 15 s grace after serve
+  started. tmux, psmux and Zellij answer 404 `unsupported`. It answers `{ok: true}` before the start ended,
+  and writes an `audit: backend_start` line with the backend and the peer pid. `/health` then adds `starting:
+  true` to `degraded` while a start runs, or while the server is stopped and no start of it failed; it names no
+  error. Reading health starts nothing. The CLI waits up to `backendStartWait` (40 s) and only warns when the
+  backend does not come up. `update` and the service's own start at login never ask.
 - **Zellij sessions** (`server/mux_zellij*.go`, `server/zellij_*.go`; Zellij 0.45 or later,
   `newMux` and `start` check it; Linux and macOS natively, refused on Windows by `start`/`restart`
   and `newMux`, never by the shared `validateMux`, so `container up --mux zellij` works on any
@@ -293,7 +306,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     `termote-layout` never holds one.
   - Autostart (the only place Termote starts the core): `hc connect` starts a core that does not
     run (`connect_or_start`), so it is spawned only when the core answers, or for a full client's
-    page snapshot (`startingSnapshot`), never for a peek, a view-only device, the stream,
+    page snapshot (`startingSnapshot`) or the CLI's start request (Backend start, above), never for a peek, a view-only device, the stream,
     `/health` or the push watcher. "Runs" is `HC_SOCKET`, else the endpoint the core wrote in
     `<state>/herdr-core/<session>/core.lock`, else (Windows, where a running core's lock on byte 0
     keeps `core.lock` from being read) what hc itself dials: `socket` in herdr-core's

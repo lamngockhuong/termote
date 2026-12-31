@@ -133,13 +133,13 @@ func waitStarts(t *testing.T, td *testDesktop, starts *[]string) {
 // a button each, the dry run's pick the default, Cancel last.
 func TestStartServerFromPageMuxChoice(t *testing.T) {
 	dry := `{"command":"start","port":7680,"mux":"herdr","availableMuxes":["tmux","herdr","zellij"]}`
-	td, starts, asked := newFirstStartDesktop(t, dry, 1)
+	td, starts, asked := newFirstStartDesktop(t, dry, 0)
 	if !td.startServerFromPage(context.Background()) {
 		t.Fatal("not started")
 	}
 	waitStarts(t, td, starts)
-	if len(*asked) != 1 || !slices.Equal((*asked)[0].buttons[:3], []string{"tmux", "Herdr", "Zellij"}) ||
-		(*asked)[0].def != 1 || (*asked)[0].cancel != 3 || len((*asked)[0].buttons) != 4 {
+	if len(*asked) != 1 || !slices.Equal((*asked)[0].buttons[:3], []string{"Herdr", "tmux", "Zellij"}) ||
+		(*asked)[0].def != 0 || (*asked)[0].cancel != 3 || len((*asked)[0].buttons) != 4 {
 		t.Fatalf("asked %+v", *asked)
 	}
 	if !slices.Equal(*starts, []string{"start --web=false --mux=herdr"}) {

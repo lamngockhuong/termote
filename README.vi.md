@@ -190,7 +190,7 @@ termote start
 
 Trình cài đặt chỉ cần `curl`, `tar` và `sha256sum`/`shasum` (trên Windows là PowerShell), không cần sudo hay quyền admin. Nó kiểm tra checksum của gói tải về, cài lệnh `termote` và không khởi động gì cả. `termote start` lưu các tùy chọn, tạo mật khẩu ở lần chạy đầu (chỉ in ra một lần, và chỉ khi chạy trong terminal; Termote chỉ giữ hash của nó, nên quên thì đặt mật khẩu mới bằng `termote restart --fresh`), đăng ký service rồi khởi động nó. Sau đó mở `http://127.0.0.1:7680` (Windows: `http://127.0.0.1:7690`).
 
-Bạn cần cài sẵn một backend terminal: tmux (`sudo apt install tmux`, `brew install tmux`), psmux trên Windows (`winget install psmux`), hoặc [Herdr](https://termote.ohnice.app/vi/installation/native/). Lần `start` đầu tiên tự nhận ra nên dùng backend nào. [Zellij](https://zellij.dev/documentation/installation) 0.45.0 trở lên (Linux, macOS) thì không bao giờ được tự nhận ra: hãy chọn bằng `--mux zellij`. [herdr-core](https://herdr.dev/core/) (`hc` 0.1.16 trở lên, mọi hệ điều hành, chỉ chạy native) cũng vậy: hãy chọn bằng `--mux hc`.
+Bạn cần cài sẵn một backend terminal, theo thứ tự Termote ưu tiên: [herdr-core](https://herdr.dev/core/) (`hc` 0.1.16 trở lên, chỉ chạy native), [Herdr](https://termote.ohnice.app/vi/installation/native/), tmux (`sudo apt install tmux`, `brew install tmux`; trên Windows là psmux, `winget install psmux`) hoặc [Zellij](https://zellij.dev/documentation/installation) 0.45.0 trở lên (Linux, macOS). Trên Windows ARM thì Herdr đứng đầu vì herdr-core chưa có bản cài. Lần `start` đầu tiên dùng herdr-core hoặc Herdr nếu đang chạy, nếu không thì dùng backend đã cài đầu tiên, và hỏi bạn khi có nhiều backend; muốn đổi về sau thì chạy `termote restart --mux <backend>`.
 
 ### Tùy chọn thường dùng
 
@@ -325,28 +325,28 @@ Server native chạy dưới dạng service cấp người dùng: systemd user u
 
 ### Tùy chọn của `start`
 
-| Cờ                                | Mô tả                                                                                                             |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `--port <port>`                   | Port (mặc định: 7680, Windows: 7690)                                                                              |
-| `--lan[=false]`                   | Lắng nghe trên mọi interface (mặc định: chỉ localhost)                                                            |
-| `--tailscale <host[:port]>`       | Công bố qua Tailscale HTTPS (port mặc định 443)                                                                   |
-| `--no-tailscale`                  | Ngừng công bố qua Tailscale                                                                                       |
-| `--cloudflare <host>`             | Tên máy của một Cloudflare Tunnel do bạn chạy; cảnh báo khi phía trước nó không có Cloudflare Access              |
-| `--no-cloudflare`                 | Bỏ tên máy Cloudflare đã lưu                                                                                      |
-| `--proxy-client-header <name>`    | Header mà proxy đặt địa chỉ của client vào (mặc định khi có `--cloudflare`: `CF-Connecting-IP`)                   |
-| `--no-proxy-client-header`        | Ngừng đọc header đó                                                                                               |
-| `--no-auth[=false]`               | Tắt xác thực basic auth                                                                                           |
-| `--mux <tmux\|herdr\|zellij\|hc>` | Backend terminal (mặc định: herdr nếu đang chạy, nếu không thì tmux; zellij: Linux, macOS; hc: herdr-core)        |
-| `--allow-host <name>`             | Cho phép thêm một giá trị header Host (lặp lại được; không có ký tự đại diện, xem ghi chú bảo mật)                |
-| `--remove-host <name>`            | Bỏ một tên Host đã cho phép (lặp lại được)                                                                        |
-| `--allow-local-user <name>`       | Cho một người dùng hệ điều hành khác trên máy này kết nối, ví dụ một reverse proxy (lặp lại được; Linux, Windows) |
-| `--remove-local-user <name>`      | Thôi cho người dùng đó kết nối (lặp lại được)                                                                     |
-| `--allow-path <dir>`              | Đưa một thư mục vào File, trong mục Place (lặp lại được)                                                          |
-| `--remove-path <dir>`             | Bỏ một thư mục đã cho phép (lặp lại được)                                                                         |
-| `--allow-herdr-no-auth`           | Bắt buộc khi dùng cùng `--mux herdr --no-auth`                                                                    |
-| `--allow-hc-no-auth`              | Bắt buộc khi dùng cùng `--mux hc --no-auth`                                                                       |
-| `--user <name>`                   | Tên đăng nhập (mặc định: `admin`; dùng chung với container)                                                       |
-| `--fresh`                         | Đặt mật khẩu mới                                                                                                  |
+| Cờ                                | Mô tả                                                                                                                                               |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--port <port>`                   | Port (mặc định: 7680, Windows: 7690)                                                                                                                |
+| `--lan[=false]`                   | Lắng nghe trên mọi interface (mặc định: chỉ localhost)                                                                                              |
+| `--tailscale <host[:port]>`       | Công bố qua Tailscale HTTPS (port mặc định 443)                                                                                                     |
+| `--no-tailscale`                  | Ngừng công bố qua Tailscale                                                                                                                         |
+| `--cloudflare <host>`             | Tên máy của một Cloudflare Tunnel do bạn chạy; cảnh báo khi phía trước nó không có Cloudflare Access                                                |
+| `--no-cloudflare`                 | Bỏ tên máy Cloudflare đã lưu                                                                                                                        |
+| `--proxy-client-header <name>`    | Header mà proxy đặt địa chỉ của client vào (mặc định khi có `--cloudflare`: `CF-Connecting-IP`)                                                     |
+| `--no-proxy-client-header`        | Ngừng đọc header đó                                                                                                                                 |
+| `--no-auth[=false]`               | Tắt xác thực basic auth                                                                                                                             |
+| `--mux <tmux\|herdr\|zellij\|hc>` | Backend terminal (mặc định: backend đã lưu; lần đầu là backend đã cài đầu tiên trong hc, herdr, tmux, zellij; zellij: Linux, macOS; hc: herdr-core) |
+| `--allow-host <name>`             | Cho phép thêm một giá trị header Host (lặp lại được; không có ký tự đại diện, xem ghi chú bảo mật)                                                  |
+| `--remove-host <name>`            | Bỏ một tên Host đã cho phép (lặp lại được)                                                                                                          |
+| `--allow-local-user <name>`       | Cho một người dùng hệ điều hành khác trên máy này kết nối, ví dụ một reverse proxy (lặp lại được; Linux, Windows)                                   |
+| `--remove-local-user <name>`      | Thôi cho người dùng đó kết nối (lặp lại được)                                                                                                       |
+| `--allow-path <dir>`              | Đưa một thư mục vào File, trong mục Place (lặp lại được)                                                                                            |
+| `--remove-path <dir>`             | Bỏ một thư mục đã cho phép (lặp lại được)                                                                                                           |
+| `--allow-herdr-no-auth`           | Bắt buộc khi dùng cùng `--mux herdr --no-auth`                                                                                                      |
+| `--allow-hc-no-auth`              | Bắt buộc khi dùng cùng `--mux hc --no-auth`                                                                                                         |
+| `--user <name>`                   | Tên đăng nhập (mặc định: `admin`; dùng chung với container)                                                                                         |
+| `--fresh`                         | Đặt mật khẩu mới                                                                                                                                    |
 
 ### Với Tailscale HTTPS
 
@@ -369,7 +369,7 @@ sudo tailscale set --operator=$USER                    # Linux, once: let Termot
 | macOS    | ✓         | ✓      | `install.sh`  |
 | Windows  | ✓         | ✓      | `install.ps1` |
 
-> **Hỗ trợ Windows**: Chế độ container yêu cầu Docker Desktop hoặc Podman Desktop; chế độ native yêu cầu [psmux](https://github.com/psmux/psmux) (bộ ghép kênh terminal tương thích tmux cho Windows), cài bằng `winget install psmux`, hoặc một server [Herdr](https://herdr.dev/#install) đang chạy.
+> **Hỗ trợ Windows**: Chế độ container yêu cầu Docker Desktop hoặc Podman Desktop; chế độ native yêu cầu một backend terminal: [herdr-core](https://herdr.dev/core/) (trừ máy ARM), [Herdr](https://herdr.dev/#install) hoặc [psmux](https://github.com/psmux/psmux) (bộ ghép kênh terminal tương thích tmux cho Windows), cài bằng `winget install psmux`.
 
 ## Sử dụng mobile
 

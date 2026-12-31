@@ -190,7 +190,7 @@ termote start
 
 Установщику нужны только `curl`, `tar` и `sha256sum`/`shasum` (в Windows — PowerShell), без sudo и прав администратора. Он проверяет контрольную сумму архива, устанавливает команду `termote` и ничего не запускает. `termote start` сохраняет параметры, при первом запуске создаёт пароль (выводится один раз и только в терминале; Termote хранит только его хеш, поэтому если забыли, `termote restart --fresh` задаст новый), регистрирует службу и запускает её. Откройте `http://127.0.0.1:7680` (Windows: `http://127.0.0.1:7690`).
 
-Сначала должен быть установлен терминальный бэкенд: tmux (`sudo apt install tmux`, `brew install tmux`), psmux в Windows (`winget install psmux`) или [Herdr](https://termote.ohnice.app/installation/native/). Первый `start` сам определяет, какой из них использовать. [Zellij](https://zellij.dev/documentation/installation) 0.45.0 или новее (Linux, macOS) никогда не определяется автоматически: выберите его через `--mux zellij`. [herdr-core](https://herdr.dev/core/) (`hc` 0.1.16 или новее, любая ОС, только нативно) тоже не определяется: выберите его через `--mux hc`.
+Сначала должен быть установлен терминальный бэкенд. В порядке предпочтения Termote: [herdr-core](https://herdr.dev/core/) (`hc` 0.1.16 или новее, только нативно), [Herdr](https://termote.ohnice.app/installation/native/), tmux (`sudo apt install tmux`, `brew install tmux`; в Windows psmux, `winget install psmux`) или [Zellij](https://zellij.dev/documentation/installation) 0.45.0 или новее (Linux, macOS). В Windows на ARM первым идёт Herdr: сборки herdr-core для неё нет. Первый `start` берёт уже запущенный herdr-core или Herdr, иначе первый из установленных, а если их несколько, спрашивает; позже бэкенд можно сменить командой `termote restart --mux <backend>`.
 
 ### Основные параметры
 
@@ -325,28 +325,28 @@ flowchart LR
 
 ### Параметры `start`
 
-| Флаг                              | Описание                                                                                                                      |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `--port <port>`                   | Порт (по умолчанию: 7680, Windows: 7690)                                                                                      |
-| `--lan[=false]`                   | Слушать на всех интерфейсах (по умолчанию: только localhost)                                                                  |
-| `--tailscale <host[:port]>`       | Публиковать через Tailscale HTTPS (порт по умолчанию 443)                                                                     |
-| `--no-tailscale`                  | Прекратить публикацию через Tailscale                                                                                         |
-| `--cloudflare <host>`             | Имя хоста Cloudflare Tunnel, который вы запускаете; предупреждает, если перед ним нет Cloudflare Access                       |
-| `--no-cloudflare`                 | Забыть имя хоста Cloudflare                                                                                                   |
-| `--proxy-client-header <name>`    | Заголовок, в который прокси записывает адрес клиента (по умолчанию с `--cloudflare`: `CF-Connecting-IP`)                      |
-| `--no-proxy-client-header`        | Перестать его читать                                                                                                          |
-| `--no-auth[=false]`               | Отключить базовую аутентификацию                                                                                              |
-| `--mux <tmux\|herdr\|zellij\|hc>` | Терминальный бэкенд (по умолчанию: herdr, если он запущен, иначе tmux; zellij: Linux, macOS; hc: herdr-core)                  |
-| `--allow-host <name>`             | Разрешить дополнительное значение заголовка Host (можно повторять; без подстановочных знаков, см. примечания по безопасности) |
-| `--remove-host <name>`            | Удалить разрешённое имя Host (можно повторять)                                                                                |
-| `--allow-local-user <name>`       | Разрешить подключаться другому пользователю ОС этой машины, например обратному прокси (можно повторять; Linux, Windows)       |
-| `--remove-local-user <name>`      | Запретить этому пользователю подключаться (можно повторять)                                                                   |
-| `--allow-path <dir>`              | Показать папку в Files, в разделе Places (можно повторять)                                                                    |
-| `--remove-path <dir>`             | Удалить разрешённую папку (можно повторять)                                                                                   |
-| `--allow-herdr-no-auth`           | Обязателен вместе с `--mux herdr --no-auth`                                                                                   |
-| `--allow-hc-no-auth`              | Обязателен вместе с `--mux hc --no-auth`                                                                                      |
-| `--user <name>`                   | Имя пользователя для входа (по умолчанию `admin`; общее с контейнером)                                                        |
-| `--fresh`                         | Задать новый пароль                                                                                                           |
+| Флаг                              | Описание                                                                                                                                            |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--port <port>`                   | Порт (по умолчанию: 7680, Windows: 7690)                                                                                                            |
+| `--lan[=false]`                   | Слушать на всех интерфейсах (по умолчанию: только localhost)                                                                                        |
+| `--tailscale <host[:port]>`       | Публиковать через Tailscale HTTPS (порт по умолчанию 443)                                                                                           |
+| `--no-tailscale`                  | Прекратить публикацию через Tailscale                                                                                                               |
+| `--cloudflare <host>`             | Имя хоста Cloudflare Tunnel, который вы запускаете; предупреждает, если перед ним нет Cloudflare Access                                             |
+| `--no-cloudflare`                 | Забыть имя хоста Cloudflare                                                                                                                         |
+| `--proxy-client-header <name>`    | Заголовок, в который прокси записывает адрес клиента (по умолчанию с `--cloudflare`: `CF-Connecting-IP`)                                            |
+| `--no-proxy-client-header`        | Перестать его читать                                                                                                                                |
+| `--no-auth[=false]`               | Отключить базовую аутентификацию                                                                                                                    |
+| `--mux <tmux\|herdr\|zellij\|hc>` | Терминальный бэкенд (по умолчанию: сохранённый; в первый раз первый установленный из hc, herdr, tmux, zellij; zellij: Linux, macOS; hc: herdr-core) |
+| `--allow-host <name>`             | Разрешить дополнительное значение заголовка Host (можно повторять; без подстановочных знаков, см. примечания по безопасности)                       |
+| `--remove-host <name>`            | Удалить разрешённое имя Host (можно повторять)                                                                                                      |
+| `--allow-local-user <name>`       | Разрешить подключаться другому пользователю ОС этой машины, например обратному прокси (можно повторять; Linux, Windows)                             |
+| `--remove-local-user <name>`      | Запретить этому пользователю подключаться (можно повторять)                                                                                         |
+| `--allow-path <dir>`              | Показать папку в Files, в разделе Places (можно повторять)                                                                                          |
+| `--remove-path <dir>`             | Удалить разрешённую папку (можно повторять)                                                                                                         |
+| `--allow-herdr-no-auth`           | Обязателен вместе с `--mux herdr --no-auth`                                                                                                         |
+| `--allow-hc-no-auth`              | Обязателен вместе с `--mux hc --no-auth`                                                                                                            |
+| `--user <name>`                   | Имя пользователя для входа (по умолчанию `admin`; общее с контейнером)                                                                              |
+| `--fresh`                         | Задать новый пароль                                                                                                                                 |
 
 ### С Tailscale HTTPS
 
@@ -369,7 +369,7 @@ sudo tailscale set --operator=$USER                    # Linux, once: let Termot
 | macOS     | ✓         | ✓        | `install.sh`  |
 | Windows   | ✓         | ✓        | `install.ps1` |
 
-> **Поддержка Windows**: Контейнерному режиму нужен Docker Desktop или Podman Desktop; нативному режиму — [psmux](https://github.com/psmux/psmux) (tmux-совместимый терминальный мультиплексор для Windows), который устанавливается командой `winget install psmux`, либо запущенный сервер [Herdr](https://herdr.dev/#install).
+> **Поддержка Windows**: Контейнерному режиму нужен Docker Desktop или Podman Desktop; нативному режиму нужен терминальный бэкенд: [herdr-core](https://herdr.dev/core/) (кроме ARM), [Herdr](https://herdr.dev/#install) или [psmux](https://github.com/psmux/psmux) (tmux-совместимый терминальный мультиплексор для Windows), который устанавливается командой `winget install psmux`.
 
 ## Мобильное использование
 

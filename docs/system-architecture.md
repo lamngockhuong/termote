@@ -139,7 +139,8 @@ attach a terminal, health) with three implementations:
   socket. A Herdr workspace is a group, a Herdr tab is a tab, a Herdr pane is a pane. Selecting
   a tab in the PWA only changes which pane the client streams (`Caps.ClientSideSelect`); it
   never changes what is shown on the Herdr desktop. When nothing listens on Herdr's socket, a full client's `GET /api/mux/snapshot` makes serve start `herdr server` detached in the
-  background (`herdr_autostart*.go`; rules and limits in `security-invariants/mux.md`, Herdr autostart): the request answers its old
+  background (`herdr_autostart*.go`; rules and limits in `security-invariants/mux.md`, Herdr autostart), as `termote start` and `restart` do
+  over the CLI socket (`backend_start.go`): the snapshot request answers its old
   error, the PWA's 5 s poll finds Herdr. Peek, view-only snapshots, the stream and the event subscription never start it. It outlives
   `termote stop`, like a tmux server, and a full PWA tab starts one stopped with `herdr server stop` again, as tmux recreates its default
   session. By default the stream follows the pane's
@@ -166,7 +167,7 @@ attach a terminal, health) with three implementations:
   does). On macOS a `control` left behind by a server killed with `kill -9` keeps the pane at
   the client's size until the next `termote serve` reaps it.
 - **`mux_zellij.go`** (`TERMOTE_MUX=zellij`, Linux and macOS, or the container; Zellij 0.45.0 or
-  later, tested with 0.45.1; never auto-detected): a Zellij session is a group, a Zellij tab is a
+  later, tested with 0.45.1; the last a first start picks): a Zellij session is a group, a Zellij tab is a
   tab, a terminal pane is a pane (plugin panes are not shown). Every running session of the user
   is listed, as with tmux; sessions kept only for resurrection (EXITED) are not, and a name that
   starts with `-` or is `help`/`options` is left out (logged once). Ids derive from the session
@@ -203,11 +204,12 @@ attach a terminal, health) with three implementations:
   variable (its panes inherit it; Zellij cannot unset it), and every process it starts drops
   `ZELLIJ`, `ZELLIJ_SESSION_NAME` and `ZELLIJ_PANE_ID` (keeping `ZELLIJ_SOCKET_DIR`).
 - **`mux_hc*.go`** (`TERMOTE_MUX=hc`, native on Linux, macOS and Windows, never in a container;
-  hc 0.1.16 or later; never auto-detected): Termote is one more client of herdr-core, the core
+  hc 0.1.16 or later; preferred on a first start): Termote is one more client of herdr-core, the core
   herdr-app talks to, and shows this machine's terminals in herdr-app's spaces, tabs and panes. `hc_conn.go` runs one
   `hc connect` child in framed mode (hc finds the core's socket or named pipe itself): typed RPCs,
   the events stream and each attach share it on credit-counted channels. `hc_autostart.go` starts
-  the core only for a full client's page snapshot, as Herdr's autostart does. `mux_hc.go` follows
+  the core only for a full client's page snapshot, or for `termote start` and `restart` (`backend_start.go`), as
+  Herdr's autostart does. `mux_hc.go` follows
   the events and reads both layout documents (`doc.get`): herdr-app's and Termote's own
   `termote-layout`, whose `source` field says who keeps the layout, one choice per core
   (`hc_layout_source.go`, Settings; Termote unless it is `herdr-app`, known only once

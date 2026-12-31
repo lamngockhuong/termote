@@ -224,7 +224,7 @@ func (s *ServerControl) do(ctx context.Context, t Target, action, mux string) (w
 		_, err = s.Run(ctx, t.Command("stop"))
 	case ActionRestart:
 		if _, err = s.Run(ctx, t.Command("restart")); err == nil {
-			err = s.waitHealthy(ctx, t)
+			err = s.waitAnswers(ctx, t)
 		}
 	default:
 		err = errors.New("unknown action")
@@ -252,7 +252,7 @@ type MuxOffer struct {
 // The caller holds t in the operation gate.
 func (s *ServerControl) MuxOffer(ctx context.Context, t Target) MuxOffer {
 	st, err := ReadStatus(ctx, s.Run, t)
-	if err != nil || st.healthy() || st.Configured || st.Supervisor != "" {
+	if err != nil || st.answers() || st.Configured || st.Supervisor != "" {
 		return MuxOffer{}
 	}
 	argv, env := t.StartCommand(s.userPath(ctx, t).Path, "start", "--dry-run", "--json", "--web=false")
@@ -297,7 +297,7 @@ func (s *ServerControl) start(ctx context.Context, t Target, mux string) (string
 	if err != nil {
 		return "", err
 	}
-	if st.healthy() {
+	if st.answers() {
 		// Already running: nothing to start (the page asked late).
 		return "", nil
 	}
@@ -305,7 +305,7 @@ func (s *ServerControl) start(ctx context.Context, t Target, mux string) (string
 		_, err := s.Run(ctx, t.Command("restart"))
 		var ce *CommandError
 		if err == nil {
-			return "", s.waitHealthy(ctx, t)
+			return "", s.waitAnswers(ctx, t)
 		}
 		if !errors.As(err, &ce) || !strings.Contains(ce.Message, notSetUp) {
 			return "", err
@@ -327,18 +327,19 @@ func (s *ServerControl) start(ctx context.Context, t Target, mux string) (string
 	if !up.Full && !isWindowsLocal(t) {
 		warning = NativeText(langOf(s.Lang), "server.msg.path")
 	}
-	return warning, s.waitHealthy(ctx, t)
+	return warning, s.waitAnswers(ctx, t)
 }
 
 // isWindowsLocal reports this computer's target on Windows, which reads no
 // PATH (PathReader.Read).
 func isWindowsLocal(t Target) bool { return t.Distro == "" && goosIsWindows }
 
-// waitHealthy waits until t's server answers its health check.
-func (s *ServerControl) waitHealthy(ctx context.Context, t Target) error {
+// waitAnswers waits until t's server answers its health check, its terminal
+// backend running or not (ServerStatus.answers).
+func (s *ServerControl) waitAnswers(ctx context.Context, t Target) error {
 	deadline := s.clock().Add(s.Wait)
 	for {
-		if st, err := ReadStatus(ctx, s.Run, t); err == nil && st.healthy() {
+		if st, err := ReadStatus(ctx, s.Run, t); err == nil && st.answers() {
 			return nil
 		}
 		if !s.clock().Before(deadline) || ctx.Err() != nil {

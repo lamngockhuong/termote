@@ -157,13 +157,20 @@ finish() {
       echo "  export PATH=\"$BIN_DIR:\$PATH\""
       ;;
   esac
+  # start needs one; it says so too, but only once it runs.
+  BACKEND_NOTE="
+It needs a terminal backend, and none was found here. Install one first: herdr-core (https://herdr.dev/core/, recommended), Herdr (https://herdr.dev), tmux or Zellij.
+"
+  for b in hc herdr tmux zellij; do
+    if command -v "$b" >/dev/null 2>&1; then BACKEND_NOTE=""; fi
+  done
   cat <<EOF
 
 Termote $VERSION is installed at $DIR, and nothing is running yet.
 Start it (it asks for nothing; see '$CMD help' for options such as --lan):
 
   $CMD start
-
+$BACKEND_NOTE
 Setting this up with a coding agent? It can read: $CMD help agent
 
 EOF

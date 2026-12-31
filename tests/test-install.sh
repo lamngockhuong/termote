@@ -168,10 +168,28 @@ test_fresh_install() {
         pass "archive laid down as versions/<v> (bin/termote, LICENSE)" || fail "layout" "bin/termote + LICENSE" "$(ls -R "$DATA")"
     check "links the command through the new binary" "1.10.10 link" "$(cat "$TMP/bin.log")"
     echo "$OUT" | grep -q "termote start" && pass "prints the next step" || fail "next step" "termote start" "$OUT"
+    # A system tmux (/usr/bin) counts as a backend: only what is fake is checked then.
+    if ! PATH="$FAKE_PATH:/usr/bin:/bin" sh -c 'command -v hc || command -v herdr || command -v tmux || command -v zellij' >/dev/null; then
+        [[ $(echo "$OUT" | grep -c "needs a terminal backend.*herdr-core.*recommended") -eq 1 ]] &&
+            pass "says which backend to install when none is there" || fail "backend hint" "one line naming herdr-core first" "$OUT"
+    fi
     echo "$OUT" | grep -q "termote help agent" && pass "points a coding agent at its guide" || fail "agent guide" "termote help agent" "$OUT"
     echo "$OUT" | grep -q "is not on your PATH" && pass "warns when ~/.local/bin is not on PATH" || fail "PATH hint" "warning" "$OUT"
     [[ -z "$(ls -A "$DATA" | grep -v -e '^versions$' -e '^current$')" ]] &&
         pass "no leftovers in the install dir" || fail "leftovers" "versions current" "$(ls -A "$DATA")"
+}
+
+test_backend_hint() {
+    echo ""
+    echo "=== A backend already there needs no hint ==="
+    new_home backend
+    make_release 1.0.10
+    printf '#!/bin/sh\nexit 0\n' >"$FAKE_PATH/zellij"
+    chmod +x "$FAKE_PATH/zellij"
+    run_install TERMOTE_VERSION=1.0.10
+    rm -f "$FAKE_PATH/zellij"
+    check "exit status" "0" "$CODE"
+    if echo "$OUT" | grep -q "needs a terminal backend"; then fail "backend hint" "none with a backend" "$OUT"; else pass "no hint with a backend"; fi
 }
 
 test_existing_install() {
@@ -497,6 +515,7 @@ test_syntax
 test_real_binary
 test_fresh_install
 test_existing_install
+test_backend_hint
 test_pin_and_rescue
 test_refusals
 test_unsupported_platform

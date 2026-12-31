@@ -202,7 +202,7 @@ type ServerURLs struct {
 // "" when it is not a plain http or https link. Neither carries the password
 // or a sign-in token: the browser signs in as any other.
 func WebLinks(s ServerStatus) (open, copy string) {
-	if !s.healthy() || !s.Web {
+	if !s.answers() || !s.Web {
 		return "", ""
 	}
 	open = webLink(s.URLs.Local)
@@ -230,8 +230,17 @@ func webLink(raw string) string {
 	return raw
 }
 
-// healthy reports a server that answers its health check.
-func (s ServerStatus) healthy() bool { return s.Running && s.Status == "ok" }
+// answers reports a server that runs and answers its health check. Degraded
+// counts: only its terminal backend does not answer (yet). The server starts a
+// stopped Herdr or herdr-core for the page the app opens once this is true,
+// so waiting for "ok" would wait for that page.
+func (s ServerStatus) answers() bool {
+	return s.Running && (s.Status == "ok" || s.Status == healthDegraded)
+}
+
+// healthDegraded is the health of a server whose terminal backend does not
+// answer.
+const healthDegraded = "degraded"
 
 // WebToggle turns the web port of one target on or off.
 type WebToggle struct {
@@ -286,7 +295,7 @@ func (w *WebToggle) Set(ctx context.Context, on bool) error {
 	if err != nil {
 		return err
 	}
-	if !prev.healthy() {
+	if !prev.answers() {
 		return errNotRunning
 	}
 	if prev.Web == on {
@@ -300,7 +309,7 @@ func (w *WebToggle) Set(ctx context.Context, on bool) error {
 	}
 	if startErr != nil {
 		// Refused before anything changed: the server runs as before.
-		if now, err := w.Status(ctx); err == nil && now.healthy() && now.Web == prev.Web {
+		if now, err := w.Status(ctx); err == nil && now.answers() && now.Web == prev.Web {
 			return startErr
 		}
 	} else if w.waitFor(ctx, on) {
@@ -317,7 +326,7 @@ func (w *WebToggle) Set(ctx context.Context, on bool) error {
 func (w *WebToggle) waitFor(ctx context.Context, on bool) bool {
 	deadline := time.Now().Add(w.Wait)
 	for {
-		if s, err := w.Status(ctx); err == nil && s.healthy() && s.Web == on {
+		if s, err := w.Status(ctx); err == nil && s.answers() && s.Web == on {
 			return true
 		}
 		if time.Now().After(deadline) || ctx.Err() != nil {

@@ -202,7 +202,7 @@ func (p *Phone) Addresses(ctx context.Context, t Target) (PhoneAddresses, error)
 	if err != nil {
 		return PhoneAddresses{}, err
 	}
-	a := PhoneAddresses{Running: st.healthy(), Web: st.Web, LAN: st.LAN, Auth: st.Auth == nil || *st.Auth, Addresses: []PhoneAddress{}}
+	a := PhoneAddresses{Running: st.answers(), Web: st.Web, LAN: st.LAN, Auth: st.Auth == nil || *st.Auth, Addresses: []PhoneAddress{}}
 	if !a.Running || !a.Web {
 		return a, nil
 	}

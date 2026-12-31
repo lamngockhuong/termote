@@ -183,78 +183,147 @@ func TestValidateStart(t *testing.T) {
 }
 
 func TestDetectMux(t *testing.T) {
+	const all = "hc herdr tmux zellij"
 	cases := []struct {
-		name        string
-		goos        string
-		herdr, tmux bool
-		interactive bool
-		answer      string
-		want        string
+		name string
+		goos string // "windows/arm64" sets the machine's architecture
+		// installed and running name backends.
+		installed, running string
+		flags              string // no-auth, herdr-ok, hc-ok
+		answer             string // "tty" alone: Enter
+		want               string
 	}{
-		{"herdr only", "linux", true, false, false, "", "herdr"},
-		{"tmux only", "darwin", false, true, false, "", "tmux"},
-		{"both, no terminal", "linux", true, true, false, "", "tmux"},
-		{"both, asked, herdr first", "linux", true, true, true, "1\n", "herdr"},
-		{"both, asked, tmux", "linux", true, true, true, "2\n", "tmux"},
-		{"windows herdr only", "windows", true, false, false, "", "herdr"},
-		{"windows both, no terminal", "windows", true, true, false, "", "tmux"},
-		{"windows both, asked, herdr first", "windows", true, true, true, "1\n", "herdr"},
-		{"windows both, asked, psmux", "windows", true, true, true, "2\n", "tmux"},
-		{"none", "linux", false, false, false, "", ""},
-		{"windows none", "windows", false, false, false, "", ""},
+		{"none", "linux", "", "", "", "", ""},
+		{"windows none", "windows", "", "", "", "", ""},
+		{"tmux only", "darwin", "tmux", "", "", "", "tmux"},
+		{"zellij only", "linux", "zellij", "", "", "", "zellij"},
+		{"herdr only, stopped", "linux", "herdr", "", "", "", "herdr"},
+		{"one is not asked about", "linux", "hc", "", "", "tty9", "hc"},
+		{"every one, no terminal", "linux", all, "", "", "", "hc"},
+		{"no hc", "linux", "herdr tmux zellij", "", "", "", "herdr"},
+		{"tmux before zellij", "darwin", "tmux zellij", "", "", "", "tmux"},
+		{"a running herdr before an idle hc", "linux", all, "herdr", "", "", "herdr"},
+		{"both run", "linux", all, "herdr hc", "", "", "hc"},
+		{"running but not installed", "linux", "tmux", "herdr hc", "", "", "tmux"},
+		{"asked, Enter", "linux", all, "", "", "tty", "hc"},
+		{"asked, Enter, herdr runs", "linux", all, "herdr", "", "tty", "herdr"},
+		{"asked, the third", "linux", all, "", "", "tty3", "tmux"},
+		{"no-auth skips both", "linux", all, "herdr hc", "no-auth", "", "tmux"},
+		{"no-auth, asked among the rest", "linux", all, "", "no-auth", "tty2", "zellij"},
+		{"no-auth, hc accepted", "linux", all, "", "no-auth hc-ok", "", "hc"},
+		{"no-auth, herdr accepted", "linux", all, "", "no-auth herdr-ok", "", "herdr"},
+		{"no-auth, only hc: the caller refuses it", "linux", "hc", "", "no-auth", "", "hc"},
+		{"windows", "windows", "hc herdr tmux", "", "", "", "hc"},
+		{"windows never zellij", "windows", "zellij", "", "", "", ""},
+		{"windows arm64", "windows/arm64", "hc herdr tmux", "", "", "", "herdr"},
+		{"windows arm64, both run", "windows/arm64", "hc herdr tmux", "hc herdr", "", "", "herdr"},
+		{"windows arm64, hc runs", "windows/arm64", "hc herdr tmux", "hc", "", "", "hc"},
 	}
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
-			tc := newTestCLI(t, tt.goos)
-			tc.herdrRunning = func() bool { return tt.herdr }
-			tc.runner.paths["tmux"] = tt.tmux
-			tc.interactive = tt.interactive
-			tc.in = bufio.NewReader(strings.NewReader(tt.answer))
-			got, err := tc.detectMux()
+			goos, arch, _ := strings.Cut(tt.goos, "/")
+			tc := newMuxCLI(t, goos, strings.Fields(tt.installed)...)
+			tc.hostArch = arch
+			running := strings.Fields(tt.running)
+			tc.herdrRunning = func() bool { return slices.Contains(running, "herdr") }
+			tc.hcRunning = func(hcEnv) bool { return slices.Contains(running, "hc") }
+			answer, tty := strings.CutPrefix(tt.answer, "tty")
+			tc.interactive = tty
+			tc.in = bufio.NewReader(strings.NewReader(answer + "\n"))
+			flags := strings.Fields(tt.flags)
+			got, err := tc.detectMux(startOptions{noAuth: slices.Contains(flags, "no-auth"),
+				herdrNoAuth: slices.Contains(flags, "herdr-ok"), hcNoAuth: slices.Contains(flags, "hc-ok")})
 			if got != tt.want || (tt.want == "") != (err != nil) {
-				t.Fatalf("detectMux = %q, %v; want %q", got, err, tt.want)
-			}
-			if err != nil && !strings.Contains(err.Error(), "herdr") {
-				t.Errorf("error does not mention herdr: %v", err)
+				t.Fatalf("detectMux = %q, %v; want %q\n%s", got, err, tt.want, tc.stdout.String())
 			}
 		})
 	}
 }
 
-// With neither tmux nor a running herdr, detectMux takes the first backend
-// start would accept, and its refusal names every one the OS can run.
-func TestDetectMuxOtherBackends(t *testing.T) {
-	tc := newTestCLI(t, "linux")
-	tc.herdrRunning = func() bool { return false }
-	tc.runner.paths["zellij"] = true
+// newMuxCLI is newTestCLI with muxes installed, each at a version start takes.
+func newMuxCLI(t *testing.T, goos string, muxes ...string) *testCLI {
+	t.Helper()
+	tc := newTestCLI(t, goos)
+	// hc's path is absolute on the OS running the test.
+	tc.run = absHcRunner{tc.runner}
+	for _, m := range muxes {
+		tc.runner.paths[m] = true
+	}
 	tc.runner.outputs["zellij --version"] = "zellij 0.45.1\n"
-	if got, err := tc.detectMux(); got != "zellij" || err != nil {
-		t.Fatalf("zellij only = %q, %v", got, err)
+	tc.runner.outputs[testHcBin+" --version"] = "hc " + hcMinVersion + "\n"
+	return tc
+}
+
+// Without a terminal one line says what was picked and how to change it.
+func TestDetectMuxSaysHowToChange(t *testing.T) {
+	tc := newMuxCLI(t, "linux", "hc", "tmux")
+	tc.detectMux(startOptions{})
+	if out := tc.stdout.String(); strings.Count(out, "\n") != 1 || !strings.Contains(out, "Backend: hc") || !strings.Contains(out, "termote restart --mux tmux") {
+		t.Errorf("printed %q", out)
 	}
-	// Herdr installed, its server not running: Termote starts it.
-	tc.runner.paths["herdr"] = true
-	if got, err := tc.detectMux(); got != "herdr" || err != nil {
-		t.Fatalf("herdr installed = %q, %v", got, err)
+	tc.stdout.Reset()
+	tc.detectMux(startOptions{noAuth: true})
+	if out := tc.stdout.String(); !strings.Contains(out, "Backend: tmux; hc left out, since sign-in is off") || strings.Contains(out, "restart") {
+		t.Errorf("printed %q", out)
 	}
+}
+
+// The refusal names every backend the machine can run, the preferred first.
+func TestDetectMuxNamesWhatToInstall(t *testing.T) {
 	for goos, want := range map[string][]string{
-		"linux":   {"tmux", "herdr", "Zellij", "herdr-core"},
-		"darwin":  {"tmux", "herdr", "Zellij", "herdr-core"},
-		"windows": {"psmux", "herdr", "herdr-core"},
+		"linux":         {"herdr-core", "Herdr", "tmux", "Zellij"},
+		"darwin":        {"herdr-core", "Herdr", "tmux", "Zellij"},
+		"windows":       {"herdr-core", "Herdr", "psmux"},
+		"windows/arm64": {"Herdr", "psmux"},
 	} {
-		tc := newTestCLI(t, goos)
-		tc.herdrRunning = func() bool { return false }
-		_, err := tc.detectMux()
+		os, arch, _ := strings.Cut(goos, "/")
+		tc := newTestCLI(t, os)
+		tc.hostArch = arch
+		_, err := tc.detectMux(startOptions{})
 		if err == nil {
 			t.Fatalf("%s: no backend accepted", goos)
 		}
+		at := 0
 		for _, w := range want {
-			if !strings.Contains(err.Error(), w) {
-				t.Errorf("%s: %q does not name %s", goos, err, w)
+			i := strings.Index(err.Error()[at:], w)
+			if i < 0 {
+				t.Fatalf("%s: %q does not name %s in order", goos, err, w)
 			}
+			at += i
 		}
-		if goos == "windows" && strings.Contains(err.Error(), "Zellij") {
-			t.Errorf("windows names Zellij: %v", err)
+		if os == "windows" && strings.Contains(err.Error(), "Zellij") || arch == "arm64" && strings.Contains(err.Error(), "herdr-core") {
+			t.Errorf("%s: names a backend with no build there: %v", goos, err)
 		}
+	}
+}
+
+// start --no-auth picks tmux beside hc, a saved backend is never looked at
+// again, and only hc installed is refused naming the flag that accepts it.
+func TestPlanStartMux(t *testing.T) {
+	plan := func(tc *testCLI, args ...string) (*startPlan, error) {
+		o, set, err := tc.parseOptionArgs("start", append(args, "--port", strconv.Itoa(freePort(t))))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tc.planStart(o, set, false, true)
+	}
+	tc := newMuxCLI(t, "linux", "hc", "herdr", "tmux")
+	if p, err := plan(tc); err != nil || p.o.mux != "hc" || p.o.hcBin != testHcBin {
+		t.Fatalf("first start: %+v %v", p, err)
+	}
+	if p, err := plan(tc, "--no-auth"); err != nil || p.o.mux != "tmux" {
+		t.Fatalf("first start --no-auth: %+v %v", p, err)
+	}
+	if err := tc.saveConfig(savedConfig{Port: 7680, Mux: "tmux", PasswordHash: testHash("p")}); err != nil {
+		t.Fatal(err)
+	}
+	tc.hcRunning = func(hcEnv) bool { t.Error("a saved backend detected again"); return true }
+	if p, err := plan(tc); err != nil || p.o.mux != "tmux" {
+		t.Fatalf("saved tmux: %+v %v", p, err)
+	}
+	tc = newMuxCLI(t, "linux", "hc")
+	if _, err := plan(tc, "--no-auth"); err == nil || !strings.Contains(err.Error(), "--allow-hc-no-auth") {
+		t.Fatalf("only hc, --no-auth: %v", err)
 	}
 }
 
@@ -269,13 +338,13 @@ func TestAvailableMuxes(t *testing.T) {
 		want    []string
 	}{
 		{"none", "linux", nil, nil, []string{}},
-		{"tmux and herdr", "linux", []string{"herdr", "tmux"}, nil, []string{"tmux", "herdr"}},
+		{"tmux and herdr", "linux", []string{"herdr", "tmux"}, nil, []string{"herdr", "tmux"}},
 		{"zellij too old", "linux", []string{"tmux", "zellij"}, map[string]string{"zellij --version": "zellij 0.44.3\n"}, []string{"tmux"}},
 		{"zellij", "darwin", []string{"zellij"}, map[string]string{"zellij --version": "zellij 0.45.1\n"}, []string{"zellij"}},
 		{"windows never zellij", "windows", []string{"tmux", "zellij"}, map[string]string{"zellij --version": "zellij 0.45.1\n"}, []string{"tmux"}},
 		{"hc without version", "linux", []string{"hc"}, nil, []string{}},
 		{"hc too old", "linux", []string{"hc"}, map[string]string{testHcBin + " --version": "hc 0.1.15\n"}, []string{}},
-		{"every one", "linux", []string{"tmux", "herdr", "zellij", "hc"}, map[string]string{"zellij --version": "zellij 0.46.0\n", testHcBin + " --version": "hc " + hcMinVersion + "\n"}, []string{"tmux", "herdr", "zellij", "hc"}},
+		{"every one", "linux", []string{"tmux", "herdr", "zellij", "hc"}, map[string]string{"zellij --version": "zellij 0.46.0\n", testHcBin + " --version": "hc " + hcMinVersion + "\n"}, []string{"hc", "herdr", "tmux", "zellij"}},
 	}
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
