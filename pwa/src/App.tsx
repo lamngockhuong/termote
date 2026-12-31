@@ -891,7 +891,7 @@ export default function App({
   const [worktreesRemoved, setWorktreesRemoved] = useState(0)
   const worktreeDialogOpen = useRef(false)
   worktreeDialogOpen.current = worktreeDialog !== null
-  // The worktrees whose removal is under way (worktreeKey: the group, or the
+  // The worktrees whose removal is under way (the group, or the
   // folder of a closed one): the sidebar and the Open dialog show each as
   // being removed until the list drops it or the removal fails
   const [removingWorktrees, setRemovingWorktrees] = useState<
@@ -3915,7 +3915,7 @@ export default function App({
                 ? { groupId: w.groupId }
                 : {
                     groupId: worktreeDialog.groupId,
-                    closed: { path: w.path ?? '', branch: w.branch ?? '' },
+                    closed: { path: w.path, branch: w.branch },
                   },
             )
           }}

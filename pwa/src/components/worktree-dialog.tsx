@@ -134,11 +134,6 @@ function useNestedRepos(
   return found
 }
 
-// What names a worktree in the set of those being removed: the workspace
-// showing it, else its folder
-export const worktreeKey = (w: Pick<Worktree, 'groupId' | 'path'>) =>
-  w.groupId ?? w.path ?? ''
-
 interface Props {
   mode: 'new' | 'open'
   // The workspace whose repository is used
@@ -156,8 +151,9 @@ interface Props {
   onShow: (groupId: string) => void
   // Asks to remove a worktree of the list, which stays open under the
   // question. Absent: nothing can be removed from here
-  onRemove?: (w: Worktree) => void
-  // The worktrees whose removal is under way (worktreeKey)
+  onRemove?: (w: { path: string; branch: string; groupId?: string }) => void
+  // The worktrees whose removal is under way, each by the workspace showing
+  // it, else by its folder
   removing?: ReadonlySet<string>
   // Changes when a removal ended: the list is read again
   version?: number
@@ -369,7 +365,9 @@ export function WorktreeDialog({
           {openable.length > 0 && (
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
               {openable.map((w) => {
-                const going = !!removing?.has(worktreeKey(w))
+                const { path, branch: name, groupId: shownIn } = w
+                const key = shownIn ?? path
+                const going = !!key && !!removing?.has(key)
                 return (
                   <li
                     key={w.path ?? w.branch}
@@ -404,14 +402,16 @@ export function WorktreeDialog({
                       </div>
                       {/* A remove names the folder; a closed worktree is
                           removed only by a server that says it can */}
-                      {onRemove && w.path && (w.groupId || w.removable) && (
+                      {onRemove && path && name && (shownIn || w.removable) && (
                         <IconButton
                           size="sm"
                           variant="onSurface"
                           disabled={sending || going}
-                          onClick={() => onRemove(w)}
+                          onClick={() =>
+                            onRemove({ path, branch: name, groupId: shownIn })
+                          }
                           aria-label={t('files.worktree.removeNamed', {
-                            name: visibleUnsafe(w.branch ?? ''),
+                            name: visibleUnsafe(name),
                           })}
                           title={t('files.worktree.remove')}
                           className="hover:text-danger"

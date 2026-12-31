@@ -409,6 +409,17 @@ describe('WorktreeDialog — open', () => {
     })
   })
 
+  it('a list that comes after the box is gone is dropped', async () => {
+    let arrive!: (l: WorktreeList) => void
+    const load = vi.fn(
+      () => new Promise<WorktreeList>((resolve) => (arrive = resolve)),
+    )
+    setup({ mode: 'open', load })
+    cleanup()
+    await act(async () => arrive(LIST))
+    expect(screen.queryByRole('listitem')).toBeNull()
+  })
+
   it('ignores an entry without a branch', async () => {
     const p = setup(
       { mode: 'open' },
