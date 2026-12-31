@@ -109,7 +109,7 @@ func TestBackendStartHc(t *testing.T) {
 		t.Fatal("a failed start counts as one on its way")
 	}
 	m.startServer(context.Background())
-	time.Sleep(50 * time.Millisecond)
+	waitFor(t, func() bool { return !c.starter.starting() })
 	if starts.Load() != 1 {
 		t.Fatalf("%d starts during the backoff", starts.Load())
 	}
@@ -213,6 +213,34 @@ func TestWaitStartedStartsTheBackend(t *testing.T) {
 	}))
 	if err := newTestCLI(t, "linux").waitForServer(port, "1.0.0", 2*time.Second, nil); err != nil || posts.Load() != 0 {
 		t.Fatalf("update's wait: %v, %d requests", err, posts.Load())
+	}
+}
+
+// A server that goes silent after it took the request did not start: start and
+// restart say so instead of only warning about its backend.
+func TestWaitStartedServerGoesSilent(t *testing.T) {
+	oldWait := backendStartWait
+	backendStartWait = time.Second
+	t.Cleanup(func() { backendStartWait = oldWait })
+	var asked atomic.Bool
+	port := listenLocal(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == backendStartRoute {
+			asked.Store(true)
+			w.Write([]byte(`{"ok":true}`))
+			return
+		}
+		if asked.Load() {
+			panic(http.ErrAbortHandler)
+		}
+		w.Write([]byte(`{"status":"degraded","backend":"hc","version":"1.0.0","starting":true}`))
+	}))
+	tc := newTestCLI(t, "linux")
+	err := tc.waitStarted(port, "1.0.0", 2*time.Second, nil)
+	if err == nil || !strings.Contains(err.Error(), "stopped answering") {
+		t.Fatalf("err = %v", err)
+	}
+	if out := tc.stdout.String() + tc.stderr.String(); !asked.Load() || strings.Contains(out, "The server runs, but") {
+		t.Fatalf("asked %v, printed %q", asked.Load(), out)
 	}
 }
 

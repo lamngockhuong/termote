@@ -7,8 +7,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
 - **Herdr autostart** (`server/herdr_autostart*.go`; the only place serve starts `herdr`): `GET
   /api/mux/snapshot` of a full client (not a view-only device, not `peek=1`) starts `herdr server`
   when nothing listens on Herdr's socket (Unix: `ENOENT` or `ECONNREFUSED`; Windows: pipe not
-  found), and so does the CLI's start request (Backend start, below). Never from the stream route, `viewSnapshot`, `peekSnapshot`, the event subscription or a
-  write route, never in a container (the entrypoint starts Herdr with a config dir serve does not
+  found), and so does the CLI's start request (Backend start, below). Never from the stream route, `viewSnapshot`, `peekSnapshot`, the event subscription or any
+  other write route, never in a container (the entrypoint starts Herdr with a config dir serve does not
   know), and no flag turns it off. The request answers its old error at once; the start runs
   in the background, one at a time. argv is `[herdr|herdr.exe resolved through PATH, "server"]`,
   never a shell; Windows runs only an `.exe`, and a match through `.` in `PATH` (`exec.ErrDot`) is
@@ -46,7 +46,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   another user is refused and audited, never answered with a start; it only ends the 15 s grace after serve
   started. tmux, psmux and Zellij answer 404 `unsupported`. It answers `{ok: true}` before the start ended,
   and writes an `audit: backend_start` line with the backend and the peer pid. `/health` then adds `starting:
-  true` to `degraded` while a start runs, or while the server is stopped and no start of it failed; it names no
+  true` to `degraded` while a start runs, or while the server is stopped, may be started (autostart is
+  not disabled) and no start of it failed; it names no
   error. Reading health starts nothing. The CLI waits up to `backendStartWait` (40 s) and only warns when the
   backend does not come up. `update` and the service's own start at login never ask.
 - **Zellij sessions** (`server/mux_zellij*.go`, `server/zellij_*.go`; Zellij 0.45 or later,

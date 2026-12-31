@@ -37,7 +37,7 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] Tiến trình đang chạy: `pgrep -f "termote serve"`
 - [ ] Mở được PWA tại <http://127.0.0.1:7680>
 - [ ] Sau `termote stop`, đăng nhập lại (hoặc `loginctl enable-linger`/khởi động lại máy) thì server chạy lại
-- [ ] Chưa có config, máy có hc và tmux, core của hc đang dừng: `termote start` trong terminal hỏi backend, hc đứng đầu;
+- [ ] Chưa có config, máy có hc và tmux, core của hc đang dừng và Herdr không chạy: `termote start` trong terminal hỏi backend, hc đứng đầu;
       nhấn Enter thì dùng hc, in "Starting herdr-core..." và `termote status` báo `ok` dù chưa mở trang nào. Khởi động
       lần đầu như vậy từ ứng dụng desktop cũng mở được terminal ngay lần đầu
 - [ ] Chưa có config, máy có hc và tmux: `termote start --no-auth` chạy trên tmux

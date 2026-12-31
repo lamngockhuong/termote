@@ -1669,18 +1669,21 @@ func (c *cli) waitServer(port int, version string, timeout time.Duration, exited
 	grace := min(degradedGrace, timeout/2)
 	var degradedSince time.Time
 	asked, backend := false, ""
+	degraded := false // what the last poll found
 	for time.Now().Before(deadline) {
 		h, code := c.fetchHealth(port)
 		answered := code == http.StatusOK && (version == "" || h.Version == version)
+		degraded = answered && h.Status == "degraded"
 		switch {
 		case answered && h.Status == "ok":
 			return nil
-		case answered && h.Status == "degraded":
+		case degraded:
 			if degradedSince.IsZero() {
 				degradedSince = time.Now()
 				if startBackend && c.askBackendStart(port, h.Backend) {
 					asked, backend = true, h.Backend
-					deadline = time.Now().Add(backendStartWait)
+					timeout = backendStartWait
+					deadline = time.Now().Add(timeout)
 				}
 			}
 			if asked && h.Starting {
@@ -1702,6 +1705,8 @@ func (c *cli) waitServer(port int, version string, timeout time.Duration, exited
 			last = noSocketMsg
 		case code != 0:
 			last = fmt.Sprintf("HTTP %d, status %q", code, h.Status)
+		case asked:
+			last = "it stopped answering"
 		}
 		select {
 		case <-exited:
@@ -1709,8 +1714,8 @@ func (c *cli) waitServer(port int, version string, timeout time.Duration, exited
 		case <-time.After(200 * time.Millisecond):
 		}
 	}
-	if asked {
-		// The server answered; only its backend did not come up in time.
+	if asked && degraded {
+		// The server still answers; only its backend did not come up in time.
 		c.warnDegraded(backend, true)
 		return nil
 	}

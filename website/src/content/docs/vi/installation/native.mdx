@@ -273,7 +273,7 @@ termote start --mux herdr
 
 Linux và macOS có thể điều khiển các phiên [Zellij](https://zellij.dev/documentation/installation) của bạn thay
 cho tmux. Cần Zellij 0.45.0 trở lên (đã thử với 0.45.1); `start` kiểm tra `zellij` có trong PATH và phiên bản của
-nó. Lần `start` đầu tiên chỉ chọn Zellij khi máy không có backend nào khác; để chọn backend này:
+nó. Lần `start` đầu tiên xếp Zellij cuối cùng, sau mọi backend khác dùng được; để chọn backend này:
 
 ```bash
 termote start --mux zellij

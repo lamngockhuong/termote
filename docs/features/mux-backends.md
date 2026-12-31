@@ -140,16 +140,16 @@ Each pane's snapshot may carry the agent running in it and its status (`idle`, `
   (`server/herdr_socket_unix.go#herdrSocketPath`), a named pipe on Windows
   (`server/herdr_socket_windows.go#herdrSocketPath`). A Unix socket served by another user (not this
   uid or root) is refused (`server/herdr_socket_unix.go#dialHerdr`). When Herdr is not running,
-  Termote may start `herdr server` itself: only when a full client opens the page, never in the
-  first 15 seconds after it starts, never where starting is disabled (the container's entrypoint
+  Termote may start `herdr server` itself: when `termote start` or `restart` asks, at once, or when a full
+  client opens the page, then never in the first 15 seconds after it starts; never where starting is disabled (the container's entrypoint
   starts it), and after a failure only after a delay of 30 s doubling to 10 minutes
   (`server/herdr_autostart.go#errHerdrStarting`, `#herdrStartBackoffMin`, `#herdrStartBackoffMax`,
   `#herdrStartServer`, `#herdrStarter`). Closing a workspace's last tab may need Herdr's own
   confirmation (see [session-tabs](session-tabs.md)).
 - **Zellij**: a new tab needs a client attached to that session, else the server answers 409
   `no_client` (`server/mux_zellij.go#errZellijNoClient`).
-- **herdr-core**: only a full client's snapshot may start the core when it is not running
-  (`server/hc_autostart.go#hcClient.get`). The layout (spaces, tabs, panes) is kept either by
+- **herdr-core**: only a full client's snapshot, or `termote start` and `restart`, may start the core when it is
+  not running (`server/hc_autostart.go#hcClient.get`, `server/backend_start.go#registerBackendStartRoute`). The layout (spaces, tabs, panes) is kept either by
   Termote or by herdr-app; the choice is shared by every client of the core
   (`server/hc_layout_source.go#registerHcLayoutSourceRoute`, `server/mux_hc_ops.go#hcMux.Caps`).
   Reading the choice is refused to a view-only client; changing it needs the write role and a

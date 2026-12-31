@@ -910,7 +910,7 @@ tmux new-session -d -s main
 
 With `--mux herdr` in native mode, Termote starts `herdr server` itself, detached, on `termote start` and
 `restart`, and when a full PWA tab opens and nothing answers on Herdr's socket (in a container the entrypoint starts Herdr; serve never
-does). It does not start it earlier than 15 s after the server starts, and after a failed start (or a
+does). A page does not start it earlier than 15 s after the server starts (`termote start` and `restart` do), and after a failed start (or a
 Herdr that dies within a minute) waits 30 s, doubling to 10 minutes. Herdr outlives `Termote
 stop`, `restart` and `update` (as tmux does), so `termote stop` does not stop it; a Herdr stopped with
 `herdr server stop` comes back while a full PWA tab is open. View-only devices never start it. There is
@@ -920,9 +920,6 @@ Panes of a Herdr started this way get the service's environment, as the tmux and
 creates do: variables a login session or terminal sets (`SSH_AUTH_SOCK`, `DISPLAY`/`WAYLAND_DISPLAY`,
 sometimes `DBUS_SESSION_BUS_ADDRESS`, `COLORTERM`) may be missing, while variables from the shell's rc
 files come back because the pane shell reads them. Start Herdr yourself from that session to keep them.
-
-Known gap: the first `termote start` on a machine with Herdr installed but not running, and without
-tmux or psmux, still reports that no backend was found; run `termote start --mux herdr`.
 
 ```bash
 # herdr must be on PATH (Termote starts `herdr server` itself on start, restart and when a full PWA tab opens

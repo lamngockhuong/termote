@@ -212,7 +212,8 @@ so: run `termote stop`, then `termote start` in a terminal to start with your ow
 
 On that first start the app asks which terminal backend to use when the machine has more than one Termote can
 run (herdr-core, Herdr, tmux or psmux, Zellij on Linux and macOS), one button each, the one `termote start` would
-pick as the default: herdr-core, then Herdr (on Windows on ARM, Herdr first). A herdr-core or Herdr that is not
+pick as the default: a herdr-core or Herdr that already runs, else the first installed in that order (on Windows on ARM,
+Herdr before herdr-core). A herdr-core or Herdr that is not
 running is started with it, and its **Terminals** line says **Starting…** meanwhile. With one, it starts with that one; with none, or a Termote too old to list them, it starts as
 `termote start` does and shows what Termote said. Change the backend later in Settings, which lists only the
 backends the machine runs, and the one in use.

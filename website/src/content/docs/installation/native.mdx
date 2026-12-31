@@ -273,7 +273,7 @@ termote start --mux herdr
 
 Linux and macOS can drive your [Zellij](https://zellij.dev/documentation/installation) sessions instead of tmux.
 It needs Zellij 0.45.0 or later (tested with 0.45.1); `start` checks that `zellij` is on your PATH and its version.
-The first `start` picks it only when no other backend is installed; to choose it:
+It is the last one the first `start` picks by default, after every other backend it can use; to choose it:
 
 ```bash
 termote start --mux zellij
