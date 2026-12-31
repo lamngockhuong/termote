@@ -445,20 +445,22 @@ const hcInstall = "install herdr-core " + hcMinVersion + " or later (termote bac
 // version.
 func (c *cli) findHc() (string, error) {
 	candidates, problem := c.hcPrograms()
-	old := ""
+	old, oldBin := "", ""
 	for _, bin := range candidates {
 		v := c.hcVersion(bin)
 		switch {
 		case v == "":
 		case compareVersions(v, hcMinVersion) < 0:
-			old = cmp.Or(old, v)
+			if old == "" {
+				old, oldBin = v, bin
+			}
 		default:
 			return bin, nil
 		}
 	}
 	switch {
 	case old != "":
-		return "", fmt.Errorf("hc %s is too old; run: hc update (Termote needs %s or later)", old, hcMinVersion)
+		return "", fmt.Errorf("hc %s is too old; run: %s (Termote needs %s or later)", old, muxQuoteWords(c.goos, []string{oldBin, "update"}), hcMinVersion)
 	case problem != nil:
 		return "", problem
 	case len(candidates) > 0:

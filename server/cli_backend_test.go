@@ -184,6 +184,12 @@ func TestStartFindsABackendJustInstalled(t *testing.T) {
 		if got := tc.availableMuxes(); !slices.Equal(got, []string{"hc", "herdr"}) {
 			t.Fatalf("available: %q", got)
 		}
+		// One too old is updated by its own name: there may be no hc.
+		tc.runner.outputs[hc+" --version"] = "hc 0.1.15\n"
+		if _, err := tc.findHc(); err == nil || !strings.Contains(err.Error(), hc+" update") {
+			t.Fatalf("old herdr-core: %v", err)
+		}
+		tc.runner.outputs[hc+" --version"] = "hc 0.1.23\n"
 		// Nor does another program named hc hide it.
 		tc.runner.paths["hc"] = true
 		tc.runner.outputs[testHcBin+" --version"] = "herbstclient 0.9\n"
@@ -207,6 +213,45 @@ func TestStartFindsABackendJustInstalled(t *testing.T) {
 	putProgram(t, local, "Microsoft", "WinGet", "Packages", "marlocarlo.psmux_x", "tmux.exe")
 	if got := win.availableMuxes(); !slices.Equal(got, []string{"hc", "herdr", "tmux"}) {
 		t.Fatalf("windows: %q", got)
+	}
+}
+
+// Every Homebrew this user may write is looked at, not only the one that
+// installs.
+func TestBackendSearchEveryHomebrew(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no Homebrew there")
+	}
+	one, two := t.TempDir(), t.TempDir()
+	for _, p := range []string{one, two} {
+		putProgram(t, p, "bin", "brew")
+	}
+	tmux := putProgram(t, two, "bin", "tmux")
+	s := backendSearch{goos: "darwin", getenv: func(string) string { return "" }, brewPrefixes: []string{one, two},
+		writable: func(string) bool { return true }}
+	if got := s.find("tmux", "tmux"); got != tmux {
+		t.Errorf("tmux = %q, want %q", got, tmux)
+	}
+	if got := s.brew(); got != filepath.Join(one, "bin", "brew") {
+		t.Errorf("installs with %q", got)
+	}
+	s.writable = func(dir string) bool { return strings.HasPrefix(dir, one) }
+	if got := s.find("tmux", "tmux"); got != "" {
+		t.Errorf("found another user's: %q", got)
+	}
+}
+
+// A program that is there but does not run is not a usable backend, so an
+// install tried again does not call it done.
+func TestBackendThatDoesNotRun(t *testing.T) {
+	tc := newMuxCLI(t, "linux", "herdr")
+	tc.run, tc.backendHost = tc.runner, &backendHost{}
+	tc.runner.fail["/usr/bin/herdr --version"] = true
+	if b := tc.backendState("herdr"); !b.Installed || b.Usable || b.Problem == "" {
+		t.Errorf("state: %+v", b)
+	}
+	if err := installWith(t, tc, noInstall(t), "herdr", "--yes"); exitCode(err) != backendRefused {
+		t.Errorf("install: %v", err)
 	}
 }
 

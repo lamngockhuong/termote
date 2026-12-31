@@ -139,6 +139,8 @@ func (c *cli) backendState(mux string) backendInfo {
 	}
 	if out, verr := c.run.Output("", nil, bin, muxVersionArgs(mux)...); verr == nil {
 		b.Version = parseMuxVersion(mux, string(out))
+	} else if err == nil {
+		b.Usable, err = false, fmt.Errorf("%s is there, but it does not run: %s", b.Name, bin)
 	}
 	if err != nil {
 		b.Problem = err.Error()

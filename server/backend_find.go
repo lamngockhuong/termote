@@ -33,22 +33,23 @@ func backendCommand(mux string) string {
 
 // brew is the first Homebrew this user may install with, "" without one.
 func (s backendSearch) brew() string {
-	if p := s.brewPrefix(); p != "" {
-		return filepath.Join(p, "bin", "brew")
+	if p := s.userBrews(); len(p) > 0 {
+		return filepath.Join(p[0], "bin", "brew")
 	}
 	return ""
 }
 
-func (s backendSearch) brewPrefix() string {
+// userBrews are the prefixes of the Homebrews this user may install with.
+func (s backendSearch) userBrews() (prefixes []string) {
 	if s.goos == "windows" {
-		return ""
+		return nil
 	}
 	for _, p := range s.brewPrefixes {
 		if s.runnable(filepath.Join(p, "bin", "brew")) && s.writable(filepath.Join(p, "Cellar")) {
-			return p
+			prefixes = append(prefixes, p)
 		}
 	}
-	return ""
+	return prefixes
 }
 
 // dirs are the folders an installer puts mux in, besides PATH's.
@@ -80,7 +81,7 @@ func (s backendSearch) dirs(mux string) []string {
 		dirs = append(dirs, filepath.Join(s.home, ".local", "bin"))
 	}
 	if mux != "hc" {
-		if p := s.brewPrefix(); p != "" {
+		for _, p := range s.userBrews() {
 			dirs = append(dirs, filepath.Join(p, "bin"))
 		}
 	}
