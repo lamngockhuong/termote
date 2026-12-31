@@ -291,6 +291,27 @@ func TestScheduleRunsInCheckout(t *testing.T) {
 	}
 }
 
+// The job of a template without a branch starts in the main checkout, which is
+// known whatever folders the workspace's other tabs are in.
+func TestTemplateJobStartsBesideOtherFolders(t *testing.T) {
+	s := newScheduleTest(t)
+	id := s.add(map[string]any{"run": map[string]any{"kind": "claude"}})["id"].(string)
+	s.round(utcAt(3, 0, 10))
+	jobs := s.scheduleJobs(id)
+	if len(jobs) != 1 {
+		t.Fatalf("jobs %+v", jobs)
+	}
+	s.setGroups(twoFolders("w1"))
+	s.snapshot()
+	snap, _ := s.agent.activity.lastSnapshot()
+	if g, dir, err := s.agent.startGroup(snap, jobs[0]); err != nil || g.ID != "w1" || dir != "/src/app" {
+		t.Errorf("starts in %q %q: %v", g.ID, dir, err)
+	}
+	if j, _, ok := s.agent.nextDispatch(snap); !ok || j.ID != jobs[0].ID {
+		t.Errorf("picked %q %v", j.ID, ok)
+	}
+}
+
 // A resumed session goes on in the folder approved, not in one below it that
 // it was in; with a worktree, where it was in that.
 func TestResumeFolder(t *testing.T) {
