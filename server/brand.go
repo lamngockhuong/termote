@@ -42,10 +42,10 @@ var brandMark = `<svg class="mark" viewBox="28 20 276 260" width="30" height="28
 	`<path class="owl-eyes" fill="#000" d="` + brandOwlEyes + `"/></mask></defs>` +
 	`<path fill="currentColor" fill-rule="evenodd" d="` + brandOwlFace + `" mask="url(#owl-eyes-mask)"/></svg>`
 
-// brandMarkCSS lays out the mark and the name in one row; shared by both
-// pages' style blocks. The row's h1 or name keeps the page's heading size.
-// The blink matches the PWA's idle one (pwa/src/index.css), and stops for
-// reduced motion.
+// brandMarkCSS lays out the mark and the name in one row; shared by the
+// style blocks of the sign-in, pairing and sign-in link pages. The row's h1
+// or name keeps the page's heading size. The blink matches the PWA's idle one
+// (pwa/src/index.css), and stops for reduced motion.
 const brandMarkCSS = `  .brand { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
   .brand .mark { flex: none; }
   .brand h1 { margin: 0; }
@@ -54,3 +54,28 @@ const brandMarkCSS = `  .brand { display: flex; align-items: center; gap: 10px; 
   @keyframes owl-blink { 0%, 4%, 8%, 100% { transform: translateY(135px) scaleY(1) translateY(-135px); } 6% { transform: translateY(135px) scaleY(0.12) translateY(-135px); } }
   @media (prefers-reduced-motion: reduce) { .owl-eyes { animation: none; } }
 `
+
+// goingOnStyle is the CSS of the two pages a sign-in link goes through
+// (loginFilePage, then linkDonePage), in the look of the sign-in page. Both
+// go on by themselves; .late, the way out when that does not work, is hidden
+// (from the keyboard and screen readers too) with its space kept, then shown
+// after 5 seconds, under reduced motion too, as nothing moves.
+const goingOnStyle = `<style>
+  :root { color-scheme: dark; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+    background: #09090b; color: #fafafa;
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  form, main { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 12px; }
+  h1 { margin: 0 0 8px; font-size: 22px; font-weight: 600; }
+  p { margin: 0; color: #a1a1aa; }
+  .late {
+    font: inherit; font-weight: 600; margin-top: 4px; padding: 10px 12px; border: 0;
+    border-radius: 8px; background: #fafafa; color: #09090b; text-align: center; text-decoration: none;
+    visibility: hidden; animation: late 0s 5s forwards;
+  }
+  @keyframes late { to { visibility: visible; } }
+` + brandMarkCSS + `</style>`

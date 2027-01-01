@@ -589,7 +589,21 @@ func writePageStatus(w http.ResponseWriter, status int, page string) {
 // answered by the app's scheme handler (WebKitGTK shows its body, "See
 // Other.", as the page), and a page with a meta refresh goes on in every one.
 func (p *Proxy) writeGoTo(w http.ResponseWriter, to string) {
-	writePage(w, pageMinimal(p.lang(), to, "0", `<p><a href="`+html.EscapeString(to)+`">`+NativeText(p.lang(), "page.continue")+`</a></p>`))
+	writePage(w, goToPage(p.lang(), to))
+}
+
+// goToPage is writeGoTo's page, in lang. The webview keeps showing it until
+// the next page paints, a second or two for the PWA, so it looks like the
+// pages around it. Only "/" (alone, or with a deep link after it) opens
+// Termote: any other path is a page of the app's own, which says itself what
+// goes on. The link, for a reload that does not work, shows late.
+func goToPage(lang, to string) string {
+	title := "page.opening"
+	if strings.HasPrefix(to, "/desktop/") {
+		title = "page.moment"
+	}
+	return pageShell(lang, to, "0", NativeText(lang, title), nil,
+		`<p class="late"><a href="`+html.EscapeString(to)+`">`+NativeText(lang, "page.continue")+`</a></p>`)
 }
 
 // retryDue reports whether Retry may run now, and marks it run.

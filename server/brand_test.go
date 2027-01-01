@@ -27,6 +27,10 @@ func TestBrandOnServerPages(t *testing.T) {
 		"login":         func(w http.ResponseWriter) { writeLoginPage(w, 401, loginForm{Next: "/"}) },
 		"pair":          func(w http.ResponseWriter) { writePairPage(w, 200, pairForm{}) },
 		"pair (closed)": func(w http.ResponseWriter) { writePairPage(w, 409, pairForm{Closed: true, Error: "x"}) },
+		"link done":     func(w http.ResponseWriter) { writeLinkDonePage(w, "") },
+		"link file": func(w http.ResponseWriter) {
+			_ = loginFilePage.Execute(w, struct{ Action, Token, Hash string }{"http://127.0.0.1:1/login/link", "ab", ""})
+		},
 	}
 	favicon := regexp.MustCompile(`<link rel="icon" type="image/svg\+xml" href="data:image/svg\+xml;base64,([A-Za-z0-9+/=]+)">`)
 	for name, write := range pages {
@@ -52,7 +56,11 @@ func TestBrandOnServerPages(t *testing.T) {
 		if !strings.Contains(body, "prefers-reduced-motion") {
 			t.Errorf("%s: the blink ignores reduced motion", name)
 		}
-		// Both pages stay script-free (they load before any sign-in)
+		// The pages stay script-free (they load before any sign-in), but
+		// for the line that posts the CLI's local file.
+		if name == "link file" {
+			body = strings.Replace(body, "<script>document.forms[0].submit()</script>", "", 1)
+		}
 		if strings.Contains(body, "<script") {
 			t.Errorf("%s: has a script", name)
 		}

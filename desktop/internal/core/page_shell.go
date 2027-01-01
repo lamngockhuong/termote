@@ -60,7 +60,10 @@ type pageRow struct {
 
 // pageShellStyle is the full-window pages' CSS. The background is the
 // PWA's --tm-bg (pwa/index.html) in each theme, so going between one of
-// these pages and the PWA keeps its colour.
+// these pages and the PWA keeps its colour. .late is the way out of a page
+// that goes on by itself: hidden (from the keyboard and screen readers too)
+// with its space kept, then shown after 5 seconds, under reduced motion too,
+// as nothing moves.
 const pageShellStyle = `:root{color-scheme:dark;--bg:#1a1a1d;--fg:#e4e4e7;--muted:#a1a1aa;--card:#232326;--line:#34343a;` +
 	`--code:#2a2a2e;--link:#7cc4ff;--ok:#22c55e;--bad:#ef4444;--idle:#71717a;--track:#52525b}` +
 	`@media (prefers-color-scheme:light){:root{color-scheme:light;--bg:#f7f7f8;--fg:#1f1f23;--muted:#62626b;--card:#fff;` +
@@ -79,11 +82,11 @@ const pageShellStyle = `:root{color-scheme:dark;--bg:#1a1a1d;--fg:#e4e4e7;--mute
 	`@keyframes spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.running .dot{animation:none}}` +
 	`code{background:var(--code);padding:.15rem .4rem;border-radius:4px}` +
 	`pre{background:var(--code);padding:.75rem 1rem;border-radius:6px;white-space:pre-wrap;max-height:50vh;overflow:auto}` +
-	`a{color:var(--link)}a.button{display:inline-block;padding:.4rem .9rem;border-radius:6px;background:#2563eb;color:#fff;text-decoration:none}`
+	`a{color:var(--link)}a.button{display:inline-block;padding:.4rem .9rem;border-radius:6px;background:#2563eb;color:#fff;text-decoration:none}` +
+	`.late{text-align:center;visibility:hidden;animation:late 0s 5s forwards}@keyframes late{to{visibility:visible}}`
 
-// pageMinimalStyle is the CSS of the short pages that are no full window:
-// the HTML preview's own page, inside the PWA's frame, and the page that
-// sends the window on at once.
+// pageMinimalStyle is the CSS of the short page that is no full window: the
+// HTML preview's own page, inside the PWA's frame.
 const pageMinimalStyle = `body{font:15px/1.5 system-ui,sans-serif;margin:0;display:grid;place-items:center;min-height:100vh;background:#111;color:#ddd}` +
 	`main{max-width:40rem;padding:2rem}a{color:#7cc4ff}` +
 	`@media (prefers-color-scheme:light){body{background:#fafafa;color:#222}a{color:#0a58ca}}`

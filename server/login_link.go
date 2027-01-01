@@ -103,18 +103,18 @@ var linkDonePage = template.Must(template.New("link").Parse(`<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#09090b">
 <meta http-equiv="refresh" content="0;url={{.}}">
 <title>Termote</title>
 ` + brandHead + `
-<style>
-  :root { color-scheme: dark; }
-  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-    background: #09090b; color: #fafafa; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  a { color: #fafafa; }
-</style>
+` + goingOnStyle + `
 </head>
 <body>
-<p>Signed in. <a href="{{.}}">Continue</a></p>
+<main>
+  <div class="brand">` + brandMark + `<h1>Termote</h1></div>
+  <p>Signed in. Opening Termote...</p>
+  <a class="late" href="{{.}}">Continue</a>
+</main>
 </body>
 </html>
 `))
