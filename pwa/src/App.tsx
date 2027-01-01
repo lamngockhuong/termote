@@ -2115,11 +2115,17 @@ export default function App({
 
   // The terminal of what was just made takes the keys from the control left
   // with the focus (from): its xterm may come frames later, and a focus moved
-  // elsewhere meanwhile stays there.
+  // elsewhere meanwhile stays there. Given up once its tab (the one shown at
+  // the first frame unless given) is no longer the one on screen, and on a
+  // phone, where the focus opens the keyboard.
+  const isMobileRef = useRef(isMobile)
+  isMobileRef.current = isMobile
   const focusNewTerminal = useCallback(
-    (from: Element | null) => {
+    (from: Element | null, tab?: string) => {
       let frames = NEW_TERMINAL_FOCUS_FRAMES
       const focusNew = () => {
+        tab ??= activeTabRef.current
+        if (isMobileRef.current || activeTabRef.current !== tab) return
         const now = document.activeElement
         if (now !== from && now !== document.body) return
         const handle = getTerminal()
@@ -2139,7 +2145,7 @@ export default function App({
     null,
   )
   const noteMadeGroup = (id: string, isOpen: () => boolean) => {
-    if (id && !isMobile && isOpen()) madeGroupRef.current = { id }
+    if (id && isOpen()) madeGroupRef.current = { id }
   }
   const groupDialogOpen = newGroupOpen || worktreeDialog !== null
   const activeGroupId = activeSession.groupId
@@ -2148,14 +2154,17 @@ export default function App({
     if (!made || groupDialogOpen) return
     if (activeGroupId === made.id) {
       madeGroupRef.current = null
-      focusNewTerminal(made.from ?? document.activeElement)
-    } else if (made.from === undefined) {
+      focusNewTerminal(
+        made.from ?? document.activeElement,
+        activeTabRef.current,
+      )
+    } else if (made.from === undefined && !isMobile) {
       made.from = document.activeElement
     } else {
-      // Another workspace was shown instead
+      // Another workspace was shown instead, or the layout is a phone's
       madeGroupRef.current = null
     }
-  }, [groupDialogOpen, activeGroupId, focusNewTerminal])
+  }, [groupDialogOpen, activeGroupId, isMobile, focusNewTerminal])
 
   // A tab that was not made is told in a toast, with the reason where the
   // user can act on it (Zellij: no client attached to the session); resolves
@@ -2174,7 +2183,7 @@ export default function App({
           showToast(t('shell.addTabFailed'), 'warning')
           return false
         }
-        if (!isMobile) focusNewTerminal(document.activeElement)
+        focusNewTerminal(document.activeElement)
         return true
       } catch (err) {
         showToast(
@@ -2188,7 +2197,7 @@ export default function App({
         return false
       }
     },
-    [needsGroup, addSession, isMobile, focusNewTerminal, showToast, t],
+    [needsGroup, addSession, focusNewTerminal, showToast, t],
   )
 
   const startSession = useCallback(() => void addTab(''), [addTab])

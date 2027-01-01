@@ -3216,6 +3216,30 @@ describe('App', () => {
       expect(mockFocusTerminal).not.toHaveBeenCalled()
     })
 
+    it('gives no keys to another tab once the new one is gone', async () => {
+      const handle = { paste: vi.fn(), term: null as object | null }
+      terminalHandle = handle
+      tabBar(vi.fn(async () => true))
+      const { rerender } = render(<App />)
+      const plus = await screen.findByRole('button', { name: 'STAdd' })
+      plus.focus()
+      frames.splice(0)
+      mockFocusTerminal.mockClear()
+      await act(async () => {
+        fireEvent.click(plus)
+      })
+      runFrames()
+      const base = mockUseLocalSessions()
+      mockUseLocalSessions.mockReturnValue({
+        ...base,
+        activeSession: { ...base.activeSession, id: 'other' },
+      } as any)
+      rerender(<App />)
+      handle.term = {}
+      runFrames()
+      expect(mockFocusTerminal).not.toHaveBeenCalled()
+    })
+
     it('keeps the focus on + when the tab was not made', async () => {
       terminalHandle = { paste: vi.fn(), term: {} } as any
       tabBar(vi.fn(async () => false))
@@ -9709,6 +9733,57 @@ describe('App — group actions', () => {
       expect(screen.getByLabelText('Name')).toHaveFocus()
       // Nor later, once it is cancelled
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      runFrames()
+      expect(mockFocusTerminal).not.toHaveBeenCalled()
+    })
+
+    it.each([0, 1])(
+      'gives no keys to another one once it is gone (%i frames on)',
+      async (n) => {
+        withGroups()
+        const old = mockUseLocalSessions()
+        handle.term = null
+        createGroup.mockImplementation(made)
+        const { rerender } = render(<App />)
+        await openDialog('New tmux session')
+        await create()
+        for (let i = 0; i < n; i++) runFrames()
+        mockUseLocalSessions.mockReturnValue(old)
+        rerender(<App />)
+        handle.term = {}
+        runFrames()
+        expect(mockFocusTerminal).not.toHaveBeenCalled()
+      },
+    )
+
+    it('takes no keys once the layout is a phone’s, its xterm still to come', async () => {
+      withGroups()
+      handle.term = null
+      createGroup.mockImplementation(made)
+      const { rerender } = render(<App />)
+      await openDialog('New tmux session')
+      await create()
+      runFrames()
+      mockIsMobile.mockReturnValue(true)
+      rerender(<App />)
+      handle.term = {}
+      runFrames()
+      expect(mockFocusTerminal).not.toHaveBeenCalled()
+    })
+
+    it('takes no keys once the layout was a phone’s before a snapshot lists it', async () => {
+      withGroups()
+      createGroup.mockResolvedValue('$5')
+      const { rerender } = render(<App />)
+      await openDialog('New tmux session')
+      await create()
+      mockIsMobile.mockReturnValue(true)
+      rerender(<App />)
+      // Dropped for good, a desktop's layout again too
+      mockIsMobile.mockReturnValue(false)
+      rerender(<App />)
+      showNew()
+      rerender(<App />)
       runFrames()
       expect(mockFocusTerminal).not.toHaveBeenCalled()
     })
