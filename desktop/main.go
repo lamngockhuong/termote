@@ -469,6 +469,7 @@ func (d *desktop) run(files fs.FS) {
 	d.servers = core.NewServerControl()
 	d.servers.Failed = d.recheck
 	d.proxy.ServerInfo, d.proxy.ServerAction = d.serverInfo, d.serverAction
+	d.proxy.BackendOffer, d.proxy.SwitchBackend = d.backendOffer, d.switchBackend
 	d.proxy.StartServer, d.proxy.ServerOp = d.startServerFromPage, d.serverOp
 	d.startOpts = core.NewStartOptions()
 	d.proxy.StartOptions = &core.StartOptionsAPI{Read: d.readStartOptions, Preview: d.previewStartOptions, Apply: d.applyStartOptions}

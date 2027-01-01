@@ -36,6 +36,9 @@ const (
 	OpLogs = "logs"
 	// OpSkills: installing or removing the target's skill.
 	OpSkills = "skills"
+	// OpBackend: moving the target to another terminal backend (an install,
+	// a restart).
+	OpBackend = "backend"
 )
 
 // ErrBusy is an operation refused because another kind holds the target.
