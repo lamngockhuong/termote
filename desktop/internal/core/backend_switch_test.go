@@ -112,11 +112,7 @@ func TestSwitch(t *testing.T) {
 func TestSwitchConfirmText(t *testing.T) {
 	p := SwitchPlan{Backend: "hc", From: "tmux", Workspaces: 2, Tabs: 3, Panes: 4, Install: []string{"x"}}
 	for i := range 9 {
-		p.Running = append(p.Running, struct {
-			Workspace string `json:"workspace"`
-			Name      string `json:"name"`
-			Agent     bool   `json:"agent"`
-		}{Workspace: "a\npi", Name: "claude" + strconv.Itoa(i)})
+		p.Running = append(p.Running, SwitchRunning{Workspace: "a\npi", Name: "claude" + strconv.Itoa(i)})
 	}
 	wsl := WSLTarget("U")
 	for lang, drop := range map[string]string{"en": "every connected device drops for a moment", "vi": "mọi thiết bị đang kết nối sẽ mất kết nối"} {
@@ -143,8 +139,9 @@ func TestSwitchConfirmText(t *testing.T) {
 // has words for.
 func TestSwitchAgents(t *testing.T) {
 	ctx, wsl := context.Background(), WSLTarget("U")
-	plan := `{"backend":"hc","from":"tmux","agents":[{"workspace":"a\npi","name":"claude","state":"moves"},{"workspace":"web","name":"codex","state":"stays","reason":"working"}]}`
-	run := `{"ok":true,"agents":[{"workspace":"api","name":"claude","state":"moved"},{"workspace":"web","name":"codex","state":"stays","reason":"working","command":"codex resume x"},
+	plan := `{"backend":"hc","from":"tmux","running":[{"workspace":"api","name":"claude","agent":true,"canMove":true,"tab":"tests"},{"workspace":"api","name":"claude","agent":true,"tab":"tab 2"}],
+		"agents":[{"workspace":"a\npi","name":"claude","tab":"te\nsts","state":"moves"},{"workspace":"web","name":"codex","state":"stays","reason":"working"}]}`
+	run := `{"ok":true,"agents":[{"workspace":"api","name":"claude","tab":"te\nsts","state":"moved"},{"workspace":"web","name":"codex","state":"stays","reason":"working","command":"codex resume x"},
 		{"workspace":"web","name":"x","state":"failed","reason":"<b>"},{"workspace":"web","name":"y","state":"odd"}]}`
 	s, ran := switchControl(offeredList, plan, nil, run, nil)
 	p, err := s.PlanSwitch(ctx, wsl, "hc")
@@ -153,7 +150,7 @@ func TestSwitchAgents(t *testing.T) {
 	}
 	for lang, want := range map[string]string{"en": "can come along", "vi": "có thể đi cùng"} {
 		got := SwitchConfirmText(lang, wsl, p)
-		if !strings.Contains(got, want) || !strings.Contains(got, "• api: claude") || strings.Contains(got, "codex") || strings.Contains(got, "%!") {
+		if !strings.Contains(got, want) || strings.Count(got, "• api / tests: claude") != 1 || strings.Count(got, "• api / tab 2: claude") != 1 || strings.Contains(got, "codex") || strings.Contains(got, "%!") {
 			t.Errorf("%s:\n%s", lang, got)
 		}
 		p := p
@@ -163,7 +160,7 @@ func TestSwitchAgents(t *testing.T) {
 		}
 	}
 	a, err := s.Switch(ctx, wsl, "hc", true)
-	if err != nil || (*ran)[len(*ran)-1] != "backend switch hc --yes --json --agents" || len(a.Agents) != 3 || a.Agents[1].Reason != "working" || a.Agents[2].Reason != "" {
+	if err != nil || (*ran)[len(*ran)-1] != "backend switch hc --yes --json --agents" || len(a.Agents) != 3 || a.Agents[1].Reason != "working" || a.Agents[2].Reason != "" || a.Agents[0].Tab != "tests" {
 		t.Errorf("%+v %v %q", a, err, *ran)
 	}
 	// One cut short tells what it did too.

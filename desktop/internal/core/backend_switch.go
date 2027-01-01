@@ -69,14 +69,27 @@ const (
 
 var switchAgentReasons = []string{"background", "changed", "dialog", "draft", "gone", "job", "kind", "no_process", "no_session", "no_shell", "no_workspace", "not_asked", "not_ended", "not_found", "not_shown", "not_started", "self", "session_live", "session_not_found", "shared", "skipped", "started_there", "status", "target_busy", "unreachable", "unread", "windows", "working"}
 
+// SwitchRunning is a program or an agent that runs in the backend left. Tab
+// tells it from others of the same name in the workspace, else "". CanMove: an
+// agent that stays only when the user takes none along.
+type SwitchRunning struct {
+	Workspace string `json:"workspace"`
+	Name      string `json:"name"`
+	Agent     bool   `json:"agent"`
+	Tab       string `json:"tab"`
+	CanMove   bool   `json:"canMove"`
+}
+
 // SwitchAgent is an agent of the backend left: whether it goes along, why
 // not, and the command that resumes it by hand.
 type SwitchAgent struct {
 	Workspace string `json:"workspace"`
 	Name      string `json:"name"`
-	State     string `json:"state"`
-	Reason    string `json:"reason,omitempty"`
-	Command   string `json:"command,omitempty"`
+	// Tab tells it from others of the same name in the workspace, else "".
+	Tab     string `json:"tab,omitempty"`
+	State   string `json:"state"`
+	Reason  string `json:"reason,omitempty"`
+	Command string `json:"command,omitempty"`
 }
 
 // SwitchPlan is what the app reads of `backend switch --dry-run --json`.
@@ -97,11 +110,7 @@ type SwitchPlan struct {
 		Workspace string `json:"workspace"`
 		Folder    string `json:"folder"`
 	} `json:"skipped"`
-	Running []struct {
-		Workspace string `json:"workspace"`
-		Name      string `json:"name"`
-		Agent     bool   `json:"agent"`
-	} `json:"running"`
+	Running []SwitchRunning `json:"running"`
 	// Agents is empty for a Termote that cannot take them along.
 	Agents []SwitchAgent `json:"agents"`
 }
@@ -231,6 +240,7 @@ func knownAgents(list []SwitchAgent) []SwitchAgent {
 			a.Reason = ""
 		}
 		a.Workspace, a.Name, a.Command = cutText(oneLine(a.Workspace), 80), cutText(oneLine(a.Name), 40), oneLine(a.Command)
+		a.Tab = cutText(oneLine(a.Tab), 80)
 		out = append(out, a)
 	}
 	return out
@@ -320,16 +330,30 @@ func SwitchConfirmText(lang string, t Target, p SwitchPlan) string {
 	line := func(workspace, what string) string {
 		return "• " + cutText(oneLine(workspace), 40) + ": " + cutText(oneLine(what), 80)
 	}
+	// who names what runs, by its tab too where the workspace has two alike.
+	who := func(workspace, tab, name string) string {
+		if tab == "" {
+			return line(workspace, name)
+		}
+		return "• " + cutText(oneLine(workspace), 40) + " / " + cutText(oneLine(tab), 40) + ": " + cutText(oneLine(name), 80)
+	}
 	var lines []string
 	for _, s := range p.Skipped {
 		lines = append(lines, line(s.Workspace, s.Folder))
 	}
 	list("switch.skipped", lines)
 	if !p.Resume {
-		part(tr("switch.stays", from))
+		if p.Movable() > 0 {
+			part(tr("switch.stays.some", from))
+		} else {
+			part(tr("switch.stays", from))
+		}
 		lines = nil
 		for _, r := range p.Running {
-			lines = append(lines, line(r.Workspace, r.Name))
+			// Told below, with what becomes of it.
+			if !r.CanMove {
+				lines = append(lines, who(r.Workspace, r.Tab, r.Name))
+			}
 		}
 		list("switch.running", lines)
 	}
@@ -337,7 +361,7 @@ func SwitchConfirmText(lang string, t Target, p SwitchPlan) string {
 		lines = nil
 		for _, a := range p.Agents {
 			if a.State == switchAgentMoves {
-				lines = append(lines, line(a.Workspace, a.Name))
+				lines = append(lines, who(a.Workspace, a.Tab, a.Name))
 			}
 		}
 		list("switch.agents", lines, n, from, to)
