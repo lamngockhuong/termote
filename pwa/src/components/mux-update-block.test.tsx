@@ -50,6 +50,14 @@ describe('MuxUpdateBlock', () => {
     expect(screen.queryByRole('button', { name: /Update Herdr/ })).toBeNull()
   })
 
+  it('shows the command to move to the backend the server suggests', async () => {
+    mockFetch.mockResolvedValue({ ...HERDR, backend: 'tmux', switchTo: 'hc' })
+    render(<MuxUpdateBlock />)
+    expect(
+      await screen.findByText('termote backend switch hc'),
+    ).toBeInTheDocument()
+  })
+
   it('runs the update, and says why it was refused', async () => {
     mockFetch.mockResolvedValue(HERDR)
     let settle: (why: string | undefined) => void = () => {}

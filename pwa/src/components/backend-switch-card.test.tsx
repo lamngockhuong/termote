@@ -74,7 +74,10 @@ describe('BackendSwitchCard', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       'Termote now uses herdr-core.',
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Go back to tmux…' }))
+    mock.move.mockResolvedValue({ kind: 'cancelled' })
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Go back to tmux…' })),
+    )
     expect(mock.move).toHaveBeenLastCalledWith('tmux')
   })
 
@@ -191,7 +194,14 @@ describe('BackendMoveHint', () => {
     )
     expect(mock.write).toHaveBeenCalledWith('termote backend switch hc')
     expect(screen.getByRole('status')).toHaveTextContent(/copied/i)
-    act(() => vi.advanceTimersByTime(2000))
+    // Copied again: it says so for two seconds from then
+    act(() => vi.advanceTimersByTime(1500))
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Copied' })),
+    )
+    act(() => vi.advanceTimersByTime(1500))
+    expect(screen.getByRole('status')).toHaveTextContent(/copied/i)
+    act(() => vi.advanceTimersByTime(500))
     expect(screen.getByRole('status')).toHaveTextContent('')
     mock.write.mockRejectedValue(new Error('no clipboard'))
     await act(async () =>

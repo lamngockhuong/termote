@@ -16,8 +16,8 @@ import { isDesktop } from '../utils/desktop'
 import { SettingsCard } from './settings-card'
 import { Button } from './ui/button'
 
-const nameOf = (id: string) =>
-  Object.hasOwn(BACKEND_NAMES, id) ? BACKEND_NAMES[id] : id
+// Only ids BACKEND_NAMES has come here (fetchBackendOffer, SwitchTarget)
+const nameOf = (id: string) => BACKEND_NAMES[id]
 
 function Why({ from, to }: { from: string; to: string }) {
   const { t } = useT()
