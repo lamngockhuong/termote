@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -201,6 +202,13 @@ func TestIsPWAPublicPath(t *testing.T) {
 		{"/workbox-a.js/", false},
 		{"//workbox-a.js", false},
 		{"/./workbox-a.js", false},
+		// Icons by exact name only
+		{"/apple-touch-icon.png", true},
+		{"/favicon.ico", true},
+		{"/other.png", false},
+		{"/assets/apple-touch-icon.png", false},
+		{"/apple-touch-icon.png/", false},
+		{"/x/../apple-touch-icon.png", false},
 	}
 
 	for _, tt := range tests {
@@ -212,6 +220,32 @@ func TestIsPWAPublicPath(t *testing.T) {
 	}
 }
 
+// Every icon the page and the manifest name must load without sign-in: a
+// phone that adds the app to its home screen may read them without the cookie.
+func TestAppIconsArePublic(t *testing.T) {
+	for file, re := range map[string]*regexp.Regexp{
+		"../pwa/index.html":     regexp.MustCompile(`<link rel="(?:icon|apple-touch-icon)" href="/([^"]+)"`),
+		"../pwa/vite.config.ts": regexp.MustCompile(`src: '([^']+\.png)'`),
+	} {
+		src, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		icons := re.FindAllStringSubmatch(string(src), -1)
+		if len(icons) < 3 {
+			t.Fatalf("%s: found %d icons, want at least 3", file, len(icons))
+		}
+		for _, m := range icons {
+			if _, err := os.Stat("../pwa/public/" + m[1]); err != nil {
+				t.Errorf("%s names a missing icon: %v", file, err)
+			}
+			if !isPWAPublicPath("/" + m[1]) {
+				t.Errorf("%s: /%s needs sign-in", file, m[1])
+			}
+		}
+	}
+}
+
 // An encoded path that only looks like a workbox script must not serve
 // another file without auth once the static handler cleans it.
 func TestPublicPathBypassNeedsAuth(t *testing.T) {
@@ -219,7 +253,7 @@ func TestPublicPathBypassNeedsAuth(t *testing.T) {
 	if err := os.MkdirAll(cfg.PWADir+"/assets", 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"index.html", "assets/app.js", "workbox-abc.js"} {
+	for _, name := range []string{"index.html", "assets/app.js", "workbox-abc.js", "apple-touch-icon.png"} {
 		if err := os.WriteFile(cfg.PWADir+"/"+name, []byte(name), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -230,6 +264,8 @@ func TestPublicPathBypassNeedsAuth(t *testing.T) {
 	}
 	for path, want := range map[string]int{
 		"/workbox-abc.js":                          http.StatusOK,
+		"/apple-touch-icon.png":                    http.StatusOK,
+		"/apple-touch-icon.png%2f..%2findex.html":  http.StatusUnauthorized,
 		"/workbox-%2f..%2fassets%2fapp.js":         http.StatusUnauthorized,
 		"/workbox-/..%2fassets/app.js":             http.StatusUnauthorized,
 		"/workbox-%2f..%2findex.html%2fx.js":       http.StatusUnauthorized,

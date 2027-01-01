@@ -24,6 +24,10 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   host's own copy from one a sibling planted with the token of a device of its own, which would
   otherwise run a full browser's requests as that (perhaps view-only) device
 - Basic auth over HTTPS required for production
+- **Files served without sign-in** (`isPWAPublicPath` in `server/serve.go`): the manifest, `/sw.js`, root
+  `workbox-*.js` and the app's icons, which a phone may read without the cookie when the app is added to
+  its home screen. Exact names (but workbox's), clean paths only: never a folder or a wildcard such as
+  `*.png`, and only files that are the same in every install. The Host allowlist still applies to them
 - **Sign-in form** (`/login`, `server/login.go`): a browser page load without a session gets
   a 401 with a plain HTML form (no script) and no `WWW-Authenticate`, since an iOS home-screen
   app never shows the Basic prompt and the prompt would otherwise sit on top of the form. The form

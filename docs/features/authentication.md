@@ -96,7 +96,8 @@ whose transcript would keep it):
   A browser is never asked for them, so it signs in with the form; credentials any client sends are
   checked and counted the same, whatever its headers.
 - **Order of checks on a request:** public PWA files (`/manifest.webmanifest`, `/sw.js`, root
-  `workbox-*.js`) need no sign-in; then the local socket; then the session cookie; then a paired
+  `workbox-*.js`, and the app's icons by exact name, which a phone may read without the cookie when the
+  app is added to its home screen) need no sign-in; then the local socket; then the session cookie; then a paired
   device's cookie; then Basic auth (`server/serve.go#newBasicAuth`, `#isPWAPublicPath`).
 
 ### Session cookie

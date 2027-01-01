@@ -1632,10 +1632,20 @@ func (rl *authRateLimiter) addLocked(ip string, now time.Time) {
 }
 
 // pwaPublicPaths are paths that must be accessible without authentication.
-// Service workers and manifest fetches don't include credentials by default.
+// Service workers and manifest fetches don't include credentials by default,
+// nor does every system that reads the app's icons to add it to a home screen
+// (iOS draws the name's first letter when it gets none). The icons are exact
+// names of brand images, the same in every install.
 var pwaPublicPaths = []string{
 	"/manifest.webmanifest",
 	"/sw.js",
+	"/apple-touch-icon.png",
+	"/favicon.ico",
+	"/favicon.svg",
+	"/pwa-192x192.png",
+	"/pwa-512x512.png",
+	"/pwa-maskable-512x512.png",
+	"/pwa-monochrome-512x512.png",
 }
 
 // isPWAPublicPath checks if a path should bypass authentication. The path is
@@ -2024,7 +2034,7 @@ func newBasicAuth(user string, pass passwordVerifier, dev *deviceAuth, sessions 
 	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Skip auth for PWA public paths (manifest, service worker)
+		// Skip auth for PWA public paths (manifest, service worker, icons)
 		if isPWAPublicPath(r.URL.Path) {
 			next.ServeHTTP(w, r)
 			return
