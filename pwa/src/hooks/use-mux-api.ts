@@ -4420,7 +4420,11 @@ export interface MuxUpdate {
   command?: string
   url?: string
   warnings: string[]
+  // The backend Settings suggests to move to; only for tmux, psmux, Zellij
+  switchTo?: SwitchTarget
 }
+
+export type SwitchTarget = 'hc' | 'herdr'
 
 // The server reads the backend's version and a newer one (each source with
 // its own 10 s limit) before it answers
@@ -4461,6 +4465,8 @@ export async function fetchMuxUpdate(signal?: AbortSignal): Promise<MuxUpdate> {
     warnings: Array.isArray(b.warnings)
       ? b.warnings.filter((w: unknown): w is string => typeof w === 'string')
       : [],
+    switchTo:
+      b.switchTo === 'hc' || b.switchTo === 'herdr' ? b.switchTo : undefined,
   }
 }
 
@@ -6199,9 +6205,10 @@ export async function dismissFinishEnv(id: string): Promise<Job> {
   ).job
 }
 
-// Whether the orchestrator that asked still runs in its pane (open asks)
+// Whether the orchestrator that asked still runs in its pane (open asks);
+// unknown: it is in the backend Termote used before
 export interface AskLive {
-  status: 'running' | 'gone'
+  status: 'running' | 'gone' | 'unknown'
   paneId?: string
   ref?: string
 }

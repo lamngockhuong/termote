@@ -3,17 +3,10 @@ import { useEffect, useRef, useState } from 'react'
 import { fetchMuxUpdate, type MuxUpdate } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
+import { BACKEND_NAMES } from '../utils/backend-switch'
 import { writeClipboard } from '../utils/copy-text'
+import { BackendMoveHint } from './backend-switch-card'
 import { Button, FOCUS_RING } from './ui/button'
-
-// The backends' names as their projects write them
-const BACKEND_NAMES: Record<string, string> = {
-  tmux: 'tmux',
-  psmux: 'psmux',
-  herdr: 'Herdr',
-  zellij: 'Zellij',
-  hc: 'herdr-core',
-}
 
 // The install kinds and warnings this page has a sentence for; one a newer
 // server adds is left out
@@ -248,6 +241,9 @@ export function MuxUpdateBlock({ machine, onRun }: Props) {
         >
           {t('settings.backend.release')}
         </a>
+      )}
+      {info.switchTo && (
+        <BackendMoveHint from={name} to={info.switchTo} machine={machine} />
       )}
     </div>
   )

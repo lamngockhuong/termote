@@ -128,6 +128,7 @@ import {
   useAgentStartFlags,
 } from './agent-start-flags-section'
 import { AlertWebhookSection } from './alert-webhook-section'
+import { BackendSwitchCard } from './backend-switch-card'
 import { ClaudeHookSection } from './claude-hook-section'
 import { CliStartModeRow } from './cli-start-mode-row'
 import { DesktopAppSection } from './desktop-app-section'
@@ -2437,6 +2438,7 @@ export function SettingsModal({
           <div className={ITEM_LIST}>
             <ServerSection />
           </div>
+          <BackendSwitchCard />
           <StartOptionsSection
             onOpenUpdates={updates ? () => openLinked('about') : undefined}
             onApplied={() => setOptionsApplied((n) => n + 1)}
