@@ -44,6 +44,11 @@ Manual testing checklist for Termote features before release.
       asks; after yes `termote start` finds it in the same terminal, and the terminals still open after a reboot
 - [ ] Desktop app, no Termote and no backend: **Install Termote** ends in an open terminal without a terminal window of your own.
       With Termote but no backend: **Install herdr-core and start** (Herdr on Windows on ARM) does too
+- [ ] On tmux (psmux, Zellij) with two workspaces, a split and a program running: `termote backend switch hc` lists them and the
+      program, asks, and the same workspaces, tabs, folders and splits open in the browser. `termote backend switch tmux` shows
+      the program still running. The first command again makes nothing twice
+- [ ] Desktop app on tmux: Settings > Termote on this computer > **Move to herdr-core…** asks in a native dialog, moves, and then offers
+      **Go back to tmux…**. In a browser, Settings > About shows the command instead
 - [ ] Desktop app, network off: the install's page says what went wrong, with **Try again** and the other choices
 
 ### Native Mode (Windows)

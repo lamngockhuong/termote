@@ -69,6 +69,7 @@ var (
 	errFinishOpenAsk         = &codedError{"finish_open_ask", "a question about this job waits for the user", http.StatusConflict}
 	errFinishNewTurn         = &codedError{"finish_new_turn", "the agent wrote a newer answer than the one the user was shown", http.StatusConflict}
 	errFinishAgentLeft       = &codedError{"finish_agent_left", "the agent left since the user was shown the job, so its last answer cannot be checked", http.StatusConflict}
+	errFinishAgentElsewhere  = &codedError{"finish_agent_elsewhere", "the job's agent is in the backend Termote used before, where it cannot be seen: go back to that backend first", http.StatusConflict}
 	errFinishOtherJob        = &codedError{"finish_other_job", "another job uses the job's agent, or may own its worktree", http.StatusConflict}
 	errFinishFailed          = &codedError{"finish_failed", "could not finish the job", http.StatusInternalServerError}
 	// A git command past its limit, often a machine short of memory: a
@@ -463,6 +464,10 @@ func (a *agentAPI) finishPane(ctx context.Context, j job, in jobFinishInput) (fi
 		if list, _ := a.jobs.jobs(); jobUsedByOther(list, j, in.RemoveWorktree) {
 			return finishPlan{}, Snapshot{}, errFinishOtherJob
 		}
+	}
+	if j.Agent != nil && (in.Close || in.RemoveWorktree) && keptElsewhere(a.m, j.Agent.Key) {
+		// It may still work there, in the worktree too.
+		return finishPlan{}, Snapshot{}, errFinishAgentElsewhere
 	}
 	snap, err := a.finishSnapshot(ctx)
 	if err != nil {

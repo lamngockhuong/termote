@@ -136,6 +136,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `desktop/internal/core/self_update.go`            | Desktop: the app's own update: download, ready, restart, quit       |
 | `pwa/src/components/update-progress-bar.tsx`      | Desktop: the update's bar in the sidebar or the header              |
 | `desktop/internal/core/backends.go`               | Desktop: the startup screen's backends, button and links            |
+| `desktop/internal/core/backend_switch.go`         | Desktop: moving to another backend, and back                        |
 | `desktop/internal/core/server_control.go`         | Desktop: Start, Stop, Restart through the target's CLI              |
 | `desktop/internal/core/server_page.go`            | Desktop: `/desktop/server*` routes, offline Start, its page         |
 | `desktop/internal/core/userpath.go`               | Desktop: the user's shell PATH read before the first start          |
@@ -659,6 +660,12 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/job_finish_user.go`                       | The user's own finish of a job in the PWA, and what a job left      |
 | `server/cli_backend.go`                           | `termote backend list`, `license`                                   |
 | `server/cli_backend_install.go`                   | `termote backend install`                                           |
+| `server/cli_backend_switch.go`                    | `termote backend switch`: checks, preview, restart, rollback        |
+| `server/cli_backend_recreate.go`                  | Makes the moved workspaces, step by step                            |
+| `server/backend_switch_record.go`                 | What each move made, so a second run goes on                        |
+| `server/backend_layout.go`                        | Reads a backend's workspaces, tabs and splits                       |
+| `server/backend_recreate.go`                      | The CLI-only route that reads and makes them                        |
+| `server/mux_key_backend.go`                       | Which backend a pane or tab key belongs to                          |
 | `server/cli_skills.go`                            | `skills install/uninstall/refresh/status`: the embedded skill       |
 | `server/cli_debug.go`                             | `debug profile`: the server's Go profile over the local socket      |
 | `server/cli_gate.go`                              | `termote gate -- <cmd>` and `termote gate config`                   |

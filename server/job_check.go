@@ -535,6 +535,12 @@ func (a *agentAPI) checkJob(ctx context.Context, snap Snapshot, s dispatchSettin
 	if c.State == checkRunning {
 		return
 	}
+	if j.Agent != nil && keptElsewhere(a.m, j.Agent.Key) {
+		// Judged once Termote is back on that backend.
+		ck.notRested(j.ID)
+		ck.notLost(j.ID)
+		return
+	}
 	if askHolds(f.Asks, j.ID) {
 		// The user's turn, or an answer on its way to the agent.
 		ck.notRested(j.ID)

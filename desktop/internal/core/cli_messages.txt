@@ -7,3 +7,5 @@ desktop-link-not-running: is not running here
 desktop-link-never-started: no native Termote here
 restart-never-started: not set up yet
 backend-install-download-exit: 5
+backend-switch-rolled-back-exit: 7
+backend-switch-unfinished-exit: 8

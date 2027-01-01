@@ -65,6 +65,28 @@ then installs one for your user only, never with `sudo`: it runs a copy of the b
 carries, which downloads the newest release and checks its SHA-256. herdr-core is an early version, not signed on Linux
 and Windows; on Linux it turns on systemd linger for your user, so your services keep running after you log out.
 
+### Moving to another backend
+
+If you started with tmux, psmux or Zellij, you can move to herdr-core or Herdr and find the same workspaces and tabs there:
+
+```bash
+termote backend switch hc --dry-run   # only shows what would move
+termote backend switch hc             # or herdr; installs it first when it is missing
+termote backend switch tmux           # go back
+```
+
+It makes your workspaces again with their tabs, names, folders and about the same splits, and asks before it changes anything.
+Programs that run, their output and the agents' conversations stay in the old backend, which Termote does not stop: you see
+them again when you go back. Every connected device drops for a moment, because Termote restarts. If the new backend does not
+start, Termote returns to the old one by itself.
+
+Each browser forgets what it kept for the old tabs: icons and descriptions, drafts, review comments, and which workspaces were
+collapsed. Your settings, sign-ins and paired devices stay.
+
+In the [desktop app](/installation/desktop/) the same is in **Settings → Termote on this computer**, as buttons. A browser shows
+the command in **Settings → About**. In container mode the backend comes with the image: use
+`termote container up --mux <backend>`.
+
 ### tmux Configuration (Recommended)
 
 With the tmux backend, for copy/paste to work with the keyboard toolbar buttons, add this to your `~/.tmux.conf`:

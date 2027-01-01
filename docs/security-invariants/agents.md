@@ -2572,6 +2572,14 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       `job_branch_dropped`, `job_check_again` (`head`).
   - **Accepted gaps.** An approved agent runs with the user's rights, so its mode is what the user
     approved, the digest binds what is typed and how it starts, not what the agent then does.
+- **Agents in the backend Termote left** (`server/mux_key_backend.go`; Backend switch in [mux.md](mux.md)): after
+  `termote backend switch` a job, a question or a start under way can name a pane of the other backend, where it may
+  still run. No two backends write a key alike, so such a key never matches a pane here. It is read as "cannot be seen",
+  never as gone: the job's `live` is `unknown`, its check is neither judged nor resumed, a start under way is left
+  open and not tried again (`tab_left`), an answer to its question is kept and typed in once Termote is back there
+  without spending a try, nobody takes over its jobs as orphans, and a finish that would close its tab or remove its worktree is
+  409 `finish_agent_elsewhere` (`TestAgentInTheBackendLeft`, `TestLeaseInTheBackendLeft`,
+  `TestJobCheckInTheBackendLeft`, `TestJobFinishAgentInTheBackendLeft`).
 - **Schedules** (`server/cron_expr.go`, `server/schedule_store.go`, `server/schedule_runner.go`,
   `server/schedule_routes.go`, `server/schedule_proposal.go`, `server/cli_agents_schedule.go`;
   `GET`/`POST /api/mux/schedules`, `PUT`/`DELETE /api/mux/schedules/{id}`,

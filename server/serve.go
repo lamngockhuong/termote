@@ -824,6 +824,7 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 	registerGroupRoutes(mux, m, files.deny, recent, agent.closingGroup)
 	registerRecentGroupRoutes(mux, recent, files.deny, allowed)
 	registerPaneLayoutRoutes(mux, m, files.deny)
+	registerBackendLayoutRoute(mux, m, files.deny)
 	registerReorderRoutes(mux, m)
 	// tmux, Zellij and herdr-core get worktrees and their nesting from git,
 	// on the files routes' runner and resolver.

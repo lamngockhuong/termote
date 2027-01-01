@@ -80,6 +80,37 @@ are in [session-tabs](session-tabs.md), the stream in [terminal-stream](terminal
 - It never changes the saved backend.
 - The desktop app runs both for its startup screen ([desktop-app.md](desktop-app.md)).
 
+### Moving to another backend
+
+- `termote backend switch <backend> [--dry-run] [--yes] [--json]` (`server/cli_backend_switch.go#cli.backendSwitch`)
+  says what moves, what stays and why, installs the backend when it is missing, asks, then restarts Termote on it.
+  `termote restart --mux` changes the backend too, and makes nothing there.
+- Moving to herdr-core or Herdr makes the workspaces of the old backend again: tabs, names, each pane's folder and about the
+  same splits (`server/cli_backend_recreate.go#cli.recreateMove`, `server/backend_layout.go#readBackendLayout`).
+  Programs, their output and the agents' conversations stay in the old backend, which is never stopped or changed.
+- A pane whose folder is gone, or that Termote may not open, is skipped and named. Where panes cannot be split
+  (Herdr on Windows), or have no room, a pane becomes a tab of the same workspace (`#switchRun.ownTab`).
+- Going back to the backend a move came from, or to tmux, psmux or Zellij, changes the backend only. Workspaces made since
+  stay in the newer one, and the preview counts them.
+- Moving again makes only what the last move did not, or what is gone since; workspaces that were there already are
+  never touched (`#switchRun.forgetGone`).
+- A backend that does not come up healthy is given up: the saved option goes back and Termote starts with the old one
+  (`server/cli_backend_switch.go#cli.runBackend`, exit 7). A move cut short goes on with the same command (exit 8);
+  the record of each step is in `backend-switch.json` of the state folder
+  (`server/backend_switch_record.go#switchRecord`).
+- Jobs, questions and agents of the old backend are not moved. They wait, as agents that cannot be seen, until Termote is back
+  there (`server/mux_key_backend.go#keptElsewhere`).
+- Settings suggests the move to users of tmux, psmux and Zellij. The desktop app has the buttons, and the way back
+  (`pwa/src/components/backend-switch-card.tsx#BackendSwitchCard`,
+  `desktop/internal/core/backend_switch.go#ServerControl.Switch`); a browser, a phone and a machine's view show the
+  command in About (`pwa/src/components/backend-switch-card.tsx#BackendMoveHint`). "Not now" is kept on the device, per server and
+  backend.
+
+What a move does not carry over, kept on a device by the old ids: tab icons and descriptions, the last tab and pane,
+collapsed workspaces, the agent remembered for a workspace's tasks, chat and file drafts, review comments, the files open per
+pane, and the Chat view's list of shell commands. Links in old notifications open nothing. Hidden
+workspaces, collapsed tab groups and the command history stay, since they go by name or belong to no tab.
+
 ### Refusals
 
 | Condition                          | Outcome                                                                                                                                                                                                                                                                    |
@@ -194,7 +225,8 @@ Each pane's snapshot may carry the agent running in it and its status (`idle`, `
 ## Data touched
 
 The chosen backend is the `mux` field of the saved config (`server/cli_start.go#dryRunResult.Mux`).
-Nothing else is stored by this feature.
+`termote backend switch` keeps `backend-switch.json` (0600) in the state folder: the ids, names, folders and layout it moved,
+with no command line and no output (`server/backend_switch_record.go#switchRecord`).
 
 ## Known limits
 

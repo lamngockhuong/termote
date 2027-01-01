@@ -47,10 +47,12 @@ func TestDesktopMessages(t *testing.T) {
 	t.Cleanup(func() { dialDesktopServer = old })
 	dialDesktopServer = func(string, int) (net.Conn, error) { return nil, os.ErrNotExist }
 	says := map[string]string{
-		"desktop-link-never-started":    fmt.Sprint(never),
-		"desktop-link-not-running":      fmt.Sprint(tc.cmdDesktopLink(nil)),
-		"restart-never-started":         fmt.Sprint(restart),
-		"backend-install-download-exit": strconv.Itoa(backendDownload),
+		"desktop-link-never-started":      fmt.Sprint(never),
+		"desktop-link-not-running":        fmt.Sprint(tc.cmdDesktopLink(nil)),
+		"restart-never-started":           fmt.Sprint(restart),
+		"backend-install-download-exit":   strconv.Itoa(backendDownload),
+		"backend-switch-rolled-back-exit": strconv.Itoa(backendRolledBack),
+		"backend-switch-unfinished-exit":  strconv.Itoa(backendUnfinished),
 	}
 	found := 0
 	for line := range strings.SplitSeq(string(b), "\n") {

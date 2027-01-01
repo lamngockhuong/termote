@@ -116,7 +116,7 @@ type jobCleanupTab struct {
 // nothing or when the user's finish of it would be refused for another job
 // of list (jobUsedByOther).
 func (a *agentAPI) cleanupOf(snap Snapshot, list []job, j job, live jobLive) *jobCleanup {
-	if j.State != "review" && !jobFinished(j.State) {
+	if j.State != "review" && !jobFinished(j.State) || j.Agent != nil && keptElsewhere(a.m, j.Agent.Key) {
 		return nil
 	}
 	var c jobCleanup

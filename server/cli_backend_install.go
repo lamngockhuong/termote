@@ -26,10 +26,19 @@ const (
 	backendDownload = 5
 	// backendFailed: the installer failed, or what it left does not run.
 	backendFailed = 6
+	// backendRolledBack: termote backend switch could not use the new
+	// backend, and Termote runs the old one again.
+	backendRolledBack = 7
+	// backendUnfinished: it changed the backend, but not everything was made
+	// there yet; the same command goes on.
+	backendUnfinished = 8
 )
 
 var backendCodes = map[int]string{backendRefused: "refused", backendIncompatible: "incompatible",
-	backendDownload: "download", backendFailed: "failed"}
+	backendDownload: "download", backendFailed: "failed", backendRolledBack: "rolled_back", backendUnfinished: "unfinished"}
+
+// backendInstallLock is held in the state dir while an install runs.
+const backendInstallLock = "backend-install.lock"
 
 // backendResult is install --json.
 type backendResult struct {
@@ -137,7 +146,7 @@ func (c *cli) installBackend(mux string, yes bool, res *backendResult) error {
 	if err := c.ensureStateDir(); err != nil {
 		return err
 	}
-	unlock, err := lockStateFile(filepath.Join(c.stateDir(), "backend-install.lock"), 0)
+	unlock, err := lockStateFile(filepath.Join(c.stateDir(), backendInstallLock), 0)
 	if errors.Is(err, errStateLockTimeout) {
 		return backendErr(backendRefused, "another termote backend install is running")
 	} else if err != nil {
@@ -156,7 +165,7 @@ func (c *cli) installBackend(mux string, yes bool, res *backendResult) error {
 	if cfg, err := c.loadConfig(); err == nil && cfg == nil {
 		c.infof("Next: termote start --mux %s", mux)
 	} else if err == nil && cfg.Mux != mux {
-		c.infof("Termote keeps the backend it uses (%s); to change it: termote restart --mux %s", cfg.Mux, mux)
+		c.infof("Termote keeps the backend it uses (%s); to move to this one: termote backend switch %s", cfg.Mux, mux)
 	}
 	return nil
 }

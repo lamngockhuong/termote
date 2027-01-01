@@ -32,6 +32,11 @@ type muxUpdateInfo struct {
 	Command       string   `json:"command,omitempty"`
 	URL           string   `json:"url,omitempty"`
 	Warnings      []string `json:"warnings,omitempty"`
+	// SwitchTo is the backend Settings suggests to move to (termote backend
+	// switch): herdr-core, or Herdr where it has no build. Only for tmux,
+	// psmux and Zellij, and never in a container, whose backend comes with
+	// its image.
+	SwitchTo string `json:"switchTo,omitempty"`
 }
 
 const (
@@ -193,6 +198,9 @@ type muxUpdateCheck struct {
 // never from the cache, as a run does) and decides what updates it.
 func (u *muxUpdater) check(ctx context.Context, fresh bool) muxUpdateCheck {
 	info := muxUpdateInfo{Backend: u.backend, Kind: muxKindNotFound, Action: muxActionNone}
+	if u.backend != "hc" && u.backend != "herdr" && !u.env.container {
+		info.SwitchTo = osMuxes(u.env.goos, hostArch())[0]
+	}
 	bin, err := u.resolve()
 	if err != nil || !muxIsAbs(u.env.goos, bin) {
 		if err != nil {

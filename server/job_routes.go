@@ -1352,6 +1352,10 @@ func (a *agentAPI) jobLiveRead(snap Snapshot, j job, branch bool) jobLive {
 		return jobLive{}
 	}
 	live := jobLive{Status: "gone", PaneID: j.Agent.PaneID, Ref: j.Agent.Ref}
+	if keptElsewhere(a.m, j.Agent.Key) {
+		live.Status = "unknown"
+		return live
+	}
 	p, ok := findJobPane(snap, j.Agent.Key)
 	if !ok {
 		return live

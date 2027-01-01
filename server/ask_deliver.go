@@ -166,6 +166,10 @@ func deliveryBy(auto bool) string {
 // when nil, folded into the activity tracker, so a status is fresh with no
 // client open) and is not at rest; nil otherwise (gone counts as a try).
 func (a *agentAPI) askerReady(ctx context.Context, q ask, read *Snapshot) error {
+	if keptElsewhere(a.m, q.Agent.Key) {
+		// Typed once Termote is back on that backend.
+		return errAskerBusy
+	}
 	var snap Snapshot
 	if read != nil {
 		snap = *read

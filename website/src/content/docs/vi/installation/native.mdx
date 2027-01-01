@@ -66,6 +66,29 @@ chính backend đi kèm Termote, tải bản phát hành mới nhất và kiểm
 chữ ký trên Linux và Windows; trên Linux nó bật systemd linger cho tài khoản của bạn, nên các dịch vụ của bạn vẫn chạy
 sau khi bạn đăng xuất.
 
+### Chuyển sang backend khác
+
+Nếu bạn đang dùng tmux, psmux hoặc Zellij, bạn có thể chuyển sang herdr-core hoặc Herdr mà vẫn có đúng các workspace và tab
+của mình ở đó:
+
+```bash
+termote backend switch hc --dry-run   # chỉ cho xem những gì sẽ chuyển
+termote backend switch hc             # hoặc herdr; tự cài trước nếu máy chưa có
+termote backend switch tmux           # quay lại
+```
+
+Lệnh tạo lại các workspace của bạn cùng tab, tên, thư mục và cách chia pane gần như cũ, và hỏi bạn trước khi thay đổi gì. Chương
+trình đang chạy, nội dung đã in ra và hội thoại của các agent ở lại trong backend cũ. Termote không dừng backend đó, nên bạn sẽ
+thấy lại chúng khi quay lại. Termote phải khởi động lại nên mọi thiết bị đang kết nối sẽ mất kết nối trong giây lát. Nếu backend
+mới không khởi động được, Termote tự trở về backend cũ.
+
+Mỗi trình duyệt sẽ quên những gì nó lưu cho các tab cũ: biểu tượng và mô tả, bản nháp, nhận xét khi review, và workspace nào
+đang thu gọn. Cài đặt, phiên đăng nhập và thiết bị đã ghép vẫn giữ nguyên.
+
+Trong [ứng dụng desktop](/vi/installation/desktop/), bạn làm việc này bằng nút ở **Cài đặt → Termote trên máy này**. Trình duyệt
+thì hiện lệnh ở **Cài đặt → Giới thiệu**. Ở chế độ container, backend đi kèm image: hãy dùng
+`termote container up --mux <backend>`.
+
 ### Cấu hình tmux (Khuyến nghị)
 
 Khi dùng backend tmux, để copy/paste hoạt động với các nút trên thanh công cụ, thêm dòng này vào `~/.tmux.conf`:

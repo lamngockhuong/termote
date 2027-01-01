@@ -43,6 +43,11 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] Chưa có config, máy có hc và tmux: `termote start --no-auth` chạy trên tmux
 - [ ] Máy chưa có backend nào: `termote backend list` cho biết như vậy mà không báo lỗi; `termote backend install hc` nói rõ sẽ cài gì
       rồi hỏi; đồng ý xong, `termote start` trong cùng terminal đó tìm thấy hc, và sau khi khởi động lại máy vẫn mở được terminal
+- [ ] Đang dùng tmux (psmux, Zellij) với hai workspace, một lần chia pane và một chương trình đang chạy: `termote backend switch hc`
+      liệt kê chúng cùng chương trình đó, hỏi, rồi trình duyệt mở ra đúng các workspace, tab, thư mục và cách chia pane. Chạy
+      `termote backend switch tmux` thì chương trình vẫn đang chạy. Chạy lại lệnh đầu không tạo trùng gì
+- [ ] Ứng dụng desktop đang dùng tmux: Cài đặt > Termote trên máy này > **Chuyển sang herdr-core…** hỏi bằng hộp thoại của hệ điều
+      hành, chuyển, rồi hiện **Quay lại tmux…**. Trên trình duyệt, Cài đặt > Giới thiệu hiện lệnh để sao chép
 - [ ] Ứng dụng desktop, máy chưa có Termote lẫn backend: bấm **Cài Termote** là tới được terminal mà không phải tự mở terminal nào.
       Có Termote nhưng chưa có backend: **Cài herdr-core và khởi động** (trên Windows ARM là Herdr) cũng vậy
 - [ ] Ứng dụng desktop, ngắt mạng: trang cài đặt cho biết lỗi gì, kèm **Thử lại** và các lựa chọn khác
