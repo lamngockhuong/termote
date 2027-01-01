@@ -133,6 +133,12 @@ var nativeTexts = map[string]map[string]string{
 		"switch.more":              "and %d more",
 		"switch.install":           "%s is not there yet and is installed first. %s",
 		"switch.drop":              "Termote restarts: every connected device drops for a moment.",
+		"switch.yes.agents":        "%s with agents (%d)",
+		"switch.agents":            "Idle agents that can come along, if you choose that: %d. Each is ended in %s and its conversation goes on in %s:",
+		"switch.agents.mode":       "They start again in their default permission mode, which may not be the one they ran in.",
+		"switch.agents.stay":       "Agents that cannot come along now: %d. They stay in %s.",
+		"switch.agents.windows":    "Agents cannot come along on Windows: there is no clean way to end one. They stay where they run.",
+		"switch.agents.ask":        "Take the idle agents along too?",
 		"backend.confirm": "Install %s on %s, then start Termote?\n\n%s\n\nThe first start registers Termote as a service of your account, " +
 			"without a web port: it starts again at each login.",
 		"backend.note.hc": "Termote runs the copy it carries of herdr-core's installer: it downloads the release from releases.herdr.dev, " +
@@ -418,6 +424,12 @@ var nativeTexts = map[string]map[string]string{
 		"switch.more":              "và %d mục khác",
 		"switch.install":           "%s chưa có ở đó nên sẽ được cài trước. %s",
 		"switch.drop":              "Termote khởi động lại: mọi thiết bị đang kết nối sẽ mất kết nối trong giây lát.",
+		"switch.yes.agents":        "%s cùng %d agent",
+		"switch.agents":            "Số agent đang rảnh có thể đi cùng, nếu bạn chọn: %d. Mỗi agent được kết thúc trong %s và hội thoại của nó tiếp tục trong %s:",
+		"switch.agents.mode":       "Các agent này chạy lại ở chế độ quyền mặc định, có thể khác với chế độ trước đó.",
+		"switch.agents.stay":       "Số agent chưa đi cùng được lúc này: %d. Chúng ở lại trong %s.",
+		"switch.agents.windows":    "Trên Windows, agent không đi cùng được vì không có cách kết thúc an toàn. Chúng ở lại nơi đang chạy.",
+		"switch.agents.ask":        "Đưa cả các agent đang rảnh đi cùng?",
 		"backend.confirm": "Cài %s trên %s rồi khởi động Termote?\n\n%s\n\nLần khởi động đầu tiên đăng ký Termote làm dịch vụ của tài khoản bạn " +
 			"và không mở cổng web; từ đó mỗi lần bạn đăng nhập máy, Termote sẽ tự chạy.",
 		"backend.note.hc": "Termote chạy bản sao trình cài đặt của herdr-core đi kèm Termote: trình này tải bản phát hành từ releases.herdr.dev, " +

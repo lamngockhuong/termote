@@ -9,3 +9,5 @@ restart-never-started: not set up yet
 backend-install-download-exit: 5
 backend-switch-rolled-back-exit: 7
 backend-switch-unfinished-exit: 8
+backend-switch-agent-states: failed moved moves stays
+backend-switch-agent-reasons: background changed dialog draft gone job kind no_process no_session no_shell no_workspace not_asked not_ended not_found not_shown not_started self session_live session_not_found shared skipped started_there status target_busy unreachable unread windows working
