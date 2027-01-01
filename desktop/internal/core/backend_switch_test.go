@@ -88,11 +88,16 @@ func TestSwitch(t *testing.T) {
 	}
 
 	for code, want := range map[int]string{7: SwitchRolledBack, 8: SwitchUnfinished, 3: ""} {
-		s, _ = switchControl(offeredList, "", nil, `{"ok":false,"error":"why\nmore"}`, exitWith(t, code))
+		s, _ = switchControl(offeredList, "", nil, `{"ok":false,"error":"hc did not start: why; last log lines:\nmore","cause":"why"}`, exitWith(t, code))
 		a, err := s.Switch(ctx, wsl, "hc")
 		if a.State != want || (want == "") != (err != nil) || want != "" && a.Message != "why" {
 			t.Errorf("exit %d: %+v %v", code, a, err)
 		}
+	}
+	// Without a cause the page's own sentence is enough.
+	s, _ = switchControl(offeredList, "", nil, `{"ok":false,"error":"hc did not start"}`, exitWith(t, 7))
+	if a, err := s.Switch(ctx, wsl, "hc"); err != nil || a.State != SwitchRolledBack || a.Message != "" {
+		t.Errorf("no cause: %+v %v", a, err)
 	}
 	s, _ = switchControl(offeredList, `{"ok":false,"error":"sign-in is off"}`, exitWith(t, 3), "", nil)
 	if _, err := s.PlanSwitch(ctx, wsl, "hc"); err == nil || err.Error() != "sign-in is off" {

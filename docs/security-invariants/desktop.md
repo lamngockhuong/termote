@@ -899,7 +899,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   folders in it lose control characters and are cut. Only after the yes does `--yes` run. The operation gate
   (kind `backend`) holds the target from before the preview until the end; the environment is the app's without
   `TERMOTE_*`, `GH_TOKEN` and `GITHUB_TOKEN`; the app never ends a switch that runs. A start that failed and a move cut
-  short are told by exit 7 and 8 (`cli_messages.txt`, a test on each side), and the CLI, not the app, puts the old backend
+  short are told by exit 7 and 8 (`cli_messages.txt`, a test on each side), with the JSON's `cause` as the only reason the
+  page shows, one line and cut; and the CLI, not the app, puts the old backend
   back. A browser, a phone and a machine's view have no such route: they show the command to copy, written by the page
   itself, never taken from a server's answer (`TestProxyBackend`, `TestSwitchBackend`).
 - **Desktop install** (`desktop/internal/core/install.go`, `install_page.go`, `installer/`,

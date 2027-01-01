@@ -143,7 +143,7 @@ func (s *ServerControl) PlanSwitch(ctx context.Context, t Target, to string) (Sw
 	ctx, cancel := context.WithTimeout(ctx, switchPlanTimeout)
 	defer cancel()
 	var p SwitchPlan
-	said, err := s.runSwitch(ctx, t, &p, to, "--dry-run", "--json")
+	said, _, err := s.runSwitch(ctx, t, &p, to, "--dry-run", "--json")
 	if err != nil {
 		return p, errors.New(said)
 	}
@@ -160,15 +160,15 @@ func (s *ServerControl) Switch(ctx context.Context, t Target, to string) (Switch
 		return SwitchAnswer{}, errNotOffered
 	}
 	defer s.forget(t)
-	said, err := s.runSwitch(ctx, t, nil, to, "--yes", "--json")
+	said, cause, err := s.runSwitch(ctx, t, nil, to, "--yes", "--json")
 	if err == nil {
 		return SwitchAnswer{State: SwitchDone}, nil
 	}
 	switch exitStatus(err) {
 	case switchRolledBackExit:
-		return SwitchAnswer{State: SwitchRolledBack, Message: firstLine(said)}, nil
+		return SwitchAnswer{State: SwitchRolledBack, Message: firstLine(cause)}, nil
 	case switchUnfinishedExit:
-		return SwitchAnswer{State: SwitchUnfinished, Message: firstLine(said)}, nil
+		return SwitchAnswer{State: SwitchUnfinished, Message: firstLine(cause)}, nil
 	}
 	return SwitchAnswer{}, errors.New(said)
 }
@@ -183,19 +183,22 @@ func exitStatus(err error) int {
 }
 
 // runSwitch runs `backend switch to flags...` on t and reads its answer into
-// plan (nil: not read). said is why it failed, in the CLI's words.
-func (s *ServerControl) runSwitch(ctx context.Context, t Target, plan *SwitchPlan, to string, flags ...string) (said string, err error) {
+// plan (nil: not read). said is how it failed, in the CLI's words, and cause
+// only why, for a move the page tells the end of itself ("" when the CLI gives
+// none).
+func (s *ServerControl) runSwitch(ctx context.Context, t Target, plan *SwitchPlan, to string, flags ...string) (said, cause string, err error) {
 	argv, env := t.StartCommand(s.userPath(ctx, t).Path, append([]string{"backend", "switch", to}, flags...)...)
 	// It may run a backend's installer: nothing of the app's own goes there.
 	out, err := s.RunEnv(ctx, argv, InstallerEnv(env))
 	if err != nil {
 		var a struct {
 			Error string `json:"error"`
+			Cause string `json:"cause"`
 		}
 		if said = err.Error(); json.Unmarshal(out, &a) == nil && a.Error != "" {
-			said = a.Error
+			said, cause = a.Error, a.Cause
 		}
-		return said, err
+		return said, cause, err
 	}
 	if plan != nil {
 		err = json.Unmarshal(out, plan)
@@ -203,7 +206,7 @@ func (s *ServerControl) runSwitch(ctx context.Context, t Target, plan *SwitchPla
 	if err != nil {
 		said = "termote backend switch gave no answer the app can read"
 	}
-	return said, err
+	return said, "", err
 }
 
 // switchListMax is how many running programs, or skipped folders, the dialog
