@@ -53,12 +53,25 @@ func leaderEnded(pid, job int) bool {
 	return n == job
 }
 
+func rootInJob(pid int) bool {
+	first, err := unix.SysctlKinfoProc("kern.proc.pid", pid)
+	if err != nil {
+		return false
+	}
+	procs, _ := unix.SysctlKinfoProcSlice("kern.proc.pgrp", int(first.Eproc.Tpgid))
+	return slices.ContainsFunc(procs, func(p unix.KinfoProc) bool { return p.Eproc.Ucred.Uid == 0 })
+}
+
 // The folder is the foreground job's own: not the one of the terminal's
-// first shell, and none when the job's processes do not agree.
+// first shell, and none when the job's processes do not agree or the folder
+// of one cannot be read.
 func TestForegroundFolders(t *testing.T) {
 	outer, inner := tempDirReal(t), tempDirReal(t)
 	nested := startJob(t, jobShell(fmt.Sprintf("cd '%s'; /bin/bash --norc --noprofile -i -c \"%s\"; :", outer, leaderEndedJob(inner, "sleep 60"))), 1)
 	apart := startJob(t, jobShell(leaderEndedJob(inner, "(cd /; exec sleep 60) | sleep 60")), 2)
+	// top is setuid root: its folder cannot be read.
+	mixed := startJob(t, jobShell(leaderEndedJob(inner, "/usr/bin/top -l 0 -s 5 | sleep 60")), 1)
+	waitUntil(t, "a process of another user in the job", func() bool { return rootInJob(mixed) })
 	ended := exec.Command("/usr/bin/true")
 	if err := ended.Run(); err != nil {
 		t.Fatal(err)
@@ -66,7 +79,7 @@ func TestForegroundFolders(t *testing.T) {
 	if got := procCwd(nested); got != outer {
 		t.Fatalf("the first shell works in %q, want %q", got, outer)
 	}
-	got := foregroundFolders([]int{nested, apart, ended.Process.Pid, 0})
+	got := foregroundFolders([]int{nested, apart, mixed, ended.Process.Pid, 0})
 	if len(got) != 1 || got[nested] != inner {
 		t.Errorf("folders = %v, want only %d in %q", got, nested, inner)
 	}

@@ -543,8 +543,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   (`git log | less`, and for a moment after each command): then, in the snapshot, `PaneDir`,
   `paneFolders` and a split, it is the folder the live processes of that job work in
   (`foregroundFolders`, `server/tmux_folder_darwin.go`, from the pane's pid, never a dead pane's),
-  read from the system for at most 100 ms. Processes in different folders or only of another user tell
-  none, and no other folder (the pane's first shell, the last one read) stands in for it. psmux expands no `#{n:}`: it gets `psmuxPaneFormat`, one pane a line,
+  read from the system for at most 100 ms. Processes in different folders, or one of another user among
+  them, tell none, and no other folder (the pane's first shell, the last one read) stands in for it. psmux expands no `#{n:}`: it gets `psmuxPaneFormat`, one pane a line,
   `<nonce>|#{session_id}|#{window_index}|#{pane_index}|#{pane_active}|#{pane_current_command}|#{pane_current_path}`,
   the nonce 16 hex digits from `crypto/rand`, new for each call (psmux copies text outside `#{}` as
   it is; hex holds no `%`, which would make psmux run strftime over the line). A line runs from the

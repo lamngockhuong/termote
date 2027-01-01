@@ -21,7 +21,7 @@ const (
 // once that one has ended: for as long as the rest of a pipeline runs
 // (`git log | less`), and for a moment after each command. Here any process
 // of the job tells it. One whose processes work in several folders, or
-// belong to another user (sudo), is left out, as is one that does not
+// with one of another user (sudo), is left out, as is one that does not
 // settle within foregroundWait, which all of pids share: the folder of
 // another process (the terminal's first shell, under a nested one) would be
 // a guess.
@@ -63,7 +63,7 @@ func foregroundFolder(pid int) (dir string, settled bool) {
 	if err != nil {
 		return "", false
 	}
-	others := false
+	unread, others := false, false
 	for _, p := range job {
 		if p.Proc.P_stat == darwinSZomb {
 			continue
@@ -72,6 +72,7 @@ func foregroundFolder(pid int) (dir string, settled bool) {
 		switch {
 		case d == "":
 			// On its way out, unless it is another user's.
+			unread = true
 			others = others || p.Eproc.Ucred.Uid != uint32(os.Geteuid())
 		case dir != "" && d != dir:
 			return "", true
@@ -79,5 +80,9 @@ func foregroundFolder(pid int) (dir string, settled bool) {
 			dir = d
 		}
 	}
-	return dir, dir != "" || others
+	if unread {
+		// It may work elsewhere than the ones read.
+		return "", others
+	}
+	return dir, dir != ""
 }
