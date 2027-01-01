@@ -700,14 +700,18 @@ func (s *SelfUpdater) runApp(r *selfRun, version string) {
 		s.mu.Lock()
 		defer close(r.stageEnded)
 		if s.run != r || r.state != SelfApp {
-			// Cancelled (or the app quits): nothing is kept.
-			if s.run == r {
-				s.run = nil
-			}
+			// Cancelled (or the app quits): nothing is kept. The run
+			// ends once its copy is gone and the update lock free, so a
+			// quit still waits for it and no new stage meets that lock.
 			s.mu.Unlock()
 			if staged != nil {
 				staged.Discard()
 			}
+			s.mu.Lock()
+			if s.run == r {
+				s.run = nil
+			}
+			s.mu.Unlock()
 			return
 		}
 		if r.auto && err != nil {
