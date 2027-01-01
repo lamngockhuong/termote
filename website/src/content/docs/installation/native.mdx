@@ -73,12 +73,18 @@ If you started with tmux, psmux or Zellij, you can move to herdr-core or Herdr a
 termote backend switch hc --dry-run   # only shows what would move
 termote backend switch hc             # or herdr; installs it first when it is missing
 termote backend switch tmux           # go back
+termote backend switch hc --agents    # take idle agents along too
 ```
 
 It makes your workspaces again with their tabs, names, folders and about the same splits, and asks before it changes anything.
 Programs that run, their output and the agents' conversations stay in the old backend, which Termote does not stop: you see
 them again when you go back. Every connected device drops for a moment, because Termote restarts. If the new backend does not
 start, Termote returns to the old one by itself.
+
+With `--agents`, or a yes when the command asks, your idle agents (Claude Code, Codex, OpenCode) come along: each is ended
+in the old backend and its conversation goes on in the new one, with its jobs and questions. An agent that works, waits for
+an answer or holds a draft stays, and the command says why. Each starts again in its default permission mode, which may not be
+the one it ran in. On Windows agents always stay.
 
 Each browser forgets what it kept for the old tabs: icons and descriptions, drafts, review comments, and which workspaces were
 collapsed. Your settings, sign-ins and paired devices stay.

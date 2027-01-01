@@ -3,6 +3,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -25,13 +26,21 @@ type moveMux struct {
 	prefix string
 	n      int
 	noRoom bool
+	// idAs writes an id as the real backend does.
+	idAs func(kind string, n int) string
 }
 
 func newMoveMux(name, prefix string) *moveMux {
 	return &moveMux{fakeMux: &fakeMux{name: name, caps: &Caps{PaneLayout: true, RenamePane: true, RenameTab: true}}, prefix: prefix}
 }
 
-func (m *moveMux) id(kind string) string { m.n++; return fmt.Sprintf("%s%s%d", m.prefix, kind, m.n) }
+func (m *moveMux) id(kind string) string {
+	m.n++
+	if m.idAs != nil {
+		return m.idAs(kind, m.n)
+	}
+	return fmt.Sprintf("%s%s%d", m.prefix, kind, m.n)
+}
 
 func (m *moveMux) pane(dir string) Pane {
 	return Pane{ID: m.id("p"), Process: &ProcessInfo{Name: "zsh", Cwd: dir}}
@@ -158,6 +167,10 @@ type switchService struct {
 	// was carried out.
 	cut, seen int
 	done      bool
+	// serve builds the handler of a backend (newTestMux when nil).
+	serve func(m Mux) http.Handler
+	// route is where cut counts ("": making requests).
+	route string
 }
 
 func (s *switchService) Name() string               { return "fake" }
@@ -180,14 +193,20 @@ func (s *switchService) Start() error {
 	if cfg.Mux == s.fail {
 		return errors.New("boom")
 	}
-	h := newTestMux(s.t, s.muxes[cfg.Mux])
+	h := http.Handler(nil)
+	if s.serve != nil {
+		h = s.serve(s.muxes[cfg.Mux])
+	} else {
+		h = newTestMux(s.t, s.muxes[cfg.Mux])
+	}
+	route := cmp.Or(s.route, backendLayoutRoute)
 	ln, clean, err := openLocalSocket(s.c.localSocketDir(), strconv.Itoa(s.c.savedPort(cfg)))
 	if err != nil {
 		return err
 	}
 	s.clean = clean
 	s.srv = &http.Server{ConnContext: localSocketConnContext, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == backendLayoutRoute && r.Method == http.MethodPost {
+		if r.URL.Path == route && r.Method == http.MethodPost {
 			if s.seen++; s.seen == s.cut {
 				if s.done {
 					h.ServeHTTP(httptest.NewRecorder(), r)

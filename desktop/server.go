@@ -348,6 +348,25 @@ func (d *desktop) backendOffer(ctx context.Context) core.BackendOffer {
 	return d.servers.BackendOffer(ctx, b.Target)
 }
 
+// askSwitch asks for the move message tells of (yes names it), and whether the
+// n agents that can go along do: a button of its own, or a second question
+// where the platform shows too few. Cancel is the default of both.
+func (d *desktop) askSwitch(ctx context.Context, message, yes string, n int) (agents, ok bool) {
+	if n == 0 || maxButtons() < 3 {
+		if !d.ask(ctx, d.tr("switch.title"), message, yes) {
+			return false, false
+		}
+		if n == 0 {
+			return false, true
+		}
+		q := question{title: d.tr("switch.title"), message: d.tr("switch.agents.ask"), buttons: []string{d.tr("switch.yes.agents", yes, n), yes}, def: 1, cancel: 1}
+		return showQuestion(d, ctx, q) == 0, true
+	}
+	q := question{title: d.tr("switch.title"), message: message, buttons: []string{yes, d.tr("switch.yes.agents", yes, n), d.tr("cancel")}, def: 2, cancel: 2}
+	i := showQuestion(d, ctx, q)
+	return i == 1, i == 0 || i == 1
+}
+
 // switchBackend moves the current target to backend to for the page: the CLI
 // says what the move does, the user agrees to that in a native dialog, and
 // the CLI moves. It answers once that ended; nothing it starts is cut short by
@@ -371,11 +390,12 @@ func (d *desktop) switchBackend(ctx context.Context, to string) (core.SwitchAnsw
 	if plan.Back {
 		yes = "switch.yes.back"
 	}
-	if !d.ask(ctx, d.tr("switch.title"), core.SwitchConfirmText(d.lang(), t, plan), d.tr(yes, core.BackendName(core.TargetGOOS(t), to))) {
+	agents, ok := d.askSwitch(ctx, core.SwitchConfirmText(d.lang(), t, plan), d.tr(yes, core.BackendName(core.TargetGOOS(t), to)), plan.Movable())
+	if !ok {
 		return core.SwitchAnswer{State: core.SwitchCancelled}, nil
 	}
 	hold.Keep()
-	ans, err := d.servers.Switch(context.WithoutCancel(ctx), t, to)
+	ans, err := d.servers.Switch(context.WithoutCancel(ctx), t, to, agents)
 	// Also after a failure: Termote was stopped and started.
 	if d.isCurrent(t) {
 		d.refreshAsync()

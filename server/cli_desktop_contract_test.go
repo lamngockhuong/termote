@@ -2,10 +2,12 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"net"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -53,6 +55,8 @@ func TestDesktopMessages(t *testing.T) {
 		"backend-install-download-exit":   strconv.Itoa(backendDownload),
 		"backend-switch-rolled-back-exit": strconv.Itoa(backendRolledBack),
 		"backend-switch-unfinished-exit":  strconv.Itoa(backendUnfinished),
+		"backend-switch-agent-states":     strings.Join([]string{agentFailed, agentMoved, agentMoves, agentStays}, " "),
+		"backend-switch-agent-reasons":    strings.Join(slices.Sorted(maps.Keys(staysWords)), " "),
 	}
 	found := 0
 	for line := range strings.SplitSeq(string(b), "\n") {

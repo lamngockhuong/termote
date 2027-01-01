@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log"
@@ -36,7 +37,16 @@ type layoutPaneInfo struct {
 	Agent   string `json:"agent,omitempty"`
 	Status  string `json:"status,omitempty"`
 	Program string `json:"program,omitempty"`
+	// Move is the agent as a switch that takes it along needs it, only when
+	// asked for (backendLayout.AgentsRead).
+	Move *layoutAgent `json:"move,omitempty"`
+	// agentPane is the id the agent is read by, when that is not ID: psmux's
+	// agents are read by their tab, whose active pane they run in.
+	agentPane string
 }
+
+// readAs is the id the backend and the snapshot know p's agent by.
+func (p layoutPaneInfo) readAs() string { return cmp.Or(p.agentPane, p.ID) }
 
 type layoutTab struct {
 	ID  string `json:"id"`
@@ -63,21 +73,30 @@ type backendLayout struct {
 	Epoch string `json:"epoch,omitempty"`
 	// Left are the tabs that belong to no workspace (herdr-core's terminals
 	// of other programs): they are not recreated.
-	Left   int           `json:"left,omitempty"`
-	Groups []layoutGroup `json:"groups"`
+	Left int `json:"left,omitempty"`
+	// AgentsRead: each pane's agent is told in Move (?agents=1). An older
+	// server never says so.
+	AgentsRead bool          `json:"agentsRead,omitempty"`
+	Groups     []layoutGroup `json:"groups"`
 }
 
 // readBackendLayout reads m's workspaces as they are now. deny are the folders
 // no shell starts in (registerGroupRoutes).
 func readBackendLayout(ctx context.Context, m Mux, deny []string) (backendLayout, error) {
+	l, _, err := readBackendSnapshot(ctx, m, deny)
+	return l, err
+}
+
+// readBackendSnapshot is readBackendLayout with the snapshot it read.
+func readBackendSnapshot(ctx context.Context, m Mux, deny []string) (backendLayout, Snapshot, error) {
 	l := backendLayout{Backend: m.Name(), CanSplit: m.Caps().PaneLayout, Groups: []layoutGroup{}}
 	snap, err := peekSnapshot(ctx, m)
 	if err != nil {
 		// A tmux without a session runs no server: it has no workspace.
 		if l.Backend == "tmux" && (tmuxNoServer(err) || isPsmux(m) && errors.Is(err, errNoWindows) && psmuxPorts.noSession()) {
-			return l, nil
+			return l, snap, nil
 		}
-		return l, err
+		return l, snap, err
 	}
 	var rects map[string][]PaneLayout
 	switch b := m.(type) {
@@ -111,7 +130,7 @@ func readBackendLayout(ctx context.Context, m Mux, deny []string) (backendLayout
 			l.Groups = append(l.Groups, lg)
 		}
 	}
-	return l, nil
+	return l, snap, nil
 }
 
 // layoutPanes are t's panes, in order.
@@ -132,6 +151,7 @@ func layoutPanes(ctx context.Context, m Mux, t Tab, deny []string) []layoutPaneI
 				at = max(slices.Index(t.Processes, *p.Process), 0)
 			}
 			out[at].Agent, out[at].Status, out[at].Program = p.Agent.Name, p.Agent.Status, ""
+			out[at].agentPane = p.ID
 		}
 	} else {
 		pd, _ := m.(PaneDirer)

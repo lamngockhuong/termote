@@ -473,6 +473,10 @@ func (a *agentAPI) runDispatcher(ctx context.Context) {
 
 // dispatchRound is one round: leases, prompts, resumes, then one start.
 func (a *agentAPI) dispatchRound(ctx context.Context) {
+	// Agents move to another backend: no start, prompt or check until then.
+	if a.switching() != nil {
+		return
+	}
 	list, readOnly := a.jobs.jobs()
 	if readOnly {
 		return

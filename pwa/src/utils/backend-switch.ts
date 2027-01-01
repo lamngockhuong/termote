@@ -28,14 +28,80 @@ export interface BackendOffer {
   resume: boolean
 }
 
+// Why an agent stayed, or was not resumed: the codes the app lets through
+// (desktop/internal/core/cli_messages.txt), each with its words in settings.ts
+export const AGENT_REASONS = [
+  'background',
+  'changed',
+  'dialog',
+  'draft',
+  'gone',
+  'job',
+  'kind',
+  'no_process',
+  'no_session',
+  'no_shell',
+  'no_workspace',
+  'not_asked',
+  'not_ended',
+  'not_found',
+  'not_shown',
+  'not_started',
+  'self',
+  'session_live',
+  'session_not_found',
+  'shared',
+  'skipped',
+  'started_there',
+  'status',
+  'target_busy',
+  'unreachable',
+  'unread',
+  'windows',
+  'working',
+] as const
+
+// An agent of the backend left, when the user took agents along: it goes on
+// (moved), stayed there, or was ended and did not start again (failed).
+// command resumes it by hand
+export interface SwitchedAgent {
+  workspace: string
+  name: string
+  // Tells it from others of the same name in the workspace, else ''
+  tab: string
+  state: 'moved' | 'stays' | 'failed'
+  reason?: (typeof AGENT_REASONS)[number]
+  command: string
+}
+
 // Moved, or started again on the old backend (rolledBack), or moved with
 // something missing (unfinished); or the user said no, another change holds
 // the server, or it failed. message: why, from the CLI
 export type SwitchResult =
-  | { kind: 'done' | 'cancelled' | 'busy' }
-  | { kind: 'rolledBack' | 'unfinished' | 'failed'; message?: string }
+  | { kind: 'cancelled' | 'busy' }
+  | { kind: 'done'; agents: SwitchedAgent[] }
+  | { kind: 'unfinished'; message?: string; agents: SwitchedAgent[] }
+  | { kind: 'rolledBack' | 'failed'; message?: string }
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
+
+const AGENT_STATES = ['moved', 'stays', 'failed'] as const
+
+function readAgents(v: unknown): SwitchedAgent[] {
+  if (!Array.isArray(v)) return []
+  return (v as Record<string, unknown>[]).flatMap((a) => {
+    const state = AGENT_STATES.find((s) => s === a?.state)
+    if (!state) return []
+    return {
+      workspace: str(a.workspace),
+      name: str(a.name),
+      tab: str(a.tab),
+      state,
+      reason: AGENT_REASONS.find((r) => r === a.reason),
+      command: str(a.command),
+    }
+  })
+}
 
 // Reads the offer; null outside the desktop app, in an app without the
 // route, and for a Termote without the command
@@ -77,12 +143,13 @@ export async function switchBackend(to: string): Promise<SwitchResult> {
     if (!res.ok) return { kind: 'failed', message: str(d.error) || undefined }
     switch (d.state) {
       case 'done':
+        return { kind: 'done', agents: readAgents(d.agents) }
       case 'cancelled':
-        return { kind: d.state }
+        return { kind: 'cancelled' }
       case 'rolled_back':
         return { kind: 'rolledBack', message }
       case 'unfinished':
-        return { kind: 'unfinished', message }
+        return { kind: 'unfinished', message, agents: readAgents(d.agents) }
     }
     return { kind: 'failed' }
   } catch {

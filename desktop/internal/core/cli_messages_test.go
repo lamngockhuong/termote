@@ -32,6 +32,8 @@ func TestCLIMessages(t *testing.T) {
 		"backend-install-download-exit":   strconv.Itoa(backendDownloadExit),
 		"backend-switch-rolled-back-exit": strconv.Itoa(switchRolledBackExit),
 		"backend-switch-unfinished-exit":  strconv.Itoa(switchUnfinishedExit),
+		"backend-switch-agent-states":     strings.Join([]string{switchAgentFailed, switchAgentMoved, switchAgentMoves, switchAgentStays}, " "),
+		"backend-switch-agent-reasons":    strings.Join(switchAgentReasons, " "),
 	}
 	got := cliMessages(t)
 	if len(got) != len(want) {

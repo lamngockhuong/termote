@@ -23,6 +23,9 @@ export default {
     'This answer is never sent from a notification: answer in the pane',
   'errors.answer_not_confirmed':
     'The answer was sent, but the dialog is still open',
+  'errors.agents_moving':
+    'This agent is moving to another terminal backend. Try again in a moment',
+  'errors.not_switching': 'No termote backend switch is running',
   'errors.ask_browser_only':
     'Another Termote answers or dismisses a question only from a browser, never from its command line',
   'errors.ask_busy': 'An answer to this question is being sent. Try again',

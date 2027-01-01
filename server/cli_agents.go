@@ -1108,6 +1108,10 @@ func (c *cli) agentsWait(args []string) error {
 	if err != nil {
 		return err
 	}
+	// Not while the agents go along with termote backend switch.
+	if _, ok := c.waitSwitch(time.Now().Add(timeout)); !ok {
+		return errWaitStopped
+	}
 	var s Snapshot
 	if err := c.waitRead(func() (err error) { s, err = c.agentsSnapshot(port); return err }); err != nil {
 		return err
@@ -1180,6 +1184,25 @@ func (c *cli) agentsWait(args []string) error {
 	// wait says that nothing would end it.
 	unread, menuRead := 0, false
 	for {
+		// Agents that go along with termote backend switch are not lost: the
+		// wait goes on for them in their new panes, from there.
+		if held, ok := c.waitSwitch(deadline); !ok {
+			c.waitNext(s, w, keys, marks)
+			return errWaitStopped
+		} else if held {
+			if err := c.waitRead(func() (err error) { s, err = c.agentsSnapshot(port); return err }); err != nil {
+				return err
+			}
+			if err := c.waitRead(func() (err error) { from, err = c.activityLatest(port); return err }); err != nil {
+				return err
+			}
+			keys = c.followSwitch(s, &w)
+			waited, marks, events = map[string]bool{}, sameMarks(keys, from), nil
+			for _, key := range keys {
+				waited[key] = true
+			}
+			actFailures, snapFailures, unread, menuRead, busy, busyAt = 0, 0, 0, false, false, time.Now()
+		}
 		// again: the next poll is not to wait for a change
 		again := false
 		var page activityPage
@@ -1576,6 +1599,8 @@ func (c *cli) waitStatus(port int, s Snapshot, w waitPanes) {
 		ref, pid := w.name(s, key)
 		p, ok := findPaneByKey(s, key)
 		switch {
+		case !ok && keyBackend(key) != "" && keyBackend(key) != s.Backend && backendCommand(s.Backend) != "":
+			fmt.Fprintf(c.out, "%s (%s) stayed in %s, which Termote does not use now\n", ref, pid, c.backendName(keyBackend(key)))
 		case !ok || p.pane.Agent == nil:
 			fmt.Fprintf(c.out, "%s (%s) no longer runs an agent\n", ref, pid)
 		case p.status() == "blocked" || c.screenDialog(port, p):

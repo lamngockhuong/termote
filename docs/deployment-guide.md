@@ -34,7 +34,8 @@ changes by itself.
 backend when it is missing, restarts Termote on it and makes your workspaces again there, with their tabs, names, folders and
 about the same splits. What runs stays in the old backend, which is not stopped, and `termote backend switch tmux` (or `zellij`) goes
 back. When the new backend does not start, Termote goes back to the old one by itself. `--dry-run` only shows what it would
-do. It is for native mode: a container's backend comes with its image.
+do. `--agents` also takes your idle agents (Claude Code, Codex, OpenCode) along: each is ended and its conversation goes on in the
+new backend, in its default permission mode; agents that work stay. It is for native mode: a container's backend comes with its image.
 
 herdr-core and Herdr need not be running: `start` and `restart` start them, and so does
 opening a page.

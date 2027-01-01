@@ -1940,6 +1940,13 @@ var lastAgents = struct {
 	panes     map[string]AgentInfo
 }{panes: map[string]AgentInfo{}}
 
+// tmuxAgentFind finds the agent under a pane's process, for the snapshot and
+// right now; tests replace it.
+var tmuxAgentFind = struct {
+	listed func(paneID string, pid int) (AgentSession, bool)
+	now    func(pid int) (AgentSession, bool)
+}{findAgentOrStarting, findClaudeSessionNow}
+
 // lookupAgents finds the agent of each pane. A snapshot that would wait past
 // agentLookupWait is answered with the agents the last finished lookup
 // found, never with none: a pane without an agent forgets its status (push,
@@ -1949,7 +1956,7 @@ func lookupAgents(ctx context.Context, panes []agentPane) []*AgentInfo {
 	// An agent still starting is reported too: the Chat is offered while it
 	// shows a trust dialog.
 	return lookupAgentsWith(ctx, panes, func(p agentPane) (AgentSession, bool) {
-		return tmuxPaneAgentWith(p.paneID, p.panePID, findAgentOrStarting)
+		return tmuxPaneAgentWith(p.paneID, p.panePID, tmuxAgentFind.listed)
 	})
 }
 
@@ -2026,7 +2033,7 @@ func (tmuxMux) AgentSession(ctx context.Context, paneID string) (AgentSession, b
 // active pane, its process tree and the session file as they are now, plus
 // whether the pane is in copy mode.
 func (tmuxMux) AgentSessionNow(ctx context.Context, paneID string) (AgentSession, bool, error) {
-	return tmuxAgentSession(ctx, paneID, func(_ string, pid int) (AgentSession, bool) { return findClaudeSessionNow(pid) })
+	return tmuxAgentSession(ctx, paneID, func(_ string, pid int) (AgentSession, bool) { return tmuxAgentFind.now(pid) })
 }
 
 // StartingAgent reports the agent starting in a window's active pane, its

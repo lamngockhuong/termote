@@ -22,6 +22,7 @@ import (
 //     "done", "rolled_back" (the new backend did not start, the old one
 //     runs again) or "unfinished" (moved, not everything was made: the same
 //     again goes on), the last two with "message", the CLI's first line.
+//     "agents" are the agents the user took along and those that stayed.
 //     409 busy, 502 server_failed as POST /desktop/server.
 //
 // The page names a backend only; an id of muxChoices is all that reaches the
@@ -56,6 +57,41 @@ const (
 	switchUnfinishedExit = 8
 )
 
+// What the CLI tells of an agent (cli_messages.txt): switchAgentMoves in a
+// preview, the others after a move that took agents along; and why one stays
+// or was not resumed.
+const (
+	switchAgentMoves  = "moves"
+	switchAgentMoved  = "moved"
+	switchAgentStays  = "stays"
+	switchAgentFailed = "failed"
+)
+
+var switchAgentReasons = []string{"background", "changed", "dialog", "draft", "gone", "job", "kind", "no_process", "no_session", "no_shell", "no_workspace", "not_asked", "not_ended", "not_found", "not_shown", "not_started", "self", "session_live", "session_not_found", "shared", "skipped", "started_there", "status", "target_busy", "unreachable", "unread", "windows", "working"}
+
+// SwitchRunning is a program or an agent that runs in the backend left. Tab
+// tells it from others of the same name in the workspace, else "". CanMove: an
+// agent that stays only when the user takes none along.
+type SwitchRunning struct {
+	Workspace string `json:"workspace"`
+	Name      string `json:"name"`
+	Agent     bool   `json:"agent"`
+	Tab       string `json:"tab"`
+	CanMove   bool   `json:"canMove"`
+}
+
+// SwitchAgent is an agent of the backend left: whether it goes along, why
+// not, and the command that resumes it by hand.
+type SwitchAgent struct {
+	Workspace string `json:"workspace"`
+	Name      string `json:"name"`
+	// Tab tells it from others of the same name in the workspace, else "".
+	Tab     string `json:"tab,omitempty"`
+	State   string `json:"state"`
+	Reason  string `json:"reason,omitempty"`
+	Command string `json:"command,omitempty"`
+}
+
 // SwitchPlan is what the app reads of `backend switch --dry-run --json`.
 type SwitchPlan struct {
 	Backend    string   `json:"backend"`
@@ -74,17 +110,29 @@ type SwitchPlan struct {
 		Workspace string `json:"workspace"`
 		Folder    string `json:"folder"`
 	} `json:"skipped"`
-	Running []struct {
-		Workspace string `json:"workspace"`
-		Name      string `json:"name"`
-		Agent     bool   `json:"agent"`
-	} `json:"running"`
+	Running []SwitchRunning `json:"running"`
+	// Agents is empty for a Termote that cannot take them along.
+	Agents []SwitchAgent `json:"agents"`
+}
+
+// Movable is how many agents can go along.
+func (p SwitchPlan) Movable() int {
+	n := 0
+	for _, a := range p.Agents {
+		if a.State == switchAgentMoves {
+			n++
+		}
+	}
+	return n
 }
 
 // SwitchAnswer is what POST /desktop/backend answers.
 type SwitchAnswer struct {
 	State   string `json:"state"`
 	Message string `json:"message,omitempty"`
+	// Agents are those taken along and those that stayed, when the user took
+	// agents along.
+	Agents []SwitchAgent `json:"agents,omitempty"`
 }
 
 // The states of SwitchAnswer.
@@ -154,23 +202,48 @@ func (s *ServerControl) PlanSwitch(ctx context.Context, t Target, to string) (Sw
 }
 
 // Switch moves t to backend to. Nothing cuts it short: the CLI bounds its own
-// waits. The caller holds t in the operation gate, and the user said yes.
-func (s *ServerControl) Switch(ctx context.Context, t Target, to string) (SwitchAnswer, error) {
+// waits. The caller holds t in the operation gate, and the user said yes; to
+// agents too, with agents.
+func (s *ServerControl) Switch(ctx context.Context, t Target, to string, agents bool) (SwitchAnswer, error) {
 	if !slices.Contains(muxChoices(TargetGOOS(t)), to) {
 		return SwitchAnswer{}, errNotOffered
 	}
 	defer s.forget(t)
-	said, cause, err := s.runSwitch(ctx, t, nil, to, "--yes", "--json")
+	flags := []string{"--yes", "--json"}
+	if agents {
+		flags = append(flags, "--agents")
+	}
+	var done SwitchPlan
+	said, cause, err := s.runSwitch(ctx, t, &done, to, flags...)
+	list := knownAgents(done.Agents)
 	if err == nil {
-		return SwitchAnswer{State: SwitchDone}, nil
+		return SwitchAnswer{State: SwitchDone, Agents: list}, nil
 	}
 	switch exitStatus(err) {
 	case switchRolledBackExit:
 		return SwitchAnswer{State: SwitchRolledBack, Message: firstLine(cause)}, nil
 	case switchUnfinishedExit:
-		return SwitchAnswer{State: SwitchUnfinished, Message: firstLine(cause)}, nil
+		return SwitchAnswer{State: SwitchUnfinished, Message: firstLine(cause), Agents: list}, nil
 	}
 	return SwitchAnswer{}, errors.New(said)
+}
+
+// knownAgents is list as the page may show it: states and reasons it has
+// words for.
+func knownAgents(list []SwitchAgent) []SwitchAgent {
+	var out []SwitchAgent
+	for _, a := range list {
+		if a.State != switchAgentMoved && a.State != switchAgentStays && a.State != switchAgentFailed {
+			continue
+		}
+		if !slices.Contains(switchAgentReasons, a.Reason) {
+			a.Reason = ""
+		}
+		a.Workspace, a.Name, a.Command = cutText(oneLine(a.Workspace), 80), cutText(oneLine(a.Name), 40), oneLine(a.Command)
+		a.Tab = cutText(oneLine(a.Tab), 80)
+		out = append(out, a)
+	}
+	return out
 }
 
 // exitStatus is the exit status err carries, -1 for none.
@@ -197,6 +270,9 @@ func (s *ServerControl) runSwitch(ctx context.Context, t Target, plan *SwitchPla
 		}
 		if said = err.Error(); json.Unmarshal(out, &a) == nil && a.Error != "" {
 			said, cause = a.Error, a.Cause
+			if plan != nil {
+				_ = json.Unmarshal(out, plan)
+			}
 		}
 		return said, cause, err
 	}
@@ -241,7 +317,7 @@ func SwitchConfirmText(lang string, t Target, p SwitchPlan) string {
 	if p.AsTabs > 0 {
 		part(tr("switch.asTabs", p.AsTabs))
 	}
-	list := func(key string, lines []string) {
+	list := func(key string, lines []string, a ...any) {
 		if len(lines) == 0 {
 			return
 		}
@@ -249,10 +325,17 @@ func SwitchConfirmText(lang string, t Target, p SwitchPlan) string {
 		if n := len(lines) - switchListMax; n > 0 {
 			lines, more = lines[:switchListMax], "\n"+tr("switch.more", n)
 		}
-		part(tr(key) + "\n" + strings.Join(lines, "\n") + more)
+		part(tr(key, a...) + "\n" + strings.Join(lines, "\n") + more)
 	}
 	line := func(workspace, what string) string {
 		return "• " + cutText(oneLine(workspace), 40) + ": " + cutText(oneLine(what), 80)
+	}
+	// who names what runs, by its tab too where the workspace has two alike.
+	who := func(workspace, tab, name string) string {
+		if tab == "" {
+			return line(workspace, name)
+		}
+		return "• " + cutText(oneLine(workspace), 40) + " / " + cutText(oneLine(tab), 40) + ": " + cutText(oneLine(name), 80)
 	}
 	var lines []string
 	for _, s := range p.Skipped {
@@ -260,12 +343,36 @@ func SwitchConfirmText(lang string, t Target, p SwitchPlan) string {
 	}
 	list("switch.skipped", lines)
 	if !p.Resume {
-		part(tr("switch.stays", from))
+		if p.Movable() > 0 {
+			part(tr("switch.stays.some", from))
+		} else {
+			part(tr("switch.stays", from))
+		}
 		lines = nil
 		for _, r := range p.Running {
-			lines = append(lines, line(r.Workspace, r.Name))
+			// Told below, with what becomes of it.
+			if !r.CanMove {
+				lines = append(lines, who(r.Workspace, r.Tab, r.Name))
+			}
 		}
 		list("switch.running", lines)
+	}
+	if n := p.Movable(); n > 0 {
+		lines = nil
+		for _, a := range p.Agents {
+			if a.State == switchAgentMoves {
+				lines = append(lines, who(a.Workspace, a.Tab, a.Name))
+			}
+		}
+		list("switch.agents", lines, n, from, to)
+		part(tr("switch.agents.mode"))
+	}
+	if n := len(p.Agents) - p.Movable(); n > 0 {
+		if slices.ContainsFunc(p.Agents, func(a SwitchAgent) bool { return a.Reason == "windows" }) {
+			part(tr("switch.agents.windows"))
+		} else {
+			part(tr("switch.agents.stay", n, from))
+		}
 	}
 	if len(p.Install) > 0 {
 		note := ""

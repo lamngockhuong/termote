@@ -468,7 +468,12 @@ func (a *agentAPI) lockPaneFor(ctx context.Context, paneID string, work time.Dur
 		return nil, errAgentUnsupported
 	}
 	// By the pane alone: two agents in turn on one pane share its lock.
-	return a.input.lockWithin(ctx, s.Target, agentRequestMost-work)
+	unlock, err := a.input.lockWithin(ctx, s.Target, agentRequestMost-work)
+	if err == nil && a.switching().covers(paneID) {
+		unlock()
+		return nil, errAgentsMoving
+	}
+	return unlock, err
 }
 
 // startingSession is the agent starting in the pane while it has no session

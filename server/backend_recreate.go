@@ -60,19 +60,27 @@ type splitSizer interface {
 
 // registerBackendLayoutRoute serves backendLayoutRoute to the CLI of the
 // server's own OS user only: elsewhere the route does not exist.
-func registerBackendLayoutRoute(mux *http.ServeMux, m Mux, deny []string) {
+func registerBackendLayoutRoute(mux *http.ServeMux, m Mux, deny []string, agent *agentAPI) {
 	mux.HandleFunc(backendLayoutRoute, func(w http.ResponseWriter, r *http.Request) {
 		if !isLocalSocket(r.Context()) {
 			jsonError(w, "not found", http.StatusNotFound)
 			return
 		}
 		if r.Method == http.MethodGet {
-			ctx, cancel := context.WithTimeout(r.Context(), backendLayoutWait)
+			agents := agent != nil && r.URL.Query().Get("agents") == "1"
+			wait := backendLayoutWait
+			if agents {
+				wait += switchAgentsWait
+			}
+			ctx, cancel := context.WithTimeout(r.Context(), wait)
 			defer cancel()
-			l, err := readBackendLayout(ctx, m, deny)
+			l, snap, err := readBackendSnapshot(ctx, m, deny)
 			if err != nil {
 				muxError(w, m, "read the layout", err)
 				return
+			}
+			if agents {
+				agent.addAgents(ctx, &l, snap)
 			}
 			jsonOK(w, l)
 			return

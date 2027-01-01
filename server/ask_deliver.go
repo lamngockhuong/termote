@@ -117,6 +117,10 @@ func (a *agentAPI) deliverAskIn(ctx context.Context, id string, auto bool, snap 
 	if !ok || !q.undelivered() || q.Delivery != deliveryPending {
 		return askDelivery{ask: q}
 	}
+	// Kept for the deliverer: its agent may be moving to another backend.
+	if a.switching() != nil {
+		return askDelivery{ask: q}
+	}
 	self := askSelfClaim()
 	// Busy: nothing written, as often as the deliverer looks.
 	if auto {

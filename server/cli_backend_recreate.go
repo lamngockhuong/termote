@@ -44,7 +44,7 @@ func (c *cli) recreateMove(port int, rec *switchRecord, move *switchMove, res *s
 			return err
 		}
 	}
-	move.Done = true
+	move.Done = allSettled(move.Agents)
 	return c.saveSwitchRecord(rec)
 }
 
@@ -61,7 +61,17 @@ func (r *switchRun) read() error {
 }
 
 func (c *cli) fetchBackendLayout(port int) (backendLayout, error) {
+	return c.fetchLayout(port, false)
+}
+
+// fetchLayout is fetchBackendLayout, with agents what the switch needs to take
+// each along.
+func (c *cli) fetchLayout(port int, agents bool) (backendLayout, error) {
 	var l backendLayout
+	if agents {
+		err := c.agentsGetWithin(port, backendLayoutRoute+"?agents=1", &l, backendLayoutWait+switchAgentsWait+5*time.Second)
+		return l, err
+	}
 	err := c.agentsGetWithin(port, backendLayoutRoute, &l, backendLayoutWait+5*time.Second)
 	return l, err
 }

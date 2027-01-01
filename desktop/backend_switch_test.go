@@ -59,3 +59,45 @@ func TestSwitchBackend(t *testing.T) {
 		t.Errorf("busy: %v %q", err, ran[n:])
 	}
 }
+
+// Agents go along only by a button of their own, or a question of their own
+// where the dialog shows too few buttons.
+func TestSwitchBackendAgents(t *testing.T) {
+	td := newTestDesktop(t)
+	oldShow, oldMax := showQuestion, maxButtons
+	t.Cleanup(func() { showQuestion, maxButtons = oldShow, oldMax })
+	var asked []question
+	var press []int
+	showQuestion = func(_ *desktop, _ context.Context, q question) int {
+		asked = append(asked, q)
+		return press[len(asked)-1]
+	}
+	for _, c := range []struct {
+		n, max     int
+		press      []int
+		agents, ok bool
+	}{
+		{0, 3, []int{0}, false, true},
+		{0, 3, []int{1}, false, false},
+		{2, 3, []int{0}, false, true},
+		{2, 3, []int{1}, true, true},
+		{2, 3, []int{2}, false, false},
+		{2, 3, []int{-1}, false, false},
+		{2, 2, []int{1}, false, false},
+		{2, 2, []int{0, 0}, true, true},
+		{2, 2, []int{0, 1}, false, true},
+		{2, 2, []int{0, -1}, false, true},
+	} {
+		asked, press = nil, c.press
+		maxButtons = func() int { return c.max }
+		agents, ok := td.askSwitch(context.Background(), "m", "Move", c.n)
+		if agents != c.agents || ok != c.ok || len(asked) != len(c.press) {
+			t.Errorf("%+v: %v %v, asked %d", c, agents, ok, len(asked))
+		}
+		for _, q := range asked {
+			if q.def == 0 || q.cancel == 0 {
+				t.Errorf("%+v: a yes is the default: %+v", c, q)
+			}
+		}
+	}
+}

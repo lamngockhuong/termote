@@ -896,7 +896,11 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `muxChoices` and, read again, one the CLI offers now, before it reaches an argv. The app then runs the CLI's
   `--dry-run --json` and asks in a native dialog a page cannot click, Cancel the default, which says what is made, what is
   skipped, what runs on unseen, what is installed first and that every connected device drops for a moment; names and
-  folders in it lose control characters and are cut. Only after the yes does `--yes` run. The operation gate
+  folders in it lose control characters and are cut. Only after the yes does `--yes` run. When agents can go along the dialog has
+  a button of its own for that, never the default (a second question where the platform shows two buttons), and only it adds
+  `--agents`; the page cannot ask for it. What the page shows of an agent after the move is its name, its workspace, a state
+  and a reason the app knows (`cli_messages.txt`, a test on each side) and the command to resume it, shown, never run
+  (`TestSwitchBackendAgents`, `TestSwitchAgents`). The operation gate
   (kind `backend`) holds the target from before the preview until the end; the environment is the app's without
   `TERMOTE_*`, `GH_TOKEN` and `GITHUB_TOKEN`; the app never ends a switch that runs. A start that failed and a move cut
   short are told by exit 7 and 8 (`cli_messages.txt`, a test on each side), with the JSON's `cause` as the only reason the

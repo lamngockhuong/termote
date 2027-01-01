@@ -74,6 +74,15 @@ func (m *zellijMux) Interrupt(ctx context.Context, target string) error {
 	return m.writeToPane(ctx, session, n, []byte(agentKeys["C-c"]))
 }
 
+// EndInput types one Ctrl+D (inputEnder).
+func (m *zellijMux) EndInput(ctx context.Context, target string) error {
+	session, n, ok := parseZellijPaneID(target)
+	if !ok {
+		return inputError("invalid pane id")
+	}
+	return m.writeToPane(ctx, session, n, []byte(ctrlD))
+}
+
 // TypeLine types line and a carriage return through a Termote client, as
 // SendKeys does (never bracketed as a paste).
 func (m *zellijMux) TypeLine(ctx context.Context, target, line string) error {

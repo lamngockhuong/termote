@@ -1008,6 +1008,12 @@ func (a *agentAPI) jobAgentFor(paneID string) (jobAgent, error) {
 	if err != nil || s.Agent == "" {
 		return jobAgent{}, noAgent
 	}
+	return a.jobAgentWith(paneID, s)
+}
+
+// jobAgentWith is jobAgentFor with s, the pane's session, read already.
+func (a *agentAPI) jobAgentWith(paneID string, s AgentSession) (jobAgent, error) {
+	noAgent := &codedError{"job_no_agent", "the pane runs no agent", http.StatusConflict}
 	find := func(snap Snapshot) (snapPane, bool) {
 		for _, sp := range snapshotPanes(snap) {
 			if sp.pane.ID == paneID {
@@ -1021,7 +1027,7 @@ func (a *agentAPI) jobAgentFor(paneID string) (jobAgent, error) {
 	if !ok {
 		ctx, cancel := context.WithTimeout(context.Background(), muxTimeout)
 		defer cancel()
-		if snap, err = a.m.Snapshot(ctx); err == nil {
+		if snap, err := a.m.Snapshot(ctx); err == nil {
 			p, ok = find(snap)
 		}
 	}

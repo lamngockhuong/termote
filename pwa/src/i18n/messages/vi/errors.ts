@@ -18,6 +18,9 @@ export default {
   'errors.answer_not_allowed':
     'Câu trả lời này không gửi được từ thông báo: hãy trả lời trong pane',
   'errors.answer_not_confirmed': 'Đã gửi câu trả lời nhưng hộp thoại vẫn mở',
+  'errors.agents_moving':
+    'Agent này đang được chuyển sang backend terminal khác. Hãy thử lại sau giây lát',
+  'errors.not_switching': 'Không có lệnh termote backend switch nào đang chạy',
   'errors.ask_browser_only':
     'Trên một Termote khác, câu hỏi chỉ được trả lời hay bỏ qua từ trình duyệt, không bao giờ từ dòng lệnh của nó',
   'errors.ask_busy': 'Đang gửi một câu trả lời cho câu hỏi này. Hãy thử lại',

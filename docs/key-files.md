@@ -662,6 +662,9 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/cli_backend_install.go`                   | `termote backend install`                                           |
 | `server/cli_backend_switch.go`                    | `termote backend switch`: checks, preview, restart, rollback        |
 | `server/cli_backend_recreate.go`                  | Makes the moved workspaces, step by step                            |
+| `server/cli_switch_agents.go`                     | `backend switch --agents`: which agents go along, step by step      |
+| `server/switch_agent*.go`                         | Checks, ends, resumes and relinks one agent for it                  |
+| `server/switch_hold.go`                           | Keeps jobs, answers and messages away from agents that move         |
 | `server/backend_switch_record.go`                 | What each move made, so a second run goes on                        |
 | `server/backend_layout.go`                        | Reads a backend's workspaces, tabs and splits                       |
 | `server/backend_recreate.go`                      | The CLI-only route that reads and makes them                        |

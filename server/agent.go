@@ -636,6 +636,11 @@ type agentAPI struct {
 	// jobs is the job ledger, nil when it cannot be kept; wm makes and
 	// lists worktrees, for the directory of a job's. Set by buildServer.
 	jobs *jobStore
+	// holdDir is where termote backend switch keeps its hold
+	// (switch_hold.go), "" for none; openLeft opens the backend it left.
+	holdDir  string
+	switchMu sync.Mutex
+	openLeft func(ctx context.Context, backend string) (Mux, error)
 	// asking holds the asks an answer from the PWA is being sent for, or a
 	// close or a dismissal is written for
 	// (ask_routes.go): in memory only, so a server that stops mid-send

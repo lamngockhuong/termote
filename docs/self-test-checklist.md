@@ -47,6 +47,9 @@ Manual testing checklist for Termote features before release.
 - [ ] On tmux (psmux, Zellij) with two workspaces, a split and a program running: `termote backend switch hc` lists them and the
       program, asks, and the same workspaces, tabs, folders and splits open in the browser. `termote backend switch tmux` shows
       the program still running. The first command again makes nothing twice
+- [ ] The same with an idle Claude Code, one that works and a job of the idle one: `termote backend switch hc --agents` lists which comes
+      along and why the other stays; the idle one goes on with its conversation in the same tab, its job follows it, and
+      going back with `--agents` returns it to its old pane
 - [ ] Desktop app on tmux: Settings > Termote on this computer > **Move to herdr-core…** asks in a native dialog, moves, and then offers
       **Go back to tmux…**. In a browser, Settings > About shows the command instead
 - [ ] Desktop app, network off: the install's page says what went wrong, with **Try again** and the other choices

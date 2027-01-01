@@ -56,6 +56,38 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('BackendSwitchCard', () => {
+  it('tells what became of the agents taken along', async () => {
+    mock.offer.mockResolvedValueOnce(onTmux).mockResolvedValue(onHc)
+    const agent = { workspace: 'api', name: 'claude', tab: '', command: '' }
+    mock.move.mockResolvedValue({
+      kind: 'done',
+      agents: [
+        { ...agent, state: 'moved' },
+        { ...agent, name: 'codex', state: 'stays', reason: 'working' },
+        { ...agent, tab: 'tab 2', state: 'stays', reason: 'target_busy' },
+        { ...agent, state: 'failed', command: 'claude --resume x' },
+      ],
+    })
+    render(<BackendSwitchCard />)
+    const go = await screen.findByRole('button', {
+      name: 'Move to herdr-core…',
+    })
+    await act(async () => fireEvent.click(go))
+    expect(screen.getByText(/^Agents that came along: 1\./)).toBeInTheDocument()
+    expect(screen.getByText('api: codex (it works)')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'api / tab 2: claude (its pane in herdr-core runs something else)',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText('claude --resume x')).toBeInTheDocument()
+    mock.move.mockResolvedValue({ kind: 'cancelled' })
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Go back to tmux…' })),
+    )
+    expect(screen.queryByText('claude --resume x')).toBeNull()
+  })
+
   it('suggests the move, runs it and offers the way back', async () => {
     mock.offer.mockResolvedValueOnce(onTmux).mockResolvedValue(onHc)
     let end: (r: SwitchResult) => void = () => {}
@@ -70,7 +102,7 @@ describe('BackendSwitchCard', () => {
     expect(mock.move).toHaveBeenCalledWith('hc')
     expect(go).toBeDisabled()
     expect(screen.getByRole('status')).toHaveTextContent('every device drops')
-    await act(async () => end({ kind: 'done' }))
+    await act(async () => end({ kind: 'done', agents: [] }))
     expect(screen.getByRole('status')).toHaveTextContent(
       'Termote now uses herdr-core.',
     )
@@ -101,7 +133,7 @@ describe('BackendSwitchCard', () => {
       'herdr-core did not start, so Termote uses psmux again. Reason: why',
     ],
     [
-      { kind: 'unfinished' },
+      { kind: 'unfinished', agents: [] },
       'Termote now uses herdr-core, but not everything was made there.',
     ],
     [{ kind: 'busy' }, /Another change/],
@@ -159,9 +191,9 @@ describe('BackendSwitchCard among the other cards', () => {
     const ends: [SwitchResult, number][] = [
       [{ kind: 'cancelled' }, 0],
       [{ kind: 'busy' }, 0],
-      [{ kind: 'done' }, 1],
+      [{ kind: 'done', agents: [] }, 1],
       [{ kind: 'rolledBack' }, 2],
-      [{ kind: 'unfinished' }, 3],
+      [{ kind: 'unfinished', agents: [] }, 3],
       [{ kind: 'failed' }, 4],
     ]
     for (const [res, calls] of ends) {

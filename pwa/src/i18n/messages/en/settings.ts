@@ -874,6 +874,53 @@ export default {
   'settings.backendSwitch.rolledBack':
     '{to} did not start, so Termote uses {from} again.',
   'settings.backendSwitch.cause': 'Reason: {cause}',
+  'settings.backendSwitch.agents.moved':
+    'Agents that came along: {count}. Each runs in its default permission mode, which may not be the one it ran in.',
+  'settings.backendSwitch.agents.left': 'Agents that stayed where they ran:',
+  'settings.backendSwitch.agents.failed':
+    'Agents that were ended and did not start again:',
+  'settings.backendSwitch.agents.byHand': 'Resume it by hand:',
+  'settings.backendSwitch.agent.background':
+    'it still has work in the background',
+  'settings.backendSwitch.agent.changed': 'it changed since it was chosen',
+  'settings.backendSwitch.agent.dialog': 'it waits for an answer',
+  'settings.backendSwitch.agent.draft': 'its input box holds a draft',
+  'settings.backendSwitch.agent.gone': 'it ended by itself',
+  'settings.backendSwitch.agent.job': 'Termote works on a job of it',
+  'settings.backendSwitch.agent.kind':
+    "Termote cannot resume this agent's conversation",
+  'settings.backendSwitch.agent.no_process':
+    'its process is not known for sure',
+  'settings.backendSwitch.agent.no_session': 'its conversation is not known',
+  'settings.backendSwitch.agent.no_shell':
+    'no shell in its new pane took the command',
+  'settings.backendSwitch.agent.no_workspace':
+    'its workspace is no longer in {to}',
+  'settings.backendSwitch.agent.not_asked': 'the move went on without agents',
+  'settings.backendSwitch.agent.not_ended': 'it was asked to end and did not',
+  'settings.backendSwitch.agent.not_found': 'its conversation was not found',
+  'settings.backendSwitch.agent.not_shown':
+    'it could not come along when you were asked',
+  'settings.backendSwitch.agent.not_started': 'it did not start again',
+  'settings.backendSwitch.agent.self': 'it runs the move',
+  'settings.backendSwitch.agent.session_live':
+    'its conversation is open in another process',
+  'settings.backendSwitch.agent.session_not_found':
+    'its conversation was not found from its new pane',
+  'settings.backendSwitch.agent.shared':
+    'its conversation is open in another process too',
+  'settings.backendSwitch.agent.skipped': 'it has no pane to go to',
+  'settings.backendSwitch.agent.started_there':
+    'it did not come along from {to}',
+  'settings.backendSwitch.agent.status': 'its status is not known',
+  'settings.backendSwitch.agent.target_busy':
+    'its pane in {to} runs something else',
+  'settings.backendSwitch.agent.unreachable':
+    'the backend it runs in does not answer',
+  'settings.backendSwitch.agent.unread': 'its input box could not be read',
+  'settings.backendSwitch.agent.windows':
+    'an agent cannot be ended cleanly on Windows',
+  'settings.backendSwitch.agent.working': 'it works',
   'settings.backendSwitch.unfinished':
     'Termote now uses {name}, but not everything was made there.',
   'settings.backend.release': 'Release page',
