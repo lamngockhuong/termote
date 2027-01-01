@@ -150,9 +150,11 @@ type selfHarness struct {
 	fire  func() // the pending timer's function
 	done  chan struct{}
 	// staged is what the next Stage gives; gate, when set, holds Stage
-	// until it closes or its context ends.
+	// until it closes or its context ends; late, when set, holds a
+	// cancelled Stage until it closes.
 	staged   *fakeStaged
 	gate     chan struct{}
+	late     chan struct{}
 	restarts int
 }
 
@@ -162,6 +164,9 @@ type fakeStaged struct {
 	commits, quits, discards int
 	commitErr, quitErr       error
 	commitGate               chan struct{}
+	// discarding, when set, is told that a Discard began, which then
+	// waits for discardGate to close.
+	discarding, discardGate chan struct{}
 }
 
 func (f *fakeStaged) Commit() (*Handoff, error) {
@@ -182,6 +187,10 @@ func (f *fakeStaged) CommitOnQuit() error {
 }
 
 func (f *fakeStaged) Discard() {
+	if f.discarding != nil {
+		f.discarding <- struct{}{}
+		<-f.discardGate
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.discards++
@@ -208,7 +217,7 @@ func newSelfHarness(app string) *selfHarness {
 		progress(10, 100)
 		h.mu.Lock()
 		h.asked = append(h.asked, v)
-		err, staged, gate := h.err, h.staged, h.gate
+		err, staged, gate, late := h.err, h.staged, h.gate, h.late
 		h.mu.Unlock()
 		h.done <- struct{}{}
 		if gate != nil {
@@ -216,6 +225,9 @@ func newSelfHarness(app string) *selfHarness {
 			case <-gate:
 			case <-ctx.Done():
 				// A stage ending late may still hand its copy back.
+				if late != nil {
+					<-late
+				}
 				return staged, ctx.Err()
 			}
 		}
@@ -659,7 +671,8 @@ func TestSelfUpdateReadyRestart(t *testing.T) {
 // it hands back late.
 func TestSelfUpdateCancelDownload(t *testing.T) {
 	h := newSelfHarness("2.39.0")
-	h.gate = make(chan struct{})
+	h.gate, h.late = make(chan struct{}), make(chan struct{})
+	h.staged.discarding, h.staged.discardGate = make(chan struct{}), make(chan struct{})
 	s := h.s
 	s.Begin(tgA, "2.40.0", "")
 	s.Answer(ChoiceApp, "")
@@ -675,6 +688,17 @@ func TestSelfUpdateCancelDownload(t *testing.T) {
 	if s.Begin(tgA, "2.40.0", "") {
 		t.Fatal("Begin while cancelling")
 	}
+	// The stage returned: still cancelling until its copy is dropped.
+	close(h.late)
+	select {
+	case <-h.staged.discarding:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the late copy was kept")
+	}
+	if s.Status().State != SelfCancelling || s.Begin(tgA, "2.40.0", "") {
+		t.Fatalf("over before its copy was dropped: %+v", s.Status())
+	}
+	close(h.staged.discardGate)
 	deadline := time.Now().Add(5 * time.Second)
 	for s.Status().State == SelfCancelling && time.Now().Before(deadline) {
 		time.Sleep(5 * time.Millisecond)
