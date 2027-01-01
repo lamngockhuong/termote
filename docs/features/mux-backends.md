@@ -128,6 +128,11 @@ are in [session-tabs](session-tabs.md), the stream in [terminal-stream](terminal
   (`server/switch_agent.go#agentAPI.endMoving`: SIGTERM for Claude Code and OpenCode, one Ctrl+D in the empty input box for Codex,
   never harder), and once it is gone its conversation is resumed in its new pane
   (`server/switch_agent_routes.go#agentAPI.resumeForSwitch`). Each step is in the record first, so a run cut short goes on.
+- What is not read yet right after the restart keeps no agent back: an unknown status gets a few seconds
+  (`server/switch_agent.go#agentAPI.readMovingBy`), and a new pane the time a new tab's shell gets
+  (`server/switch_agent_routes.go#paneReady`). A pane that runs something else makes the agent stay, and nothing is typed there.
+- Agents of one kind in one workspace are told apart by their tab, and by their pane within one
+  (`server/cli_switch_agents.go#layoutLabels`; `tab` in the JSON).
 - It starts again in the default permission mode, the one Termote resumes in: how it was started is not known. The result says
   that the mode may differ. One that was ended and did not start is named with the command that resumes it.
 - Its jobs and questions follow it (`server/switch_agent_relink.go#jobStore.relink`): the job's agent and workspace, the jobs

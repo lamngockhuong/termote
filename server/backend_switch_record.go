@@ -72,10 +72,12 @@ type switchAgent struct {
 	State string `json:"state"`
 	// Why is why it stayed, or was not resumed (a code).
 	Why string `json:"why,omitempty"`
-	// Workspace is its workspace's name, Tab its tab there, Cwd the pane's
+	// Workspace is its workspace's name, Tab its tab there, Label how that tab
+	// is called when it tells two agents apart (layoutLabels), Cwd the pane's
 	// folder, Epoch the run of the backend these ids are of.
 	Workspace string `json:"workspace,omitempty"`
 	Tab       string `json:"tab,omitempty"`
+	Label     string `json:"label,omitempty"`
 	Cwd       string `json:"cwd,omitempty"`
 	Epoch     string `json:"epoch,omitempty"`
 	// Home is where it was before it came along, for the way back.

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -28,14 +29,17 @@ import (
 type switchAgentResult struct {
 	Workspace string `json:"workspace"`
 	Name      string `json:"name"`
-	State     string `json:"state"`
-	Reason    string `json:"reason,omitempty"`
-	Command   string `json:"command,omitempty"`
+	// Tab tells it from others of the same name in the workspace, else "".
+	Tab     string `json:"tab,omitempty"`
+	State   string `json:"state"`
+	Reason  string `json:"reason,omitempty"`
+	Command string `json:"command,omitempty"`
 }
 
 const agentMoves = "moves"
 
-// staysWords are the reasons in words, after the agent's name.
+// staysWords are the reasons in words, after the agent's name; %s is the
+// backend it was to go to (whyStays).
 var staysWords = map[string]string{
 	staysWindows:      "an agent cannot be ended cleanly on Windows",
 	staysKind:         "Termote cannot resume this agent's conversation",
@@ -56,16 +60,70 @@ var staysWords = map[string]string{
 	staysChanged:      "it changed since it was chosen",
 	staysGone:         "it ended by itself",
 	staysNotEnded:     "it was asked to end and did not",
-	staysTarget:       "its pane there runs something else",
+	staysTarget:       "its pane in %s runs something else",
 	staysUnreachable:  "the backend it runs in does not answer",
 	staysNotAsked:     "the move goes on without agents",
-	staysNoWorkspace:  "its workspace is no longer there",
-	staysStartedThere: "it did not come along from there",
+	staysNoWorkspace:  "its workspace is no longer in %s",
+	staysStartedThere: "it did not come along from %s",
 
 	resumeNotFound:   "its conversation was not found from its new pane",
 	resumeElsewhere:  "its conversation is open in another process",
 	resumeNoShell:    "no shell in its new pane took the command",
 	resumeNotStarted: "it did not start again",
+}
+
+// whyStays is the reason code in words, for an agent that was to go to the
+// backend called to.
+func whyStays(code, to string) string {
+	return strings.ReplaceAll(staysWords[code], "%s", to)
+}
+
+// runsIn names what runs in a workspace: "api: claude", and with a tab
+// "api / tests: claude".
+func runsIn(workspace, tab, name string) string {
+	if tab != "" {
+		workspace += " / " + tab
+	}
+	return plainText(workspace) + ": " + plainText(name)
+}
+
+// layoutLabels tell apart, by pane id, what has the same name in one
+// workspace of l: by the tab, and by the pane within one.
+func layoutLabels(l backendLayout) map[string]string {
+	out := map[string]string{}
+	for _, g := range l.Groups {
+		type at struct{ tab, pane int }
+		same := map[string][]at{}
+		for ti, t := range g.Tabs {
+			for pi, p := range t.Panes {
+				if name := p.Agent + p.Program; name != "" {
+					same[name] = append(same[name], at{ti, pi})
+				}
+			}
+		}
+		for _, list := range same {
+			for _, a := range list {
+				if len(list) < 2 {
+					continue
+				}
+				number := "tab " + strconv.Itoa(a.tab+1)
+				label := cmp.Or(g.Tabs[a.tab].Name, number)
+				tabs, panes := false, false
+				for _, o := range list {
+					tabs = tabs || o.tab != a.tab && g.Tabs[o.tab].Name == g.Tabs[a.tab].Name
+					panes = panes || o.tab == a.tab && o.pane != a.pane
+				}
+				if tabs && label != number {
+					label += ", " + number
+				}
+				if panes {
+					label += ", pane " + strconv.Itoa(a.pane+1)
+				}
+				out[g.Tabs[a.tab].Panes[a.pane].ID] = label
+			}
+		}
+	}
+	return out
 }
 
 // byHand is the line that resumes a in a shell, "" when its session is not
@@ -82,7 +140,7 @@ func (c *cli) byHand(a *switchAgent) string {
 }
 
 func (c *cli) agentResult(a *switchAgent, state string) switchAgentResult {
-	r := switchAgentResult{Workspace: a.Workspace, Name: a.Kind, State: state, Reason: a.Why}
+	r := switchAgentResult{Workspace: a.Workspace, Name: a.Kind, Tab: a.Label, State: state, Reason: a.Why}
 	if state == agentStays || state == agentFailed {
 		r.Command = c.byHand(a)
 	}
@@ -101,7 +159,7 @@ func (c *cli) planAgents(port int, l backendLayout, back bool, came *switchMove)
 	if s, err := c.agentsSnapshot(port); err == nil {
 		self = c.selfPaneIn(s)
 	}
-	parents := gateParents()
+	parents, labels := gateParents(), layoutLabels(l)
 	// This command's own pane as the backend tells it, even where selfPaneIn
 	// is not sure: then the agent stays.
 	own := []string{self, c.getenv("TMUX_PANE"), c.getenv("HERDR_PANE_ID"), c.getenv("HC_TERMINAL_ID")}
@@ -115,7 +173,7 @@ func (c *cli) planAgents(port int, l backendLayout, back bool, came *switchMove)
 					continue
 				}
 				a := &switchAgent{movingAgent: p.Move.movingAgent, State: agentStays, Why: p.Move.Stays,
-					Workspace: g.Name, Tab: t.ID, Cwd: p.Folder, Epoch: l.Epoch}
+					Workspace: g.Name, Tab: t.ID, Label: labels[p.ID], Cwd: p.Folder, Epoch: l.Epoch}
 				a.Kind = cmp.Or(a.Kind, p.Agent)
 				out = append(out, a)
 				if back {
@@ -205,7 +263,7 @@ func (c *cli) askAgents(o *switchOptions, n int) error {
 func (c *cli) printAdrift(res *switchResult, list []*switchAgent) {
 	for _, a := range list {
 		if a.State != agentChosen {
-			fmt.Fprintf(c.out, "Goes on in any case: the %s agent of %s, whose move had begun.\n", plainText(a.Kind), plainText(a.Workspace))
+			fmt.Fprintf(c.out, "Goes on in any case, since its move had begun: %s\n", runsIn(a.Workspace, a.Label, a.Kind))
 		}
 	}
 }
@@ -247,9 +305,9 @@ func (c *cli) printAgents(res *switchResult, list []*switchAgent, taking bool) {
 			if a.State != state {
 				continue
 			}
-			s := "  " + plainText(a.Workspace) + ": " + plainText(a.Kind)
+			s := "  " + runsIn(a.Workspace, a.Label, a.Kind)
 			if a.Why != "" {
-				s += " (" + staysWords[a.Why] + ")"
+				s += " (" + whyStays(a.Why, res.Name) + ")"
 			}
 			fmt.Fprintln(c.out, s)
 		}
@@ -439,7 +497,7 @@ func (m *agentsMove) one(a *switchAgent) error {
 				if m.to == "herdr" {
 					how = ": install Herdr's integration for it"
 				}
-				m.c.warnf("%s does not say which conversation the %s agent of %s runs, so Termote cannot follow its jobs there yet%s", m.c.backendName(m.to), a.Kind, plainText(a.Workspace), how)
+				m.c.warnf("%s: %s does not say which conversation it runs, so Termote cannot follow its jobs there yet%s", runsIn(a.Workspace, a.Label, a.Kind), m.c.backendName(m.to), how)
 			}
 			err = to(agentMoved, "")
 		default:
@@ -574,12 +632,12 @@ func (c *cli) sayAgents(res *switchResult) {
 		c.infof("%s in %s now, in the default permission mode, which may not be the one used before", oneOrMany(moved, "agent goes on", "agents go on"), res.Name)
 	}
 	for _, a := range res.Agents {
-		who := plainText(a.Workspace) + ": " + plainText(a.Name)
+		who := runsIn(a.Workspace, a.Tab, a.Name)
 		switch a.State {
 		case agentFailed:
-			c.warnf("%s was ended in %s and does not run in %s (%s). Resume it with: %s", who, res.FromName, res.Name, staysWords[a.Reason], a.Command)
+			c.warnf("%s was ended in %s and does not run in %s (%s). Resume it with: %s", who, res.FromName, res.Name, whyStays(a.Reason, res.Name), a.Command)
 		case agentStays:
-			c.infof("%s stays in %s: %s", who, res.FromName, staysWords[a.Reason])
+			c.infof("%s stays in %s: %s", who, res.FromName, whyStays(a.Reason, res.Name))
 			if a.Command != "" && a.Reason != staysGone {
 				c.infof("  To take it along by hand, end it there, then: %s", a.Command)
 			} else if a.Command != "" {
@@ -610,7 +668,7 @@ func (c *cli) warnAdrift(m *switchMove) {
 	}
 	for _, a := range list {
 		if a.adrift() {
-			c.warnf("An earlier move was cut short at the %s agent of %s. If it does not run, resume it with: %s", a.Kind, plainText(a.Workspace), c.byHand(a))
+			c.warnf("An earlier move was cut short at %s. If it does not run, resume it with: %s", runsIn(a.Workspace, a.Label, a.Kind), c.byHand(a))
 		}
 	}
 }

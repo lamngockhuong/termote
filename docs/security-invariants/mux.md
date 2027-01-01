@@ -114,7 +114,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
       in the moment between check and key the agent could end by itself, and its shell would get the key. On Windows nothing is ended.
     - _One process per conversation._ A session is resumed only once its process is gone and no other has it open, by
       `resumeCommand` with ids in the known formats, in a pane that waits at its shell's prompt, in the default mode
-      of `agentModeFlags`, never with a flag that loosens or the ones kept for starts. A step asked twice ends or types
+      of `agentModeFlags`, never with a flag that loosens or the ones kept for starts. The pane has to wait at its prompt before the agent is
+      ended too, or the agent stays (`TestSwitchAgentPaneNotReadyAtFirst`). A step asked twice ends or types
       nothing twice (`TestSwitchAgentsInterrupted`).
     - _The hold_ (`server/switch_hold.go`, `<state dir>/backend-switch-hold.json`, 0600) names the command's process and the panes that
       move. It counts only while that very process runs, and 30 minutes at most, so a command that died holds nothing

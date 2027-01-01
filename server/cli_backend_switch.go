@@ -55,6 +55,8 @@ type switchResult struct {
 	Links  relinked            `json:"links,omitzero"`
 	// taking: agents go along, so not every one stays.
 	taking bool
+	// shown are the agents as the user is told of them.
+	shown []*switchAgent
 	// staying are the agents that were not chosen.
 	staying []*switchAgent
 	// Install is what is installed first; empty: it is here.
@@ -81,6 +83,11 @@ type switchRunning struct {
 	Name      string `json:"name"`
 	Agent     bool   `json:"agent"`
 	Status    string `json:"status,omitempty"`
+	// Tab tells it from others of the same name in the workspace, else "".
+	Tab string `json:"tab,omitempty"`
+	// CanMove: this agent stays only when agents are not taken along; one that
+	// is taken along is not listed.
+	CanMove bool `json:"canMove,omitempty"`
 }
 
 // backendOffer is where the user can move from the saved backend: To, the
@@ -239,7 +246,7 @@ func (c *cli) switchBackend(mux string, o switchOptions, res *switchResult) erro
 	last, came := rec.move(from, mux), rec.move(mux, from)
 	move := newSwitchMove(l, mux, last)
 	shown := c.planAgents(port, l, res.Back, came)
-	res.taking = o.agents
+	res.taking, res.shown = o.agents, shown
 	c.previewSwitch(l, move, came, res)
 	c.printAgents(res, shown, o.agents)
 	c.warnAdrift(last)
@@ -563,14 +570,18 @@ func (c *cli) askSwitch(o switchOptions, question string) error {
 // backend left; came the move that brought the user from res.Backend, if any.
 func (c *cli) previewSwitch(l backendLayout, move, came *switchMove, res *switchResult) {
 	res.Left = l.Left
+	labels, moves := layoutLabels(l), map[string]bool{}
+	for _, a := range chosenAgents(res.shown) {
+		moves[a.Pane] = true
+	}
 	for _, g := range l.Groups {
 		if came == nil || !slices.ContainsFunc(came.Groups, func(o *switchGroup) bool { return o.Target == g.ID }) {
 			res.Stay++
 		}
 		for _, t := range g.Tabs {
 			for _, p := range t.Panes {
-				if name := p.Agent + p.Program; name != "" {
-					res.Running = append(res.Running, switchRunning{Workspace: g.Name, Name: name, Agent: p.Agent != "", Status: p.Status})
+				if name := p.Agent + p.Program; name != "" && !(res.taking && moves[p.ID]) {
+					res.Running = append(res.Running, switchRunning{Workspace: g.Name, Name: name, Agent: p.Agent != "", Status: p.Status, Tab: labels[p.ID], CanMove: moves[p.ID]})
 				}
 			}
 		}
@@ -656,10 +667,16 @@ func (c *cli) printPreview(res *switchResult) {
 				if r.Status != "" {
 					s += " (" + r.Status + ")"
 				}
-				line("  %s: %s", plainText(r.Workspace), plainText(s))
+				line("  %s", runsIn(r.Workspace, r.Tab, s))
 			}
 		}
-		line("Jobs and questions of those agents wait until you go back. Every connected device drops for a moment.")
+		switch {
+		case !res.taking:
+			line("Jobs and questions of those agents wait until you go back.")
+		case slices.ContainsFunc(res.Running, func(r switchRunning) bool { return r.Agent }):
+			line("Jobs and questions of the agents that stay wait until you go back.")
+		}
+		line("Every connected device drops for a moment.")
 		if !res.Back {
 			line("To go back later: termote backend switch %s", res.From)
 		}

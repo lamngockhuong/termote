@@ -35,7 +35,7 @@ var (
 
 // switchAgentMost bounds one request.
 func switchAgentMost() time.Duration {
-	return switchLeftWait + switchEndWait + switchConfirmWait + switchSeenWait + taskNewShellWait + 3*agentStartIdleWait + 6*muxTimeout
+	return switchLeftWait + switchStatusWait + switchEndWait + switchConfirmWait + switchSeenWait + 2*taskNewShellWait + 3*agentStartIdleWait + 6*muxTimeout
 }
 
 // switchAgentRequest is one step (Op) of the agent Agent, which goes from the
@@ -169,10 +169,21 @@ func (a *agentAPI) switchAgent(ctx context.Context, q switchAgentRequest) (switc
 }
 
 // paneReady is why pane cannot take a resume line, "" when it waits at its
-// shell's prompt.
+// shell's prompt. A pane just made may not show its shell yet, or not at once
+// where the backend looks for it, so it gets the time a new tab gets: what
+// resumeForSwitch asks for before it types. Nothing is typed here.
 func paneReady(ctx context.Context, tm taskMux, pane string, empty bool) string {
-	shell, _, idle, err := tm.IdleShell(ctx, pane)
-	if err != nil || !idle || resumeShellKind(shell) == "" {
+	var shell string
+	for until := time.Now().Add(taskNewShellWait); ; {
+		var err error
+		if shell, err = waitNewTabShell(ctx, tm, pane); err == nil {
+			break
+		}
+		if errors.Is(err, errStartPaneBusy) || !time.Now().Before(until) || taskSleep(ctx, agentStartIdlePoll) != nil {
+			return staysTarget
+		}
+	}
+	if resumeShellKind(shell) == "" {
 		return staysTarget
 	}
 	if !empty {

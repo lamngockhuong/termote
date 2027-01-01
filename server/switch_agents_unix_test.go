@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -29,6 +30,9 @@ type worldProc struct {
 	start, kind, session string
 	mux, pane, status    string
 	screen               string
+	// unread: how many reads of its status, and lost of its session, answer
+	// nothing yet.
+	unread, lost int
 	// stubborn does not end when asked.
 	stubborn bool
 }
@@ -129,6 +133,10 @@ type worldMux struct {
 	text map[string]string
 	// blind: it knows that an agent runs, not its session.
 	blind bool
+	// starting: how many more times a pane answers that its shell is not
+	// there yet; an error for a negative one. busy panes never are idle.
+	starting map[string]int
+	busy     map[string]bool
 }
 
 func (m *worldMux) Snapshot(context.Context) (Snapshot, error) {
@@ -155,7 +163,17 @@ func (m *worldMux) AgentSession(_ context.Context, pane string) (AgentSession, b
 	if a == nil || m.blind {
 		return AgentSession{}, false, nil
 	}
-	return AgentSession{Agent: a.kind, ID: a.session, Status: a.status, PID: a.pid, ProcStart: a.start, Target: pane}, true, nil
+	s := AgentSession{Agent: a.kind, ID: a.session, Status: a.status, PID: a.pid, ProcStart: a.start, Target: pane}
+	m.w.mu.Lock()
+	defer m.w.mu.Unlock()
+	if p := m.w.procs[a.pid]; p != nil && p.unread > 0 {
+		p.unread--
+		s.Status = "unknown"
+	} else if p != nil && p.lost > 0 {
+		p.lost--
+		s.ID = ""
+	}
+	return s, true, nil
 }
 
 func (m *worldMux) AgentSessionNow(ctx context.Context, pane string) (AgentSession, bool, error) {
@@ -204,6 +222,18 @@ func (m *worldMux) IdleShell(ctx context.Context, pane string) (string, int, boo
 	if a := m.w.in(m.name, pane); a != nil {
 		return "", a.pid, false, nil
 	}
+	m.w.mu.Lock()
+	defer m.w.mu.Unlock()
+	switch n := m.starting[pane]; {
+	case m.busy[pane]:
+		return "vim", 1, false, nil
+	case n > 0:
+		m.starting[pane]--
+		return "zsh", 1, false, nil
+	case n < 0:
+		m.starting[pane]++
+		return "", 0, false, errTaskTargetGone
+	}
 	return "zsh", 0, true, nil
 }
 
@@ -248,11 +278,12 @@ func newAgentSwitch(t *testing.T) *agentSwitch {
 	t.Helper()
 	shortTasks(t)
 	endWait, confirm, settle, seen := switchEndWait, switchConfirmWait, switchSettleWait, switchSeenWait
-	procs, goos, open := agentProcs, switchGOOS, openLeftMux
+	procs, goos, open, status := agentProcs, switchGOOS, openLeftMux, switchStatusWait
+	switchStatusWait = 100 * time.Millisecond
 	switchEndWait, switchConfirmWait, switchSettleWait, switchSeenWait = 200*time.Millisecond, 500*time.Millisecond, 100*time.Millisecond, 50*time.Millisecond
 	t.Cleanup(func() {
 		switchEndWait, switchConfirmWait, switchSettleWait, switchSeenWait = endWait, confirm, settle, seen
-		agentProcs, switchGOOS, openLeftMux = procs, goos, open
+		agentProcs, switchGOOS, openLeftMux, switchStatusWait = procs, goos, open, status
 	})
 	s := &agentSwitch{switchTest: newSwitchTest(t), w: &agentWorld{t: t, next: swFirst - 1, procs: map[int]*worldProc{}}}
 	s.svc.Stop()
@@ -275,6 +306,10 @@ func newAgentSwitch(t *testing.T) *agentSwitch {
 		s.w.mu.Lock()
 		defer s.w.mu.Unlock()
 		a := s.w.procs[p.pid]
+		if a.lost > 0 {
+			a.lost--
+			return AgentSession{}, false
+		}
 		return AgentSession{Agent: a.kind, ID: a.session, Status: a.status}, true
 	}
 	agentProcs.elsewhere = func(a AgentSession, not int) bool {
@@ -558,6 +593,127 @@ func TestSwitchAgentChangedMeanwhile(t *testing.T) {
 				t.Error("it was asked to end")
 			}
 		})
+	}
+}
+
+// onHc runs set, under the world's lock, when the server starts on hc.
+func (s *agentSwitch) onHc(set func()) {
+	serve := s.svc.serve
+	s.svc.serve = func(m Mux) http.Handler {
+		if m == Mux(s.hc) {
+			s.w.mu.Lock()
+			defer s.w.mu.Unlock()
+			set()
+		}
+		return serve(m)
+	}
+}
+
+// What a server that just started has not read yet keeps no agent back.
+func TestSwitchAgentStatusUnknownAtFirst(t *testing.T) {
+	const all = "api/claude:moved api/codex:moved web/claude:moved"
+	for name, set := range map[string]func(p *worldProc){
+		"status":  func(p *worldProc) { p.unread = 3 },
+		"session": func(p *worldProc) { p.lost = 8 },
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newAgentSwitch(t)
+			switchStatusWait = 20 * time.Second
+			s.onHc(func() { set(s.w.procs[swFirst]); set(s.w.procs[swFirst+1]) })
+			if r, code := s.run("hc", "--yes", "--agents"); code != 0 || agentStates(r) != all {
+				t.Errorf("%d %s", code, agentStates(r))
+			}
+		})
+	}
+	t.Run("in the preview", func(t *testing.T) {
+		s := newAgentSwitch(t)
+		switchStatusWait = 20 * time.Second
+		s.w.procs[swFirst].unread, s.w.procs[swFirst+1].unread = 3, 3
+		if r, _ := s.run("hc", "--dry-run"); agentStates(r) != strings.ReplaceAll(all, "moved", "moves") {
+			t.Error(agentStates(r))
+		}
+	})
+	t.Run("and never known", func(t *testing.T) {
+		s := newAgentSwitch(t)
+		s.onHc(func() { s.w.procs[swFirst].status = "unknown" })
+		if r, _ := s.run("hc", "--yes", "--agents"); agentStates(r) != "api/claude:stays:status api/codex:moved web/claude:moved" || slices.Contains(s.w.ended, swFirst) {
+			t.Errorf("%s, ended %v", agentStates(r), s.w.ended)
+		}
+	})
+}
+
+// A pane just made shows its shell a moment later. One that runs something
+// keeps its agent where it is, and nothing is typed there.
+func TestSwitchAgentPaneNotReadyAtFirst(t *testing.T) {
+	for name, n := range map[string]int{"not idle": 4, "not found": -4} {
+		t.Run(name, func(t *testing.T) {
+			s := newAgentSwitch(t)
+			taskNewShellWait = 20 * time.Second
+			s.hc.starting = map[string]int{}
+			for i := range 30 {
+				s.hc.starting["t"+strconv.Itoa(i)] = n
+			}
+			if r, code := s.run("hc", "--yes", "--agents"); code != 0 || agentStates(r) != "api/claude:moved api/codex:moved web/claude:moved" {
+				t.Errorf("%d %s", code, agentStates(r))
+			}
+		})
+	}
+	t.Run("busy", func(t *testing.T) {
+		s := newAgentSwitch(t)
+		s.hc.busy = map[string]bool{}
+		for i := range 30 {
+			s.hc.busy["t"+strconv.Itoa(i)] = true
+		}
+		r, code := s.run("hc", "--yes", "--agents")
+		if code != 0 || agentStates(r) != "api/claude:stays:target_busy api/codex:stays:target_busy web/claude:stays:target_busy" || len(s.w.ended)+len(s.w.typed) != 0 {
+			t.Errorf("%d %s, ended %v, typed %v", code, agentStates(r), s.w.ended, s.w.typed)
+		}
+		if said := s.stderr.String(); !strings.Contains(said, "api: claude stays in tmux: its pane in herdr-core runs something else") {
+			t.Error(said)
+		}
+	})
+}
+
+// The preview lists as staying only what stays, and tells two agents of one
+// kind in a workspace apart.
+func TestSwitchAgentsPreview(t *testing.T) {
+	s := newAgentSwitch(t)
+	s.w.add(worldProc{kind: "claude", session: swFourth, mux: "tmux", pane: "%4", status: "working"})
+	writeClaudeSession(t, s.claude, s.folder("c"), swFourth, claudeRows(s.folder("c"), "main", "fourth"), time.Now().Add(-time.Minute))
+	r, _ := s.run("hc", "--dry-run", "--agents")
+	said := s.stderr.String()
+	_, rest, _ := strings.Cut(said, "Still running there, and not seen in Termote until you go back:\n")
+	rest, _, ok := strings.Cut(rest, "Jobs and questions of the agents that stay wait until you go back.\n")
+	if !ok || rest != "  api / tab 2: claude (working)\n" ||
+		!strings.Contains(said, "  api / code: claude\n") || !strings.Contains(said, "  api / tab 2: claude (it works)\n") || !strings.Contains(said, "  api: codex\n") {
+		t.Error(said)
+	}
+	if len(r.Running) != 1 || r.Running[0].Tab != "tab 2" || r.Agents[0].Tab != "code" || r.Agents[1].Tab != "" {
+		t.Errorf("%+v %+v", r.Running, r.Agents)
+	}
+	// Without the choice they all stay, those that could go marked.
+	if r, _ = s.run("hc", "--dry-run"); len(r.Running) != 4 || !r.Running[0].CanMove || r.Running[2].CanMove {
+		t.Errorf("%+v", r.Running)
+	}
+	// Nobody stays: no word of agents that do.
+	delete(s.w.procs, swFirst+3)
+	s.stderr.Reset()
+	s.run("hc", "--dry-run", "--agents")
+	if said := s.stderr.String(); strings.Contains(said, "Still running") || strings.Contains(said, "Jobs and questions") {
+		t.Error(said)
+	}
+}
+
+func TestLayoutLabels(t *testing.T) {
+	a := func(id string) layoutPaneInfo { return layoutPaneInfo{ID: id, Agent: "claude"} }
+	tab := func(name string, panes ...layoutPaneInfo) layoutTab { return layoutTab{Name: name, Panes: panes} }
+	l := backendLayout{Groups: []layoutGroup{
+		{Tabs: []layoutTab{tab("x", a("1"), a("2")), tab("x", a("3")), tab("", a("4")), tab("y", a("5"), layoutPaneInfo{ID: "6", Program: "vim"})}},
+		{Tabs: []layoutTab{tab("z", a("7"))}},
+	}}
+	want := map[string]string{"1": "x, tab 1, pane 1", "2": "x, tab 1, pane 2", "3": "x, tab 2", "4": "tab 3", "5": "y"}
+	if got := layoutLabels(l); !maps.Equal(got, want) {
+		t.Errorf("%q", got)
 	}
 }
 

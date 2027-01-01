@@ -230,6 +230,23 @@ func (a *agentAPI) readMoving(ctx context.Context, m Mux, pane string) (movingAg
 	return out, s, ""
 }
 
+// switchStatusWait is how long an agent's status, or a session known before,
+// may stay unknown: a server that just started reads a Codex rollout in the
+// background first, and Herdr and OpenCode's service may need a moment too.
+var switchStatusWait = 8 * time.Second
+
+// readMovingBy is readMoving, asked again until the time until while what it
+// misses may only not be read yet: the status, and the session too when known
+// says that the agent had one.
+func (a *agentAPI) readMovingBy(ctx context.Context, m Mux, pane string, known bool, until time.Time) (movingAgent, AgentSession, string) {
+	for {
+		out, s, stays := a.readMoving(ctx, m, pane)
+		if stays != staysStatus && (!known || stays != staysNoSession) || !time.Now().Before(until) || taskSleep(ctx, 100*time.Millisecond) != nil {
+			return out, s, stays
+		}
+	}
+}
+
 // agentIn is the agent in pane of m, with its process also where the backend
 // names none (Claude Code on Herdr), and with its session read from that
 // process where the backend does not know it (Herdr without its Claude Code
@@ -420,6 +437,30 @@ func (a *agentAPI) addAgents(ctx context.Context, l *backendLayout, snap Snapsho
 		panes[p.pane.ID] = p
 	}
 	seen := map[string]*layoutAgent{}
+	// The first look at each starts what is read in the background, so one
+	// wait is enough for them all.
+	type look struct {
+		moving movingAgent
+		stays  string
+	}
+	looks := map[string]look{}
+	for _, g := range l.Groups {
+		for _, t := range g.Tabs {
+			for _, p := range t.Panes {
+				if p.Agent != "" {
+					m, _, stays := a.readMoving(ctx, a.m, p.ID)
+					looks[p.ID] = look{m, stays}
+				}
+			}
+		}
+	}
+	until := time.Now().Add(switchStatusWait)
+	for id, k := range looks {
+		if k.stays == staysStatus {
+			k.moving, _, k.stays = a.readMovingBy(ctx, a.m, id, false, until)
+			looks[id] = k
+		}
+	}
 	for gi := range l.Groups {
 		for ti := range l.Groups[gi].Tabs {
 			for pi := range l.Groups[gi].Tabs[ti].Panes {
@@ -427,7 +468,7 @@ func (a *agentAPI) addAgents(ctx context.Context, l *backendLayout, snap Snapsho
 				if lp.Agent == "" {
 					continue
 				}
-				m, _, stays := a.readMoving(ctx, a.m, lp.ID)
+				m, stays := looks[lp.ID].moving, looks[lp.ID].stays
 				la := &layoutAgent{movingAgent: m, Stays: stays}
 				lp.Move = la
 				p, ok := panes[lp.ID]
@@ -509,7 +550,7 @@ var switchEndWait = 20 * time.Second
 // still the one q names and its conversation has not changed. It returns why
 // the agent stays, "" once its process is gone. With dry nothing is ended.
 func (a *agentAPI) endMoving(ctx context.Context, left Mux, q movingAgent, dry bool) string {
-	now, s, stays := a.readMoving(ctx, left, q.Pane)
+	now, s, stays := a.readMovingBy(ctx, left, q.Pane, true, time.Now().Add(switchStatusWait))
 	switch {
 	case now.Kind != q.Kind || now.Session != q.Session || now.PID != 0 && (now.PID != q.PID || now.Start != q.Start):
 		return staysChanged
