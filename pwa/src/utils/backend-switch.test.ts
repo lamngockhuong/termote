@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import cliMessages from '../../../desktop/internal/core/cli_messages.txt?raw'
 import type { MuxSnapshot } from '../hooks/use-mux-api'
 import {
+  AGENT_REASONS,
   fetchBackendOffer,
   putOffSwitch,
   SWITCH_LATER_KEY,
@@ -77,14 +79,41 @@ describe('fetchBackendOffer', () => {
 
 describe('switchBackend', () => {
   it.each([
-    [{ state: 'done' }, 200, { kind: 'done' }],
+    [{ state: 'done' }, 200, { kind: 'done', agents: [] }],
+    [
+      {
+        state: 'done',
+        agents: [
+          null,
+          { state: 'odd' },
+          { workspace: 'api', name: 'claude', state: 'moved' },
+          { state: 'stays', reason: 'working', command: 'x' },
+          { state: 'failed', reason: '<b>' },
+        ],
+      },
+      200,
+      {
+        kind: 'done',
+        agents: [
+          { workspace: 'api', name: 'claude', state: 'moved', command: '' },
+          {
+            workspace: '',
+            name: '',
+            state: 'stays',
+            reason: 'working',
+            command: 'x',
+          },
+          { workspace: '', name: '', state: 'failed', command: '' },
+        ],
+      },
+    ],
     [{ state: 'cancelled' }, 200, { kind: 'cancelled' }],
     [
       { state: 'rolled_back', message: 'why' },
       200,
       { kind: 'rolledBack', message: 'why' },
     ],
-    [{ state: 'unfinished' }, 200, { kind: 'unfinished' }],
+    [{ state: 'unfinished' }, 200, { kind: 'unfinished', agents: [] }],
     [{ state: 'new' }, 200, { kind: 'failed' }],
     [{ error: 'x' }, 409, { kind: 'busy' }],
     [{ error: 'why' }, 502, { kind: 'failed', message: 'why' }],
@@ -131,4 +160,11 @@ describe('Not now', () => {
     set.mockRestore()
     expect(switchPutOff('hc')).toBe(false)
   })
+})
+
+// The CLI, the app and this page know the same reasons.
+it('has words for every reason an agent stays', () => {
+  expect(cliMessages).toContain(
+    `backend-switch-agent-reasons: ${AGENT_REASONS.join(' ')}\n`,
+  )
 })

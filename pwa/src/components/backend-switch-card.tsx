@@ -8,6 +8,7 @@ import {
   type BackendOffer,
   fetchBackendOffer,
   putOffSwitch,
+  type SwitchedAgent,
   switchBackend,
   switchPutOff,
 } from '../utils/backend-switch'
@@ -33,6 +34,51 @@ function Why({ from, to }: { from: string; to: string }) {
   )
 }
 
+// What became of the agents the user took along
+function Agents({ list }: { list: SwitchedAgent[] }) {
+  const { t } = useT()
+  const moved = list.filter((a) => a.state === 'moved').length
+  const part = (state: SwitchedAgent['state'], title: string) => {
+    const some = list.filter((a) => a.state === state)
+    if (some.length === 0) return null
+    return (
+      <div className="flex flex-col gap-1">
+        <p className="m-0 text-[13px] text-fg">{title}</p>
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {some.map((a, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: never reordered
+            <li key={i} className="text-[12px] text-fg-muted">
+              {`${a.workspace}: ${a.name}`}
+              {a.reason &&
+                ` (${t(`settings.backendSwitch.agent.${a.reason}`)})`}
+              {a.command && (
+                <>
+                  <br />
+                  {t('settings.backendSwitch.agents.byHand')}
+                  <code className="block overflow-x-auto whitespace-nowrap rounded-control bg-surface px-2 py-1.5 font-mono text-[12px] text-fg select-all ui-native:bg-bg">
+                    {a.command}
+                  </code>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+    )
+  }
+  return (
+    <>
+      {moved > 0 && (
+        <p className="m-0 text-[13px] text-fg-muted">
+          {t('settings.backendSwitch.agents.moved', { count: moved })}
+        </p>
+      )}
+      {part('failed', t('settings.backendSwitch.agents.failed'))}
+      {part('stays', t('settings.backendSwitch.agents.left'))}
+    </>
+  )
+}
+
 // Settings > Termote on this computer (the desktop app only): moving the
 // Termote the app reaches to herdr-core or Herdr, going on with a move that
 // was cut short, and going back. The app runs that Termote's own CLI, which
@@ -51,6 +97,7 @@ export function BackendSwitchCard({
   const [offer, setOffer] = useState<BackendOffer | null>(null)
   const [working, setWorking] = useState(false)
   const [notice, setNotice] = useState<{ alert: boolean; text: string }>()
+  const [agents, setAgents] = useState<SwitchedAgent[]>([])
   const [, setPutOff] = useState(0)
 
   const refresh = useCallback(async () => {
@@ -70,8 +117,10 @@ export function BackendSwitchCard({
   const move = async (id: string, name: string) => {
     setWorking(true)
     setNotice(undefined)
+    setAgents([])
     const res = await switchBackend(id)
     setWorking(false)
+    if (res.kind === 'done' || res.kind === 'unfinished') setAgents(res.agents)
     switch (res.kind) {
       case 'done':
         setNotice({
@@ -132,6 +181,7 @@ export function BackendSwitchCard({
               {notice.text}
             </p>
           )}
+          <Agents list={agents} />
           <div className="flex flex-wrap gap-2">
             {offer.resume && (
               <Button
