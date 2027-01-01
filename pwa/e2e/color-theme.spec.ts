@@ -1,5 +1,5 @@
 import { chosenTheme } from '../src/themes/theme-choice'
-import { expect, type Page, test } from './fixtures'
+import { expect, type Page, settledBox, test } from './fixtures'
 
 // The chosen color themes (Settings lightTheme and darkTheme): the script of
 // index.html paints the page with the colors the app kept in this browser
@@ -144,6 +144,9 @@ for (const [device, use] of [
       const dark = settings.getByRole('radiogroup', { name: 'Dark theme' })
       const light = settings.getByRole('radiogroup', { name: 'Light theme' })
       await expect(dark).toHaveAccessibleDescription('In use now')
+      // The dialog grows or slides in as it opens, and its cards with it:
+      // each box below is a read of its own, so they wait for it to be still
+      await settledBox(settings)
       const cards = await dark.getByRole('radio').all()
       const first = (await cards[0].boundingBox())!
       const second = (await cards[1].boundingBox())!
