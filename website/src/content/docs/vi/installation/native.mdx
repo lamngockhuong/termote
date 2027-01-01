@@ -75,12 +75,18 @@ của mình ở đó:
 termote backend switch hc --dry-run   # chỉ cho xem những gì sẽ chuyển
 termote backend switch hc             # hoặc herdr; tự cài trước nếu máy chưa có
 termote backend switch tmux           # quay lại
+termote backend switch hc --agents    # đưa cả các agent đang rảnh đi cùng
 ```
 
 Lệnh tạo lại các workspace của bạn cùng tab, tên, thư mục và cách chia pane gần như cũ, và hỏi bạn trước khi thay đổi gì. Chương
 trình đang chạy, nội dung đã in ra và hội thoại của các agent ở lại trong backend cũ. Termote không dừng backend đó, nên bạn sẽ
 thấy lại chúng khi quay lại. Termote phải khởi động lại nên mọi thiết bị đang kết nối sẽ mất kết nối trong giây lát. Nếu backend
 mới không khởi động được, Termote tự trở về backend cũ.
+
+Với `--agents`, hoặc khi bạn đồng ý lúc lệnh hỏi, các agent đang rảnh (Claude Code, Codex, OpenCode) sẽ đi cùng: mỗi agent được
+kết thúc trong backend cũ và hội thoại của nó tiếp tục trong backend mới, cùng các việc và câu hỏi của nó. Agent đang làm việc, đang
+chờ trả lời hoặc còn bản nháp thì ở lại, và lệnh cho biết vì sao. Mỗi agent chạy lại ở chế độ quyền mặc định, có thể khác với
+chế độ trước đó. Trên Windows, agent luôn ở lại.
 
 Mỗi trình duyệt sẽ quên những gì nó lưu cho các tab cũ: biểu tượng và mô tả, bản nháp, nhận xét khi review, và workspace nào
 đang thu gọn. Cài đặt, phiên đăng nhập và thiết bị đã ghép vẫn giữ nguyên.

@@ -82,12 +82,13 @@ are in [session-tabs](session-tabs.md), the stream in [terminal-stream](terminal
 
 ### Moving to another backend
 
-- `termote backend switch <backend> [--dry-run] [--yes] [--json]` (`server/cli_backend_switch.go#cli.backendSwitch`)
+- `termote backend switch <backend> [--agents] [--dry-run] [--yes] [--json]` (`server/cli_backend_switch.go#cli.backendSwitch`)
   says what moves, what stays and why, installs the backend when it is missing, asks, then restarts Termote on it.
   `termote restart --mux` changes the backend too, and makes nothing there.
 - Moving to herdr-core or Herdr makes the workspaces of the old backend again: tabs, names, each pane's folder and about the
   same splits (`server/cli_backend_recreate.go#cli.recreateMove`, `server/backend_layout.go#readBackendLayout`).
-  Programs, their output and the agents' conversations stay in the old backend, which is never stopped or changed.
+  Programs, their output and the agents' conversations stay in the old backend, which is never stopped, nor changed but
+  for the agents the user takes along (below).
 - A pane whose folder is gone, or that Termote may not open, is skipped and named. Where panes cannot be split
   (Herdr on Windows, or before 0.9.3; the preview counts them), or have no room, a pane becomes a tab of the same workspace (`#switchRun.ownTab`).
 - A tmux or psmux without a session has nothing to move, and the backend still changes. psmux then answers nothing, as when it
@@ -103,7 +104,7 @@ are in [session-tabs](session-tabs.md), the stream in [terminal-stream](terminal
   (`server/cli_backend_switch.go#cli.runBackend`, exit 7; the JSON's `cause` is why, in one line). A move cut short goes on with the same command (exit 8);
   the record of each step is in `backend-switch.json` of the state folder
   (`server/backend_switch_record.go#switchRecord`).
-- Jobs, questions and agents of the old backend are not moved. They wait, as agents that cannot be seen, until Termote is back
+- Agents that do not come along, with their jobs and questions, wait as agents that cannot be seen until Termote is back
   there (`server/mux_key_backend.go#keptElsewhere`).
 - Settings suggests the move to users of tmux, psmux and Zellij. The desktop app has the buttons, and the way back
   (`pwa/src/components/backend-switch-card.tsx#BackendSwitchCard`,
@@ -112,6 +113,35 @@ are in [session-tabs](session-tabs.md), the stream in [terminal-stream](terminal
   options form of that screen are read again: what was typed stays, except a backend chosen before
   (`pwa/src/components/start-options-section.tsx#carryDraft`). "Not now" is kept on the device, per server and
   backend.
+
+#### Agents that come along
+
+- Only when the user chooses it: `--agents`, a question of its own at the prompt (default no; `--yes` alone never implies it),
+  or a button of its own in the desktop app's dialog. Without it no agent is touched.
+- An agent comes along when it is Claude Code, Codex or OpenCode, idle, with an empty input box and nothing in the background,
+  with a conversation the history finds and no other process has open, and with a process that is known
+  (`server/switch_agent.go#agentAPI.readMoving`). Any doubt means it stays; the preview says why
+  (`server/cli_switch_agents.go#staysWords`). The agent that runs the command always stays, and every agent of a native
+  Windows: nothing ends one cleanly there.
+- No agent is touched until the new backend runs and has its workspaces. Then, one at a time
+  (`server/cli_switch_agents.go#agentsMove.one`): it is checked again to be the same process with the same conversation, ended
+  (`server/switch_agent.go#agentAPI.endMoving`: SIGTERM for Claude Code and OpenCode, one Ctrl+D in the empty input box for Codex,
+  never harder), and once it is gone its conversation is resumed in its new pane
+  (`server/switch_agent_routes.go#agentAPI.resumeForSwitch`). Each step is in the record first, so a run cut short goes on.
+- It starts again in the default permission mode, the one Termote resumes in: how it was started is not known. The result says
+  that the mode may differ. One that was ended and did not start is named with the command that resumes it.
+- Its jobs and questions follow it (`server/switch_agent_relink.go#jobStore.relink`): the job's agent and workspace, the jobs
+  it owns, here and on machines, and its questions. What an agent that stayed owns stays its own. Grants on those jobs end, and
+  Termote no longer checks or resumes an agent it had started for a job, which goes to review. `jobs.before-switch.json` in the jobs
+  folder is the ledger as it was before.
+- Herdr tells a Claude Code's conversation only with its own integration installed (`herdr integration install claude`). Without it
+  the agent comes along all the same, by its process, and the result warns that Termote cannot follow its jobs there yet.
+- Meanwhile no job starts, no check runs and no answer or message is typed (409 `agents_moving`,
+  `server/switch_hold.go#readSwitchHold`); an answer given then is typed once the agent is in its new pane. `termote agents wait`
+  waits on and follows the agent (`server/cli_switch_agents.go#cli.followSwitch`).
+- Going back with the same choice returns the agents that came along to their old pane when it still waits at an empty prompt,
+  else to a new tab of the same workspace (`server/cli_switch_agents.go#cli.returnAgents`). Agents started in the newer backend
+  stay there.
 
 What a move does not carry over, kept on a device by the old ids: tab icons and descriptions, the last tab and pane,
 collapsed workspaces, the agent remembered for a workspace's tasks, chat and file drafts, review comments, the files open per

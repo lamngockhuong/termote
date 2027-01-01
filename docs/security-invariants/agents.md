@@ -2580,6 +2580,17 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   without spending a try, nobody takes over its jobs as orphans, and a finish that would close its tab or remove its worktree is
   409 `finish_agent_elsewhere` (`TestAgentInTheBackendLeft`, `TestLeaseInTheBackendLeft`,
   `TestJobCheckInTheBackendLeft`, `TestJobFinishAgentInTheBackendLeft`).
+  - **An agent that went along** (`server/switch_agent_relink.go`; Backend switch in [mux.md](mux.md)) takes what the ledger
+    holds of it to its new pane, in one write under the ledger's lock, once the new process is confirmed to run its
+    session: `jobs.before-switch.json` (0600) is a copy from before the first one. Only what records that very agent is
+    rewritten (`movingAgent.is`: key and kind, with PID and start time, or the session where the backend names no process): a job's
+    `agent`, with its `workspace` and its worktree's `groupId` when they are the agent's old workspace; `createdBy`, `startedBy`,
+    a question's `createdBy` and a machine job's `owner` when they are its old key; a question's `agent`. An owner whose own agent
+    stayed keeps what it owns (`TestSwitchRelinks`). Events, who cleared a chain, a job's start under way and
+    schedules stay as they were.
+  - **Nothing approved goes along.** The grants on the jobs it works on or owns, and any grant given to it, are revoked
+    (`grant_revoked`, `backend_switch`), and `dispatch.agentKey` is cleared: Termote neither resumes it in a run's mode nor checks it;
+    a checked job goes to `review` with `unapproved` (`TestRelinkEndsGrantsEverywhere`).
 - **Schedules** (`server/cron_expr.go`, `server/schedule_store.go`, `server/schedule_runner.go`,
   `server/schedule_routes.go`, `server/schedule_proposal.go`, `server/cli_agents_schedule.go`;
   `GET`/`POST /api/mux/schedules`, `PUT`/`DELETE /api/mux/schedules/{id}`,

@@ -46,6 +46,9 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] Đang dùng tmux (psmux, Zellij) với hai workspace, một lần chia pane và một chương trình đang chạy: `termote backend switch hc`
       liệt kê chúng cùng chương trình đó, hỏi, rồi trình duyệt mở ra đúng các workspace, tab, thư mục và cách chia pane. Chạy
       `termote backend switch tmux` thì chương trình vẫn đang chạy. Chạy lại lệnh đầu không tạo trùng gì
+- [ ] Như trên, với một Claude Code đang rảnh, một cái đang làm việc và một việc của cái đang rảnh: `termote backend switch hc --agents`
+      cho biết cái nào đi cùng và vì sao cái kia ở lại; cái đang rảnh tiếp tục hội thoại trong đúng tab đó, việc của nó đi theo,
+      và quay lại với `--agents` thì nó về pane cũ
 - [ ] Ứng dụng desktop đang dùng tmux: Cài đặt > Termote trên máy này > **Chuyển sang herdr-core…** hỏi bằng hộp thoại của hệ điều
       hành, chuyển, rồi hiện **Quay lại tmux…**. Trên trình duyệt, Cài đặt > Giới thiệu hiện lệnh để sao chép
 - [ ] Ứng dụng desktop, máy chưa có Termote lẫn backend: bấm **Cài Termote** là tới được terminal mà không phải tự mở terminal nào.

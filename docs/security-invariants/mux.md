@@ -94,12 +94,31 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   - **The route** reads the workspaces (GET) or makes one piece of one (POST: a workspace, a tab, a pane beside
     another, or names). Only a request on the CLI local socket reaches it: over TCP, the desktop socket, the machine
     bridge and the container's CLI socket it answers 404, whatever the sign-in. POST goes through `requireWriteRole` and
-    the JSON body limit, makes things in herdr-core and Herdr only (501 in the others, so the backend left is never
-    written), and names the backend it is for: another one running answers 409 `backend_changed`, so an id of one
+    the JSON body limit, makes things in herdr-core and Herdr only (501 in the others, so the backend left gets
+    nothing from it), and names the backend it is for: another one running answers 409 `backend_changed`, so an id of one
     backend is never used in another. A folder goes through `resolveGroupCwd` and its deny list, as a new workspace's
     does; names lose control and format characters and a leading `-`, and are cut to 64 bytes (`recreateName`). Both
     reach a backend by RPC or argv alone, never a shell or a tmux format. Errors are logged, never returned. Each new
     workspace writes an `audit:` line `backend_recreate`.
+  - **Agents that go along** (`server/cli_switch_agents.go`, `server/switch_agent.go`, `server/switch_agent_routes.go`,
+    `server/switch_agent_end_*.go`; `POST /api/mux/backend/agent`): only with `--agents` or a yes of their own; `--yes` alone
+    never takes one. The route does one step for one agent, with `requireWriteRole` and the JSON body limit, and answers on the
+    CLI local socket only, 404 elsewhere, so no browser, phone or machine ends or resumes an agent through it. It refuses unless
+    a switch's hold is in force and names the agent's pane (409 `not_switching`), and for a session id, kind, process or
+    pane of another form (`TestSwitchAgentRouteGuards`).
+    - _Which process._ An agent is ended only while the pane still runs the recorded PID with the recorded start time, kind and
+      session, its conversation's file is as it was, it is idle with an empty input box, and no other process has the
+      conversation open; else it stays (`TestSwitchAgentChangedMeanwhile`). `endProcess` takes the process handle before it
+      checks the start time, and sends SIGTERM to that PID alone: never a group, a name, or a harder signal. Codex gets one
+      Ctrl+D, after the same check that its process is in the terminal's foreground. That is the one thing written to the backend left;
+      in the moment between check and key the agent could end by itself, and its shell would get the key. On Windows nothing is ended.
+    - _One process per conversation._ A session is resumed only once its process is gone and no other has it open, by
+      `resumeCommand` with ids in the known formats, in a pane that waits at its shell's prompt, in the default mode
+      of `agentModeFlags`, never with a flag that loosens or the ones kept for starts. A step asked twice ends or types
+      nothing twice (`TestSwitchAgentsInterrupted`).
+    - _The hold_ (`server/switch_hold.go`, `<state dir>/backend-switch-hold.json`, 0600) names the command's process and the panes that
+      move. It counts only while that very process runs, and 30 minutes at most, so a command that died holds nothing
+      (`TestSwitchHold`). Audits `backend_switch_agent`.
   - **Refused**, with nothing changed: in a container, as root, without a yes (the prompt, default no, or `--yes`),
     while an update, an install or another switch runs (`update.lock`, `backend-install.lock`, `backend-switch.lock`),
     with sign-in off unless the target's own allow option is on, on a machine where Termote was never started, for a
@@ -110,7 +129,9 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     written back and Termote started with it again (exit 7, `audit:` `backend_switch_rolled_back`). Ctrl+C and a closed
     terminal wait until one of the two runs.
   - **The record** (`<state dir>/backend-switch.json`, 0600, written whole) holds ids, names, folders and layout of
-    each move and what was made for it: no command line, no output, no secret. It is saved before each request and after
+    each move and what was made for it, and for an agent that goes along its kind, session id, folder, PID, start time and the
+    size and time of its conversation: no command line, no output, no prompt, no secret. An agent in it with a session id
+    of another form makes the whole record invalid (`TestSwitchRecordAgents`). It is saved before each request and after
     each answer, so a run cut short goes on with what is missing (exit 8, then the same command), and looks for what its
     last request made before it asks again. A workspace the record does not hold is never touched; one it holds is made
     again only once it is gone.
