@@ -17,6 +17,7 @@ const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => Number.parseInt(hex.sli
 
 const ground = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
 const themed = (page: Page) => page.locator('style#tm-theme')
+const keptPaint = (page: Page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}'), PAINT_KEY)
 
 async function choose(page: Page, darkTheme: string) {
   await page.evaluate((darkTheme) => {
@@ -56,20 +57,34 @@ test('a loading page has the theme colors before the app runs', async ({ page })
 
 test('a loading page leaves out colors that are not those of the settings', async ({ page }) => {
   await openWith(page, 'dracula')
+  // The app would keep nord's colors if it rendered again before the reload,
+  // so the setting is changed on a page that has none of its code
+  await reloadWithoutApp(page)
+  await expect(themed(page)).toHaveCount(1)
   await choose(page, 'nord')
   await reloadWithoutApp(page)
+  // Dracula's colors are still kept, and left out
+  expect((await keptPaint(page)).darkTheme).toBe('dracula')
   await expect(themed(page)).toHaveCount(0)
   expect(await ground(page)).not.toBe(rgb(theme('dracula').tokens['--tm-bg']))
 })
 
 test('a loading page takes nothing but colors from the storage', async ({ page }) => {
   await openWith(page, 'dracula')
-  await page.evaluate((key) => {
-    const paint = JSON.parse(localStorage.getItem(key) ?? '{}')
-    paint.dark['--tm-bg'] = '#ff0000}body{display:none'
-    localStorage.setItem(key, JSON.stringify(paint))
-  }, PAINT_KEY)
+  // Without the app, which could write its own colors over these
   await reloadWithoutApp(page)
+  await expect(themed(page)).toHaveCount(1)
+  const notColor = '#ff0000}body{display:none'
+  await page.evaluate(
+    ([key, value]) => {
+      const paint = JSON.parse(localStorage.getItem(key) ?? '{}')
+      paint.dark['--tm-bg'] = value
+      localStorage.setItem(key, JSON.stringify(paint))
+    },
+    [PAINT_KEY, notColor],
+  )
+  await reloadWithoutApp(page)
+  expect((await keptPaint(page)).dark['--tm-bg']).toBe(notColor)
   await expect(themed(page)).toHaveCount(0)
   expect(await page.evaluate(() => getComputedStyle(document.body).display)).not.toBe('none')
 })
