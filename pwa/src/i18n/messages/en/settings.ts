@@ -873,6 +873,7 @@ export default {
   'settings.backendSwitch.done': 'Termote now uses {name}.',
   'settings.backendSwitch.rolledBack':
     '{to} did not start, so Termote uses {from} again.',
+  'settings.backendSwitch.cause': 'Reason: {cause}',
   'settings.backendSwitch.unfinished':
     'Termote now uses {name}, but not everything was made there.',
   'settings.backend.release': 'Release page',

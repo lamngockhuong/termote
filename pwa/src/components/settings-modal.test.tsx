@@ -28,15 +28,32 @@ vi.mock('../utils/desktop', async (importOriginal) => ({
 }))
 // The Server group's own behaviour is tested in server-section.test.tsx.
 vi.mock('./server-section', () => ({
-  ServerSection: () => <div data-testid="server-section" />,
+  ServerSection: (p: { reread?: number }) => (
+    <div data-testid="server-section" data-reread={p.reread} />
+  ),
+}))
+// And the card that moves to another backend, in backend-switch-card.test.tsx.
+vi.mock('./backend-switch-card', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./backend-switch-card')>()),
+  BackendSwitchCard: (p: { reread?: number; onMoved?: () => void }) => (
+    <button
+      type="button"
+      data-testid="backend-card"
+      data-reread={p.reread}
+      onClick={p.onMoved}
+    >
+      Backend moved
+    </button>
+  ),
 }))
 // So is its options form, in start-options-section.test.tsx.
 vi.mock('./start-options-section', () => ({
   StartOptionsSection: (p: {
     onOpenUpdates?: () => void
     onApplied?: () => void
+    reread?: number
   }) => (
-    <div data-testid="start-options-section">
+    <div data-testid="start-options-section" data-reread={p.reread}>
       <button type="button" onClick={p.onApplied}>
         Options applied
       </button>
@@ -2392,6 +2409,25 @@ describe('SettingsModal for a view-only device or with devices', () => {
       expect(lan.calls.at(-1)?.[1]).toBe(' 0')
       fireEvent.click(screen.getByRole('button', { name: 'Options applied' }))
       expect(lan.calls.at(-1)?.[1]).toBe(' 1')
+    } finally {
+      desktop.isDesktop.mockReturnValue(false)
+    }
+  })
+
+  it('reads the state and options again after a move to another backend', () => {
+    desktop.isDesktop.mockReturnValue(true)
+    try {
+      renderWith({ initialGroup: 'server' })
+      const reads = () =>
+        ['server-section', 'backend-card', 'start-options-section'].map(
+          (id) => screen.getByTestId(id).dataset.reread,
+        )
+      expect(reads()).toEqual(['0', '0', '0'])
+      fireEvent.click(screen.getByRole('button', { name: 'Backend moved' }))
+      expect(reads()).toEqual(['1', '0', '1'])
+      // The form reads its own options again after Apply
+      fireEvent.click(screen.getByRole('button', { name: 'Options applied' }))
+      expect(reads()).toEqual(['2', '1', '1'])
     } finally {
       desktop.isDesktop.mockReturnValue(false)
     }

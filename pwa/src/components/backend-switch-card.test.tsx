@@ -95,7 +95,7 @@ describe('BackendSwitchCard', () => {
   it.each([
     [
       { kind: 'rolledBack', message: 'why' },
-      'herdr-core did not start, so Termote uses psmux again. why',
+      'herdr-core did not start, so Termote uses psmux again. Reason: why',
     ],
     [
       { kind: 'unfinished' },
@@ -142,6 +142,40 @@ describe('BackendSwitchCard', () => {
     await act(async () => {})
     expect(c.container).toBeEmptyDOMElement()
     expect(mock.offer).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('BackendSwitchCard among the other cards', () => {
+  it('tells of every move that may have restarted Termote', async () => {
+    mock.offer.mockResolvedValue(onTmux)
+    const moved = vi.fn()
+    render(<BackendSwitchCard onMoved={moved} />)
+    const go = await screen.findByRole('button', {
+      name: 'Move to herdr-core…',
+    })
+    const ends: [SwitchResult, number][] = [
+      [{ kind: 'cancelled' }, 0],
+      [{ kind: 'busy' }, 0],
+      [{ kind: 'done' }, 1],
+      [{ kind: 'rolledBack' }, 2],
+      [{ kind: 'unfinished' }, 3],
+      [{ kind: 'failed' }, 4],
+    ]
+    for (const [res, calls] of ends) {
+      mock.move.mockResolvedValue(res)
+      await act(async () => fireEvent.click(go))
+      expect(moved).toHaveBeenCalledTimes(calls)
+    }
+  })
+
+  it('reads the offer again when the options changed', async () => {
+    mock.offer.mockResolvedValueOnce(onTmux).mockResolvedValue(onHc)
+    const { rerender } = render(<BackendSwitchCard reread={0} />)
+    await screen.findByRole('button', { name: 'Move to herdr-core…' })
+    rerender(<BackendSwitchCard reread={1} />)
+    expect(
+      await screen.findByRole('button', { name: 'Go back to tmux…' }),
+    ).toBeInTheDocument()
   })
 })
 

@@ -38,7 +38,15 @@ function Why({ from, to }: { from: string; to: string }) {
 // was cut short, and going back. The app runs that Termote's own CLI, which
 // says what moves, and asks in a native dialog first. Nothing for a Termote
 // without the command, nor while a machine is open: its command is in About.
-export function BackendSwitchCard() {
+export function BackendSwitchCard({
+  reread = 0,
+  onMoved,
+}: {
+  // Another number: what Termote runs with changed, read the offer again
+  reread?: number
+  // A move ended, or failed on its way: Termote may have restarted
+  onMoved?: () => void
+}) {
   const { t } = useT()
   const [offer, setOffer] = useState<BackendOffer | null>(null)
   const [working, setWorking] = useState(false)
@@ -48,9 +56,10 @@ export function BackendSwitchCard() {
   const refresh = useCallback(async () => {
     setOffer(currentMachine() ? null : await fetchBackendOffer())
   }, [])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reread asks for it
   useEffect(() => {
     void refresh()
-  }, [refresh])
+  }, [refresh, reread])
 
   if (!offer) return null
   const from = offer.savedName
@@ -78,7 +87,9 @@ export function BackendSwitchCard() {
             : t('settings.backendSwitch.unfinished', { name })
         setNotice({
           alert: true,
-          text: res.message ? `${said} ${res.message}` : said,
+          text: res.message
+            ? `${said} ${t('settings.backendSwitch.cause', { cause: res.message })}`
+            : said,
         })
         break
       }
@@ -94,6 +105,7 @@ export function BackendSwitchCard() {
         })
         break
     }
+    if (res.kind !== 'cancelled' && res.kind !== 'busy') onMoved?.()
     await refresh()
   }
 

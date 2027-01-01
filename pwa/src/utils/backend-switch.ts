@@ -30,7 +30,7 @@ export interface BackendOffer {
 
 // Moved, or started again on the old backend (rolledBack), or moved with
 // something missing (unfinished); or the user said no, another change holds
-// the server, or it failed with the CLI's first line (message)
+// the server, or it failed. message: why, from the CLI
 export type SwitchResult =
   | { kind: 'done' | 'cancelled' | 'busy' }
   | { kind: 'rolledBack' | 'unfinished' | 'failed'; message?: string }

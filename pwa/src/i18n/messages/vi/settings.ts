@@ -857,6 +857,7 @@ export default {
   'settings.backendSwitch.done': 'Termote đang dùng {name}.',
   'settings.backendSwitch.rolledBack':
     '{to} không khởi động được nên Termote dùng lại {from}.',
+  'settings.backendSwitch.cause': 'Lý do: {cause}',
   'settings.backendSwitch.unfinished':
     'Termote đang dùng {name}, nhưng chưa tạo đủ mọi thứ ở đó.',
   'settings.backend.release': 'Trang phát hành',
