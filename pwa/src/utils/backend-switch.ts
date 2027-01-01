@@ -67,6 +67,8 @@ export const AGENT_REASONS = [
 export interface SwitchedAgent {
   workspace: string
   name: string
+  // Tells it from others of the same name in the workspace, else ''
+  tab: string
   state: 'moved' | 'stays' | 'failed'
   reason?: (typeof AGENT_REASONS)[number]
   command: string
@@ -93,6 +95,7 @@ function readAgents(v: unknown): SwitchedAgent[] {
     return {
       workspace: str(a.workspace),
       name: str(a.name),
+      tab: str(a.tab),
       state,
       reason: AGENT_REASONS.find((r) => r === a.reason),
       command: str(a.command),

@@ -87,7 +87,7 @@ describe('switchBackend', () => {
           null,
           { state: 'odd' },
           { workspace: 'api', name: 'claude', state: 'moved' },
-          { state: 'stays', reason: 'working', command: 'x' },
+          { state: 'stays', reason: 'working', command: 'x', tab: 'tab 2' },
           { state: 'failed', reason: '<b>' },
         ],
       },
@@ -95,15 +95,22 @@ describe('switchBackend', () => {
       {
         kind: 'done',
         agents: [
-          { workspace: 'api', name: 'claude', state: 'moved', command: '' },
+          {
+            workspace: 'api',
+            name: 'claude',
+            tab: '',
+            state: 'moved',
+            command: '',
+          },
           {
             workspace: '',
             name: '',
+            tab: 'tab 2',
             state: 'stays',
             reason: 'working',
             command: 'x',
           },
-          { workspace: '', name: '', state: 'failed', command: '' },
+          { workspace: '', name: '', tab: '', state: 'failed', command: '' },
         ],
       },
     ],

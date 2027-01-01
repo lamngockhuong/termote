@@ -895,7 +895,7 @@ export default {
   'settings.backendSwitch.agent.no_shell':
     'no shell in its new pane took the command',
   'settings.backendSwitch.agent.no_workspace':
-    'its workspace is no longer there',
+    'its workspace is no longer in {to}',
   'settings.backendSwitch.agent.not_asked': 'the move went on without agents',
   'settings.backendSwitch.agent.not_ended': 'it was asked to end and did not',
   'settings.backendSwitch.agent.not_found': 'its conversation was not found',
@@ -911,10 +911,10 @@ export default {
     'its conversation is open in another process too',
   'settings.backendSwitch.agent.skipped': 'it has no pane to go to',
   'settings.backendSwitch.agent.started_there':
-    'it did not come along from here',
+    'it did not come along from {to}',
   'settings.backendSwitch.agent.status': 'its status is not known',
   'settings.backendSwitch.agent.target_busy':
-    'its pane there runs something else',
+    'its pane in {to} runs something else',
   'settings.backendSwitch.agent.unreachable':
     'the backend it runs in does not answer',
   'settings.backendSwitch.agent.unread': 'its input box could not be read',

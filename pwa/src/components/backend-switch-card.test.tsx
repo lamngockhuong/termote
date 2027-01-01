@@ -58,12 +58,13 @@ afterEach(() => vi.useRealTimers())
 describe('BackendSwitchCard', () => {
   it('tells what became of the agents taken along', async () => {
     mock.offer.mockResolvedValueOnce(onTmux).mockResolvedValue(onHc)
-    const agent = { workspace: 'api', name: 'claude', command: '' }
+    const agent = { workspace: 'api', name: 'claude', tab: '', command: '' }
     mock.move.mockResolvedValue({
       kind: 'done',
       agents: [
         { ...agent, state: 'moved' },
         { ...agent, name: 'codex', state: 'stays', reason: 'working' },
+        { ...agent, tab: 'tab 2', state: 'stays', reason: 'target_busy' },
         { ...agent, state: 'failed', command: 'claude --resume x' },
       ],
     })
@@ -74,6 +75,11 @@ describe('BackendSwitchCard', () => {
     await act(async () => fireEvent.click(go))
     expect(screen.getByText(/^Agents that came along: 1\./)).toBeInTheDocument()
     expect(screen.getByText('api: codex (it works)')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'api / tab 2: claude (its pane in herdr-core runs something else)',
+      ),
+    ).toBeInTheDocument()
     expect(screen.getByText('claude --resume x')).toBeInTheDocument()
     mock.move.mockResolvedValue({ kind: 'cancelled' })
     await act(async () =>

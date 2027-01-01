@@ -877,7 +877,8 @@ export default {
   'settings.backendSwitch.agent.no_session': 'không biết hội thoại của nó',
   'settings.backendSwitch.agent.no_shell':
     'không có shell nào trong pane mới nhận lệnh',
-  'settings.backendSwitch.agent.no_workspace': 'workspace của nó không còn',
+  'settings.backendSwitch.agent.no_workspace':
+    'workspace của nó không còn trong {to}',
   'settings.backendSwitch.agent.not_asked':
     'lần chuyển này tiếp tục mà không đưa agent theo',
   'settings.backendSwitch.agent.not_ended':
@@ -893,10 +894,10 @@ export default {
   'settings.backendSwitch.agent.shared':
     'hội thoại của nó còn mở ở tiến trình khác',
   'settings.backendSwitch.agent.skipped': 'nó không có pane để chuyển tới',
-  'settings.backendSwitch.agent.started_there': 'nó không đi cùng từ đây',
+  'settings.backendSwitch.agent.started_there': 'nó không đi cùng từ {to}',
   'settings.backendSwitch.agent.status': 'không rõ trạng thái của nó',
   'settings.backendSwitch.agent.target_busy':
-    'pane của nó ở đó đang chạy thứ khác',
+    'pane của nó trong {to} đang chạy thứ khác',
   'settings.backendSwitch.agent.unreachable':
     'backend nó đang chạy không trả lời',
   'settings.backendSwitch.agent.unread': 'không đọc được ô nhập của nó',

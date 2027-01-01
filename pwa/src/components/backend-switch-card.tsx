@@ -34,8 +34,8 @@ function Why({ from, to }: { from: string; to: string }) {
   )
 }
 
-// What became of the agents the user took along
-function Agents({ list }: { list: SwitchedAgent[] }) {
+// What became of the agents the user took along to the backend called to
+function Agents({ to, list }: { to: string; list: SwitchedAgent[] }) {
   const { t } = useT()
   const moved = list.filter((a) => a.state === 'moved').length
   const part = (state: SwitchedAgent['state'], title: string) => {
@@ -48,9 +48,9 @@ function Agents({ list }: { list: SwitchedAgent[] }) {
           {some.map((a, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: never reordered
             <li key={i} className="text-[12px] text-fg-muted">
-              {`${a.workspace}: ${a.name}`}
+              {`${a.workspace}${a.tab && ` / ${a.tab}`}: ${a.name}`}
               {a.reason &&
-                ` (${t(`settings.backendSwitch.agent.${a.reason}`)})`}
+                ` (${t(`settings.backendSwitch.agent.${a.reason}`, { to })})`}
               {a.command && (
                 <>
                   <br />
@@ -97,7 +97,7 @@ export function BackendSwitchCard({
   const [offer, setOffer] = useState<BackendOffer | null>(null)
   const [working, setWorking] = useState(false)
   const [notice, setNotice] = useState<{ alert: boolean; text: string }>()
-  const [agents, setAgents] = useState<SwitchedAgent[]>([])
+  const [agents, setAgents] = useState({ to: '', list: [] as SwitchedAgent[] })
   const [, setPutOff] = useState(0)
 
   const refresh = useCallback(async () => {
@@ -117,10 +117,11 @@ export function BackendSwitchCard({
   const move = async (id: string, name: string) => {
     setWorking(true)
     setNotice(undefined)
-    setAgents([])
+    setAgents({ to: name, list: [] })
     const res = await switchBackend(id)
     setWorking(false)
-    if (res.kind === 'done' || res.kind === 'unfinished') setAgents(res.agents)
+    if (res.kind === 'done' || res.kind === 'unfinished')
+      setAgents({ to: name, list: res.agents })
     switch (res.kind) {
       case 'done':
         setNotice({
@@ -181,7 +182,7 @@ export function BackendSwitchCard({
               {notice.text}
             </p>
           )}
-          <Agents list={agents} />
+          <Agents {...agents} />
           <div className="flex flex-wrap gap-2">
             {offer.resume && (
               <Button
