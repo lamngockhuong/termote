@@ -96,7 +96,9 @@ are in [session-tabs](session-tabs.md), the stream in [terminal-stream](terminal
 - Going back to the backend a move came from, or to tmux, psmux or Zellij, changes the backend only. Workspaces made since
   stay in the newer one, and the preview counts them.
 - Moving again makes only what the last move did not, or what is gone since; workspaces that were there already are
-  never touched (`#switchRun.forgetGone`).
+  never touched (`#switchRun.forgetGone`). What the old backend does not have at one move (it started again, empty) stays
+  noted while it is in the newer one, so it is known by its name and folder when it is back
+  (`server/backend_switch_record.go#switchMove.takeTargets`).
 - A backend that does not come up healthy is given up: the saved option goes back and Termote starts with the old one
   (`server/cli_backend_switch.go#cli.runBackend`, exit 7; the JSON's `cause` is why, in one line). A move cut short goes on with the same command (exit 8);
   the record of each step is in `backend-switch.json` of the state folder

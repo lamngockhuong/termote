@@ -102,36 +102,45 @@ func (r *switchRun) livePane(id string) (*layoutPaneInfo, *layoutTab) {
 }
 
 // forgetGone drops the targets that are no longer there, so they are made
-// again. Herdr can give a workspace's id again: its name, or a pane still in
-// its folder, says it is the one that was made.
+// again, and what move.Gone holds of them.
 func (r *switchRun) forgetGone() {
 	for _, g := range r.move.Groups {
-		lg := r.liveGroup(g.Target)
-		if lg != nil && r.move.To != "hc" && lg.Name != g.TargetName && !r.paneStays(g) {
-			lg = nil
-		}
-		if lg == nil {
-			g.Target, g.TargetName, g.Fresh = "", "", false
-		}
-		for _, t := range g.Tabs {
-			if lg == nil || r.liveTab(t.Target) == nil {
-				t.Target, t.Named = "", false
-			}
-			for _, p := range t.Panes {
-				if lp, _ := r.livePane(p.Target); lg == nil || lp == nil {
-					p.Target, p.TargetTab, p.Named = "", "", false
-				}
-			}
-		}
-		if lg != nil {
+		if r.forgetIn(g) {
 			r.res.Kept++
 		}
 	}
+	r.move.Gone = slices.DeleteFunc(r.move.Gone, func(g *switchGroup) bool { return !r.forgetIn(g) })
+}
+
+// forgetIn does so for g and reports whether its workspace is there. Herdr can
+// give a workspace's id again: its name, or a pane still in its folder, says
+// it is the one that was made.
+func (r *switchRun) forgetIn(g *switchGroup) bool {
+	lg := r.liveGroup(g.Target)
+	if lg != nil && r.move.To != "hc" && lg.Name != g.TargetName && !r.paneStays(g) {
+		lg = nil
+	}
+	if lg == nil {
+		g.Target, g.TargetName, g.Fresh = "", "", false
+	}
+	for _, t := range slices.Concat(g.Tabs, g.Gone) {
+		if lg == nil || r.liveTab(t.Target) == nil {
+			t.Target, t.Named = "", false
+		}
+		for _, p := range slices.Concat(t.Panes, t.Gone) {
+			if lp, _ := r.livePane(p.Target); lg == nil || lp == nil {
+				p.Target, p.TargetTab, p.Named = "", "", false
+			}
+		}
+		t.Gone = slices.DeleteFunc(t.Gone, func(p *switchPane) bool { return p.Target == "" })
+	}
+	g.Gone = slices.DeleteFunc(g.Gone, func(t *switchTab) bool { return t.Target == "" })
+	return lg != nil
 }
 
 func (r *switchRun) paneStays(g *switchGroup) bool {
-	for _, t := range g.Tabs {
-		for _, p := range t.Panes {
+	for _, t := range slices.Concat(g.Tabs, g.Gone) {
+		for _, p := range slices.Concat(t.Panes, t.Gone) {
 			if lp, _ := r.livePane(p.Target); lp != nil && lp.Folder != "" && sameFolder(lp.Folder, p.Folder) {
 				return true
 			}

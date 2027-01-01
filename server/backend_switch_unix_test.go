@@ -368,6 +368,142 @@ func TestBackendSwitchBackAndAgain(t *testing.T) {
 	}
 }
 
+// What the old backend does not have at one move is not made, nor counted,
+// and is known again when it is back: all of it, a workspace, a tab or a pane.
+func TestBackendSwitchKnowsWhatWasAway(t *testing.T) {
+	type groups = []Group
+	for name, away := range map[string]func(g groups) groups{
+		"all":  func(groups) groups { return nil },
+		"some": func(g groups) groups { return g[1:] },
+		"a tab and a pane": func(g groups) groups {
+			g[0].Tabs = g[0].Tabs[:1]
+			g[0].Tabs[0].Panes, g[0].Tabs[0].Layout = g[0].Tabs[0].Panes[:1], nil
+			return g
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newSwitchTest(t)
+			// The old backend starts again: the same names, other ids.
+			n := 0
+			again := func() groups {
+				n += 100
+				out := copyGroups(s.old.snap.Groups)
+				for gi := range out {
+					g := &out[gi]
+					g.ID = fmt.Sprintf("$%d", n+gi)
+					for ti := range g.Tabs {
+						tab := &g.Tabs[ti]
+						tab.ID, tab.Key = fmt.Sprintf("%s:%d", g.ID, ti), fmt.Sprintf("@%d", n+10*gi+ti)
+						for pi := range tab.Panes {
+							id := fmt.Sprintf("%%%d", n+10*gi+5*ti+pi)
+							if tab.Layout != nil {
+								tab.Layout.Panes[pi].ID = id
+							}
+							tab.Panes[pi].ID = id
+						}
+					}
+				}
+				return out
+			}
+			s.run("hc", "--yes")
+			made, full := s.new.tree(), again()
+			move := func(g groups) switchResult {
+				t.Helper()
+				s.run("tmux", "--yes")
+				s.old.snap.Groups = g
+				plan, _ := s.run("hc", "--dry-run")
+				r, code := s.run("hc", "--yes")
+				if code != 0 || r.Groups+r.Tabs+r.Panes+plan.Groups+plan.Tabs+plan.Panes != 0 || r.Kept != len(g) || plan.Kept != len(g) {
+					t.Errorf("%d %+v\nplanned %+v", code, r, plan)
+				}
+				if got := s.new.tree(); got != made {
+					t.Errorf("made %s", got)
+				}
+				return r
+			}
+			// Away twice, so what was away is carried on.
+			move(away(copyGroups(full)))
+			move(away(again()))
+			s.old.snap.Groups = full
+			move(again())
+			if rec, _ := s.loadSwitchRecord(); len(rec.move("tmux", "hc").Gone) != 0 {
+				t.Errorf("still away: %+v", rec.move("tmux", "hc").Gone)
+			}
+		})
+	}
+}
+
+// What was away and is closed in the new backend too is forgotten, and made
+// again when it is back.
+func TestBackendSwitchForgetsWhatIsNowhere(t *testing.T) {
+	s := newSwitchTest(t)
+	s.run("hc", "--yes")
+	s.run("tmux", "--yes")
+	full := s.old.snap.Groups
+	s.old.snap.Groups = nil
+	s.new.snap.Groups = slices.DeleteFunc(s.new.snap.Groups, func(g Group) bool { return g.Name == "web" })
+	s.run("hc", "--yes")
+	rec, err := s.loadSwitchRecord()
+	if err != nil || len(rec.move("tmux", "hc").Gone) != 1 || rec.move("tmux", "hc").Gone[0].Name != "api" {
+		t.Fatalf("record %+v %v", rec, err)
+	}
+	s.run("tmux", "--yes")
+	s.old.snap.Groups = full
+	if r, code := s.run("hc", "--yes"); code != 0 || r.Groups != 1 || r.Kept != 1 || s.new.tree() != movedTree {
+		t.Errorf("%d %+v %s", code, r, s.new.tree())
+	}
+}
+
+// A new backend that does not start leaves what was noted as away.
+func TestBackendSwitchRollBackKeepsAway(t *testing.T) {
+	s := newSwitchTest(t)
+	s.run("hc", "--yes")
+	s.run("tmux", "--yes")
+	s.old.snap.Groups = s.old.snap.Groups[1:]
+	s.run("hc", "--yes")
+	s.run("tmux", "--yes")
+	before, _ := os.ReadFile(s.switchRecordPath())
+	s.old.snap.Groups = nil
+	s.svc.fail = "hc"
+	if _, code := s.run("hc", "--yes"); code != backendRolledBack {
+		t.Fatalf("exit %d", code)
+	}
+	if after, _ := os.ReadFile(s.switchRecordPath()); string(after) != string(before) {
+		t.Errorf("record\n%s\nwas\n%s", after, before)
+	}
+}
+
+// An id of an earlier run does not name a workspace that was away.
+func TestSwitchAwayIgnoresIDs(t *testing.T) {
+	grp := func(id, name, dir, target string) *switchGroup {
+		return &switchGroup{ID: id, Name: name, Target: target, Tabs: []*switchTab{{ID: id + ":0", Key: "@1", Target: target + "t",
+			Panes: []*switchPane{{ID: "%1", Folder: dir, Target: target + "p"}}}}}
+	}
+	last := &switchMove{From: "tmux", To: "hc", Epoch: "2:2", Groups: []*switchGroup{}, Gone: []*switchGroup{grp("$1", "api", "/a", "A")}}
+	l := backendLayout{Backend: "tmux", Epoch: "2:2", Groups: []layoutGroup{{ID: "$1", Name: "web",
+		Tabs: []layoutTab{{ID: "$1:0", Key: "@1", Panes: []layoutPaneInfo{{ID: "%1", Folder: "/w"}}, Root: &layoutNode{}}}}}}
+	if m := newSwitchMove(l, "hc", last); m.Groups[0].Target != "" || len(m.Gone) != 1 {
+		t.Errorf("%+v, away %d", m.Groups[0], len(m.Gone))
+	}
+}
+
+func copyGroups(g []Group) []Group {
+	out := slices.Clone(g)
+	for i := range out {
+		out[i].Tabs = slices.Clone(out[i].Tabs)
+		for j := range out[i].Tabs {
+			tab := &out[i].Tabs[j]
+			tab.Panes = slices.Clone(tab.Panes)
+			if tab.Layout != nil {
+				l := *tab.Layout
+				l.Panes = slices.Clone(l.Panes)
+				tab.Layout = &l
+			}
+		}
+	}
+	return out
+}
+
 // A tmux that started again numbers from zero: an id says nothing then, the
 // name and folder do.
 func TestBackendSwitchIDsUsedAgain(t *testing.T) {

@@ -39,6 +39,10 @@ type switchMove struct {
 	// (backendLayout.Epoch).
 	Epoch  string         `json:"epoch,omitempty"`
 	Groups []*switchGroup `json:"groups"`
+	// Gone are workspaces made by an earlier move that From did not have at
+	// this one, while they are in To: only to know them when they are back in
+	// From. They are not made, nor counted.
+	Gone []*switchGroup `json:"gone,omitempty"`
 	// Pending is the piece being made: when its answer never came, the next
 	// run looks for it before making it again.
 	Pending *switchPending `json:"pending,omitempty"`
@@ -54,6 +58,8 @@ type switchGroup struct {
 	// Fresh: Target was made, and its first tab is not noted yet.
 	Fresh bool         `json:"fresh,omitempty"`
 	Tabs  []*switchTab `json:"tabs"`
+	// Gone: as switchMove.Gone, for its tabs.
+	Gone []*switchTab `json:"gone,omitempty"`
 }
 
 type switchTab struct {
@@ -64,6 +70,8 @@ type switchTab struct {
 	Named  bool          `json:"named,omitempty"`
 	Panes  []*switchPane `json:"panes"`
 	Root   *layoutNode   `json:"root,omitempty"`
+	// Gone: as switchMove.Gone, for its panes.
+	Gone []*switchPane `json:"gone,omitempty"`
 }
 
 type switchPane struct {
@@ -119,12 +127,12 @@ func (r *switchRecord) valid() bool {
 		if m == nil {
 			return false
 		}
-		for _, g := range m.Groups {
+		for _, g := range slices.Concat(m.Groups, m.Gone) {
 			if g == nil {
 				return false
 			}
-			for _, t := range g.Tabs {
-				if t == nil || len(t.Panes) == 0 || slices.Contains(t.Panes, nil) || !t.Root.valid(len(t.Panes), 0) {
+			for _, t := range slices.Concat(g.Tabs, g.Gone) {
+				if t == nil || len(t.Panes) == 0 || slices.Contains(t.Panes, nil) || slices.Contains(t.Gone, nil) || !t.Root.valid(len(t.Panes), 0) {
 					return false
 				}
 			}
@@ -204,16 +212,18 @@ func newSwitchMove(l backendLayout, to string, last *switchMove) *switchMove {
 // takeTargets notes on m what last made from the same things. An id names the
 // same workspace only within one run of its backend: after that the name does
 // (with the folder, of the first pane), so a tmux started again is not taken
-// for another, nor another for it.
+// for another, nor another for it. What last made and m does not have goes to
+// m.Gone; an entry of it is known by name and folder alone, its ids are of
+// any earlier run.
 func (m *switchMove) takeTargets(last *switchMove) {
 	used := map[*switchGroup]bool{}
 	sameRun := m.Epoch != "" && m.Epoch == last.Epoch
-	pair := func(same func(a, b *switchGroup) bool, ids bool) {
+	pair := func(from []*switchGroup, same func(a, b *switchGroup) bool, ids bool) {
 		for _, g := range m.Groups {
 			if g.Target != "" {
 				continue
 			}
-			for _, o := range last.Groups {
+			for _, o := range from {
 				if o.Target != "" && !used[o] && same(g, o) {
 					used[o] = true
 					g.take(o, ids)
@@ -222,12 +232,19 @@ func (m *switchMove) takeTargets(last *switchMove) {
 			}
 		}
 	}
-	pair(func(a, b *switchGroup) bool {
+	alike := func(a, b *switchGroup) bool { return a.Name == b.Name && a.folder() == b.folder() }
+	pair(last.Groups, func(a, b *switchGroup) bool {
 		// herdr-core makes a new random id for each workspace.
 		return a.ID == b.ID && (sameRun || m.From == "hc" || m.Epoch == last.Epoch && a.Name == b.Name)
 	}, true)
 	if !sameRun {
-		pair(func(a, b *switchGroup) bool { return a.Name == b.Name && a.folder() == b.folder() }, false)
+		pair(last.Groups, alike, false)
+	}
+	pair(last.Gone, alike, false)
+	for _, o := range slices.Concat(last.Groups, last.Gone) {
+		if o.Target != "" && !used[o] {
+			m.Gone = append(m.Gone, o)
+		}
 	}
 }
 
@@ -239,28 +256,66 @@ func (g *switchGroup) folder() string {
 }
 
 // take notes on g what was made from o, the same workspace before; ids: the
-// tabs and panes have kept their ids.
+// tabs and panes have kept their ids. o stays as it is: a switch that fails
+// puts its move back.
 func (g *switchGroup) take(o *switchGroup, ids bool) {
 	g.Target, g.TargetName = o.Target, o.TargetName
 	used := map[*switchTab]bool{}
-	for _, t := range g.Tabs {
-		for _, ot := range o.Tabs {
-			if used[ot] || ot.Target == "" {
+	pair := func(from []*switchTab, same func(a, b *switchTab) bool, ids bool) {
+		for _, t := range g.Tabs {
+			if t.Target != "" {
 				continue
 			}
-			if ids && t.Key != ot.Key || !ids && (t.Name != ot.Name || t.Panes[0].Folder != ot.Panes[0].Folder) {
-				continue
-			}
-			used[ot] = true
-			t.Target, t.Named = ot.Target, ot.Named
-			for i, p := range t.Panes {
-				for j, op := range ot.Panes {
-					if ids && p.ID == op.ID || !ids && i == j && p.Folder == op.Folder {
-						p.Target, p.TargetTab, p.Named = op.Target, op.TargetTab, op.Named
-					}
+			for _, ot := range from {
+				if ot.Target != "" && !used[ot] && same(t, ot) {
+					used[ot] = true
+					t.take(ot, ids)
+					break
 				}
 			}
-			break
+		}
+	}
+	alike := func(a, b *switchTab) bool {
+		return a.Name == b.Name && a.Panes[0].Folder == b.Panes[0].Folder
+	}
+	if ids {
+		pair(o.Tabs, func(a, b *switchTab) bool { return a.Key == b.Key }, true)
+	} else {
+		pair(o.Tabs, alike, false)
+	}
+	pair(o.Gone, alike, false)
+	for _, ot := range slices.Concat(o.Tabs, o.Gone) {
+		if ot.Target != "" && !used[ot] {
+			g.Gone = append(g.Gone, ot)
+		}
+	}
+}
+
+// take is switchGroup.take for a tab.
+func (t *switchTab) take(o *switchTab, ids bool) {
+	t.Target, t.Named = o.Target, o.Named
+	used := map[*switchPane]bool{}
+	pair := func(from []*switchPane, same func(i, j int, a, b *switchPane) bool) {
+		for i, p := range t.Panes {
+			if p.Target != "" {
+				continue
+			}
+			for j, op := range from {
+				if op.Target != "" && !used[op] && same(i, j, p, op) {
+					used[op] = true
+					p.Target, p.TargetTab, p.Named = op.Target, op.TargetTab, op.Named
+					break
+				}
+			}
+		}
+	}
+	pair(o.Panes, func(i, j int, a, b *switchPane) bool {
+		return ids && a.ID == b.ID || !ids && i == j && a.Folder == b.Folder
+	})
+	pair(o.Gone, func(_, _ int, a, b *switchPane) bool { return a.Folder == b.Folder })
+	for _, op := range slices.Concat(o.Panes, o.Gone) {
+		if op.Target != "" && !used[op] {
+			t.Gone = append(t.Gone, op)
 		}
 	}
 }
