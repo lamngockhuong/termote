@@ -89,13 +89,16 @@ are in [session-tabs](session-tabs.md), the stream in [terminal-stream](terminal
   same splits (`server/cli_backend_recreate.go#cli.recreateMove`, `server/backend_layout.go#readBackendLayout`).
   Programs, their output and the agents' conversations stay in the old backend, which is never stopped or changed.
 - A pane whose folder is gone, or that Termote may not open, is skipped and named. Where panes cannot be split
-  (Herdr on Windows), or have no room, a pane becomes a tab of the same workspace (`#switchRun.ownTab`).
+  (Herdr on Windows, or before 0.9.3; the preview counts them), or have no room, a pane becomes a tab of the same workspace (`#switchRun.ownTab`).
+- A tmux or psmux without a session has nothing to move, and the backend still changes. psmux then answers nothing, as when it
+  cannot read its sessions, so that counts only while nothing listens on a port psmux recorded
+  (`server/psmux_owner.go#psmuxGuard.noSession`).
 - Going back to the backend a move came from, or to tmux, psmux or Zellij, changes the backend only. Workspaces made since
   stay in the newer one, and the preview counts them.
 - Moving again makes only what the last move did not, or what is gone since; workspaces that were there already are
   never touched (`#switchRun.forgetGone`).
 - A backend that does not come up healthy is given up: the saved option goes back and Termote starts with the old one
-  (`server/cli_backend_switch.go#cli.runBackend`, exit 7). A move cut short goes on with the same command (exit 8);
+  (`server/cli_backend_switch.go#cli.runBackend`, exit 7; the JSON's `cause` is why, in one line). A move cut short goes on with the same command (exit 8);
   the record of each step is in `backend-switch.json` of the state folder
   (`server/backend_switch_record.go#switchRecord`).
 - Jobs, questions and agents of the old backend are not moved. They wait, as agents that cannot be seen, until Termote is back
@@ -103,7 +106,9 @@ are in [session-tabs](session-tabs.md), the stream in [terminal-stream](terminal
 - Settings suggests the move to users of tmux, psmux and Zellij. The desktop app has the buttons, and the way back
   (`pwa/src/components/backend-switch-card.tsx#BackendSwitchCard`,
   `desktop/internal/core/backend_switch.go#ServerControl.Switch`); a browser, a phone and a machine's view show the
-  command in About (`pwa/src/components/backend-switch-card.tsx#BackendMoveHint`). "Not now" is kept on the device, per server and
+  command in About (`pwa/src/components/backend-switch-card.tsx#BackendMoveHint`). After a move the state and the
+  options form of that screen are read again: what was typed stays, except a backend chosen before
+  (`pwa/src/components/start-options-section.tsx#carryDraft`). "Not now" is kept on the device, per server and
   backend.
 
 What a move does not carry over, kept on a device by the old ids: tab icons and descriptions, the last tab and pane,

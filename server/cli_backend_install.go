@@ -70,7 +70,9 @@ func (c *cli) backendInstall(args []string) error {
 		// Only the result goes to stdout.
 		c.out = c.errOut
 	}
-	err = c.installBackend(mux, yes, &res)
+	if err = c.installBackend(mux, yes, &res); err == nil && !res.Already {
+		c.sayInstalled(mux)
+	}
 	c.out = out
 	if !asJSON {
 		return err
@@ -92,6 +94,16 @@ func (c *cli) backendInstall(args []string) error {
 
 func backendErr(code int, format string, a ...any) error {
 	return &exitError{code: code, msg: fmt.Sprintf(format, a...)}
+}
+
+// because is err, made by backendErr, with its cause in one line.
+func because(err error, cause string) error {
+	var ee *exitError
+	if errors.As(err, &ee) {
+		cause, _, _ = strings.Cut(strings.TrimSpace(cause), "\n")
+		ee.cause = cause
+	}
+	return err
 }
 
 func (c *cli) installBackend(mux string, yes bool, res *backendResult) error {
@@ -162,12 +174,16 @@ func (c *cli) installBackend(mux string, yes bool, res *backendResult) error {
 	}
 	c.auditToServerLog(auditLine("backend_install", "backend", mux, "version", res.Version, "by", "cli"))
 	c.infof("%s is installed", strings.TrimSpace(name+" "+res.Version))
+	return nil
+}
+
+// sayInstalled says how Termote uses mux, just installed on its own.
+func (c *cli) sayInstalled(mux string) {
 	if cfg, err := c.loadConfig(); err == nil && cfg == nil {
 		c.infof("Next: termote start --mux %s", mux)
 	} else if err == nil && cfg.Mux != mux {
 		c.infof("Termote keeps the backend it uses (%s); to move to this one: termote backend switch %s", cfg.Mux, mux)
 	}
-	return nil
 }
 
 // backendRelease reads the newest release and refuses one Termote would not

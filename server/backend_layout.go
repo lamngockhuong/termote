@@ -74,7 +74,7 @@ func readBackendLayout(ctx context.Context, m Mux, deny []string) (backendLayout
 	snap, err := peekSnapshot(ctx, m)
 	if err != nil {
 		// A tmux without a session runs no server: it has no workspace.
-		if l.Backend == "tmux" && tmuxNoServer(err) {
+		if l.Backend == "tmux" && (tmuxNoServer(err) || isPsmux(m) && errors.Is(err, errNoWindows) && psmuxPorts.noSession()) {
 			return l, nil
 		}
 		return l, err

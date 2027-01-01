@@ -49,8 +49,13 @@ type switchResult struct {
 	Running []switchRunning `json:"running"`
 	// Install is what is installed first; empty: it is here.
 	Install []string `json:"install,omitempty"`
-	Code    string   `json:"code,omitempty"`
-	Error   string   `json:"error,omitempty"`
+	// version is what Backend is, or will be once installed.
+	version string
+	Code    string `json:"code,omitempty"`
+	Error   string `json:"error,omitempty"`
+	// Cause is why it is rolled_back or unfinished, one line without what
+	// became of the move: the app says that in its own words.
+	Cause string `json:"cause,omitempty"`
 }
 
 // switchSkipped is a pane that is not recreated, and why (a code).
@@ -135,7 +140,7 @@ func (c *cli) backendSwitch(args []string) error {
 		res.Error, res.Code = err.Error(), backendCodes[backendFailed]
 		var ee *exitError
 		if errors.As(err, &ee) && backendCodes[ee.code] != "" {
-			res.Code = backendCodes[ee.code]
+			res.Code, res.Cause = backendCodes[ee.code], ee.cause
 			err = &exitError{code: ee.code}
 		} else {
 			err = &exitError{code: backendFailed}
@@ -189,6 +194,7 @@ func (c *cli) switchBackend(mux string, o switchOptions, res *switchResult) erro
 		return c.finishSwitch(saved, rec, o, res)
 	}
 	now := c.backendState(mux)
+	res.version = now.Version
 	if !now.Usable {
 		if now.Installed {
 			return backendErr(backendRefused, "%s", now.Problem)
@@ -270,6 +276,7 @@ func (c *cli) finishSwitch(saved *savedConfig, rec *switchRecord, o switchOption
 		return backendErr(backendRefused, "Termote uses %s already", res.Name)
 	}
 	res.Resume, res.From, res.FromName = true, move.From, c.backendName(move.From)
+	res.version = c.backendState(res.Backend).Version
 	c.previewSwitch(backendLayout{Backend: move.From}, move, nil, res)
 	if o.dryRun {
 		return nil
@@ -280,7 +287,7 @@ func (c *cli) finishSwitch(saved *savedConfig, rec *switchRecord, o switchOption
 	port := c.savedPort(saved)
 	if h, _ := c.fetchHealth(port); h.Status != "ok" {
 		if err := c.startForSwitch(port, res.Backend); err != nil {
-			return backendErr(backendUnfinished, "%v; run this command again once Termote runs", err)
+			return because(backendErr(backendUnfinished, "%v; run this command again once Termote runs", err), err.Error())
 		}
 	}
 	return c.makeMove(port, rec, move, res)
@@ -304,14 +311,14 @@ func (c *cli) makeMove(port int, rec *switchRecord, move *switchMove, res *switc
 	err := c.recreateMove(port, rec, move, res)
 	res.Skipped = move.skipped()
 	if err != nil {
-		return backendErr(backendUnfinished, "Termote uses %s now, but not every workspace was made there yet: %v; to go on: termote backend switch %s", res.Name, err, res.Backend)
+		return because(backendErr(backendUnfinished, "Termote uses %s now, but not every workspace was made there yet: %v; to go on: termote backend switch %s", res.Name, err, res.Backend), err.Error())
 	}
 	c.infof("Termote uses %s now: made %s", res.Name, countOf(res.Groups, res.Tabs, res.Panes))
 	if res.Kept > 0 {
 		c.infof("%s of the last move still there", plural(res.Kept, "workspace"))
 	}
 	if res.AsTabs > 0 {
-		c.infof("%s became a tab of its own", plural(res.AsTabs, "pane"))
+		c.infof("%s", oneOrMany(res.AsTabs, "pane became a tab of its own", "panes became tabs of their own"))
 	}
 	if res.Unnamed > 0 {
 		c.warnf("Some tabs or panes did not get their names")
@@ -386,6 +393,7 @@ func (c *cli) planSwitchInstall(mux string, res *switchResult) error {
 		}
 		version = l.Version
 	}
+	res.version = version
 	res.Install = c.backendQuestion(mux, version, way)
 	return nil
 }
@@ -422,6 +430,7 @@ func (c *cli) previewSwitch(l backendLayout, move, came *switchMove, res *switch
 	if !res.Back {
 		res.Stay = 0
 		res.Skipped = move.skipped()
+		splits := c.canSplitIn(res)
 		for _, g := range move.Groups {
 			made := 0
 			for _, t := range g.Tabs {
@@ -435,7 +444,7 @@ func (c *cli) previewSwitch(l backendLayout, move, came *switchMove, res *switch
 					made++
 				}
 				res.Panes += panes
-				if c.goos == "windows" && move.To == "herdr" && panes > 0 {
+				if !splits && panes > 0 {
 					res.AsTabs += panes
 					if t.Target == "" {
 						res.AsTabs--
@@ -473,7 +482,11 @@ func (c *cli) printPreview(res *switchResult) {
 			line("%s made by the last move: not made again while still there.", oneOrMany(res.Kept, "workspace was", "workspaces were"))
 		}
 		if res.AsTabs > 0 {
-			line("Herdr cannot split panes on Windows: %s a tab in the same workspace.", oneOrMany(res.AsTabs, "pane becomes", "panes become"))
+			why := "Herdr cannot split panes on Windows"
+			if c.goos != "windows" {
+				why = fmt.Sprintf("%s cannot split panes, %s or later can", strings.TrimSpace("Herdr "+res.version), herdrPaneLayoutMin)
+			}
+			line("%s: %s in the same workspace.", why, oneOrMany(res.AsTabs, "pane becomes a tab", "panes become tabs"))
 		}
 		if res.Left > 0 {
 			line("%s in no workspace: not made again.", oneOrMany(res.Left, "terminal is", "terminals are"))
@@ -503,6 +516,20 @@ func (c *cli) printPreview(res *switchResult) {
 			line("  %s", s)
 		}
 	}
+}
+
+// canSplitIn: the backend res moves to splits panes, by the version that will
+// run: a Herdr server that runs already goes on, whatever is installed.
+func (c *cli) canSplitIn(res *switchResult) bool {
+	if res.Backend != "herdr" {
+		return true
+	}
+	if c.herdrServerVersion != nil {
+		if v := c.herdrServerVersion(); v != "" {
+			res.version = v
+		}
+	}
+	return herdrCanPaneLayout(res.version, c.goos)
 }
 
 // skipReasons are a folder's codes (resolveGroupCwd) in words.
@@ -574,7 +601,11 @@ func (c *cli) runBackend(mux string) error {
 
 	wasUp := c.serviceRunning([]supervisor{sup})
 	again := func(cause error) error {
-		return backendErr(backendRolledBack, "%v", c.startAgain(sup, port, old, cause))
+		err := c.startAgain(sup, port, old, cause)
+		if h, _ := c.fetchHealth(port); h.Status == "" {
+			return backendErr(backendFailed, "%v", err)
+		}
+		return because(backendErr(backendRolledBack, "%v", err), cause.Error())
 	}
 	if err := sup.Stop(); err != nil {
 		return again(err)
@@ -594,7 +625,8 @@ func (c *cli) runBackend(mux string) error {
 	if err == nil {
 		return nil
 	}
-	cause := strings.TrimSpace(c.startFailure(err, sup, mark).Error())
+	cause, lines := c.startFailureParts(err, sup, mark)
+	lines = "\nLast log lines:\n" + lines
 	name, oldName := c.backendName(mux), c.backendName(old.Mux)
 	c.warnf("%s did not start; going back to %s", name, oldName)
 	if serr := sup.Stop(); serr != nil {
@@ -603,16 +635,16 @@ func (c *cli) runBackend(mux string) error {
 		c.warnf("%v", serr)
 	}
 	if serr := c.saveConfig(*old); serr != nil {
-		return backendErr(backendFailed, "%s did not start (%s), and the config could not be put back (%v); run: termote restart --mux %s", name, cause, serr, old.Mux)
+		return backendErr(backendFailed, "%s did not start (%s), and the config could not be put back (%v); run: termote restart --mux %s%s", name, cause, serr, old.Mux, lines)
 	}
 	c.auditToServerLog(auditLine("backend_switch_rolled_back", "from", old.Mux, "to", mux, "by", "cli"))
 	if serr := sup.Start(); serr != nil {
-		return backendErr(backendFailed, "%s did not start (%s), and starting Termote with %s again failed too (%v); run: termote start", name, cause, oldName, serr)
+		return backendErr(backendFailed, "%s did not start (%s), and starting Termote with %s again failed too (%v); run: termote start%s", name, cause, oldName, serr, lines)
 	}
 	if serr := c.waitStarted(port, "", serverStartWait, c.detachedExited); serr != nil {
-		return backendErr(backendFailed, "%s did not start (%s); %s is saved again, but Termote does not answer (%v); run: termote start", name, cause, oldName, serr)
+		return backendErr(backendFailed, "%s did not start (%s); %s is saved again, but Termote does not answer (%v); run: termote start%s", name, cause, oldName, serr, lines)
 	}
-	return backendErr(backendRolledBack, "%s did not start, so Termote uses %s again, as before: %s", name, oldName, cause)
+	return because(backendErr(backendRolledBack, "%s did not start, so Termote uses %s again, as before: %s%s", name, oldName, cause, lines), cause)
 }
 
 // waitBackend waits until the server answers, healthy, with mux.

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -401,6 +402,9 @@ func TestBackendSwitchInterrupted(t *testing.T) {
 				if code != backendUnfinished || r.Code != "unfinished" || s.savedMux() != "hc" {
 					t.Fatalf("cut: %d %+v", code, r)
 				}
+				if r.Cause == "" || strings.Contains(r.Cause, "\n") || strings.Contains(r.Cause, "Termote uses") || strings.Contains(r.Cause, "to go on") {
+					t.Errorf("cause %q", r.Cause)
+				}
 				if r, code = s.run("hc"); code != backendRefused {
 					t.Fatalf("went on without a yes: %d %+v", code, r)
 				}
@@ -437,6 +441,14 @@ func TestBackendSwitchRollsBack(t *testing.T) {
 			r, code := s.run("hc", "--yes")
 			if code != backendRolledBack || r.Code != "rolled_back" {
 				t.Fatalf("%d %+v", code, r)
+			}
+			// The reason alone, for the app: no second "did not start", no log.
+			if r.Cause == "" || strings.ContainsAny(r.Cause, "\n") || strings.Contains(r.Cause, "so Termote uses") || strings.Contains(r.Cause, "log lines") ||
+				sick && r.Cause != "Termote answers, but herdr-core does not" {
+				t.Errorf("cause %q", r.Cause)
+			}
+			if first, log, _ := strings.Cut(r.Error, "\n"); !strings.HasSuffix(first, ": "+r.Cause) || !strings.HasPrefix(log, "Last log lines:\n") {
+				t.Errorf("error %q", r.Error)
 			}
 			if after, _ := os.ReadFile(s.configFile()); string(after) != string(before) {
 				t.Errorf("config\n%s\nwas\n%s", after, before)
@@ -605,5 +617,128 @@ func TestBackendListOffersSwitch(t *testing.T) {
 	}
 	if o := listBackends(t, newMuxCLI(t, "linux", "tmux")).Switch; o != nil {
 		t.Errorf("never started: %+v", o)
+	}
+}
+
+// psmux answers an empty list when no session runs: that is no workspace to
+// move, but only when no port it recorded is served.
+func TestBackendLayoutWithoutPsmuxSession(t *testing.T) {
+	usePsmux(t, true)
+	useFakeTmuxScript(t, map[string]fakeTmuxReply{"list-windows": {}})
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "main.port"), []byte("50001"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	owner := listenerNoneSeen
+	orig := psmuxPorts
+	t.Cleanup(func() { psmuxPorts = orig })
+	psmuxPorts = &psmuxGuard{dir: func() (string, error) { return dir, nil }, owner: func(int) (listenerOwner, error) { return owner, nil }}
+	l, err := readBackendLayout(context.Background(), tmuxMux{}, nil)
+	if err != nil || l.Backend != "tmux" || l.Groups == nil || len(l.Groups) != 0 {
+		t.Errorf("no session: %+v %v", l, err)
+	}
+	owner = listenerTrustedOwner
+	if _, err = readBackendLayout(context.Background(), tmuxMux{}, nil); !errors.Is(err, errNoWindows) {
+		t.Errorf("a session that runs, not read: %v", err)
+	}
+	// A real tmux never answers so.
+	owner = listenerNoneSeen
+	usePsmux(t, false)
+	if _, err = readBackendLayout(context.Background(), tmuxMux{}, nil); !errors.Is(err, errNoWindows) {
+		t.Errorf("tmux: %v", err)
+	}
+}
+
+// Nothing to move still changes the backend.
+func TestBackendSwitchWithoutWorkspaces(t *testing.T) {
+	s := newSwitchTest(t)
+	s.old.snap.Groups = nil
+	if r, code := s.run("hc", "--yes"); code != 0 || r.Groups != 0 || s.savedMux() != "hc" {
+		t.Errorf("%d %+v", code, r)
+	}
+}
+
+// The preview counts the panes that become tabs by the Herdr that will run:
+// its server when one runs, else the program installed.
+func TestBackendSwitchPreviewsSplits(t *testing.T) {
+	for _, tt := range []struct {
+		installed, running string
+		asTabs             int
+		say                string
+	}{
+		{"0.9.5", "", 0, ""},
+		{"0.9.1", "", 1, "Herdr 0.9.1 cannot split panes, 0.9.3 or later can: 1 pane becomes a tab in the same workspace."},
+		{"0.9.5", "0.9.1", 1, "Herdr 0.9.1 cannot"},
+		{"0.9.1", "0.9.5", 0, ""},
+	} {
+		s := newSwitchTest(t)
+		s.goos = "linux"
+		s.herdrServerVersion = func() string { return tt.running }
+		for _, bin := range []string{"herdr", "/usr/bin/herdr"} {
+			s.runner.outputs[bin+" --version"] = "herdr " + tt.installed + "\n"
+		}
+		r, code := s.run("herdr", "--dry-run")
+		if code != 0 || r.AsTabs != tt.asTabs || r.Panes != 4 {
+			t.Errorf("%+v: %d %+v", tt, code, r)
+		}
+		if said := s.stderr.String(); tt.say != "" && !strings.Contains(said, tt.say) || tt.say == "" && strings.Contains(said, "cannot split") {
+			t.Errorf("%+v says\n%s", tt, said)
+		}
+	}
+}
+
+func TestPreviewSwitchOnWindows(t *testing.T) {
+	c := newTestCLI(t, "windows")
+	l := backendLayout{Backend: "tmux", Groups: []layoutGroup{{ID: "$1", Name: "api", Tabs: []layoutTab{
+		{ID: "$1:0", Key: "@1", Panes: []layoutPaneInfo{{ID: "a", Folder: "/a"}, {ID: "b", Folder: "/b"}, {ID: "c", Folder: "/c"}}},
+	}}}}
+	res := &switchResult{Backend: "herdr", Name: "Herdr", version: "0.9.5"}
+	c.previewSwitch(l, newSwitchMove(l, "herdr", nil), nil, res)
+	said := c.stdout.String() + c.stderr.String()
+	if res.AsTabs != 2 || !strings.Contains(said, "Herdr cannot split panes on Windows: 2 panes become tabs in the same workspace.") {
+		t.Errorf("%+v says\n%s", res, said)
+	}
+}
+
+// An install that is part of a move does not say that the backend stays.
+func TestBackendSwitchInstallsQuietly(t *testing.T) {
+	s := newSwitchTest(t)
+	s.svc.Stop()
+	s.cfg.Mux = "hc"
+	s.saveConfig(s.cfg)
+	if err := s.svc.Start(); err != nil {
+		t.Fatal(err)
+	}
+	delete(s.runner.paths, "tmux")
+	prefix := t.TempDir()
+	s.brewPrefixes = []string{prefix}
+	putProgram(t, prefix, "bin", "brew")
+	if err := os.Mkdir(filepath.Join(prefix, "Cellar"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	orig := backendRunner
+	t.Cleanup(func() { backendRunner = orig })
+	backendRunner = func(io.Writer, string, []string, []string, time.Duration) error {
+		s.runner.outputs[putProgram(t, prefix, "bin", "tmux")+" -V"] = "tmux 3.6a\n"
+		return nil
+	}
+	r, code := s.run("tmux", "--yes")
+	if code != 0 || len(r.Install) == 0 || s.savedMux() != "tmux" {
+		t.Fatalf("%d %+v\n%s", code, r, s.stderr.String())
+	}
+	if said := s.stderr.String(); !strings.Contains(said, "is installed") || strings.Contains(said, "keeps the backend") || strings.Contains(said, "Next:") {
+		t.Errorf("said\n%s", said)
+	}
+}
+
+func TestFoldLog(t *testing.T) {
+	at := func(s, line string) string { return "2027/01/01 08:00:0" + s + " " + line }
+	text := strings.Join([]string{at("0", "listening"), at("1", "no such file"), at("2", "no such file"), at("3", "no such file"), "bye"}, "\n")
+	want := strings.Join([]string{at("0", "listening"), at("3", "no such file") + " (3 times)", "bye"}, "\n")
+	if got := foldLog(text, 15); got != want {
+		t.Errorf("got\n%s", got)
+	}
+	if got := foldLog(text, 1); got != "bye" {
+		t.Errorf("the last one: %q", got)
 	}
 }

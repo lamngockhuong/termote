@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -428,6 +429,18 @@ func herdrReachable() bool {
 	}
 	conn.Close()
 	return true
+}
+
+// herdrRunningVersion is the version herdr's server answers with, "" when none
+// answers.
+func herdrRunningVersion() string {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	p, err := (&herdrRPC{socket: herdrSocketPath()}).ping(ctx)
+	if err != nil {
+		return ""
+	}
+	return p.Version
 }
 
 // hcReachable reports whether a core answers for the session start would use.
@@ -2364,13 +2377,19 @@ func (c *cli) logMark() int64 {
 // started it, with what sup says went wrong and only the log lines written
 // since mark: lines from an earlier run read as this one's.
 func (c *cli) startFailure(err error, sup supervisor, mark int64) error {
-	msg := err.Error()
+	why, lines := c.startFailureParts(err, sup, mark)
+	return fmt.Errorf("%s; last log lines:\n%s", why, lines)
+}
+
+// startFailureParts are startFailure's reason and log lines.
+func (c *cli) startFailureParts(err error, sup supervisor, mark int64) (why, lines string) {
+	why = err.Error()
 	if r, ok := sup.(failureReporter); ok {
-		if why := r.LastFailure(); why != "" {
-			msg += "; " + why
+		if last := r.LastFailure(); last != "" {
+			why += "; " + last
 		}
 	}
-	lines := "(no log)"
+	lines = "(no log)"
 	if st, statErr := os.Stat(c.serverLog()); statErr == nil {
 		if st.Size() < mark {
 			// Emptied since (termote logs clean): all of it is new.
@@ -2378,10 +2397,31 @@ func (c *cli) startFailure(err error, sup supervisor, mark int64) error {
 		}
 		lines = "(the server wrote nothing to its log after it was started)"
 		if st.Size() > mark {
-			lines = tailFileMax(c.serverLog(), 15, st.Size()-mark)
+			lines = foldLog(tailFileMax(c.serverLog(), 300, st.Size()-mark), 15)
 		}
 	}
-	return fmt.Errorf("%s; last log lines:\n%s", msg, lines)
+	return why, lines
+}
+
+// logTimeRe is the time a line of the server's log starts with.
+var logTimeRe = regexp.MustCompile(`^\d{4}/\d\d/\d\d \d\d:\d\d:\d\d `)
+
+// foldLog is the last n lines of text, a line written several times in a row
+// (but for its time) shown once, the last one, with how often.
+func foldLog(text string, n int) string {
+	var out []string
+	times, last := 1, ""
+	for i, line := range strings.Split(text, "\n") {
+		said := logTimeRe.ReplaceAllString(line, "")
+		if i > 0 && said == last && said != "" {
+			times++
+			out[len(out)-1] = fmt.Sprintf("%s (%d times)", line, times)
+			continue
+		}
+		times, last = 1, said
+		out = append(out, line)
+	}
+	return strings.Join(out[max(len(out)-n, 0):], "\n")
 }
 
 // tailFile returns the last n lines of a file.
