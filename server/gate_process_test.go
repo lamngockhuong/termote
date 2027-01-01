@@ -53,6 +53,41 @@ func TestGateProcessPassesThrough(t *testing.T) {
 	}
 }
 
+// holds runs n commands at once, each through a gate of its own, and returns
+// how many each of those that ran saw run. It tells a gate that failed from one
+// that ended well although its command did not run, or not to its end.
+func (h *gateHome) holds(n int, d string) (saw []int) {
+	h.t.Helper()
+	work := h.t.TempDir()
+	cmds, errOut := make([]*exec.Cmd, n), make([]bytes.Buffer, n)
+	for i := range cmds {
+		cmds[i] = h.gate(nil, "hold", work, d, strconv.Itoa(i))
+		cmds[i].Stderr = &errOut[i]
+		if err := cmds[i].Start(); err != nil {
+			h.t.Fatal(err)
+		}
+	}
+	for i, cmd := range cmds {
+		if err := cmd.Wait(); err != nil {
+			h.t.Errorf("command %d: %v: %s", i, err, errOut[i].String())
+		}
+	}
+	for i, cmd := range cmds {
+		b, err := os.ReadFile(filepath.Join(work, "saw-"+strconv.Itoa(i)))
+		if err != nil {
+			h.t.Errorf("command %d did not run to its end (begun: %v), its gate's status is %d: %s",
+				i, fileExists(filepath.Join(work, "run-"+strconv.Itoa(i))), cmd.ProcessState.ExitCode(), errOut[i].String())
+			continue
+		}
+		v, err := strconv.Atoi(string(b))
+		if err != nil {
+			h.t.Errorf("command %d wrote %q", i, b)
+		}
+		saw = append(saw, v)
+	}
+	return saw
+}
+
 // Many gates at once never run more commands than there are slots.
 func TestGateProcessLimit(t *testing.T) {
 	t.Parallel()
@@ -66,34 +101,9 @@ func TestGateProcessLimit(t *testing.T) {
 			if n > 5 && testing.Short() {
 				t.Skip("many processes")
 			}
-			h := newGateHome(t)
-			work := t.TempDir()
-			ends := make(chan error, n)
-			for range n {
-				cmd := h.gate(nil, "hold", work, "60ms")
-				var errOut bytes.Buffer
-				cmd.Stderr = &errOut
-				if err := cmd.Start(); err != nil {
-					t.Fatal(err)
-				}
-				go func() {
-					err := cmd.Wait()
-					if err != nil {
-						err = fmt.Errorf("%w: %s", err, errOut.String())
-					}
-					ends <- err
-				}()
-			}
-			for range n {
-				if err := <-ends; err != nil {
-					t.Error(err)
-				}
-			}
-			saw, _ := filepath.Glob(filepath.Join(work, "saw-*"))
+			saw := newGateHome(t).holds(n, "60ms")
 			most := 0
-			for _, f := range saw {
-				b, _ := os.ReadFile(f)
-				v, _ := strconv.Atoi(string(b))
+			for _, v := range saw {
 				most = max(most, v)
 			}
 			if len(saw) != n || most != 2 {
@@ -108,24 +118,10 @@ func TestGateProcessSlowDisk(t *testing.T) {
 	t.Parallel()
 	h := newGateHome(t)
 	h.vars = append(h.vars, "GATE_TEST_SLOW=100ms")
-	work := t.TempDir()
-	var all []*exec.Cmd
-	for range 5 {
-		cmd := h.gate(nil, "hold", work, "50ms")
-		if err := cmd.Start(); err != nil {
-			t.Fatal(err)
-		}
-		all = append(all, cmd)
-	}
-	for _, cmd := range all {
-		if err := cmd.Wait(); err != nil {
-			t.Error(err)
-		}
-	}
-	saw, _ := filepath.Glob(filepath.Join(work, "saw-*"))
-	for _, f := range saw {
-		if b, _ := os.ReadFile(f); string(b) != "1" && string(b) != "2" {
-			t.Errorf("%s commands at once", b)
+	saw := h.holds(5, "50ms")
+	for _, v := range saw {
+		if v != 1 && v != 2 {
+			t.Errorf("%d commands at once", v)
 		}
 	}
 	if len(saw) != 5 {

@@ -101,10 +101,11 @@ func gateDo(what string, args []string) {
 	case "cat":
 		_, _ = io.Copy(os.Stdout, os.Stdin)
 		fmt.Fprint(os.Stderr, "to stderr")
-	case "hold": // <dir> <duration>: writes how many of its kind run at most
+	case "hold": // <dir> <duration> <id>: writes how many of its kind run at most
 		d, _ := time.ParseDuration(args[1])
-		mine := filepath.Join(args[0], fmt.Sprintf("run-%d", os.Getpid()))
-		_ = os.WriteFile(mine, nil, 0o600)
+		// Named by the caller, and written once: a PID may be a later command's too.
+		mine := filepath.Join(args[0], "run-"+args[2])
+		gateWriteNew(mine, nil)
 		// The first one stays until a second runs beside it.
 		pair, most := filepath.Join(args[0], "pair"), 0
 		for began := time.Now(); ; time.Sleep(5 * time.Millisecond) {
@@ -117,7 +118,7 @@ func gateDo(what string, args []string) {
 				break
 			}
 		}
-		_ = os.WriteFile(filepath.Join(args[0], fmt.Sprintf("saw-%d", os.Getpid())), []byte(strconv.Itoa(most)), 0o600)
+		gateWriteNew(filepath.Join(args[0], "saw-"+args[2]), []byte(strconv.Itoa(most)))
 		os.Remove(mine)
 	case "tree": // <dir> <levels>: a process of each level, counting
 		n, _ := strconv.Atoi(args[1])
@@ -207,6 +208,20 @@ func gateDo(what string, args []string) {
 	case "line": // reads one line of the terminal
 		line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
 		fmt.Printf("got %s\n", strings.TrimSpace(line))
+	}
+}
+
+// gateWriteNew writes a file that must not be there yet; a command that cannot
+// ends with a status of its own, not as if it had run well.
+func gateWriteNew(file string, b []byte) {
+	f, err := os.OpenFile(file, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err == nil {
+		_, err = f.Write(b)
+		err = errors.Join(err, f.Close())
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "hold:", err)
+		os.Exit(9)
 	}
 }
 
