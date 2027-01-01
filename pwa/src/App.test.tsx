@@ -9680,6 +9680,23 @@ describe('App — group actions', () => {
       expect(screen.getByText('GroupCloseWork')).toHaveFocus()
     })
 
+    it('takes no keys later once another group was shown instead', async () => {
+      withGroups()
+      createGroup.mockResolvedValue('$5')
+      const { rerender } = render(<App />)
+      await openDialog('New tmux session')
+      await create()
+      mockUseLocalSessions.mockReturnValue({
+        ...mockUseLocalSessions(),
+        activeSession: tab('$3:0', '$3'),
+      } as any)
+      rerender(<App />)
+      showNew()
+      rerender(<App />)
+      runFrames()
+      expect(mockFocusTerminal).not.toHaveBeenCalled()
+    })
+
     it('leaves the dialog its focus when the group was not made', async () => {
       withGroups()
       createGroup.mockRejectedValue(new Error('down'))
@@ -9692,6 +9709,23 @@ describe('App — group actions', () => {
       expect(screen.getByLabelText('Name')).toHaveFocus()
       // Nor later, once it is cancelled
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      runFrames()
+      expect(mockFocusTerminal).not.toHaveBeenCalled()
+    })
+
+    it('takes no keys when the dialog was cancelled meanwhile', async () => {
+      withGroups()
+      let finish!: () => void
+      createGroup.mockImplementation(
+        () => new Promise<string>((r) => (finish = () => r('$5'))),
+      )
+      const { rerender } = render(<App />)
+      await openDialog('New tmux session')
+      await create()
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      await act(async () => finish())
+      showNew()
+      rerender(<App />)
       runFrames()
       expect(mockFocusTerminal).not.toHaveBeenCalled()
     })

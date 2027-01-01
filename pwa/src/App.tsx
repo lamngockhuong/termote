@@ -2138,8 +2138,8 @@ export default function App({
   const madeGroupRef = useRef<{ id: string; from?: Element | null } | null>(
     null,
   )
-  const noteMadeGroup = (id: string) => {
-    if (id && !isMobile) madeGroupRef.current = { id }
+  const noteMadeGroup = (id: string, isOpen: () => boolean) => {
+    if (id && !isMobile && isOpen()) madeGroupRef.current = { id }
   }
   const groupDialogOpen = newGroupOpen || worktreeDialog !== null
   const activeGroupId = activeSession.groupId
@@ -3925,7 +3925,7 @@ export default function App({
           onClose={() => setNewGroupOpen(false)}
           onCreate={async (name, cwd, isOpen) => {
             const id = await createGroup(name, cwd, isOpen)
-            if (isOpen()) noteMadeGroup(id)
+            noteMadeGroup(id, isOpen)
             // A workspace made with a hidden one's name is shown
             hidden.forgetName(name)
             // As a new session does: the sheet closes on what was made
@@ -3940,7 +3940,7 @@ export default function App({
           onClose={() => setWorktreeDialog(null)}
           onCreate={async (w, isOpen) => {
             const { id, setup: run } = await createWorktree(w, isOpen)
-            if (isOpen()) noteMadeGroup(id)
+            noteMadeGroup(id, isOpen)
             if (isMobile && isOpen()) setSidebarOpen(false)
             if (!run) return
             const name = visibleUnsafe(w.branch)
@@ -3963,7 +3963,7 @@ export default function App({
               branch,
               isOpen,
             )
-            if (isOpen()) noteMadeGroup(id)
+            noteMadeGroup(id, isOpen)
             if (isMobile && isOpen()) setSidebarOpen(false)
           }}
           onShow={(id) => {
