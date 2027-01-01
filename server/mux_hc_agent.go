@@ -261,6 +261,14 @@ func (m *hcMux) Interrupt(ctx context.Context, target string) error {
 	return m.typeInput(ctx, target, []byte(agentKeys["C-c"]))
 }
 
+// EndInput types one Ctrl+D (inputEnder).
+func (m *hcMux) EndInput(ctx context.Context, target string) error {
+	if _, err := m.requirePane(ctx, target); err != nil {
+		return err
+	}
+	return m.typeInput(ctx, target, []byte(ctrlD))
+}
+
 // TypeLine types line and a carriage return as keystrokes.
 func (m *hcMux) TypeLine(ctx context.Context, target, line string) error {
 	if _, err := m.requirePane(ctx, target); err != nil {

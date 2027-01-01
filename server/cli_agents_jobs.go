@@ -1301,6 +1301,14 @@ func (c *cli) waitJobs(port int, w jobWait, timeout time.Duration) error {
 	busy := false
 	what := url.Values{}
 	for {
+		// The jobs of agents that go along with termote backend switch
+		// follow them.
+		if held, ok := c.waitSwitch(deadline); !ok {
+			c.waitCtl.nextJobs(lastIDs, w.mine())
+			return errWaitStopped
+		} else if held {
+			failures, busyAt = 0, time.Now()
+		}
 		list, err := c.jobsGet(port, true)
 		if err != nil {
 			if c.waitGivesUp(err, &failures) {

@@ -79,6 +79,12 @@ one they want and pass it as `--mux`. With `--no-auth`, herdr-core and Herdr are
 the user asks for it, never because you think another backend suits them. Show them
 `termote backend switch hc --dry-run` first: it restarts Termote, so every connected device drops, and the programs and agents that
 run stay in the old backend, you among them when you run in one of its panes. After their yes, run it with `--yes`.
+`--agents` also takes the idle agents (Claude Code, Codex, OpenCode) along: each is ended in the old backend and its
+conversation goes on in the new one. Pass it only when the user asked for exactly that, never because agents run:
+`--yes` alone leaves them where they are. The dry run names the ones that can come along, and why the others stay; you
+always stay. Tell the user that each starts again in its default permission mode, and which ones were not resumed, with the
+command it prints for each.
+
 Exit 7 means the new backend did not start and Termote is back on the old one; exit 8 means the same command finishes
 the rest.
 

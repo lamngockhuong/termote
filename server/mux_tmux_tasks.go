@@ -110,6 +110,14 @@ func (tmuxMux) Interrupt(ctx context.Context, target string) error {
 	return tmuxCmd(ctx, "send-keys", "-t", target, "C-c").Run()
 }
 
+// EndInput types one Ctrl+D (inputEnder).
+func (tmuxMux) EndInput(ctx context.Context, target string) error {
+	if !validAgentTarget(target) {
+		return inputError("invalid pane")
+	}
+	return tmuxCmd(ctx, "send-keys", "-t", target, "C-d").Run()
+}
+
 // TypeLine sends line as literal keys (-l: no key names), then Enter.
 func (tmuxMux) TypeLine(ctx context.Context, target, line string) error {
 	if !tmuxPaneIDRe.MatchString(target) {

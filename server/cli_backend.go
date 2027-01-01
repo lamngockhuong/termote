@@ -21,7 +21,7 @@ var backendScriptFS embed.FS
 
 const backendUsage = `usage: termote backend list [--json]
        termote backend install <hc|herdr|tmux|zellij> [--yes] [--json]
-       termote backend switch <hc|herdr|tmux|zellij> [--dry-run] [--yes] [--json]
+       termote backend switch <hc|herdr|tmux|zellij> [--agents] [--dry-run] [--yes] [--json]
        termote backend license`
 
 // backendHost is what termote backend reads of the machine, for tests to set.

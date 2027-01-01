@@ -824,7 +824,12 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 	registerGroupRoutes(mux, m, files.deny, recent, agent.closingGroup)
 	registerRecentGroupRoutes(mux, recent, files.deny, allowed)
 	registerPaneLayoutRoutes(mux, m, files.deny)
-	registerBackendLayoutRoute(mux, m, files.deny)
+	registerBackendLayoutRoute(mux, m, files.deny, agent)
+	// Agents that go along with a switch: what holds them while it runs, and
+	// the backend it left, opened as this server would run it.
+	agent.holdDir = cfg.InstanceDir
+	agent.openLeft = func(ctx context.Context, backend string) (Mux, error) { return openLeftMux(ctx, cfg, backend) }
+	registerSwitchAgentRoute(mux, agent)
 	registerReorderRoutes(mux, m)
 	// tmux, Zellij and herdr-core get worktrees and their nesting from git,
 	// on the files routes' runner and resolver.
@@ -884,7 +889,7 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 	pwa := webui.FS(cfg.PWADir)
 	mux.Handle("/", spaHandler(pwa))
 
-	var handler http.Handler = mux
+	handler := agent.holdForSwitch(mux)
 	if !cfg.NoAuth {
 		handler = newBasicAuth(cfg.User, cfg.verifier(), devices, sessions, authOpts{
 			Tailnet:        cfg.Tailscale != "",

@@ -11,15 +11,18 @@ import (
 
 // What termote backend switch keeps in <stateDir>/backend-switch.json (0600):
 // for each pair of backends the last move, the ids of what was read and of
-// what was made from it, with names, folders and splits. Never a command
-// line, an output or a secret. A run cut short goes on from it, a second move
-// finds in it what is still there.
+// what was made from it, with names, folders and splits, and the agents that
+// went along: kind, session id, folder, process id and start time. Never a
+// command line, an output, a prompt or a secret. A run cut short goes on from
+// it, a second move finds in it what is still there.
 
 const (
 	backendSwitchFile = "backend-switch.json"
 	backendSwitchLock = "backend-switch.lock"
 	// maxSwitchMoves: every ordered pair of the four backends.
 	maxSwitchMoves = 12
+	// maxSwitchAgents bounds the agents of earlier moves kept in one.
+	maxSwitchAgents = 200
 )
 
 type switchRecord struct {
@@ -46,6 +49,74 @@ type switchMove struct {
 	// Pending is the piece being made: when its answer never came, the next
 	// run looks for it before making it again.
 	Pending *switchPending `json:"pending,omitempty"`
+	// Agents are the ones that go along, and those an earlier move took that
+	// are still in To. Back is the last way back, for those that returned.
+	Agents []*switchAgent `json:"agents,omitempty"`
+	Back   *switchBack    `json:"back,omitempty"`
+	// BackedUp: the job ledger was copied before its first relink.
+	BackedUp bool `json:"backedUp,omitempty"`
+}
+
+// switchBack is a way back from To to From that takes agents along.
+type switchBack struct {
+	At       string         `json:"at"`
+	Done     bool           `json:"done"`
+	BackedUp bool           `json:"backedUp,omitempty"`
+	Agents   []*switchAgent `json:"agents"`
+}
+
+// switchAgent is an agent that goes along: where and what it was when it was
+// chosen, and how far its move is (State).
+type switchAgent struct {
+	movingAgent
+	State string `json:"state"`
+	// Why is why it stayed, or was not resumed (a code).
+	Why string `json:"why,omitempty"`
+	// Workspace is its workspace's name, Tab its tab there, Cwd the pane's
+	// folder, Epoch the run of the backend these ids are of.
+	Workspace string `json:"workspace,omitempty"`
+	Tab       string `json:"tab,omitempty"`
+	Cwd       string `json:"cwd,omitempty"`
+	Epoch     string `json:"epoch,omitempty"`
+	// Home is where it was before it came along, for the way back.
+	Home *switchAgent `json:"home,omitempty"`
+	// Target is its new pane, New the agent that runs there.
+	Target string       `json:"target,omitempty"`
+	New    *movingAgent `json:"new,omitempty"`
+}
+
+// The states of a switchAgent, each saved before its step begins: a run cut
+// short goes on from there.
+const (
+	agentChosen   = "chosen"
+	agentEnding   = "ending"   // it is asked to end
+	agentEnded    = "ended"    // its process is gone
+	agentResuming = "resuming" // its resume line is typed
+	agentResumed  = "resumed"  // it runs in Target; its jobs follow
+	agentMoved    = "moved"
+	agentStays    = "stays"
+	agentFailed   = "failed" // ended, and not resumed
+)
+
+// settled: nothing of a's move is left to do.
+func (a *switchAgent) settled() bool {
+	return a.State == agentMoved || a.State == agentStays || a.State == agentFailed
+}
+
+// adrift: a was ended and does not run again yet, as far as is known.
+func (a *switchAgent) adrift() bool {
+	return a.State == agentEnding || a.State == agentEnded || a.State == agentResuming
+}
+
+func allSettled(list []*switchAgent) bool {
+	return !slices.ContainsFunc(list, func(a *switchAgent) bool { return !a.settled() })
+}
+
+// valid: what would reach a request or a command line has the form it must
+// have.
+func (a *switchAgent) valid() bool {
+	return a != nil && historySessionID(a.Kind, a.Session) && (a.Home == nil || a.Home.Home == nil && a.Home.valid()) &&
+		(a.New == nil || a.New.Kind == a.Kind) && (a.New != nil || a.State != agentMoved && a.State != agentResumed)
 }
 
 // switchGroup is a workspace: ID in From, Target in To ("" until made).
@@ -124,7 +195,8 @@ func (c *cli) loadSwitchRecord() (*switchRecord, error) {
 // panes of its tab.
 func (r *switchRecord) valid() bool {
 	for _, m := range r.Moves {
-		if m == nil {
+		if m == nil || slices.ContainsFunc(m.Agents, func(a *switchAgent) bool { return !a.valid() }) ||
+			m.Back != nil && slices.ContainsFunc(m.Back.Agents, func(a *switchAgent) bool { return !a.valid() }) {
 			return false
 		}
 		for _, g := range slices.Concat(m.Groups, m.Gone) {
@@ -204,6 +276,11 @@ func newSwitchMove(l backendLayout, to string, last *switchMove) *switchMove {
 	}
 	if last != nil {
 		m.Pending = last.Pending
+		for _, a := range last.Agents {
+			if a.State == agentMoved && len(m.Agents) < maxSwitchAgents {
+				m.Agents = append(m.Agents, a)
+			}
+		}
 		m.takeTargets(last)
 	}
 	return m

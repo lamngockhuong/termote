@@ -16,7 +16,8 @@ import (
 // herdr-core and Herdr get the workspaces of the one it leaves (their tabs,
 // names, folders and splits; backend_layout.go reads them,
 // cli_backend_recreate.go makes them). Programs, their output and the backend
-// left are never touched. Going back to the backend a move came from, or to
+// left are never touched, but for the idle agents the user chose to take along
+// (cli_switch_agents.go). Going back to the backend a move came from, or to
 // tmux or Zellij, changes the backend only.
 
 // switchResult is switch --json. With --dry-run the counts are what would be
@@ -47,6 +48,15 @@ type switchResult struct {
 	Left    int             `json:"left,omitempty"`
 	Skipped []switchSkipped `json:"skipped"`
 	Running []switchRunning `json:"running"`
+	// Agents are the agents of the backend left and what becomes of each: with
+	// --dry-run what would if they came along, without it only when they did.
+	// Links counts what follows them.
+	Agents []switchAgentResult `json:"agents,omitempty"`
+	Links  relinked            `json:"links,omitzero"`
+	// taking: agents go along, so not every one stays.
+	taking bool
+	// staying are the agents that were not chosen.
+	staying []*switchAgent
 	// Install is what is installed first; empty: it is here.
 	Install []string `json:"install,omitempty"`
 	// version is what Backend is, or will be once installed.
@@ -97,6 +107,8 @@ func (c *cli) switchOffer(l backendListing) *backendOffer {
 	}
 	at := ""
 	for _, m := range rec.Moves {
+		// A way back cut short while agents went along goes on too.
+		o.Resume = o.Resume || m.From == l.Saved && m.Back != nil && !m.Back.Done
 		if m.To != l.Saved {
 			continue
 		}
@@ -108,7 +120,8 @@ func (c *cli) switchOffer(l backendListing) *backendOffer {
 	return o
 }
 
-type switchOptions struct{ dryRun, yes bool }
+// switchOptions: agents takes idle agents along; --yes alone does not.
+type switchOptions struct{ dryRun, yes, agents bool }
 
 func (c *cli) backendSwitch(args []string) error {
 	asJSON, o := false, switchOptions{}
@@ -116,6 +129,7 @@ func (c *cli) backendSwitch(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "")
 	fs.BoolVar(&o.yes, "yes", false, "")
 	fs.BoolVar(&o.dryRun, "dry-run", false, "")
+	fs.BoolVar(&o.agents, "agents", false, "")
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return flagErr(err)
@@ -207,24 +221,36 @@ func (c *cli) switchBackend(mux string, o switchOptions, res *switchResult) erro
 	}
 	res.Back = !receives(mux) || rec.move(mux, from) != nil
 	port := c.savedPort(saved)
-	l, err := c.fetchBackendLayout(port)
+	// The agents are read only when somebody is told of them or takes them.
+	l, err := c.fetchLayout(port, o.agents || o.dryRun || !o.yes && c.interactive)
 	if err == nil && l.Backend != from {
 		err = fmt.Errorf("the running Termote uses %s, but %s is saved; run: termote restart", c.backendName(l.Backend), res.FromName)
 	}
 	if err != nil {
-		if !res.Back {
+		if !res.Back || o.agents {
 			return refuse(fmt.Errorf("the workspaces of %s could not be read: %v", res.FromName, err))
 		}
 		c.warnf("What runs in %s could not be read: %v", res.FromName, err)
 		l = backendLayout{Backend: from}
 	}
-	last := rec.move(from, mux)
+	if o.agents && !l.AgentsRead {
+		return refuse(errors.New("the running Termote is older and cannot take agents along; run: termote restart"))
+	}
+	last, came := rec.move(from, mux), rec.move(mux, from)
 	move := newSwitchMove(l, mux, last)
-	c.previewSwitch(l, move, rec.move(mux, from), res)
+	shown := c.planAgents(port, l, res.Back, came)
+	res.taking = o.agents
+	c.previewSwitch(l, move, came, res)
+	c.printAgents(res, shown, o.agents)
+	c.warnAdrift(last)
 	if o.dryRun {
+		c.setAgents(res, shown)
 		return nil
 	}
 	if err := c.askSwitch(o, "Move to "+res.Name+"?"); err != nil {
+		return err
+	}
+	if err := c.askAgents(&o, len(chosenAgents(shown))); err != nil {
 		return err
 	}
 	if len(res.Install) > 0 {
@@ -235,9 +261,29 @@ func (c *cli) switchBackend(mux string, o switchOptions, res *switchResult) erro
 			return refuse(err)
 		}
 	}
+	var hold *switchHold
+	var chosen []*switchAgent
+	if o.agents {
+		var release func()
+		if hold, release, err = c.takeHold(); err != nil {
+			return backendErr(backendFailed, "nothing was changed: agents cannot be kept still: %v", err)
+		}
+		defer release()
+		if chosen, err = c.chooseAgents(port, from, shown, res.Back, came, hold, res); err != nil {
+			return refuse(err)
+		}
+	}
+	goesBack := res.Back && len(chosen) > 0
+	var lastBack *switchBack
+	if goesBack {
+		lastBack, came.Back = came.Back, &switchBack{At: time.Now().UTC().Format(time.RFC3339), Agents: chosen}
+	}
 	if !res.Back {
 		move.At = time.Now().UTC().Format(time.RFC3339)
+		move.take(chosen)
 		rec.put(move)
+	}
+	if !res.Back || goesBack {
 		if err := c.saveSwitchRecord(rec); err != nil {
 			return backendErr(backendFailed, "nothing was changed: the record of the move could not be saved: %v", err)
 		}
@@ -249,7 +295,10 @@ func (c *cli) switchBackend(mux string, o switchOptions, res *switchResult) erro
 		} else if !res.Back {
 			rec.drop(move)
 		}
-		if !res.Back {
+		if goesBack {
+			came.Back = lastBack
+		}
+		if !res.Back || goesBack {
 			if serr := c.saveSwitchRecord(rec); serr != nil {
 				c.warnf("The record of the move could not be put back: %v", serr)
 			}
@@ -259,18 +308,35 @@ func (c *cli) switchBackend(mux string, o switchOptions, res *switchResult) erro
 	c.auditToServerLog(auditLine("backend_switch", "from", from, "to", mux, "back", res.Back, "by", "cli"))
 	if res.Back {
 		c.infof("Termote uses %s now; %s runs on as it was", res.Name, res.FromName)
+		if o.agents {
+			return c.takeBack(port, rec, came, hold, res)
+		}
 		return nil
 	}
-	return c.makeMove(port, rec, move, res)
+	return c.makeMove(port, rec, move, hold, res)
 }
 
 // finishSwitch goes on with a move to the backend Termote uses already.
 func (c *cli) finishSwitch(saved *savedConfig, rec *switchRecord, o switchOptions, res *switchResult) error {
-	var move *switchMove
+	var move, came *switchMove
 	for _, m := range rec.Moves {
 		if m.To == res.Backend && !m.Done && receives(m.To) {
 			move = m
 		}
+		if m.From == res.Backend && m.Back != nil && !m.Back.Done && (came == nil || m.Back.At > came.Back.At) {
+			came = m
+		}
+	}
+	// The one begun last goes on.
+	if move != nil && came != nil {
+		if came.Back.At > move.At {
+			move = nil
+		} else {
+			came = nil
+		}
+	}
+	if came != nil {
+		return c.finishBack(saved, rec, came, o, res)
 	}
 	if move == nil {
 		return backendErr(backendRefused, "Termote uses %s already", res.Name)
@@ -278,19 +344,74 @@ func (c *cli) finishSwitch(saved *savedConfig, rec *switchRecord, o switchOption
 	res.Resume, res.From, res.FromName = true, move.From, c.backendName(move.From)
 	res.version = c.backendState(res.Backend).Version
 	c.previewSwitch(backendLayout{Backend: move.From}, move, nil, res)
-	if o.dryRun {
-		return nil
-	}
-	if err := c.askSwitch(o, "Go on with the move to "+res.Name+"?"); err != nil {
+	hold, release, err := c.finishAgents(saved, move.Agents, "Go on with the move to "+res.Name+"?", o, res)
+	if err != nil || o.dryRun {
 		return err
+	}
+	defer release()
+	return c.makeMove(c.savedPort(saved), rec, move, hold, res)
+}
+
+// finishBack goes on with a way back that takes agents along.
+func (c *cli) finishBack(saved *savedConfig, rec *switchRecord, came *switchMove, o switchOptions, res *switchResult) error {
+	res.Resume, res.Back, res.From, res.FromName = true, true, came.To, c.backendName(came.To)
+	res.version = c.backendState(res.Backend).Version
+	c.previewSwitch(backendLayout{Backend: came.To}, nil, came, res)
+	hold, release, err := c.finishAgents(saved, came.Back.Agents, "Go on with the move to "+res.Name+"?", o, res)
+	if err != nil || o.dryRun {
+		return err
+	}
+	defer release()
+	return c.takeBack(c.savedPort(saved), rec, came, hold, res)
+}
+
+// finishAgents asks before a move cut short goes on, with the agents of list
+// it still has to take, and starts Termote when it does not run. Those ended
+// already always go on; the others only when that is chosen again.
+func (c *cli) finishAgents(saved *savedConfig, list []*switchAgent, question string, o switchOptions, res *switchResult) (*switchHold, func(), error) {
+	left := slices.DeleteFunc(slices.Clone(list), func(a *switchAgent) bool { return a.settled() })
+	c.printAgents(res, left, o.agents)
+	c.printAdrift(res, left)
+	if o.dryRun {
+		for _, a := range left {
+			res.Agents = append(res.Agents, c.agentResult(a, agentMoves))
+		}
+		return nil, nil, nil
+	}
+	if err := c.askSwitch(o, question); err != nil {
+		return nil, nil, err
+	}
+	if err := c.askAgents(&o, len(chosenAgents(left))); err != nil {
+		return nil, nil, err
+	}
+	hold, release := (*switchHold)(nil), func() {}
+	if len(left) > 0 {
+		var err error
+		if hold, release, err = c.takeHold(); err == nil {
+			for _, a := range left {
+				hold.Panes = append(hold.Panes, a.Pane)
+			}
+			err = c.saveHold(hold)
+		}
+		if err != nil {
+			release()
+			return nil, nil, backendErr(backendFailed, "nothing was changed: agents cannot be kept still: %v", err)
+		}
+	}
+	if !o.agents {
+		for _, a := range chosenAgents(left) {
+			a.State, a.Why = agentStays, staysNotAsked
+			res.staying = append(res.staying, a)
+		}
 	}
 	port := c.savedPort(saved)
 	if h, _ := c.fetchHealth(port); h.Status != "ok" {
 		if err := c.startForSwitch(port, res.Backend); err != nil {
-			return because(backendErr(backendUnfinished, "%v; run this command again once Termote runs", err), err.Error())
+			release()
+			return nil, nil, because(backendErr(backendUnfinished, "%v; run this command again once Termote runs", err), err.Error())
 		}
 	}
-	return c.makeMove(port, rec, move, res)
+	return hold, release, nil
 }
 
 // startForSwitch starts the registered service, when it does not run, and
@@ -305,8 +426,9 @@ func (c *cli) startForSwitch(port int, mux string) error {
 	return c.waitBackend(port, mux)
 }
 
-// makeMove makes move's workspaces and says what came of it.
-func (c *cli) makeMove(port int, rec *switchRecord, move *switchMove, res *switchResult) error {
+// makeMove makes move's workspaces, takes its agents there, and says what came
+// of it.
+func (c *cli) makeMove(port int, rec *switchRecord, move *switchMove, hold *switchHold, res *switchResult) error {
 	res.Groups, res.Tabs, res.Panes, res.Kept, res.AsTabs = 0, 0, 0, 0, 0
 	err := c.recreateMove(port, rec, move, res)
 	res.Skipped = move.skipped()
@@ -324,8 +446,34 @@ func (c *cli) makeMove(port int, rec *switchRecord, move *switchMove, res *switc
 		c.warnf("Some tabs or panes did not get their names")
 	}
 	c.printSkipped(res)
+	if hold != nil {
+		err = c.moveAgents(port, rec, move, hold, res)
+		c.sayAgents(res)
+		if err != nil {
+			return c.agentsUnfinished(res, err)
+		}
+	}
 	c.infof("To go back: termote backend switch %s", move.From)
 	return nil
+}
+
+// takeBack takes the agents of came's way back, and says what came of it.
+func (c *cli) takeBack(port int, rec *switchRecord, came *switchMove, hold *switchHold, res *switchResult) error {
+	var err error
+	if came != nil && came.Back != nil && !came.Back.Done {
+		err = c.returnAgents(port, rec, came, hold, res)
+	} else {
+		c.setAgents(res, res.staying)
+	}
+	c.sayAgents(res)
+	if err != nil {
+		return c.agentsUnfinished(res, err)
+	}
+	return nil
+}
+
+func (c *cli) agentsUnfinished(res *switchResult, err error) error {
+	return because(backendErr(backendUnfinished, "Termote uses %s now, but not every agent came along yet: %v; to go on: termote backend switch %s --agents", res.Name, err, res.Backend), err.Error())
 }
 
 // lockSwitch keeps updates, installs and other switches out.
@@ -465,6 +613,8 @@ func (c *cli) previewSwitch(l backendLayout, move, came *switchMove, res *switch
 func (c *cli) printPreview(res *switchResult) {
 	line := func(format string, a ...any) { fmt.Fprintf(c.out, format+"\n", a...) }
 	switch {
+	case res.Resume && res.Back:
+		line("The move from %s back to %s was cut short while agents came along.", res.FromName, res.Name)
 	case res.Resume:
 		line("The move from %s to %s was cut short. Still to make: %s.", res.FromName, res.Name, countOf(res.Groups, res.Tabs, res.Panes))
 	case res.Back:
@@ -494,7 +644,11 @@ func (c *cli) printPreview(res *switchResult) {
 	}
 	c.printSkipped(res)
 	if !res.Resume {
-		line("Stays in %s, which is not stopped or changed: every program that runs, its output, the agents and their conversations.", res.FromName)
+		if res.taking {
+			line("Stays in %s, which is not stopped: every program that runs, its output, and the agents that do not come along.", res.FromName)
+		} else {
+			line("Stays in %s, which is not stopped or changed: every program that runs, its output, the agents and their conversations.", res.FromName)
+		}
 		if len(res.Running) > 0 {
 			line("Still running there, and not seen in Termote until you go back:")
 			for _, r := range res.Running {

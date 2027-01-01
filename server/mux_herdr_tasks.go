@@ -83,6 +83,14 @@ func (m *herdrMux) Interrupt(ctx context.Context, target string) error {
 	return m.typeInput(ctx, target, agentKeys["C-c"])
 }
 
+// EndInput types one Ctrl+D (inputEnder).
+func (m *herdrMux) EndInput(ctx context.Context, target string) error {
+	if !herdrPaneIDRe.MatchString(target) {
+		return inputError("invalid pane id")
+	}
+	return m.typeInput(ctx, target, ctrlD)
+}
+
 // TypeLine queues line and a carriage return as one input (pane.send_text
 // types, it does not paste).
 func (m *herdrMux) TypeLine(ctx context.Context, target, line string) error {
