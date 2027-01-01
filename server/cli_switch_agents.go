@@ -178,7 +178,10 @@ func (c *cli) planAgents(port int, l backendLayout, back bool, came *switchMove)
 				out = append(out, a)
 				if back {
 					if a.Home = came.homeOf(a); a.Home == nil {
-						a.Why = staysStartedThere
+						// On Windows none ever comes along: that is why.
+						if a.Why != staysWindows {
+							a.Why = staysStartedThere
+						}
 						continue
 					}
 				}

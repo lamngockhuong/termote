@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log"
@@ -39,7 +40,13 @@ type layoutPaneInfo struct {
 	// Move is the agent as a switch that takes it along needs it, only when
 	// asked for (backendLayout.AgentsRead).
 	Move *layoutAgent `json:"move,omitempty"`
+	// agentPane is the id the agent is read by, when that is not ID: psmux's
+	// agents are read by their tab, whose active pane they run in.
+	agentPane string
 }
+
+// readAs is the id the backend and the snapshot know p's agent by.
+func (p layoutPaneInfo) readAs() string { return cmp.Or(p.agentPane, p.ID) }
 
 type layoutTab struct {
 	ID  string `json:"id"`
@@ -144,6 +151,7 @@ func layoutPanes(ctx context.Context, m Mux, t Tab, deny []string) []layoutPaneI
 				at = max(slices.Index(t.Processes, *p.Process), 0)
 			}
 			out[at].Agent, out[at].Status, out[at].Program = p.Agent.Name, p.Agent.Status, ""
+			out[at].agentPane = p.ID
 		}
 	} else {
 		pd, _ := m.(PaneDirer)

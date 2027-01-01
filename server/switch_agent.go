@@ -161,7 +161,11 @@ func (a *agentAPI) readMoving(ctx context.Context, m Mux, pane string) (movingAg
 		return out, AgentSession{}, staysKind
 	}
 	s, found, err := agentIn(ctx, m, pane)
+	var bad inputError
 	switch {
+	case errors.As(err, &bad):
+		// No pane of m has such an id: asking again changes nothing.
+		return out, s, staysNoProcess
 	case err != nil:
 		return out, s, staysStatus
 	case !found:
@@ -448,8 +452,8 @@ func (a *agentAPI) addAgents(ctx context.Context, l *backendLayout, snap Snapsho
 		for _, t := range g.Tabs {
 			for _, p := range t.Panes {
 				if p.Agent != "" {
-					m, _, stays := a.readMoving(ctx, a.m, p.ID)
-					looks[p.ID] = look{m, stays}
+					m, _, stays := a.readMoving(ctx, a.m, p.readAs())
+					looks[p.readAs()] = look{m, stays}
 				}
 			}
 		}
@@ -468,10 +472,10 @@ func (a *agentAPI) addAgents(ctx context.Context, l *backendLayout, snap Snapsho
 				if lp.Agent == "" {
 					continue
 				}
-				m, stays := looks[lp.ID].moving, looks[lp.ID].stays
+				m, stays := looks[lp.readAs()].moving, looks[lp.readAs()].stays
 				la := &layoutAgent{movingAgent: m, Stays: stays}
 				lp.Move = la
-				p, ok := panes[lp.ID]
+				p, ok := panes[lp.readAs()]
 				if !ok {
 					la.Stays = firstReason(stays, staysNoSession)
 					continue

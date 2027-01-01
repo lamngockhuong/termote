@@ -266,10 +266,12 @@ const (
 
 type agentSwitch struct {
 	*switchTest
-	w        *agentWorld
-	tmux, hc *worldMux
-	jobs     *jobStore
-	claude   string
+	w         *agentWorld
+	tmux, hc  *worldMux
+	jobs      *jobStore
+	claude    string
+	places    []placeSpec
+	placeHome string
 }
 
 // newAgentSwitch is newSwitchTest with agents: Claude Code in %1 and Codex in
@@ -359,7 +361,8 @@ func newAgentSwitch(t *testing.T) *agentSwitch {
 	s.jobs = jobs
 	s.svc.serve = func(m Mux) http.Handler {
 		cfg := testConfig(t)
-		cfg.JobsDir, cfg.InstanceDir = jobsDir, s.stateDir()
+		cfg.JobsDir, cfg.InstanceDir, cfg.Places = jobsDir, s.stateDir(), s.places
+		cfg.PlaceEnv.home = s.placeHome
 		h, hub, _, err := buildServer(cfg, m)
 		if err != nil {
 			t.Fatal(err)
@@ -1224,5 +1227,119 @@ func TestEndProcess(t *testing.T) {
 	}
 	if err := cmd.Wait(); err == nil || !strings.Contains(err.Error(), "terminated") {
 		t.Errorf("ended by %v", err)
+	}
+}
+
+// usePsmuxAgents makes the tmux backend psmux as it answers: pane numbers of
+// each session, so a tab is the only id of its active pane. Session duan has
+// Claude Code in the second pane of its first tab, session web has another in
+// a pane with the same number.
+func (s *agentSwitch) usePsmuxAgents() {
+	t := s.svc.t
+	t.Helper()
+	usePsmux(t, true)
+	ports, find, bin, socket := psmuxPorts, tmuxAgentFind, tmuxBin, tmuxSocket
+	t.Cleanup(func() {
+		psmuxPorts, tmuxAgentFind, tmuxBin, tmuxSocket = ports, find, bin, socket
+		resetTmuxVersion()
+	})
+	none := t.TempDir()
+	psmuxPorts = &psmuxGuard{dir: func() (string, error) { return none, nil }, owner: func(int) (listenerOwner, error) { return listenerNoneSeen, nil }}
+	a, d := s.folder("a"), s.folder("d")
+	script := `#!/bin/sh
+for fmt; do :; done
+case "$1" in
+list-windows)
+	printf '%s\r\n' '$2:0:1:%2:902:@1:on:duan:claude' '$3:0:1:%2:903:@1:on:web:claude' ;;
+list-panes)
+	case "$fmt" in
+	*pane_left*) printf '%s\r\n' '$2|0|0|0,0,40,24||duan' '$2|0|1|41,0,39,24||duan' '$3|0|0|0,0,80,24||web' ;;
+	*) n=${fmt%%|*}; printf '%s\r\n' "$n|\$2|0|0|0|pwsh|` + a + `" "$n|\$2|0|1|1|claude|` + a + `" "$n|\$3|0|0|1|claude|` + d + `" ;;
+	esac ;;
+display-message)
+	case "$4" in
+	'$2:0') s='$2' p=902 name=duan dir='` + a + `' ;;
+	'$3:0') s='$3' p=903 name=web dir='` + d + `' ;;
+	*) exit 0 ;;
+	esac
+	case "$fmt" in
+	*pane_in_mode*) printf '%s\r\n' "$s:0:0:%2:$p:$name" ;;
+	*pane_current_path*) printf '%s\r\n' "$s:0:%2:77:$p:$name:$dir" ;;
+	esac ;;
+esac
+`
+	tmuxBin, tmuxSocket = filepath.Join(t.TempDir(), "psmux"), ""
+	if err := os.WriteFile(tmuxBin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	resetTmuxVersion()
+	now := func(pid int) (AgentSession, bool) {
+		id := map[int]string{902: swClaude, 903: swOther}[pid]
+		return AgentSession{Agent: "claude", ID: id, Status: "idle", PID: pid, ProcStart: "s"}, id != ""
+	}
+	tmuxAgentFind.now = now
+	tmuxAgentFind.listed = func(_ string, pid int) (AgentSession, bool) { return now(pid) }
+	switchGOOS = "windows"
+	s.svc.Stop()
+	// psmux's folders need a drive letter, or to be in a Place.
+	s.places = []placeSpec{{Path: s.dir}}
+	s.placeHome = realTemp(t)
+	s.svc.muxes["tmux"] = tmuxMux{}
+	if err := s.svc.Start(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// An agent of a psmux tab is read by the tab: it stays for what it is, with
+// its conversation and the line that resumes it.
+func TestSwitchAgentsPsmux(t *testing.T) {
+	s := newAgentSwitch(t)
+	s.usePsmuxAgents()
+	r, code := s.run("hc", "--agents", "--dry-run")
+	if code != 0 || agentStates(r) != "duan/claude:stays:windows web/claude:stays:windows" {
+		t.Fatalf("%d %s\n%s", code, agentStates(r), s.stderr.String())
+	}
+	for i, id := range []string{swClaude, swOther} {
+		if !strings.Contains(r.Agents[i].Command, "claude --resume "+id) {
+			t.Errorf("command %q", r.Agents[i].Command)
+		}
+	}
+	l, err := s.fetchLayout(s.cfg.Port, true)
+	if err != nil || len(l.Groups) != 2 || len(l.Groups[0].Tabs[0].Panes) != 2 {
+		t.Fatalf("%+v %v", l, err)
+	}
+	// The panes keep ids of their own, for the splits.
+	p := l.Groups[0].Tabs[0].Panes[1]
+	if p.ID != "$2:0.1" || p.Move == nil || p.Move.Pane != "$2:0" || p.Move.Key == "" || p.Move.Group != "$2" {
+		t.Errorf("%+v %+v", p, p.Move)
+	}
+}
+
+// An id the backend does not take is not asked about again.
+func TestSwitchAgentBadPaneID(t *testing.T) {
+	s := newAgentSwitch(t)
+	s.usePsmuxAgents()
+	a := &agentAPI{m: tmuxMux{}, files: &filesAPI{}}
+	start := time.Now()
+	_, _, stays := a.readMovingBy(context.Background(), tmuxMux{}, "$2:0.1", true, start.Add(10*time.Second))
+	if stays != staysNoProcess || time.Since(start) > 5*time.Second {
+		t.Errorf("%q after %s", stays, time.Since(start))
+	}
+}
+
+// Going back on Windows, where no agent came along: that no agent can is why
+// each stays.
+func TestSwitchAgentsBackOnWindows(t *testing.T) {
+	s := newAgentSwitch(t)
+	switchGOOS = "windows"
+	if _, code := s.run("hc", "--yes"); code != 0 {
+		t.Fatal(code, s.stderr.String())
+	}
+	pane := s.new.snap.Groups[0].Tabs[0].Panes[0].ID
+	writeClaudeSession(t, s.claude, s.folder("a"), swFourth, claudeRows(s.folder("a"), "main", "fourth"), time.Now().Add(-time.Minute))
+	s.w.add(worldProc{kind: "claude", session: swFourth, mux: "hc", pane: pane})
+	r, code := s.run("tmux", "--agents", "--dry-run")
+	if code != 0 || agentStates(r) != "api/claude:stays:windows" || !strings.Contains(r.Agents[0].Command, swFourth) {
+		t.Errorf("%d %s %+v", code, agentStates(r), r.Agents)
 	}
 }

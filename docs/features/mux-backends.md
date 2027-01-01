@@ -122,7 +122,8 @@ are in [session-tabs](session-tabs.md), the stream in [terminal-stream](terminal
   with a conversation the history finds and no other process has open, and with a process that is known
   (`server/switch_agent.go#agentAPI.readMoving`). Any doubt means it stays; the preview says why
   (`server/cli_switch_agents.go#staysWords`). The agent that runs the command always stays, and every agent of a native
-  Windows: nothing ends one cleanly there.
+  Windows, both ways: nothing ends one cleanly there, and the result has the line that resumes it. psmux numbers panes per
+  session, so an agent there is read by its tab, whose active pane it runs in (`server/backend_layout.go#layoutPaneInfo.readAs`).
 - No agent is touched until the new backend runs and has its workspaces. Then, one at a time
   (`server/cli_switch_agents.go#agentsMove.one`): it is checked again to be the same process with the same conversation, ended
   (`server/switch_agent.go#agentAPI.endMoving`: SIGTERM for Claude Code and OpenCode, one Ctrl+D in the empty input box for Codex,
