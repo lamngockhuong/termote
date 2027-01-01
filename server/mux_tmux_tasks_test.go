@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // A real tmux on a private socket: a task tab opens at a directory whose
@@ -51,7 +52,7 @@ func TestTmuxTaskTabReal(t *testing.T) {
 		t.Fatalf("tab = %+v", tab)
 	}
 	shortStart(t)
-	agentStartIdleWait = 3e9
+	taskNewShellWait = 3 * time.Second // a real shell, which has to start
 	shell, pid, err := waitTaskShell(ctx, tm, tab.Target, true)
 	if err != nil || shell != "bash" {
 		t.Fatalf("shell = %q %v", shell, err)

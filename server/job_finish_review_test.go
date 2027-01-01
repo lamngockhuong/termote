@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"os"
@@ -200,8 +201,9 @@ func TestJobFinishEnvConfirmHeldByOrigin(t *testing.T) {
 
 // Dead panes and answers that say nothing certain are not gone.
 func TestPaneGoneBackends(t *testing.T) {
-	ctx := ctx5s(t)
-	gone := func(m Mux, id string) bool { return (&agentAPI{m: m}).paneGone(ctx, id) }
+	// Each call has its own limit (paneGone's): starting the fakes, each new to
+	// the system, may take longer than one limit for all of them.
+	gone := func(m Mux, id string) bool { return (&agentAPI{m: m}).paneGone(context.Background(), id) }
 	for _, c := range []struct {
 		name  string
 		reply fakeTmuxReply

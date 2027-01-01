@@ -22,6 +22,9 @@ const testWhereami = `{"exe":"/home/u/.local/share/termote/current/bin/termote",
 func machineCLI(t *testing.T, input string, check error) *testCLI {
 	t.Helper()
 	tc := newTestCLI(t, "linux")
+	// Without a port of its own it asks the default one, where the Termote of
+	// whoever runs the tests may answer.
+	tc.saveConfig(savedConfig{Port: closedPort(t)})
 	tc.in = bufio.NewReader(strings.NewReader(input))
 	tc.runner.paths["ssh"] = true
 	tc.runner.paths["ssh-keygen"] = true
