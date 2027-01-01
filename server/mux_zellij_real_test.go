@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -76,12 +77,38 @@ func realZellij(t *testing.T) *zellijMux {
 				c.close()
 			}
 		}
+		procs := zellijTestProcs(sock)
 		exec.Command("zellij", "kill-all-sessions", "--yes").Run()
 		exec.Command("zellij", "delete-all-sessions", "--yes", "--force").Run()
+		// A pane's shell outlives its server for a moment and writes its
+		// history into home, which is removed next.
+		for deadline := time.Now().Add(5 * time.Second); slices.ContainsFunc(procs, processAlive); time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Errorf("still running after the sessions were killed: %v", procs)
+				break
+			}
+		}
 		os.RemoveAll(sock)
 		resetZellijVersion()
 	})
 	return m
+}
+
+// zellijTestProcs is the servers listening in sock, a test's own socket
+// directory, and their panes' processes.
+func zellijTestProcs(sock string) []int {
+	children, err := procChildrenFunc()
+	if err != nil {
+		return nil
+	}
+	var pids []int
+	paths, _ := filepath.Glob(filepath.Join(sock, zellijContractDir, "*"))
+	for _, p := range paths {
+		if server, err := zellijSocketOwner(p); err == nil {
+			pids = append(append(pids, server), children(server)...)
+		}
+	}
+	return pids
 }
 
 // shellEnvReadable reports whether this process can read the environment

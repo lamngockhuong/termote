@@ -112,7 +112,9 @@ func TestZellijRealTaskTab(t *testing.T) {
 		t.Errorf("pane = %+v %v", p, err)
 	}
 	shortStart(t)
-	agentStartIdleWait = 5 * time.Second
+	// A new shell's wait: one reading of a real Zellij takes 150 ms or more,
+	// and the prompt must read the same twice.
+	taskNewShellWait = 5 * time.Second
 	if got, _, err := waitTaskShell(ctx, m, tab.Target, true); err != nil || got != filepath.Base(shell) {
 		t.Fatalf("shell = %q %v, want %s", got, err, shell)
 	}
