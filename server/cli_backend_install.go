@@ -26,10 +26,19 @@ const (
 	backendDownload = 5
 	// backendFailed: the installer failed, or what it left does not run.
 	backendFailed = 6
+	// backendRolledBack: termote backend switch could not use the new
+	// backend, and Termote runs the old one again.
+	backendRolledBack = 7
+	// backendUnfinished: it changed the backend, but not everything was made
+	// there yet; the same command goes on.
+	backendUnfinished = 8
 )
 
 var backendCodes = map[int]string{backendRefused: "refused", backendIncompatible: "incompatible",
-	backendDownload: "download", backendFailed: "failed"}
+	backendDownload: "download", backendFailed: "failed", backendRolledBack: "rolled_back", backendUnfinished: "unfinished"}
+
+// backendInstallLock is held in the state dir while an install runs.
+const backendInstallLock = "backend-install.lock"
 
 // backendResult is install --json.
 type backendResult struct {
@@ -61,7 +70,9 @@ func (c *cli) backendInstall(args []string) error {
 		// Only the result goes to stdout.
 		c.out = c.errOut
 	}
-	err = c.installBackend(mux, yes, &res)
+	if err = c.installBackend(mux, yes, &res); err == nil && !res.Already {
+		c.sayInstalled(mux)
+	}
 	c.out = out
 	if !asJSON {
 		return err
@@ -83,6 +94,16 @@ func (c *cli) backendInstall(args []string) error {
 
 func backendErr(code int, format string, a ...any) error {
 	return &exitError{code: code, msg: fmt.Sprintf(format, a...)}
+}
+
+// because is err, made by backendErr, with its cause in one line.
+func because(err error, cause string) error {
+	var ee *exitError
+	if errors.As(err, &ee) {
+		cause, _, _ = strings.Cut(strings.TrimSpace(cause), "\n")
+		ee.cause = cause
+	}
+	return err
 }
 
 func (c *cli) installBackend(mux string, yes bool, res *backendResult) error {
@@ -137,7 +158,7 @@ func (c *cli) installBackend(mux string, yes bool, res *backendResult) error {
 	if err := c.ensureStateDir(); err != nil {
 		return err
 	}
-	unlock, err := lockStateFile(filepath.Join(c.stateDir(), "backend-install.lock"), 0)
+	unlock, err := lockStateFile(filepath.Join(c.stateDir(), backendInstallLock), 0)
 	if errors.Is(err, errStateLockTimeout) {
 		return backendErr(backendRefused, "another termote backend install is running")
 	} else if err != nil {
@@ -153,12 +174,16 @@ func (c *cli) installBackend(mux string, yes bool, res *backendResult) error {
 	}
 	c.auditToServerLog(auditLine("backend_install", "backend", mux, "version", res.Version, "by", "cli"))
 	c.infof("%s is installed", strings.TrimSpace(name+" "+res.Version))
+	return nil
+}
+
+// sayInstalled says how Termote uses mux, just installed on its own.
+func (c *cli) sayInstalled(mux string) {
 	if cfg, err := c.loadConfig(); err == nil && cfg == nil {
 		c.infof("Next: termote start --mux %s", mux)
 	} else if err == nil && cfg.Mux != mux {
-		c.infof("Termote keeps the backend it uses (%s); to change it: termote restart --mux %s", cfg.Mux, mux)
+		c.infof("Termote keeps the backend it uses (%s); to move to this one: termote backend switch %s", cfg.Mux, mux)
 	}
-	return nil
 }
 
 // backendRelease reads the newest release and refuses one Termote would not

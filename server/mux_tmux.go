@@ -442,8 +442,13 @@ func listWindows(ctx context.Context) (string, error) {
 		case <-time.After(30 * time.Millisecond):
 		}
 	}
-	return "", errors.New("list-windows returned no windows")
+	return "", errNoWindows
 }
+
+// errNoWindows: list-windows answered nothing each time. psmux does so when
+// no session runs, and when it fails to read them (psmuxGuard.noSession tells
+// the two apart).
+var errNoWindows = errors.New("list-windows returned no windows")
 
 // scrubTmuxSecrets removes secrets from a tmux server that is already
 // running. A tmux server started from a shell that had TERMOTE_* exported

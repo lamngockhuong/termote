@@ -44,6 +44,16 @@ describe('ServerSection', () => {
     expect((button('Stop') as HTMLButtonElement).disabled).toBe(false)
   })
 
+  it('reads the state again after a change elsewhere', async () => {
+    mock.status
+      .mockResolvedValueOnce(running)
+      .mockResolvedValue({ ...running, backend: 'hc' })
+    const { rerender } = render(<ServerSection reread={0} />)
+    await screen.findByText('Running · v2.40.0 · tmux')
+    rerender(<ServerSection reread={1} />)
+    expect(await screen.findByText('Running · v2.40.0 · hc')).toBeTruthy()
+  })
+
   it('shows the web port, and a server not running with Start only', async () => {
     mock.status.mockResolvedValueOnce({ ...running, web: true })
     const { unmount } = render(<ServerSection />)

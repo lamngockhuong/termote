@@ -83,6 +83,10 @@ export default {
   'errors.filtered': 'The file goes through a git filter. Use a terminal',
   'errors.finish_agent_background':
     'The agent still runs work in the background. Wait for it',
+  'errors.backend_changed':
+    'Termote runs another terminal backend now. Try again',
+  'errors.finish_agent_elsewhere':
+    "The job's agent is in the terminal backend Termote used before, where it cannot be seen. Go back to that backend first",
   'errors.finish_agent_left':
     'The agent left after this was shown. Look at the job again, then try again',
   'errors.finish_agent_changed': "The job's pane runs another agent now",

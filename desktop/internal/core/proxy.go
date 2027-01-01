@@ -151,6 +151,10 @@ type Proxy struct {
 	// for the page, asking the user first where it must, and answers once
 	// it ended.
 	ServerAction func(ctx context.Context, action string) (ServerAnswer, error)
+	// BackendOffer is what the current target can move to, and
+	// SwitchBackend moves it, asking the user first (backend_switch.go).
+	BackendOffer  func(ctx context.Context) BackendOffer
+	SwitchBackend func(ctx context.Context, to string) (SwitchAnswer, error)
 	// StartServer asks the user, in a native dialog, to start the current
 	// target's server (the offline page's button): true once they said yes
 	// and it started (it runs on, ServerOp tells how it goes).
@@ -405,6 +409,8 @@ func (p *Proxy) serveOwn(w http.ResponseWriter, r *http.Request) {
 		p.serveServerStatus(w, r)
 	case "/desktop/server":
 		p.serveServerAction(w, r)
+	case BackendPath:
+		p.serveBackend(w, r)
 	case "/desktop/start-options", "/desktop/start-options/preview":
 		p.serveStartOptions(w, r)
 	case "/desktop/phone/addresses", "/desktop/phone/pair":

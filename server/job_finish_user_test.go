@@ -499,3 +499,20 @@ func TestPaneGone(t *testing.T) {
 		t.Error("a core that does not run")
 	}
 }
+
+// The job's agent is in the backend Termote left: it may still work there, so
+// its worktree is neither offered nor removed.
+func TestJobFinishAgentInTheBackendLeft(t *testing.T) {
+	ft := newFinishTest(t, true)
+	ft.push()
+	ft.f.mu.Lock()
+	ft.f.name = "hc"
+	ft.f.mu.Unlock()
+	ft.set(func(j *job) { j.State = "review"; j.Agent.Key = "w9:p9" })
+	for _, in := range []map[string]any{{"close": true}, {"close": true, "removeWorktree": true}} {
+		ft.refused("elsewhere", in, http.StatusConflict, "finish_agent_elsewhere")
+	}
+	if c := ft.agent.cleanupOf(ft.f.snap, nil, ft.job(), jobLive{Status: "unknown"}); c != nil {
+		t.Errorf("offered %+v", c)
+	}
+}

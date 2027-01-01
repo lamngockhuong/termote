@@ -54,6 +54,7 @@ Covers tmux, psmux, Herdr, Zellij and herdr-core, panes, groups, worktrees and t
 - Herdr autostart
 - Backend start
 - Backend install
+- Backend switch
 - Zellij sessions
 - herdr-core
 - herdr-core restore_screen
@@ -115,6 +116,7 @@ Covers agent status, overview, subagents, starting and resuming agents, usage, p
 - Job issues
 - Finishing a job
 - Job dispatcher
+- Agents in the backend Termote left
 - Schedules
 - PR triggers
 
@@ -199,6 +201,7 @@ Covers the desktop app and its proxy between the webview and the desktop socket.
 - Desktop debug mode
 - Desktop goroutine dump and watchdog
 - Desktop backend choice
+- Desktop backend switch
 - Desktop install
 - Desktop update
 - Desktop self-update

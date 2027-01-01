@@ -120,3 +120,40 @@ func TestPsmuxCommandsRefusedOnATakenPort(t *testing.T) {
 		t.Errorf("tmux command checked: %v", cmd.Err)
 	}
 }
+
+// No session runs only when nothing listens on any port psmux recorded; what
+// cannot be read is no such answer.
+func TestPsmuxNoSession(t *testing.T) {
+	dir := t.TempDir()
+	owners := map[int]listenerOwner{50001: listenerNoneSeen, 50009: listenerTrustedOwner}
+	var unread, noDir error
+	at := dir
+	g := &psmuxGuard{dir: func() (string, error) { return at, noDir }, owner: func(p int) (listenerOwner, error) { return owners[p], unread }}
+	for name, port := range map[string]string{"old.port": "50001", "junk.port": "x", "__warm__.port": "50009", "work.key": "50009"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(port), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !g.noSession() {
+		t.Error("files left behind count as a session")
+	}
+	at = filepath.Join(dir, "missing")
+	if !g.noSession() {
+		t.Error("no data dir counts as a session")
+	}
+	if at = ""; g.noSession() {
+		t.Error("an unknown dir counts as none")
+	}
+	at = dir
+	if noDir = errors.New("no profile"); g.noSession() {
+		t.Error("an unreadable profile counts as none")
+	}
+	noDir = nil
+	if unread = errors.New("no TCP table"); g.noSession() {
+		t.Error("unreadable listeners count as none")
+	}
+	unread = nil
+	if owners[50001] = listenerTrustedOwner; g.noSession() {
+		t.Error("a session that runs is missed")
+	}
+}

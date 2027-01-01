@@ -75,6 +75,13 @@ already runs before the others) and prints how to change it. When several are in
 one they want and pass it as `--mux`. With `--no-auth`, herdr-core and Herdr are left out.
 `start` and `restart` also start a herdr-core or Herdr that is not running.
 
+`termote backend switch <backend>` moves a Termote that is in use to another backend, and back. Run it only when
+the user asks for it, never because you think another backend suits them. Show them
+`termote backend switch hc --dry-run` first: it restarts Termote, so every connected device drops, and the programs and agents that
+run stay in the old backend, you among them when you run in one of its panes. After their yes, run it with `--yes`.
+Exit 7 means the new backend did not start and Termote is back on the old one; exit 8 means the same command finishes
+the rest.
+
 ## Choose and start
 
 | The user wants                     | Command                             |

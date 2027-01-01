@@ -26,10 +26,12 @@ func cliMessages(t *testing.T) map[string]string {
 // The server's test runs the commands and checks them against the same file.
 func TestCLIMessages(t *testing.T) {
 	want := map[string]string{
-		"desktop-link-not-running":      notRunningText,
-		"desktop-link-never-started":    neverStartedText,
-		"restart-never-started":         notSetUp,
-		"backend-install-download-exit": strconv.Itoa(backendDownloadExit),
+		"desktop-link-not-running":        notRunningText,
+		"desktop-link-never-started":      neverStartedText,
+		"restart-never-started":           notSetUp,
+		"backend-install-download-exit":   strconv.Itoa(backendDownloadExit),
+		"backend-switch-rolled-back-exit": strconv.Itoa(switchRolledBackExit),
+		"backend-switch-unfinished-exit":  strconv.Itoa(switchUnfinishedExit),
 	}
 	got := cliMessages(t)
 	if len(got) != len(want) {

@@ -913,3 +913,20 @@ func TestMuxDirWritable(t *testing.T) {
 		t.Error("an empty dir holds everything")
 	}
 }
+
+// Settings suggests a move to the users of tmux, psmux and Zellij only, and
+// not in a container, whose backend comes with its image.
+func TestMuxUpdateSuggestsAMove(t *testing.T) {
+	first := osMuxes("linux", hostArch())[0]
+	for _, c := range []struct {
+		backend   string
+		container bool
+		want      string
+	}{{"tmux", false, first}, {"zellij", false, first}, {"herdr", false, ""}, {"hc", false, ""}, {"tmux", true, ""}} {
+		f := newMuxFakeUpdater(t, c.backend, muxTestEnv{goos: "linux", home: "/nowhere"}, "/usr/bin/"+c.backend, "")
+		f.env.container = c.container
+		if got := f.check(context.Background(), false).info.SwitchTo; got != c.want {
+			t.Errorf("%+v: %q", c, got)
+		}
+	}
+}

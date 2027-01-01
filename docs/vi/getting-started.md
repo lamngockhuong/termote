@@ -90,7 +90,7 @@ PWA chạy được khi không có mạng và dùng như một ứng dụng gố
 
 ### Phiên
 
-Termote cần một backend terminal. Lần `termote start` đầu tiên dùng herdr-core hoặc Herdr nếu đang chạy, nếu không thì dùng backend đã cài đầu tiên theo thứ tự [herdr-core](https://herdr.dev/core/) (nên dùng), [Herdr](https://herdr.dev/#install), tmux (psmux trên Windows), [Zellij](https://zellij.dev/documentation/installation); máy có nhiều backend và lệnh chạy trong terminal thì nó hỏi bạn. Trên Windows ARM, Herdr đứng đầu vì herdr-core chưa có bản cài. Máy chưa có backend nào thì chạy `termote backend install hc` (hoặc `herdr`); `termote backend list` cho biết máy đang có gì. Lựa chọn được lưu lại; muốn đổi thì chạy `termote restart --mux <backend>`.
+Termote cần một backend terminal. Lần `termote start` đầu tiên dùng herdr-core hoặc Herdr nếu đang chạy, nếu không thì dùng backend đã cài đầu tiên theo thứ tự [herdr-core](https://herdr.dev/core/) (nên dùng), [Herdr](https://herdr.dev/#install), tmux (psmux trên Windows), [Zellij](https://zellij.dev/documentation/installation); máy có nhiều backend và lệnh chạy trong terminal thì nó hỏi bạn. Trên Windows ARM, Herdr đứng đầu vì herdr-core chưa có bản cài. Máy chưa có backend nào thì chạy `termote backend install hc` (hoặc `herdr`); `termote backend list` cho biết máy đang có gì. Lựa chọn được lưu lại; muốn đổi thì chạy `termote backend switch <backend>`: lệnh này tạo lại các workspace và tab của bạn trong herdr-core hoặc Herdr, và có thể đưa bạn quay lại (`termote restart --mux <backend>` thì chỉ đổi backend).
 
 Termote sắp xếp terminal theo ba cấp: **group → tab → pane**. Với tmux, mỗi group là một phiên tmux (Termote liệt kê mọi phiên trên tmux server, kể cả phiên bạn tự mở) và mỗi tab là một window tmux:
 

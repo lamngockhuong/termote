@@ -3031,6 +3031,17 @@ describe('tasks API', () => {
     })
   })
 
+  it('takes only herdr-core or Herdr as a backend to move to', async () => {
+    mockFetch(
+      { body: { switchTo: 'hc' } },
+      { body: { switchTo: 'herdr' } },
+      { body: { switchTo: 'hc; rm' } },
+    )
+    expect((await fetchMuxUpdate()).switchTo).toBe('hc')
+    expect((await fetchMuxUpdate()).switchTo).toBe('herdr')
+    expect((await fetchMuxUpdate()).switchTo).toBeUndefined()
+  })
+
   it("reads the backend's update, keeping only what it understands", async () => {
     const { calls } = mockFetch(
       {

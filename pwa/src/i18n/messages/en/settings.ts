@@ -52,7 +52,7 @@ export default {
   'settings.keywords.devices':
     'pair, signed-in browsers, log out, sign out, pair again, another user, clear this device',
   'settings.keywords.server':
-    'logs, start options, service, port, web access, LAN, Tailscale, Cloudflare Tunnel, proxy header, password',
+    'logs, start options, service, terminal backend, switch, move, go back, tmux, psmux, Zellij, Herdr, herdr-core, port, web access, LAN, Tailscale, Cloudflare Tunnel, proxy header, password',
   'settings.keywords.lan':
     'wifi, wi-fi, trusted networks, block, other devices, unknown network',
   'settings.cluster.agents': 'Agents',
@@ -850,6 +850,32 @@ export default {
   'settings.backend.newer': 'Version {version} is available.',
   'settings.backend.current': 'This is the newest version.',
   'settings.backend.how': 'Run in a terminal on the host:',
+  // Moving to another backend (components/backend-switch-card.tsx)
+  'settings.backendSwitch.title': 'Move to {name}?',
+  'settings.backendSwitch.why':
+    '{from} only keeps terminals running. {to} is made for coding agents: it knows which one works, waits or needs you, and keeps workspaces with their tabs and panes.',
+  'settings.backendSwitch.what':
+    'Your workspaces and tabs are made again there, with their names, folders and splits. What runs stays in {from}, and you can go back.',
+  'settings.backendSwitch.move': 'Move to {name}…',
+  'settings.backendSwitch.back': 'Go back to {name}…',
+  'settings.backendSwitch.backHint':
+    'Your workspaces in {name} are still there. Nothing is made again.',
+  'settings.backendSwitch.resume': 'Finish the move to {name}…',
+  'settings.backendSwitch.resumeHint':
+    'The last move did not make everything. Going on makes only what is missing.',
+  'settings.backendSwitch.later': 'Not now',
+  'settings.backendSwitch.how':
+    'To move, run this in a terminal on the computer Termote runs on:',
+  'settings.backendSwitch.howMachine':
+    'To move, run this in a terminal on {label}:',
+  'settings.backendSwitch.working':
+    'Working on it: answer the question the app asks. Termote restarts, and every device drops for a moment.',
+  'settings.backendSwitch.done': 'Termote now uses {name}.',
+  'settings.backendSwitch.rolledBack':
+    '{to} did not start, so Termote uses {from} again.',
+  'settings.backendSwitch.cause': 'Reason: {cause}',
+  'settings.backendSwitch.unfinished':
+    'Termote now uses {name}, but not everything was made there.',
   'settings.backend.release': 'Release page',
   'settings.backend.run': 'Update {name} in a new tab',
   'settings.backend.runStarted': 'Updating {name} in tab {tab}.',

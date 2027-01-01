@@ -124,6 +124,44 @@ func psmuxPortsOwned(dir string, owner func(port int) (listenerOwner, error)) er
 	return nil
 }
 
+// psmuxWarm ends the name of the server psmux keeps ready for the next
+// session: it holds no session and psmux lists none for it.
+const psmuxWarm = "__warm__"
+
+// noSession reports that no psmux session runs: nothing listens on any port
+// psmux recorded (a file left behind by a restart of the computer counts for
+// nothing). Anything that cannot be read is no such answer.
+func (g *psmuxGuard) noSession() bool {
+	dir, err := g.dir()
+	if err != nil || dir == "" {
+		return false
+	}
+	ents, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return true
+	}
+	if err != nil {
+		return false
+	}
+	for _, e := range ents {
+		name, ok := strings.CutSuffix(e.Name(), ".port")
+		if !ok || strings.HasSuffix(name, psmuxWarm) {
+			continue
+		}
+		port, ok, err := readPsmuxPort(filepath.Join(dir, e.Name()))
+		if err != nil {
+			return false
+		}
+		if !ok {
+			continue
+		}
+		if o, err := g.owner(port); err != nil || o != listenerNoneSeen {
+			return false
+		}
+	}
+	return true
+}
+
 // readPsmuxPort reads the port in path; ok is false for a file that holds no
 // port, err set when the file cannot be read. A file gone since the listing
 // (its session ended) holds no port.

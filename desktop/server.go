@@ -338,3 +338,47 @@ func (d *desktop) phonePair(ctx context.Context, r core.PhonePairRequest) (core.
 		return d.askDefault(ctx, d.tr("phone.title"), q.Message, d.tr("phone.yes"), !q.Risky)
 	})
 }
+
+// backendOffer is what the current target's CLI offers to move to.
+func (d *desktop) backendOffer(ctx context.Context) core.BackendOffer {
+	b := d.current()
+	if b == nil {
+		return core.BackendOffer{To: []string{}}
+	}
+	return d.servers.BackendOffer(ctx, b.Target)
+}
+
+// switchBackend moves the current target to backend to for the page: the CLI
+// says what the move does, the user agrees to that in a native dialog, and
+// the CLI moves. It answers once that ended; nothing it starts is cut short by
+// the page going away.
+func (d *desktop) switchBackend(ctx context.Context, to string) (core.SwitchAnswer, error) {
+	b := d.current()
+	if b == nil {
+		return core.SwitchAnswer{}, errNoTarget
+	}
+	t := b.Target
+	hold, err := d.gate.Hold(t.ID, core.OpBackend, askWait)
+	if err != nil {
+		return core.SwitchAnswer{}, err
+	}
+	defer hold.Release()
+	plan, err := d.servers.PlanSwitch(ctx, t, to)
+	if err != nil {
+		return core.SwitchAnswer{}, err
+	}
+	yes := "switch.yes"
+	if plan.Back {
+		yes = "switch.yes.back"
+	}
+	if !d.ask(ctx, d.tr("switch.title"), core.SwitchConfirmText(d.lang(), t, plan), d.tr(yes, core.BackendName(core.TargetGOOS(t), to))) {
+		return core.SwitchAnswer{State: core.SwitchCancelled}, nil
+	}
+	hold.Keep()
+	ans, err := d.servers.Switch(context.WithoutCancel(ctx), t, to)
+	// Also after a failure: Termote was stopped and started.
+	if d.isCurrent(t) {
+		d.refreshAsync()
+	}
+	return ans, err
+}

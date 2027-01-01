@@ -1413,6 +1413,12 @@ func (a *agentAPI) settleLeases(ctx context.Context, snap Snapshot, list []job) 
 		if !waiting && !l.abandoned(now, self) {
 			continue
 		}
+		if keptElsewhere(a.m, l.Pane) || keptElsewhere(a.m, l.Tab) {
+			// Its tab and worktree stay, and it is not started again: an agent
+			// may work there.
+			a.leaveLease(j.ID, tabLeft)
+			continue
+		}
 		if p, ok := leasePane(snap, l, self); ok && p.pane.Agent != nil {
 			ag, err := a.jobAgentFor(l.Pane)
 			switch {

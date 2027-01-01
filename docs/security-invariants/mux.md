@@ -56,7 +56,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   backend choice in [desktop.md](desktop.md)). Nothing is installed without a yes: the prompt in a terminal
   (default no), or `--yes`; without either it refuses. It refuses root and the container, never runs `sudo`, does
   nothing when the backend is there, and refuses one that is there but too old, naming its own update. It never
-  reads or changes the saved backend beyond saying which one is saved. herdr-core and Herdr are installed by upstream's own scripts, **the
+  reads or changes the saved backend beyond saying which one is saved (Backend switch, below, changes it, and installs
+  through here). herdr-core and Herdr are installed by upstream's own scripts, **the
   reviewed copies in the binary**, never one fetched: `server/backend_scripts/README.md` records each copy's source, date
   and SHA-256, which a test compares with the files (kept byte for byte by `.gitattributes`), with upstream's
   Apache-2.0 license beside them (`termote backend license` prints both). A weekly workflow
@@ -85,6 +86,37 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   `%LOCALAPPDATA%\Programs\Herdr\bin`, winget's) and in a Homebrew this user may write: another
   user's is never run unless PATH names it. The service puts such a folder at the end of its own PATH, never
   before one of the user's.
+- **Backend switch** (`termote backend switch <backend>`, `server/cli_backend_switch.go`, `server/cli_backend_recreate.go`,
+  `server/backend_switch_record.go`, `server/backend_recreate.go`, `server/backend_layout.go`;
+  `GET`/`POST /api/mux/backend/layout`): changes the saved backend and makes the old one's workspaces again in
+  herdr-core or Herdr. Only the CLI starts it, or the desktop app running the CLI (Desktop backend switch in
+  [desktop.md](desktop.md)): no route of the server changes a backend.
+  - **The route** reads the workspaces (GET) or makes one piece of one (POST: a workspace, a tab, a pane beside
+    another, or names). Only a request on the CLI local socket reaches it: over TCP, the desktop socket, the machine
+    bridge and the container's CLI socket it answers 404, whatever the sign-in. POST goes through `requireWriteRole` and
+    the JSON body limit, makes things in herdr-core and Herdr only (501 in the others, so the backend left is never
+    written), and names the backend it is for: another one running answers 409 `backend_changed`, so an id of one
+    backend is never used in another. A folder goes through `resolveGroupCwd` and its deny list, as a new workspace's
+    does; names lose control and format characters and a leading `-`, and are cut to 64 bytes (`recreateName`). Both
+    reach a backend by RPC or argv alone, never a shell or a tmux format. Errors are logged, never returned. Each new
+    workspace writes an `audit:` line `backend_recreate`.
+  - **Refused**, with nothing changed: in a container, as root, without a yes (the prompt, default no, or `--yes`),
+    while an update, an install or another switch runs (`update.lock`, `backend-install.lock`, `backend-switch.lock`),
+    with sign-in off unless the target's own allow option is on, on a machine where Termote was never started, for a
+    backend that cannot run or be installed here, and where the change would move the port or make a new password.
+  - **Only `mux` changes** in the config (and `hc`'s path and environment): every other option, the password's hash and
+    the paired devices stay. The command never makes, reads or shows a password.
+  - **The new backend has to answer healthy** before anything is made in it. When it does not, the old config is
+    written back and Termote started with it again (exit 7, `audit:` `backend_switch_rolled_back`). Ctrl+C and a closed
+    terminal wait until one of the two runs.
+  - **The record** (`<state dir>/backend-switch.json`, 0600, written whole) holds ids, names, folders and layout of
+    each move and what was made for it: no command line, no output, no secret. It is saved before each request and after
+    each answer, so a run cut short goes on with what is missing (exit 8, then the same command), and looks for what its
+    last request made before it asks again. A workspace the record does not hold is never touched; one it holds is made
+    again only once it is gone.
+  - **Keys of a backend left**: no two backends write a pane or tab key alike (`keyBackend`, `TestKeyBackend`). A key of
+    another backend than the running one means "cannot be seen from here", never "gone" (`keptElsewhere`): see Job
+    dispatcher, Job ledger and Orchestrator asks in [agents.md](agents.md).
 - **Zellij sessions** (`server/mux_zellij*.go`, `server/zellij_*.go`; Zellij 0.45 or later,
   `newMux` and `start` check it; Linux and macOS natively, refused on Windows by `start`/`restart`
   and `newMux`, never by the shared `validateMux`, so `container up --mux zellij` works on any
@@ -1219,7 +1251,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   `mux-update` task in [agents.md](agents.md)): `requireMethod(GET)`, `crossSiteRejection`,
   `requireWriteRole` (a view-only device is 403 `view_only`: the answer names paths under home),
   `Cache-Control: no-store`; `caps.muxUpdate` is set for a full client only, when the backend has an
-  updater (tmux, psmux, Herdr, Zellij, herdr-core). One evaluation at a time (the route's and a
+  updater (tmux, psmux, Herdr, Zellij, herdr-core). `switchTo` (`hc` or `herdr`, for tmux, psmux and Zellij only, never in a
+  container) is the backend Settings suggests; the page writes the command itself and takes only those two ids. One evaluation at a time (the route's and a
   run's share the lock), bounded at 30 s; it
   takes nothing from the client (no path, command, version or `fresh` flag: a page cannot make the
   server ask the sources more often than the cache allows). The binary is the one the backend runs,

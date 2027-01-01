@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   RemoteName,
@@ -342,6 +342,48 @@ describe('StartOptionsSection', () => {
     expect(
       screen.queryByRole('switch', { name: 'Allow herdr without sign-in' }),
     ).toBeNull()
+  })
+
+  it('reads the options again after a move, keeping what is typed', async () => {
+    mock.read.mockResolvedValueOnce(ok())
+    const { rerender } = render(<StartOptionsSection reread={0} />)
+    await screen.findByDisplayValue('7680')
+    const type = (label: string, v: string) =>
+      fireEvent.change(field(label), { target: { value: v } })
+    type('Port', '7700')
+    type('Tailscale name', 'box.ts.net')
+    fireEvent.click(sw(TS))
+    fireEvent.click(sw('Set a new password'))
+    // Chosen before the move: applied after it, it would undo the move
+    type('Terminal backend', 'zellij')
+    mock.read.mockResolvedValue(ok({ mux: 'hc', user: 'bob' }))
+    rerender(<StartOptionsSection reread={1} />)
+    await waitFor(() => expect(field('Terminal backend').value).toBe('hc'))
+    expect(field('Port').value).toBe('7700')
+    expect(field('Username').value).toBe('bob')
+    expect(field('Tailscale name').value).toBe('box.ts.net')
+    expect(isOn(TS)).toBe(true)
+    mock.preview.mockResolvedValue({ kind: 'ok' } as StartOptionsPreview)
+    mock.apply.mockResolvedValue({ kind: 'cancelled' })
+    fireEvent.click(button('Apply and restart'))
+    await waitFor(() =>
+      expect(mock.apply).toHaveBeenCalledWith({
+        port: 7700,
+        tailscale: 'box.ts.net',
+        fresh: true,
+      }),
+    )
+  })
+
+  it('does not show a read from before a move that ends after it', async () => {
+    let end: (r: StartOptionsRead) => void = () => {}
+    mock.read.mockReturnValueOnce(new Promise((r) => (end = r)))
+    const { rerender } = render(<StartOptionsSection reread={0} />)
+    mock.read.mockResolvedValue(ok({ mux: 'hc' }))
+    rerender(<StartOptionsSection reread={1} />)
+    await screen.findByDisplayValue('7680')
+    await act(async () => end(ok()))
+    expect(field('Terminal backend').value).toBe('hc')
   })
 
   it('hides what the OS cannot run', async () => {

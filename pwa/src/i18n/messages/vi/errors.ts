@@ -81,6 +81,10 @@ export default {
   'errors.filtered': 'File được git xử lý qua filter. Hãy dùng terminal',
   'errors.finish_agent_background':
     'Agent vẫn còn việc chạy nền. Hãy chờ nó xong',
+  'errors.backend_changed':
+    'Termote đang dùng backend terminal khác. Hãy thử lại',
+  'errors.finish_agent_elsewhere':
+    'Agent của việc này ở trong backend terminal Termote dùng trước đó nên không nhìn thấy được. Hãy quay lại backend đó trước',
   'errors.finish_agent_left':
     'Agent đã thoát trong lúc bạn đang xem. Hãy xem lại việc này rồi thử lại',
   'errors.finish_agent_changed': 'Pane của việc này giờ chạy một agent khác',

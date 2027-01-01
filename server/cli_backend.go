@@ -11,7 +11,8 @@ import (
 )
 
 // termote backend: which terminal backends this computer has, and installing
-// one for this user. Nothing here reads or changes which backend is saved.
+// one for this user. Only switch (cli_backend_switch.go) changes which one is
+// saved.
 
 //go:embed backend_scripts/README.md backend_scripts/LICENSE
 //go:embed backend_scripts/hc-install.sh backend_scripts/hc-install.ps1
@@ -20,6 +21,7 @@ var backendScriptFS embed.FS
 
 const backendUsage = `usage: termote backend list [--json]
        termote backend install <hc|herdr|tmux|zellij> [--yes] [--json]
+       termote backend switch <hc|herdr|tmux|zellij> [--dry-run] [--yes] [--json]
        termote backend license`
 
 // backendHost is what termote backend reads of the machine, for tests to set.
@@ -43,6 +45,8 @@ func (c *cli) cmdBackend(args []string) error {
 		return c.backendList(args[1:])
 	case "install":
 		return c.backendInstall(args[1:])
+	case "switch":
+		return c.backendSwitch(args[1:])
 	case "license":
 		if len(args) > 1 {
 			return usageError(backendUsage)
@@ -96,6 +100,9 @@ type backendListing struct {
 	// a usable one.
 	Pick     string        `json:"pick,omitempty"`
 	Backends []backendInfo `json:"backends"`
+	// Switch is what termote backend switch offers; left out before the
+	// first start. The desktop app shows its button for it only.
+	Switch *backendOffer `json:"switch,omitempty"`
 }
 
 // backendName is how a person knows a backend.
@@ -237,6 +244,7 @@ func (c *cli) backendList(args []string) error {
 	cfg, err := c.loadConfig()
 	if l.Configured = err != nil || cfg != nil; cfg != nil {
 		l.Saved = cfg.Mux
+		l.Switch = c.switchOffer(l)
 	}
 	if asJSON {
 		return c.backendJSON(l)

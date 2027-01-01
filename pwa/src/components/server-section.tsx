@@ -22,7 +22,9 @@ type Notice =
 // the Termote the app reaches, and Start, Stop and Restart, which the app
 // runs with that Termote's own CLI. The app asks in a native dialog before a
 // stop or a restart, since every device connected loses its terminals.
-export function ServerSection() {
+// Another number in reread: Termote was restarted elsewhere in Settings, read
+// its state again.
+export function ServerSection({ reread = 0 }: { reread?: number }) {
   const { t } = useT()
   const [status, setStatus] = useState<DesktopServerStatus | null>(null)
   const [loaded, setLoaded] = useState(false)
@@ -34,9 +36,10 @@ export function ServerSection() {
     setLoaded(true)
   }, [])
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reread asks for it
   useEffect(() => {
     void refresh()
-  }, [refresh])
+  }, [refresh, reread])
 
   const act = async (action: ServerAction) => {
     setWorking(action)

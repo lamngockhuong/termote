@@ -65,7 +65,8 @@ func (r *askReservations) take(id string) (release func(), ok bool) {
 
 // askLive is whether the orchestrator that asked still runs in its pane.
 type askLive struct {
-	// Status: running, or gone (the pane runs no agent, or another one).
+	// Status: running, gone (the pane runs no agent, or another one), or
+	// unknown (it is in the backend Termote used before).
 	Status string `json:"status"`
 	PaneID string `json:"paneId,omitempty"`
 	Ref    string `json:"ref,omitempty"`
@@ -316,6 +317,8 @@ func (a *agentAPI) askViewIn(snap Snapshot, jobs []job, q ask) askView {
 		if s, err := a.session(p.pane.ID); err == nil && q.Agent.matches(p, s) {
 			v.Live = &askLive{Status: "running", PaneID: p.pane.ID, Ref: p.ref()}
 		}
+	} else if keptElsewhere(a.m, q.Agent.Key) {
+		v.Live.Status = "unknown"
 	}
 	return v
 }

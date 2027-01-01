@@ -1,5 +1,12 @@
 import { RotateCcw, X } from 'lucide-react'
-import { type ReactNode, useCallback, useEffect, useId, useState } from 'react'
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react'
 import { RowHintId, useRowHint } from '../hooks/use-row-hint'
 import { useT } from '../i18n/i18n-context'
 import {
@@ -82,6 +89,30 @@ export function draftOf(
     allowLocalUsers: o.allowLocalUsers.join('\n'),
     fresh: false,
   }
+}
+
+// carryDraft is draft, made over the options of was, over those of now: what
+// the user changed stays, but the backend is the one in use now. It is for a
+// change of backend made elsewhere: a choice from before it would undo it.
+export function carryDraft(
+  was: StartOptionsState,
+  draft: Draft,
+  now: StartOptionsState,
+): Draft {
+  const dirty = dirtyFields(was.options, draft)
+  const old = draftOf(was.options, was.lastNames)
+  const base = draftOf(now.options, now.lastNames)
+  const out = { ...draft, on: { ...draft.on }, mux: base.mux }
+  const keep = <K extends keyof Draft>(k: K) => {
+    out[k] = base[k]
+  }
+  for (const k of Object.keys(base) as (keyof Draft)[])
+    if (k !== 'on' && !NAMES.has(k) && !dirty.has(k)) keep(k)
+  for (const k of REMOTE_NAMES) {
+    if (draft[k] === old[k]) out[k] = base[k]
+    if (draft.on[k] === old.on[k]) out.on[k] = base.on[k]
+  }
+  return out
 }
 
 // lines are the entries of a list typed one per line
@@ -392,10 +423,14 @@ function Row({
 export function StartOptionsSection({
   onOpenUpdates,
   onApplied,
+  reread = 0,
 }: {
   onOpenUpdates?: () => void
   // Termote restarted with the new options
   onApplied?: () => void
+  // Another number: the backend was changed elsewhere in Settings, read the
+  // options again
+  reread?: number
 }) {
   const { t } = useT()
   const id = useId()
@@ -415,26 +450,42 @@ export function StartOptionsSection({
     if (!fresh) setPw(NO_PASSWORD)
   }, [fresh])
 
+  // The options on screen, and the newest read: an older one that ends later
+  // does not put the options from before a move back
+  const shown = useRef<StartOptionsState | null>(null)
+  const reads = useRef(0)
+
   const show = useCallback((s: StartOptionsState) => {
+    shown.current = s
     setState(s)
     setDraft(draftOf(s.options, s.lastNames))
     setReach(null)
   }, [])
 
   const load = useCallback(async () => {
+    const read = ++reads.current
     const r = await fetchStartOptions()
-    if (r.kind === 'ok') {
+    if (read !== reads.current) return
+    const was = shown.current
+    if (r.kind === 'ok' && was) {
+      shown.current = r.state
+      setState(r.state)
+      setDraft((d) => d && carryDraft(was, d, r.state))
+      setError(null)
+    } else if (r.kind === 'ok') {
       show(r.state)
       setError(null)
     } else {
+      shown.current = null
       setState(null)
       setError(r)
     }
   }, [show])
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reread asks for it
   useEffect(() => {
     void load()
-  }, [load])
+  }, [load, reread])
 
   const say = (e: StartOptionsError): Notice => ({
     tone: 'alert',
@@ -506,8 +557,9 @@ export function StartOptionsSection({
       default:
         setNotice(say(res))
     }
+    const read = ++reads.current
     const r = await fetchStartOptions()
-    if (r.kind === 'ok') show(r.state)
+    if (r.kind === 'ok' && read === reads.current) show(r.state)
   }
 
   const dirty = dirtyFields(o, draft)

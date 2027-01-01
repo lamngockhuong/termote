@@ -47,7 +47,7 @@ export default {
   'settings.keywords.devices':
     'ghép, trình duyệt đã đăng nhập, đăng xuất, ghép cặp lại, người dùng khác, xóa dữ liệu thiết bị',
   'settings.keywords.server':
-    'log, tùy chọn khởi động, dịch vụ, cổng, truy cập web, LAN, Tailscale, Cloudflare Tunnel, header proxy, mật khẩu',
+    'log, tùy chọn khởi động, dịch vụ, backend terminal, chuyển, quay lại, tmux, psmux, Zellij, Herdr, herdr-core, cổng, truy cập web, LAN, Tailscale, Cloudflare Tunnel, header proxy, mật khẩu',
   'settings.keywords.lan':
     'wifi, wi-fi, mạng tin cậy, chặn, thiết bị khác, mạng lạ',
   'settings.cluster.agents': 'Agent',
@@ -835,6 +835,31 @@ export default {
   'settings.backend.current': 'Đây là phiên bản mới nhất.',
   'settings.backend.how':
     'Chạy lệnh này trong một terminal trên máy chạy server:',
+  'settings.backendSwitch.title': 'Chuyển sang {name}?',
+  'settings.backendSwitch.why':
+    '{from} chỉ giữ cho terminal chạy tiếp. {to} được làm cho coding agent: nó biết agent nào đang làm, đang chờ hay cần bạn, và giữ các workspace cùng tab và pane của chúng.',
+  'settings.backendSwitch.what':
+    'Các workspace và tab của bạn được tạo lại ở đó, giữ tên, thư mục và cách chia pane. Những gì đang chạy ở lại trong {from}, và bạn có thể quay lại.',
+  'settings.backendSwitch.move': 'Chuyển sang {name}…',
+  'settings.backendSwitch.back': 'Quay lại {name}…',
+  'settings.backendSwitch.backHint':
+    'Các workspace của bạn trong {name} vẫn còn nguyên. Termote không tạo lại gì.',
+  'settings.backendSwitch.resume': 'Chuyển nốt sang {name}…',
+  'settings.backendSwitch.resumeHint':
+    'Lần chuyển trước chưa tạo đủ. Chuyển tiếp chỉ tạo phần còn thiếu.',
+  'settings.backendSwitch.later': 'Để sau',
+  'settings.backendSwitch.how':
+    'Để chuyển, chạy lệnh này trong terminal trên máy đang chạy Termote:',
+  'settings.backendSwitch.howMachine':
+    'Để chuyển, chạy lệnh này trong terminal trên {label}:',
+  'settings.backendSwitch.working':
+    'Đang thực hiện: hãy trả lời câu hỏi của ứng dụng. Termote khởi động lại và mọi thiết bị sẽ mất kết nối trong giây lát.',
+  'settings.backendSwitch.done': 'Termote đang dùng {name}.',
+  'settings.backendSwitch.rolledBack':
+    '{to} không khởi động được nên Termote dùng lại {from}.',
+  'settings.backendSwitch.cause': 'Lý do: {cause}',
+  'settings.backendSwitch.unfinished':
+    'Termote đang dùng {name}, nhưng chưa tạo đủ mọi thứ ở đó.',
   'settings.backend.release': 'Trang phát hành',
   'settings.backend.run': 'Cập nhật {name} trong tab mới',
   'settings.backend.runStarted': 'Đang cập nhật {name} trong tab {tab}.',

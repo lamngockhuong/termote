@@ -117,7 +117,8 @@ runs, else the first one installed of [herdr-core](https://herdr.dev/core/) (rec
 [Zellij](https://zellij.dev/documentation/installation); with several installed and a terminal, it asks. On
 Windows on ARM Herdr comes first, since herdr-core has no build there. With none installed, run
 `termote backend install hc` (or `herdr`); `termote backend list` shows what is there. The choice is saved: change it with
-`termote restart --mux <backend>`.
+`termote backend switch <backend>`, which makes your workspaces and tabs again in herdr-core or Herdr and can take you back (or
+`termote restart --mux <backend>`, which changes the backend only).
 
 Termote organises terminals in three levels: **group → tab → pane**. With tmux,
 a group is a tmux session (every session on the tmux server is listed, ones you started

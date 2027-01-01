@@ -155,6 +155,10 @@ Everything it changes on the server, it changes by running the server's own CLI.
   `termote status` on a machine where Termote was never started does not count as running there
   (`desktop/internal/core/webtoggle.go#ServerStatus.nativeAnswers`). The words of the CLI that tell these states are in
   `desktop/internal/core/cli_messages.txt`; a test on each side checks them.
+- **Backend:** Settings > Termote on this computer has a card to move to herdr-core or Herdr, to finish a move that was cut
+  short, and to go back ([mux-backends.md](mux-backends.md)). The app runs the target's own `termote backend switch`
+  after a native dialog that says what moves; a Termote without that command gets no card
+  (`desktop/internal/core/backend_switch.go#ServerControl.BackendOffer`, `desktop/server.go#desktop.switchBackend`).
 - **Own pages:** offline (target unreachable, with Start and Install), crashed, app-old (server API
   newer than the app's page), update progress, server action progress, install progress
   (`desktop/internal/core/proxy.go#Proxy.Middleware`).

@@ -28,7 +28,15 @@ The first `termote start` takes a herdr-core or Herdr that already runs, else th
 several installed and a terminal it asks, that one being the default. Without a terminal it prints what it took
 and how to change it (`termote restart --mux <backend>`). With `--no-auth` it leaves out herdr-core and Herdr,
 unless `--allow-hc-no-auth` or `--allow-herdr-no-auth` is given. The choice is saved, and a saved backend never
-changes by itself. herdr-core and Herdr need not be running: `start` and `restart` start them, and so does
+changes by itself.
+
+`termote backend switch hc` (or `herdr`) moves from tmux, psmux or Zellij: it says what moves and asks, installs the
+backend when it is missing, restarts Termote on it and makes your workspaces again there, with their tabs, names, folders and
+about the same splits. What runs stays in the old backend, which is not stopped, and `termote backend switch tmux` (or `zellij`) goes
+back. When the new backend does not start, Termote goes back to the old one by itself. `--dry-run` only shows what it would
+do. It is for native mode: a container's backend comes with its image.
+
+herdr-core and Herdr need not be running: `start` and `restart` start them, and so does
 opening a page.
 
 Files and Changes in a git repository use the host's git; following a link into another work tree of the

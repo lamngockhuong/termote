@@ -128,6 +128,7 @@ import {
   useAgentStartFlags,
 } from './agent-start-flags-section'
 import { AlertWebhookSection } from './alert-webhook-section'
+import { BackendSwitchCard } from './backend-switch-card'
 import { ClaudeHookSection } from './claude-hook-section'
 import { CliStartModeRow } from './cli-start-mode-row'
 import { DesktopAppSection } from './desktop-app-section'
@@ -1195,6 +1196,9 @@ export function SettingsModal({
   // The networks LAN access is trusted on: null hides their group
   // Bumped when the desktop app applies start options, LAN access maybe
   const [optionsApplied, setOptionsApplied] = useState(0)
+  // Bumped when it moved Termote to another backend, or tried to: the state
+  // and the options shown around that card are read again
+  const [backendMoves, setBackendMoves] = useState(0)
   const lan = useLanNetwork(
     isOpen && !readOnly,
     `${lanVersion} ${optionsApplied}`,
@@ -2435,11 +2439,16 @@ export function SettingsModal({
       rows: (
         <SearchGate>
           <div className={ITEM_LIST}>
-            <ServerSection />
+            <ServerSection reread={optionsApplied + backendMoves} />
           </div>
+          <BackendSwitchCard
+            reread={optionsApplied}
+            onMoved={() => setBackendMoves((n) => n + 1)}
+          />
           <StartOptionsSection
             onOpenUpdates={updates ? () => openLinked('about') : undefined}
             onApplied={() => setOptionsApplied((n) => n + 1)}
+            reread={backendMoves}
           />
           <div className="pt-4">
             <SettingsCard title={t('settings.logs.title')}>

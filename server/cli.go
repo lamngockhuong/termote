@@ -128,6 +128,9 @@ type cli struct {
 	lanSys func() lanSystem
 	// herdrRunning reports whether herdr's server answers on its socket.
 	herdrRunning func() bool
+	// herdrServerVersion is the version of the Herdr server that runs, ""
+	// for none (nil in tests: none).
+	herdrServerVersion func() string
 	// hcRunning reports whether a herdr-core core answers for the session
 	// start would use (saved, or the shell's); it starts none.
 	hcRunning func(saved hcEnv) bool
@@ -152,6 +155,9 @@ type cli struct {
 type exitError struct {
 	code int
 	msg  string
+	// cause is why, alone, for a caller with its own sentence for code; ""
+	// when msg is all there is.
+	cause string
 }
 
 func (e *exitError) Error() string { return e.msg }
@@ -204,15 +210,16 @@ func newCLI() (*cli, error) {
 			ResponseHeaderTimeout: 30 * time.Second,
 			TLSHandshakeTimeout:   15 * time.Second,
 		}},
-		apiBase:      "https://api.github.com",
-		downloadBase: "https://github.com",
-		procs:        listProcesses,
-		terminate:    terminateProcess,
-		localIPv4s:   localIPv4s,
-		herdrRunning: herdrReachable,
-		startHidden:  startHiddenPowerShell,
-		pid:          os.Getpid(),
-		getenv:       os.Getenv,
+		apiBase:            "https://api.github.com",
+		downloadBase:       "https://github.com",
+		procs:              listProcesses,
+		terminate:          terminateProcess,
+		localIPv4s:         localIPv4s,
+		herdrRunning:       herdrReachable,
+		herdrServerVersion: herdrRunningVersion,
+		startHidden:        startHiddenPowerShell,
+		pid:                os.Getpid(),
+		getenv:             os.Getenv,
 	}
 	c.hcRunning = c.hcReachable
 	c.brewPrefixes = muxBrewPrefixesFor(home)
@@ -605,8 +612,12 @@ Commands:
                        list [--json] says which are here, whether Termote can use them and how
                        to get the others; install <hc|herdr|tmux|zellij> [--yes] [--json]
                        installs one for this user after a yes, never with sudo (tmux, zellij:
-                       with your Homebrew, on Windows psmux with winget); license prints where
-                       the installers it carries come from
+                       with your Homebrew, on Windows psmux with winget);
+                       switch <hc|herdr|tmux|zellij> [--dry-run] [--yes] [--json] changes the
+                       backend Termote uses after a yes, and makes your workspaces again in hc
+                       or herdr (tabs, names, folders, splits; programs stay in the old one);
+                       the old backend's name goes back; license prints where the installers
+                       it carries come from
   skills <cmd>         The orchestrator skill for Claude Code and Codex, embedded here:
                        install, uninstall [--agent claude|codex|all], status [--json],
                        refresh (what an update runs: rewrites one installed before that
