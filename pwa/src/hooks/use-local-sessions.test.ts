@@ -1392,7 +1392,7 @@ describe('useLocalSessions group actions on tmux', () => {
     const { result } = renderHook(() => useLocalSessions(1))
     await act(async () => {})
     await act(async () => {
-      await result.current.createGroup('work', '/srv')
+      expect(await result.current.createGroup('work', '/srv')).toBe('$3')
     })
     expect(mockCreateGroup).toHaveBeenCalledWith('work', '/srv')
     expect(result.current.activeSession.id).toBe('$3:0')
@@ -1578,12 +1578,12 @@ describe('useLocalSessions — worktrees', () => {
     const { result } = renderHook(() => useLocalSessions(1))
     await act(async () => {})
     const w = { groupId: 'w1', branch: 'feat/x', base: '', label: '' }
-    let run: unknown
+    let made: unknown
     await act(async () => {
-      run = await result.current.createWorktree(w)
+      made = await result.current.createWorktree(w)
     })
     expect(mockCreateWorktree).toHaveBeenCalledWith(w)
-    expect(run).toEqual(setup)
+    expect(made).toEqual({ id: 'w2', setup })
     expect(result.current.activeSession.id).toBe('w2:t1')
   })
 
@@ -1610,7 +1610,7 @@ describe('useLocalSessions — worktrees', () => {
     const { result } = renderHook(() => useLocalSessions(1))
     await act(async () => {})
     await act(async () => {
-      await result.current.openWorktree('w1', 'feat/x')
+      expect(await result.current.openWorktree('w1', 'feat/x')).toBe('w2')
     })
     expect(result.current.activeSession.id).toBe('w2:t1')
     await act(async () => {
