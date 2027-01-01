@@ -340,6 +340,9 @@ func TestLinkErrorKinds(t *testing.T) {
 		{mode: "fail", notRunning: true},
 		// The link's line after a warning of wsl.exe still counts.
 		{mode: "warn-fail", notRunning: true},
+		// Never started there is not running there too.
+		{mode: "never-started", notRunning: true},
+		{mode: "warn-never-started", notRunning: true},
 		{mode: "quiet-fail"},
 	} {
 		link := NewLink(fakeLinkArgv(t), fakeLinkEnvFor(tc.mode))
@@ -349,7 +352,7 @@ func TestLinkErrorKinds(t *testing.T) {
 		if !errors.As(err, &le) || le.NotRunning != tc.notRunning || le.Timeout != tc.time {
 			t.Fatalf("%s: %+v", tc.mode, err)
 		}
-		if tc.mode == "warn-fail" && !strings.Contains(le.Message, "warning") {
+		if strings.HasPrefix(tc.mode, "warn-") && !strings.Contains(le.Message, "warning") {
 			t.Fatalf("message is the first line: %q", le.Message)
 		}
 	}

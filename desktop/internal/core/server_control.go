@@ -21,7 +21,8 @@ import (
 //   - none, but start saved options (a removed service): start, with the
 //     saved options;
 //   - nothing: start --web=false, the app needs no TCP port, and --mux with
-//     the backend the user chose among those the target runs (MuxOffer).
+//     the backend the user chose on the offline page (backends.go), or in a
+//     native dialog when the target's Termote cannot list them (MuxOffer).
 //
 // start runs only when no service is registered, with the PATH read from
 // the user's own shell (userpath.go). restart's "not set up yet" (the
@@ -66,6 +67,9 @@ type ServerOpStatus struct {
 	Action  string
 	Target  string // the target's label
 	Message string
+	// Mux is the backend a first start was asked to run with, "" for none
+	// named.
+	Mux string
 	// Warning: it started, but the user's shell gave no PATH, so the panes
 	// may miss tools.
 	Warning string
@@ -78,6 +82,9 @@ type ServerControl struct {
 	Lang   func() string
 	Run    Runner
 	RunEnv EnvRunner
+	// Failed runs after a start that failed, before the page is told: what
+	// the offline page offers is read again there (nil: nothing).
+	Failed func(t Target)
 	// Path reads the user's PATH before a first start (nil: none read).
 	Path func(ctx context.Context, t Target) UserPath
 	// Wait bounds the wait for the server after a start; Poll paces it.
@@ -229,9 +236,12 @@ func (s *ServerControl) do(ctx context.Context, t Target, action, mux string) (w
 	default:
 		err = errors.New("unknown action")
 	}
-	op := ServerOpStatus{State: OpDone, Action: action, Target: t.Label, Warning: warning}
+	op := ServerOpStatus{State: OpDone, Action: action, Target: t.Label, Mux: mux, Warning: warning}
 	if err != nil {
 		op.State, op.Message, op.Warning = OpFailed, err.Error(), ""
+		if action == ActionStart && s.Failed != nil {
+			s.Failed(t)
+		}
 	}
 	s.setOp(t, op)
 	return warning, err
@@ -252,7 +262,7 @@ type MuxOffer struct {
 // The caller holds t in the operation gate.
 func (s *ServerControl) MuxOffer(ctx context.Context, t Target) MuxOffer {
 	st, err := ReadStatus(ctx, s.Run, t)
-	if err != nil || st.answers() || st.Configured || st.Supervisor != "" {
+	if err != nil || st.nativeAnswers() || st.Configured || st.Supervisor != "" {
 		return MuxOffer{}
 	}
 	argv, env := t.StartCommand(s.userPath(ctx, t).Path, "start", "--dry-run", "--json", "--web=false")
@@ -297,7 +307,7 @@ func (s *ServerControl) start(ctx context.Context, t Target, mux string) (string
 	if err != nil {
 		return "", err
 	}
-	if st.answers() {
+	if st.nativeAnswers() {
 		// Already running: nothing to start (the page asked late).
 		return "", nil
 	}
@@ -350,6 +360,12 @@ func (s *ServerControl) waitAnswers(ctx context.Context, t Target) error {
 		case <-time.After(s.Poll):
 		}
 	}
+}
+
+// StartWithText is the question the app asks, in lang, before the first
+// start of t with backend mux.
+func StartWithText(lang string, t Target, mux string) string {
+	return NativeText(lang, "server.confirm.startWith", t.Label, BackendName(TargetGOOS(t), mux))
 }
 
 // ServerConfirmText is the question the app asks, in lang, before action

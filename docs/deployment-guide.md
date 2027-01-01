@@ -21,6 +21,9 @@ Native mode needs one terminal backend. In the order Termote prefers them:
 4. [Zellij](https://zellij.dev/documentation/installation) 0.45.0 or later (tested with 0.45.1), on Linux and
    macOS; on Windows `start --mux zellij` is refused before anything is saved
 
+`termote backend list` shows which of them are here, and `termote backend install hc` (or `herdr`) installs one for
+your user, after asking, with a copy of its own installer that Termote carries; never with `sudo`.
+
 The first `termote start` takes a herdr-core or Herdr that already runs, else the first one installed; with
 several installed and a terminal it asks, that one being the default. Without a terminal it prints what it took
 and how to change it (`termote restart --mux <backend>`). With `--no-auth` it leaves out herdr-core and Herdr,
@@ -177,9 +180,10 @@ termote start --mux hc      # the herdr app's terminals, through herdr-core
 **Windows (PowerShell):**
 
 ```powershell
-# A terminal backend: herdr-core (https://herdr.dev/core/, recommended), Herdr (https://herdr.dev)
+# A terminal backend: herdr-core (recommended; on ARM: termote backend install herdr)
+termote backend install hc
 # or psmux, a tmux for Windows:
-winget install psmux
+# winget install psmux
 
 termote start
 termote start --lan

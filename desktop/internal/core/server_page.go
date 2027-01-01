@@ -122,10 +122,12 @@ func offlineNotRunning(info OfflineInfo) bool {
 func (p *Proxy) serveServerPage(w http.ResponseWriter, r *http.Request) {
 	if r.URL.RawQuery != "" {
 		q := r.URL.Query()
-		if r.Method == http.MethodGet && q.Get("start") == "1" && offlineNotRunning(p.offlineInfo()) &&
-			takeKey(&p.serverKey, q.Get("key")) && p.StartServer != nil && p.serverDue() && p.StartServer(r.Context()) {
-			p.writeGoTo(w, "/desktop/server")
-			return
+		if r.Method == http.MethodGet && q.Get("start") == "1" && p.StartServer != nil && offlineNotRunning(p.offlineInfo()) {
+			c, ok := p.takeChoice(q.Get("key"), false)
+			if ok && p.serverDue() && p.StartServer(r.Context(), c) {
+				p.writeGoTo(w, "/desktop/server")
+				return
+			}
 		}
 		p.writeGoTo(w, "/desktop/offline")
 		return
@@ -138,7 +140,11 @@ func (p *Proxy) serveServerPage(w http.ResponseWriter, r *http.Request) {
 		p.writeGoTo(w, "/desktop/offline")
 		return
 	}
-	writePage(w, serverPage(p.lang(), op))
+	choices := ""
+	if op.State == OpFailed && op.Action == ActionStart {
+		choices = p.offlineChoices(p.offlineInfo(), &OfflineChoice{Mux: op.Mux})
+	}
+	writePage(w, serverPage(p.lang(), op, choices))
 }
 
 // serverDue reports whether a start from the offline page may be asked
@@ -154,9 +160,10 @@ func takeKey(cur *atomic.Pointer[string], key string) bool {
 	return cur.CompareAndSwap(k, nil)
 }
 
-// serverPage shows the target's last action, in lang. Everything put in it
-// is escaped.
-func serverPage(lang string, op ServerOpStatus) string {
+// serverPage shows the target's last action, in lang. choices, after a
+// start that failed, is the offline page's button and links
+// (offlineChoices). Everything else put in it is escaped.
+func serverPage(lang string, op ServerOpStatus, choices string) string {
 	tr := func(key string, a ...any) string { return NativeText(lang, key, a...) }
 	var b strings.Builder
 	open := `<p><a class="button" href="/desktop/retry">` + tr("page.open") + `</a></p>`
@@ -186,7 +193,7 @@ func serverPage(lang string, op ServerOpStatus) string {
 	default:
 		title = tr("server.page.failed."+op.Action, op.Target)
 		row = serverRow(lang, op.Target, rowFailed, tr("row.failed"))
-		b.WriteString(`<p>` + tr("page.termoteSaid") + `</p><pre>` + html.EscapeString(op.Message) + `</pre>` + back)
+		b.WriteString(`<p>` + tr("page.termoteSaid") + `</p><pre>` + html.EscapeString(op.Message) + `</pre>` + choices + back)
 	}
 	return pageShell(lang, refresh, "", title, []pageRow{row}, b.String())
 }

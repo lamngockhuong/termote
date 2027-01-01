@@ -5,3 +5,5 @@ Makefile text eol=lf
 server/testdata/encoding/** -text
 # The embedded skill is written to agents and copied to the marketplace as it is
 server/skills/** text eol=lf
+# Upstream's installers, run as they were reviewed: byte for byte (server/backend_scripts/README.md)
+server/backend_scripts/** -text

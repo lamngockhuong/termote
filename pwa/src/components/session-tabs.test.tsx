@@ -1599,6 +1599,17 @@ describe('SessionTabs tab groups', () => {
     expect(screen.getByRole('combobox')).toHaveValue('')
   })
 
+  it('+ asks for a workspace, and opens no form, while there is none', () => {
+    const p = { ...props(), onAdd: vi.fn(), onAddFirst: vi.fn() }
+    render(<SessionTabs {...p} sessions={[]} activeId="" askName />)
+    const add = screen.getByRole('button', { name: 'Add session' })
+    expect(add).not.toHaveAttribute('aria-expanded')
+    fireEvent.click(add)
+    expect(p.onAddFirst).toHaveBeenCalledOnce()
+    expect(p.onAdd).not.toHaveBeenCalled()
+    expect(screen.queryByRole('textbox')).toBeNull()
+  })
+
   it("keeps the rename of a group's name to its own keys", () => {
     const p = props()
     render(<SessionTabs {...p} />)

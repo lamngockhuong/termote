@@ -607,17 +607,18 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   reads a server that answers (`ServerStatus.answers`: health `ok`, or `degraded`, only its terminal backend not
   answering; the waits after a start, a change of options and of web access take the same). Start runs `restart` when status names a service, else `start` (keeping the saved
   options when `configured`) or `start --web=false`; restart's "not set up yet" moves on to `start`. Before
-  the first start (no service, nothing `configured`) the offline page's Start runs `start --dry-run --json
-  --web=false` with the same PATH `start` gets, and keeps of its `availableMuxes` only the backends the
-  target's OS runs (`muxChoices`, no zellij on Windows). With two or more the confirmation becomes a native
+  the first start (no service, nothing `configured`) the offline page offers the target's backends (Desktop
+  backend choice), and the link the user followed names the one passed as the one argument
+  `--mux=<backend>`, checked again against `muxChoices` before the argv is built, and only to a first `start`: a
+  saved backend is never changed. When the target's Termote cannot list them, Start runs `start --dry-run --json
+  --web=false` with the same PATH `start` gets, and keeps of its `availableMuxes` only those of `muxChoices`. With
+  two or more the confirmation becomes a native
   dialog with a button for each backend and Cancel, the dry run's `mux` the default; with one the
   confirmation stays and `start` gets that one. Cancel must always be there: when the backends and Cancel do
   not fit the platform's dialog (`maxButtons`: macOS keeps 4, a Windows without TaskDialog falls back to a
   two-button MessageBox) the confirmation stays and `start` gets the dry run's `mux`. (A TaskDialog call that
-  fails at run time also falls back to Yes/No inside Wails: Yes is the first backend, No is Cancel.) The choice is passed as the one
-  argument `--mux=<backend>`, checked again against `muxChoices` before the argv is built, and only to a
-  first `start`. A dry run that fails, prints no list (an older Termote) or lists none leaves `start` as
-  before, without `--mux`. Before
+  fails at run time also falls back to Yes/No inside Wails: Yes is the first backend, No is Cancel.) A dry run
+  that fails, prints no list or lists none leaves `start` as before, without `--mux`. Before
   `start` the app reads the user's PATH once: the login shell (`$SHELL`; on macOS without it `dscl . -read
   /Users/<user> UserShell`, the name holding no `/`; in WSL `getent passwd`) only when it is a clean absolute
   path named `sh`, `bash`, `zsh`, `fish`, `dash` or `ksh`, run as `-ilc` with a fixed command that prints
@@ -631,15 +632,16 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   killed: the CLI bounds its own waits, the page leaving does not cancel it. The answer is the CLI's first
   line (300 runes), `server_failed` (502). `GET /desktop/server?start=1&key=<k>` (no token: the offline
   page's Start, a link) is taken only on GET while the offline page tells the target is not running (not
-  `Missing`, not `Old`, not reached), with the one-time 128-bit key of the offline page Go served last
-  (compared in constant time, used up, cleared by any page of another state), at most once per 2 s; it only
+  `Missing`, not `Old`, not reached), with a one-time key of the page Go served last (Desktop backend choice), at
+  most once per 2 s; it only
   asks the app, which asks in the native dialog and starts after Yes, then the window goes to
   `/desktop/server`, after No back to `/desktop/offline` (both through `writeGoTo`). `GET /desktop/server`
   is the progress page of the target's last action under `pagePolicy`, the target's label and the CLI's
-  output HTML-escaped. Each target runs one status read at a time, its answer kept 2 s. The action is bound
+  output HTML-escaped; after a start that failed it offers the offline page's button and links again, once what is there was
+  read anew. Each target runs one status read at a time, its answer kept 2 s. The action is bound
   to the target it started on: once the user picked another target, the refresh and navigation after it
   are skipped. The Settings section exists only in the desktop build (`isDesktop()`).
-  A target change uses up the offline page's Start and Install keys (`ForgetPageKeys`) and sets the offline page's
+  A target change uses up the offline page's keys (`ForgetPageKeys`) and sets the offline page's
   state back to the new target, not reached, so no button or text of the old target's offline page acts on or shows
   for the new one.
 - **Desktop start options** (`desktop/internal/core/start_options.go`, `start_options_confirm.go`,
@@ -862,6 +864,30 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   only in the primary, from `ApplicationStarted` (the target's picker included), and stops on every quit
   (`ShouldQuit`, `quit`, `afterShutdown`) and when Windows ends the session; a stall while the app or the session
   ends writes nothing (`TestMainStalled`, `TestWatchdogStartStop`, `TestWatchdogStopsOnShouldQuitAndShutdown`). Its log lines run off the main thread.
+- **Desktop backend choice** (`desktop/internal/core/backends.go`, `install.go`, `install_page.go`, `desktop/install.go`,
+  `desktop/main.go` `check`): the offline page tells which terminal backends the target has, and has one main button
+  and links for the others. When the link fails because no server runs there or Termote was never started there
+  (the two texts of `desktop-link` in `cli_messages.txt`, which a test on each side ties to the app and the CLI), and status
+  names no service and nothing `configured`, the app runs `backend list --json` with the PATH `start` gets, at most 20 s in all, its
+  output at most 1 MB; only ids of `muxChoices` are kept, each once, and every text of it is cut to 200
+  characters, one line, and HTML-escaped. An older Termote, an error or a timeout gives the Start of before. Each
+  button and link carries a 128-bit key of its own, made for the page Go served last, and Go keeps what it
+  stands for (`OfflineChoice`): the page sends back the key alone, so nothing of a page names a backend or reaches an
+  argv. Keys are compared in constant time, one press uses up all of the page's, a key works only on its own
+  route (start, or install), and any other page or a target change clears them. The link only asks the app, which
+  asks in a native dialog a page cannot click; Cancel is the default. A backend is installed by the target's own
+  Termote, `backend install <id> --yes` (Backend install in [mux.md](mux.md)), the id checked against
+  `muxChoices`, only when the CLI said it can, and only the one the dialog named: with **Install Termote** that is
+  `DefaultBackend` (herdr-core; Herdr on Windows on ARM, by the machine's own processor) or the link's, and only when it is
+  not there; when that one cannot be installed the install fails and the page offers the others, it never takes
+  another by itself; when the backends cannot be read, a first start gets the chosen one, or fails. The dialog says that herdr-core is an early version, that its files are not signed (Linux,
+  Windows), and that it turns on systemd linger (Linux, WSL). No route of the server installs a backend, and the
+  app's are links of its own page: a browser or a phone cannot. The run holds the operation gate (kind `install`), its environment
+  is the app's without `TERMOTE_*`, `GH_TOKEN` and `GITHUB_TOKEN`, its output goes through a file, and
+  the app never kills it: the CLI ends an installer that hangs (Backend install), which the page shows as a failed
+  download.
+  A failure shows what the installer said, a retry and the same choices, read again first; the app never
+  retries on its own (`TestOfflineChoiceKeys`, `TestInstallWithBackend`, `TestInstallBackendFromPage`).
 - **Desktop install** (`desktop/internal/core/install.go`, `install_page.go`, `installer/`,
   `desktop/install.go`, `desktop/main.go`): the app installs Termote on a target whose offline state is
   `Missing` by running the release installer it carries, never one fetched: `installer/install.sh` and
@@ -879,21 +905,20 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   Nothing installed is ever killed; its output goes through a temporary file (not a pipe), so quitting the
   app does not stop it. `GET /desktop/install?start=1&key=<k>` (no token: the offline page's Install, a
   link) is taken only on GET while the offline page tells Termote is not installed (`Missing`, not reached,
-  a target named), with the one-time 128-bit key of the offline page Go served last (compared in constant
-  time, used up; serving the offline page in any state replaces or clears it), at most once per 2 s; it
+  a target named), or not running when the key stands for a backend alone, with a one-time key of the page Go
+  served last (Desktop backend choice), at most once per 2 s; it
   only asks the app, which holds the target in the operation gate (kind `install`, 10 min while the dialog
   waits) and asks in a native dialog a page cannot click, naming the script, what it downloads and where
-  it installs; after Yes the window goes to `/desktop/install`, after No back to `/desktop/offline`. One
-  install per target is asked or runs at a time. After the installer ended well the app checks the target
-  again (the link computes its command anew and finds the new install), then starts it as the offline
-  page's Start does (Desktop server control: `start --web=false` with the user's PATH when no service
-  exists), all under the same hold. The Yes to the install covers the start: it asks again only which
-  backend, when the target runs two or more, and Cancel there starts nothing (the install's page says
-  Termote did not start; the offline page offers Start). `GET /desktop/install` is the progress page under `pagePolicy`: the
+  it installs, and the backend that comes with it; after Yes the window goes to `/desktop/install`, after No back to `/desktop/offline`. One
+  install per target is asked or runs at a time. After the installer ended well the app reads the new install's
+  backends, installs the one the dialog named when the target has none (Desktop backend choice), and starts Termote
+  as the offline page's Start does (Desktop server control: `start --web=false` with the user's PATH when no service
+  exists), all under the same hold. The Yes to the install covers the start: only when the installed release cannot
+  list its backends, and the target runs two or more, it asks which, and Cancel there starts nothing. `GET /desktop/install` is the progress page under `pagePolicy`: the
   target's label and the installer's output HTML-escaped, the output kept as the update's (200 lines of
   500 runes, escapes and control characters removed). A failure shows what the installer or the start
-  said; the app never retries on its own.
-  As in Desktop server control, a target change uses up the Install key, and the startup page uses up both keys when
+  said, with a retry and the offline page's choices; the app never retries on its own.
+  As in Desktop server control, a target change uses up the page's keys, and so does the startup page when
   it is served.
 - **Desktop update** (`desktop/internal/core/release.go`, `updater.go`, `update_page.go`,
   `version_watch.go`, `opgate.go`, `desktop/main.go`, `pwa/src/hooks/use-update-check.ts`,

@@ -143,8 +143,8 @@ func TestNativeTextLocalLabel(t *testing.T) {
 func TestPagesVietnamese(t *testing.T) {
 	for name, page := range map[string]string{
 		"offline":     offlinePage("vi", OfflineInfo{Target: "WSL: <b>", Missing: true}, false),
-		"install":     installPage("vi", InstallStatus{Target: "WSL: <b>", State: InstallRunning}),
-		"server":      serverPage("vi", ServerOpStatus{Target: "WSL: <b>", Action: ActionRestart, State: OpRunning}),
+		"install":     installPage("vi", InstallStatus{Target: "WSL: <b>", State: InstallRunning}, ""),
+		"server":      serverPage("vi", ServerOpStatus{Target: "WSL: <b>", Action: ActionRestart, State: OpRunning}, ""),
 		"update":      updatePage("vi", UpdateStatus{Target: "WSL: <b>", State: UpdateFailed, Message: "x", Retry: true}, true),
 		"appOld":      appOldPage("vi", "WSL: <b>", true, false, ""),
 		"appOldStore": appOldPage("vi", "WSL: <b>", false, true, ""),
@@ -165,7 +165,7 @@ func TestPagesVietnamese(t *testing.T) {
 	if got := UpdateConfirmText("vi", "máy này", "", false, true); !strings.Contains(got, "Ứng dụng này được cập nhật qua Microsoft Store") {
 		t.Fatal(got)
 	}
-	if got := serverPage("vi", ServerOpStatus{Target: NativeTarget("").Label, Action: ActionStop, State: OpDone}); !strings.Contains(got, "Termote trên máy này đã dừng.") {
+	if got := serverPage("vi", ServerOpStatus{Target: NativeTarget("").Label, Action: ActionStop, State: OpDone}, ""); !strings.Contains(got, "Termote trên máy này đã dừng.") {
 		t.Fatal(got)
 	}
 }

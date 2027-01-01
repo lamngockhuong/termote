@@ -347,19 +347,7 @@ func (c *cli) detectMux(o startOptions) (string, error) {
 		// The caller's check refuses it, naming the flag that accepts it.
 		return installed[0], nil
 	}
-	running := map[string]bool{}
-	if len(muxes) > 1 {
-		var up, rest []string
-		for _, mux := range muxes {
-			if mux == "herdr" && c.herdrRunning() || mux == "hc" && c.hcRunning(o.hcEnv) {
-				running[mux] = true
-				up = append(up, mux)
-			} else {
-				rest = append(rest, mux)
-			}
-		}
-		muxes = append(up, rest...)
-	}
+	muxes, running := c.runningFirst(muxes, o.hcEnv)
 	if len(muxes) > 1 && c.interactive {
 		lines := make([]string, len(muxes))
 		for i, mux := range muxes {
@@ -381,6 +369,25 @@ func (c *cli) detectMux(o startOptions) (string, error) {
 	return muxes[0], nil
 }
 
+// runningFirst is muxes with those that run now before the others, and which
+// do. One alone is not asked about.
+func (c *cli) runningFirst(muxes []string, env hcEnv) ([]string, map[string]bool) {
+	running := map[string]bool{}
+	if len(muxes) < 2 {
+		return muxes, running
+	}
+	var up, rest []string
+	for _, mux := range muxes {
+		if mux == "herdr" && c.herdrRunning() || mux == "hc" && c.hcRunning(env) {
+			running[mux] = true
+			up = append(up, mux)
+		} else {
+			rest = append(rest, mux)
+		}
+	}
+	return append(up, rest...), running
+}
+
 // muxLine is mux in a list to choose from: its --mux value, then what it is.
 func (c *cli) muxLine(mux string) string {
 	switch mux {
@@ -399,7 +406,7 @@ func (c *cli) muxLine(mux string) string {
 
 // muxInstallHint names the backends to install here, the preferred first.
 func (c *cli) muxInstallHint() string {
-	const hc, herdr = "herdr-core " + hcMinVersion + " or later (https://herdr.dev/core/)", "Herdr (https://herdr.dev)"
+	const hc, herdr = "herdr-core " + hcMinVersion + " or later (termote backend install hc, https://herdr.dev/core/)", "Herdr (termote backend install herdr, https://herdr.dev)"
 	const psmux = "psmux (winget install psmux, https://github.com/psmux/psmux)"
 	switch {
 	case c.goos == "windows" && c.hostArch == "arm64":
@@ -431,32 +438,86 @@ func (c *cli) hcReachable(saved hcEnv) bool {
 }
 
 // hcInstall is how to get hc, the herdr-core client.
-const hcInstall = "install herdr-core " + hcMinVersion + " or later (https://herdr.dev/core/; its releases carry a checksum, no signature) or use --mux tmux"
+const hcInstall = "install herdr-core " + hcMinVersion + " or later (termote backend install hc, https://herdr.dev/core/; its releases carry a checksum, no signature) or use --mux tmux"
 
 // findHc finds hc in PATH as an absolute path, the one the service runs
 // (never one found relative to the current directory), and checks its
 // version.
 func (c *cli) findHc() (string, error) {
-	bin, err := c.run.LookPath("hc")
-	if errors.Is(err, exec.ErrDot) || (err == nil && !filepath.IsAbs(bin)) {
-		return "", fmt.Errorf("hc was found at %s, not an absolute path; put the folder holding hc in PATH as an absolute path", bin)
+	candidates, problem := c.hcPrograms()
+	old, oldBin := "", ""
+	for _, bin := range candidates {
+		v := c.hcVersion(bin)
+		switch {
+		case v == "":
+		case compareVersions(v, hcMinVersion) < 0:
+			if old == "" {
+				old, oldBin = v, bin
+			}
+		default:
+			return bin, nil
+		}
 	}
-	if err != nil {
-		return "", errors.New("hc not found in PATH; " + hcInstall)
-	}
-	out, err := c.run.Output("", nil, bin, "--version")
-	// "hc 0.1.16", perhaps followed by more words
-	v := ""
-	if f := strings.Fields(string(out)); len(f) >= 2 && f[0] == "hc" {
-		v = f[1]
-	}
-	if err != nil || !validHcVersion(v) {
+	switch {
+	case old != "":
+		return "", fmt.Errorf("hc %s is too old; run: %s (Termote needs %s or later)", old, muxQuoteWords(c.goos, []string{oldBin, "update"}), hcMinVersion)
+	case problem != nil:
+		return "", problem
+	case len(candidates) > 0:
 		return "", errors.New("could not read the hc version; " + hcInstall)
 	}
-	if compareVersions(v, hcMinVersion) < 0 {
-		return "", fmt.Errorf("hc %s is too old; run: hc update (Termote needs %s or later)", v, hcMinVersion)
+	return "", errors.New("hc not found in PATH; " + hcInstall)
+}
+
+// hcPrograms are the programs that may be herdr-core, PATH's first, and the
+// problem with one that PATH does not name absolutely. hc's installer makes
+// no hc link where another program has that name: herdr-core is its own.
+func (c *cli) hcPrograms() (bins []string, problem error) {
+	for _, name := range []string{"hc", "herdr-core"} {
+		bin, err := c.run.LookPath(name)
+		if errors.Is(err, exec.ErrDot) || (err == nil && !filepath.IsAbs(bin)) {
+			problem = cmp.Or(problem, fmt.Errorf("%s was found at %s, not an absolute path; put the folder holding %s in PATH as an absolute path", name, bin, name))
+		} else if err == nil {
+			bins = append(bins, bin)
+		}
 	}
-	return bin, nil
+	for _, name := range []string{"hc", "herdr-core"} {
+		if bin := c.backendSearch().find("hc", name); bin != "" && !slices.Contains(bins, bin) {
+			bins = append(bins, bin)
+		}
+	}
+	return bins, problem
+}
+
+// hcVersion is the version of the herdr-core at bin, "" when it is not one.
+func (c *cli) hcVersion(bin string) string {
+	out, err := c.run.Output("", nil, bin, "--version")
+	// "hc 0.1.16", perhaps followed by more words
+	if f := strings.Fields(string(out)); err == nil && len(f) >= 2 && f[0] == "hc" && validHcVersion(f[1]) {
+		return f[1]
+	}
+	return ""
+}
+
+// backendSearch looks for backends as this command sees the machine.
+func (c *cli) backendSearch() backendSearch {
+	return backendSearch{goos: c.goos, home: c.home, getenv: c.getenv, brewPrefixes: c.brewPrefixes, writable: muxDirWritable}
+}
+
+// findBackend is the program of tmux, herdr or zellij: in PATH, else where
+// an installer puts it. serve finds it the same way (addBackendToPath).
+func (c *cli) findBackend(mux string) (string, error) {
+	name := backendCommand(mux)
+	bin, err := c.run.LookPath(name)
+	if err == nil {
+		return bin, nil
+	}
+	if !errors.Is(err, exec.ErrDot) {
+		if bin := c.backendSearch().find(mux, name); bin != "" {
+			return bin, nil
+		}
+	}
+	return "", err
 }
 
 // shellHcEnv is the core the shell running start talks to: its HC_SESSION
@@ -502,22 +563,23 @@ func (c *cli) preflight(mux string) error {
 		_, err := c.findHc()
 		return err
 	case "tmux":
-		if _, err := c.run.LookPath("tmux"); err != nil {
+		if _, err := c.findBackend("tmux"); err != nil {
 			if c.goos == "windows" {
 				return errors.New("psmux not found. Install it: winget install psmux (https://github.com/psmux/psmux)")
 			}
 			return errors.New("tmux not found. Install it: brew install tmux (macOS) or sudo apt install tmux (Debian/Ubuntu)")
 		}
 	case "herdr":
-		if _, err := c.run.LookPath("herdr"); err != nil {
-			return errors.New("herdr not found in PATH; install herdr or use --mux tmux")
+		if _, err := c.findBackend("herdr"); err != nil {
+			return errors.New("herdr not found in PATH; install it (termote backend install herdr) or use --mux tmux")
 		}
 	case "zellij":
 		const install = "install Zellij 0.45 or later (brew install zellij, or https://zellij.dev/documentation/installation) or use --mux tmux"
-		if _, err := c.run.LookPath("zellij"); err != nil {
+		bin, err := c.findBackend("zellij")
+		if err != nil {
 			return errors.New("zellij not found in PATH; " + install)
 		}
-		out, err := c.run.Output("", nil, "zellij", "--version")
+		out, err := c.run.Output("", nil, bin, "--version")
 		v, ok := parseZellijVersion(string(out))
 		if err != nil || !ok {
 			return errors.New("could not read the zellij version; " + install)

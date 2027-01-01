@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"runtime"
 	"strings"
 	"sync"
@@ -98,6 +99,8 @@ const (
 	InstallIdle       = ""
 	InstallConfirming = "confirming"
 	InstallRunning    = "running"
+	// InstallBackend: the terminal backend's installer runs.
+	InstallBackend = "backend"
 	// InstallStarting: installed, its first start runs.
 	InstallStarting = "starting"
 	InstallDone     = "done"
@@ -111,7 +114,14 @@ type InstallStatus struct {
 	Lines  []string
 	// Installed: the installer ended well (a failure came from the start).
 	Installed bool
-	Message   string
+	// Only: Termote was there, and only a backend is installed.
+	Only bool
+	// Mux is the backend it starts with (its id, "" until it is known) and
+	// Backend its name; BackendReady: it is there, BackendFailed: its
+	// installer failed.
+	Mux, Backend                string
+	BackendReady, BackendFailed bool
+	Message                     string
 	// Warning: it started, with a caveat (ServerControl's).
 	Warning string
 }
@@ -147,7 +157,7 @@ func (in *Installs) active(r *installRun) bool {
 		return false
 	}
 	switch r.st.State {
-	case InstallRunning, InstallStarting:
+	case InstallRunning, InstallBackend, InstallStarting:
 		return true
 	case InstallConfirming:
 		return in.now().Sub(r.started) < updateAskWait
@@ -156,14 +166,29 @@ func (in *Installs) active(r *installRun) bool {
 }
 
 // Begin marks t's install as waiting for the user's answer; false while
-// one is asked or runs for t.
-func (in *Installs) Begin(t Target) bool {
+// one is asked or runs for t. mux is the backend the user chose with it, "" for none named.
+func (in *Installs) Begin(t Target, mux string) bool {
+	st := InstallStatus{Mux: mux}
+	if mux != "" {
+		st.Backend = BackendName(TargetGOOS(t), mux)
+	}
+	return in.begin(t, st)
+}
+
+// BeginBackend is Begin of the install of backend mux on t, where Termote
+// already is.
+func (in *Installs) BeginBackend(t Target, mux string) bool {
+	return in.begin(t, InstallStatus{Only: true, Mux: mux, Backend: BackendName(TargetGOOS(t), mux)})
+}
+
+func (in *Installs) begin(t Target, st InstallStatus) bool {
 	in.mu.Lock()
 	defer in.mu.Unlock()
 	if in.active(in.runs[t.ID]) {
 		return false
 	}
-	in.runs[t.ID] = &installRun{st: InstallStatus{State: InstallConfirming, Target: t.Label}, started: in.now(), out: &lineTail{}}
+	st.State, st.Target = InstallConfirming, t.Label
+	in.runs[t.ID] = &installRun{st: st, started: in.now(), out: &lineTail{}}
 	return true
 }
 
@@ -224,6 +249,69 @@ func (in *Installs) install(t Target, out io.Writer) error {
 	return wait()
 }
 
+// UseBackend tells that t starts with backend mux, which is there.
+func (in *Installs) UseBackend(t Target, mux string) {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	if r := in.runs[t.ID]; r != nil && r.st.State == InstallStarting {
+		r.st.Mux, r.st.Backend, r.st.BackendReady = mux, BackendName(TargetGOOS(t), mux), true
+	}
+}
+
+// backendDownloadExit is `termote backend install`'s exit status when the
+// release could not be read or downloaded (server/cli_backend_install.go).
+const backendDownloadExit = 5
+
+// RunBackend runs argv with env (nil: the installer's), the install of
+// backend mux on t, to its end: after Run, or after a BeginBackend the user
+// said yes to. Then t's install is starting (Finish ends it), or failed
+// with what the installer wrote.
+func (in *Installs) RunBackend(t Target, mux string, argv, env []string) error {
+	in.mu.Lock()
+	r := in.runs[t.ID]
+	if r == nil || r.st.State != InstallStarting && !(r.st.Only && r.st.State == InstallConfirming) {
+		in.mu.Unlock()
+		return errNoInstall
+	}
+	name := BackendName(TargetGOOS(t), mux)
+	r.st.State, r.st.Mux, r.st.Backend, r.started = InstallBackend, mux, name, in.now()
+	r.out = &lineTail{}
+	out := r.out
+	in.mu.Unlock()
+	if env == nil {
+		env = in.Environ()
+	}
+	wait, err := in.Spawn(argv, InstallerEnv(env), nil, out)
+	if err != nil {
+		out.Write([]byte(err.Error() + "\n"))
+	} else {
+		err = wait()
+	}
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	if err == nil {
+		r.st.State, r.st.BackendReady = InstallStarting, true
+		return nil
+	}
+	key := "install.msg.backendStopped"
+	var ee *exec.ExitError
+	if errors.As(err, &ee) && ee.ExitCode() == backendDownloadExit {
+		key = "install.msg.backendDownload"
+	}
+	r.st.BackendFailed, r.st.Message = true, NativeText(langOf(in.Lang), key, name)
+	return err
+}
+
+// FailBackend shows t's failed backend install, once what the offline page
+// offers was read again.
+func (in *Installs) FailBackend(t Target) {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	if r := in.runs[t.ID]; r != nil && r.st.State == InstallBackend && r.st.BackendFailed {
+		r.st.State = InstallFailed
+	}
+}
+
 // Finish ends t's install once its first start ended: err is the start's
 // failure, warning its caveat.
 func (in *Installs) Finish(t Target, warning string, err error) {
@@ -235,6 +323,9 @@ func (in *Installs) Finish(t Target, warning string, err error) {
 	}
 	if err != nil {
 		r.st.State, r.st.Message = InstallFailed, NativeText(langOf(in.Lang), "install.msg.notStarted", firstLine(err.Error()))
+		if r.st.Only {
+			r.st.Message = firstLine(err.Error())
+		}
 		return
 	}
 	r.st.State, r.st.Warning = InstallDone, warning
@@ -254,15 +345,18 @@ func (in *Installs) Status(t Target) InstallStatus {
 }
 
 // InstallConfirmText is the question the app asks, in lang, before it
-// installs Termote on t.
-func InstallConfirmText(lang string, t Target) string {
-	return installConfirmText(lang, t, runtime.GOOS)
+// installs Termote on t, and with it backend mux ("" for one only when none
+// is there: DefaultBackend).
+func InstallConfirmText(lang string, t Target, mux string) string {
+	return installConfirmText(lang, t, runtime.GOOS, hostArch(), mux)
 }
 
-func installConfirmText(lang string, t Target, goos string) string {
-	script, dir := "install.sh", "~/.local/share/termote"
-	if t.Distro == "" && goos == "windows" {
+func installConfirmText(lang string, t Target, goos, arch, mux string) string {
+	script, dir, on := "install.sh", "~/.local/share/termote", goos
+	if t.Distro != "" {
+		on = "linux"
+	} else if goos == "windows" {
 		script, dir = "install.ps1", `%LOCALAPPDATA%\termote`
 	}
-	return NativeText(lang, "install.confirm", t.Label, script, dir)
+	return NativeText(lang, "install.confirm", t.Label, script, dir) + "\n\n" + withBackendText(lang, on, arch, mux)
 }

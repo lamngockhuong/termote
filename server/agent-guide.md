@@ -64,9 +64,13 @@ of `termote` below. Never run the installer or Termote with `sudo`.
 
 Native mode needs a terminal backend. In the order Termote prefers them: herdr-core (`hc`,
 https://herdr.dev/core/), Herdr (https://herdr.dev), tmux (psmux on Windows: `winget install psmux`) and
-Zellij (Linux, macOS). On Windows on ARM, where herdr-core has no build, Herdr comes first. If none is
-installed, tell the user which one to install and let them run its installer, or the package manager when
-it needs `sudo`. The first `termote start` you run cannot ask: it takes the first one in that order (one that
+Zellij (Linux, macOS). On Windows on ARM, where herdr-core has no build, Herdr comes first.
+`termote backend list --json` says which are here, which one `start` would pick (`pick`) and how each other
+one gets here (`install`). With none here, tell the user which one you would install, and that herdr-core is an
+early version, unsigned on Linux and Windows, which on Linux turns on systemd linger for them. Once they say
+yes, run `termote backend install hc --yes` (or `herdr`), never with `sudo`: it installs for that user only,
+from a copy of upstream's installer that Termote carries. Where `install.action` is `command`, let the user run
+that command. The first `termote start` you run cannot ask: it takes the first one in that order (one that
 already runs before the others) and prints how to change it. When several are installed, ask the user which
 one they want and pass it as `--mux`. With `--no-auth`, herdr-core and Herdr are left out.
 `start` and `restart` also start a herdr-core or Herdr that is not running.

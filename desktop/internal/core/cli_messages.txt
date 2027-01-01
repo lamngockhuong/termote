@@ -1,0 +1,9 @@
+# What the desktop app looks for in the words and exit statuses of the
+# termote commands it runs: a name, then the text. server/cli_desktop_contract_test.go
+# checks that the commands still say each; cli_messages_test.go that the app
+# looks for exactly these. Released versions say them too: a changed text
+# needs the old one kept here, not replaced.
+desktop-link-not-running: is not running here
+desktop-link-never-started: no native Termote here
+restart-never-started: not set up yet
+backend-install-download-exit: 5

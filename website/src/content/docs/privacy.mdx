@@ -6,7 +6,7 @@ head:
     content: "Privacy Policy | Termote"
 ---
 
-**Effective date:** 2026-12-26
+**Effective date:** 2026-12-31
 
 Termote is self-hosted: the server, the PWA and the desktop app run on your own machines, and the maintainer
 receives nothing from your Termote. There is no account with the maintainer, no telemetry and no crash reporting.
@@ -43,6 +43,11 @@ The server and the command connect out only for the following:
   PWA's Content Security Policy allows. In the desktop app, the app answers it instead.
 - **Container mode:** `termote container up` has podman or docker pull Termote's image from the GitHub Container
   Registry (`ghcr.io`).
+- **Installing a terminal backend:** `termote backend install`, and the desktop app's install buttons, which run it
+  after you agree, read the newest version from `releases.herdr.dev` (herdr-core) or `herdr.dev` (Herdr), with
+  `User-Agent: termote/<version>`. The backend's own installer, a copy that Termote carries, then downloads it from
+  there or from GitHub (`github.com`). herdr-core's installer marks its download as an install (`?src=install`), which its makers
+  count; it holds nothing about you. tmux and Zellij come from your Homebrew, psmux from winget.
 - **Terminal backend updates:** while the update settings are open, the server checks the newest version of your
   backend, at most once an hour, with `User-Agent: termote/<version>`: GitHub for Zellij and psmux, `herdr.dev` for
   Herdr, `releases.herdr.dev` for herdr-core, and Homebrew for a Homebrew install. Its **Update … in a new tab** button
@@ -138,7 +143,7 @@ apply:
   [Mozilla](https://www.mozilla.org/privacy/firefox/), [Microsoft](https://privacy.microsoft.com/privacystatement)
 - Anthropic: [Privacy Policy](https://www.anthropic.com/legal/privacy)
 - OpenAI: [Privacy Policy](https://openai.com/policies/privacy-policy/)
-- Herdr (`herdr.dev`), Homebrew and crates.io, for backend updates; Homebrew also for cache cleaning
+- Herdr (`herdr.dev`), Homebrew, winget and crates.io, for installing and updating backends; Homebrew also for cache cleaning
 - Your own SSH hosts, and Tailscale or Cloudflare when you use them
 
 ## Children

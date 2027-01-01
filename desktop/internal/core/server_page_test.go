@@ -124,7 +124,7 @@ func TestProxyServerStartFromOfflinePage(t *testing.T) {
 	}
 	var asks atomic.Int32
 	take := true
-	p.StartServer = func(context.Context) bool { asks.Add(1); return take }
+	p.StartServer = func(context.Context, OfflineChoice) bool { asks.Add(1); return take }
 	page := func() string {
 		t.Helper()
 		body := do(h, http.MethodGet, "/desktop/offline", nil, nil).Body.String()

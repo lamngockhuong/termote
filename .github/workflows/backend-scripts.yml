@@ -1,0 +1,22 @@
+name: Backend installers
+
+# Tells when upstream's installers of herdr-core and Herdr differ from the
+# reviewed copies Termote runs (server/backend_scripts). It changes nothing:
+# a person reads the difference in the log and takes a newer copy, or not.
+on:
+  schedule:
+    - cron: "30 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/check-backend-scripts.sh

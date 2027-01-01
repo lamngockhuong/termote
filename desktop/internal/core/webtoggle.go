@@ -176,7 +176,10 @@ type ServerStatus struct {
 	// Supervisor names the service installed for the native server, ""
 	// without one.
 	Supervisor string `json:"supervisor"`
-	Backend    string `json:"backend"`
+	// Via is how the CLI reached the server that answered: "socket" for the
+	// native one's own, else "tcp", or "exec" for a container's.
+	Via     string `json:"via"`
+	Backend string `json:"backend"`
 	// Configured: start saved options there (from 2.40.0; false before).
 	Configured bool       `json:"configured"`
 	URLs       ServerURLs `json:"urls"`
@@ -236,6 +239,14 @@ func webLink(raw string) string {
 // so waiting for "ok" would wait for that page.
 func (s ServerStatus) answers() bool {
 	return s.Running && (s.Status == "ok" || s.Status == healthDegraded)
+}
+
+// nativeAnswers is answers for the target's own server: where start saved no
+// options and no service is, only one that answered over its socket. Else a
+// container, or a server the user runs, holds the default port: there is
+// none to join (desktop-link says so), and start is still to be done.
+func (s ServerStatus) nativeAnswers() bool {
+	return s.answers() && (s.Configured || s.Supervisor != "" || s.Via == "" || s.Via == "socket")
 }
 
 // healthDegraded is the health of a server whose terminal backend does not

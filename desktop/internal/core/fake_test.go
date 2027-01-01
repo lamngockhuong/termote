@@ -50,6 +50,13 @@ func runFakeLink(mode string) {
 		fmt.Fprintln(os.Stderr, "")
 		fmt.Fprintln(os.Stderr, "[ERROR] the Termote server is not running here: dial unix: no such file")
 		os.Exit(1)
+	case "never-started", "warn-never-started":
+		// The words of server/cli_desktop_link.go without a saved config.
+		if mode == "warn-never-started" {
+			fmt.Fprintln(os.Stderr, "wsl: a warning about the network")
+		}
+		fmt.Fprintln(os.Stderr, "[ERROR] no native Termote here: run 'termote start' on this machine first")
+		os.Exit(1)
 	case "warn-fail":
 		// wsl.exe may warn before the link's own line.
 		fmt.Fprintln(os.Stderr, "wsl: a warning about the network")

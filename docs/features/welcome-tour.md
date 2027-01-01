@@ -70,6 +70,9 @@ screen never opens and both About buttons and the tour are absent (`pwa/src/App.
   `#candidates`, `pwa/src/components/welcome-sheet.tsx#ActionCard`); pair a phone (desktop, none
   paired yet, device may pair) (`pwa/src/utils/welcome.ts#buildWelcomeFacts`,
   `pwa/src/components/welcome-host.tsx#OpenWelcomeHost`).
+- "Start a session" opens a new tab; on a backend with workspaces and none there yet (herdr-core's other
+  terminals are no workspace), it opens the New workspace dialog instead, as the palette's New tab does
+  (`pwa/src/App.tsx#startSession`).
 - **What you can do here**: Terminal and Gestures on a phone, always; Chat, Files, Tasks and Panes
   (desktop) when the server offers them; Files and Tasks not on a view-only device, and Tasks not
   when the Tasks view is turned off; a note on a view-only device

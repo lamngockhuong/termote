@@ -28,11 +28,11 @@ func TestPreflightZellij(t *testing.T) {
 		t.Fatalf("missing = %v", err)
 	}
 	tc.runner.paths["zellij"] = true
-	tc.runner.outputs["zellij --version"] = "zellij 0.44.3\n"
+	tc.runner.outputs["/usr/bin/zellij --version"] = "zellij 0.44.3\n"
 	if err := tc.preflight("zellij"); err == nil || !strings.Contains(err.Error(), "too old") {
 		t.Fatalf("0.44.3 = %v", err)
 	}
-	tc.runner.outputs["zellij --version"] = "zellij 0.45.1\n"
+	tc.runner.outputs["/usr/bin/zellij --version"] = "zellij 0.45.1\n"
 	if err := tc.preflight("zellij"); err != nil {
 		t.Fatalf("0.45.1 = %v", err)
 	}

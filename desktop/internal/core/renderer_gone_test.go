@@ -219,13 +219,13 @@ func TestProxyOfflinePageReachedGoesHome(t *testing.T) {
 	p, h := newTestProxy(t, nil)
 	info := OfflineInfo{Target: "This computer"}
 	p.Offline = func() OfflineInfo { return info }
-	p.StartServer = func(context.Context) bool { return true }
+	p.StartServer = func(context.Context, OfflineChoice) bool { return true }
 	if body := do(h, http.MethodGet, "/desktop/offline", nil, nil).Body.String(); !strings.Contains(body, "/desktop/server?start=1") {
 		t.Fatal(body)
 	}
 	info.Reached = true
 	w := do(h, http.MethodGet, "/desktop/offline", nil, nil)
-	if w.Code != 200 || !strings.Contains(w.Body.String(), `content="0;url=/"`) || p.serverKey.Load() != nil || p.installKey.Load() != nil {
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `content="0;url=/"`) || p.offlineKeys.Load() != nil {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
 	if w := do(h, http.MethodPut, "/desktop/offline", nil, nil); w.Code != 405 {

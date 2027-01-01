@@ -249,7 +249,7 @@ func newMuxCLI(t *testing.T, goos string, muxes ...string) *testCLI {
 	for _, m := range muxes {
 		tc.runner.paths[m] = true
 	}
-	tc.runner.outputs["zellij --version"] = "zellij 0.45.1\n"
+	tc.runner.outputs["/usr/bin/zellij --version"] = "zellij 0.45.1\n"
 	tc.runner.outputs[testHcBin+" --version"] = "hc " + hcMinVersion + "\n"
 	return tc
 }
@@ -339,12 +339,12 @@ func TestAvailableMuxes(t *testing.T) {
 	}{
 		{"none", "linux", nil, nil, []string{}},
 		{"tmux and herdr", "linux", []string{"herdr", "tmux"}, nil, []string{"herdr", "tmux"}},
-		{"zellij too old", "linux", []string{"tmux", "zellij"}, map[string]string{"zellij --version": "zellij 0.44.3\n"}, []string{"tmux"}},
-		{"zellij", "darwin", []string{"zellij"}, map[string]string{"zellij --version": "zellij 0.45.1\n"}, []string{"zellij"}},
-		{"windows never zellij", "windows", []string{"tmux", "zellij"}, map[string]string{"zellij --version": "zellij 0.45.1\n"}, []string{"tmux"}},
+		{"zellij too old", "linux", []string{"tmux", "zellij"}, map[string]string{"/usr/bin/zellij --version": "zellij 0.44.3\n"}, []string{"tmux"}},
+		{"zellij", "darwin", []string{"zellij"}, map[string]string{"/usr/bin/zellij --version": "zellij 0.45.1\n"}, []string{"zellij"}},
+		{"windows never zellij", "windows", []string{"tmux", "zellij"}, map[string]string{"/usr/bin/zellij --version": "zellij 0.45.1\n"}, []string{"tmux"}},
 		{"hc without version", "linux", []string{"hc"}, nil, []string{}},
 		{"hc too old", "linux", []string{"hc"}, map[string]string{testHcBin + " --version": "hc 0.1.15\n"}, []string{}},
-		{"every one", "linux", []string{"tmux", "herdr", "zellij", "hc"}, map[string]string{"zellij --version": "zellij 0.46.0\n", testHcBin + " --version": "hc " + hcMinVersion + "\n"}, []string{"hc", "herdr", "tmux", "zellij"}},
+		{"every one", "linux", []string{"tmux", "herdr", "zellij", "hc"}, map[string]string{"/usr/bin/zellij --version": "zellij 0.46.0\n", testHcBin + " --version": "hc " + hcMinVersion + "\n"}, []string{"hc", "herdr", "tmux", "zellij"}},
 	}
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {

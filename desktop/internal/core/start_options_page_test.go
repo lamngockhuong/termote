@@ -150,6 +150,8 @@ func TestCLIContract(t *testing.T) {
 	check(pairTextArgs("Desktop"))
 	check(phonePairArgs(PhonePairRequest{Role: "view", Name: "Phone", Expires: "30d"}))
 	check([]string{"update", "--check", "--json"})
+	check([]string{"backend", "list", "--json"})
+	check([]string{"backend", "install", "hc", "--yes"})
 	check([]string{"machine", "status", "--json"})
 	check([]string{"machine", "add", "box", "--scan-host-key", "--json"})
 	q := MachineQuestion{Flag: "allow-install", Value: "2.0.0"}

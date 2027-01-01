@@ -295,11 +295,19 @@ func muxHcInstaller(e muxUpdateEnv, resolved string) bool {
 }
 
 // muxHerdrInstaller: Herdr's installer put resolved there:
-// $HERDR_INSTALL_DIR or ~/.local/bin/herdr, %LOCALAPPDATA%\Programs\Herdr on
-// Windows.
+// $HERDR_INSTALL_DIR or ~/.local/bin/herdr; on Windows a release folder of
+// ~\.herdr\packages\standalone ($HERDR_HOME), which the links in
+// %LOCALAPPDATA%\Programs\Herdr point at.
 func muxHerdrInstaller(e muxUpdateEnv, resolved string) bool {
 	g := e.goos
 	if g == "windows" {
+		home := e.getenv("HERDR_HOME")
+		if home == "" {
+			home = muxJoin(g, e.home, ".herdr")
+		}
+		if _, ok := e.under(resolved, muxJoin(g, home, "packages", "standalone")); ok {
+			return true
+		}
 		_, ok := muxUnder(g, resolved, muxJoin(g, e.getenv("LOCALAPPDATA"), "Programs", "Herdr"))
 		return ok && e.getenv("LOCALAPPDATA") != ""
 	}

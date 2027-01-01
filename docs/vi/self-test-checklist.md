@@ -41,6 +41,11 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
       nhấn Enter thì dùng hc, in "Starting herdr-core..." và `termote status` báo `ok` dù chưa mở trang nào. Khởi động
       lần đầu như vậy từ ứng dụng desktop cũng mở được terminal ngay lần đầu
 - [ ] Chưa có config, máy có hc và tmux: `termote start --no-auth` chạy trên tmux
+- [ ] Máy chưa có backend nào: `termote backend list` cho biết như vậy mà không báo lỗi; `termote backend install hc` nói rõ sẽ cài gì
+      rồi hỏi; đồng ý xong, `termote start` trong cùng terminal đó tìm thấy hc, và sau khi khởi động lại máy vẫn mở được terminal
+- [ ] Ứng dụng desktop, máy chưa có Termote lẫn backend: bấm **Cài Termote** là tới được terminal mà không phải tự mở terminal nào.
+      Có Termote nhưng chưa có backend: **Cài herdr-core và khởi động** (trên Windows ARM là Herdr) cũng vậy
+- [ ] Ứng dụng desktop, ngắt mạng: trang cài đặt cho biết lỗi gì, kèm **Thử lại** và các lựa chọn khác
 
 ### Chế độ native (Windows)
 

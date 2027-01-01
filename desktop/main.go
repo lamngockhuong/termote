@@ -467,6 +467,7 @@ func (d *desktop) run(files fs.FS) {
 	}
 	d.gate = core.NewOpGate()
 	d.servers = core.NewServerControl()
+	d.servers.Failed = d.recheck
 	d.proxy.ServerInfo, d.proxy.ServerAction = d.serverInfo, d.serverAction
 	d.proxy.StartServer, d.proxy.ServerOp = d.startServerFromPage, d.serverOp
 	d.startOpts = core.NewStartOptions()
@@ -984,17 +985,27 @@ func (d *desktop) check(ctx context.Context, b *core.Backend, seq uint64) error 
 		}()
 	}
 	version, err := linkCheck(ctx, b)
-	if err == nil {
-		d.connect.Linked(seq, version)
-	} else {
-		d.connect.Finish(seq, err)
-	}
-	info := core.OfflineInfo{Target: b.Target.Label, GOOS: core.TargetGOOS(b.Target), Reached: err == nil}
+	info := core.OfflineInfo{Target: b.Target.Label, GOOS: core.TargetGOOS(b.Target), Reached: err == nil,
+		Distro: b.Target.Distro, Default: core.DefaultBackend(b.Target)}
 	var le *core.LinkError
 	if errors.As(err, &le) {
 		info.Missing, info.Old, info.Version, info.Message = le.Missing, le.Old, le.Version, le.Message
+		// Each is an answer from inside the distro.
+		info.WSLUp = le.Missing || le.Old || le.NotRunning
 	} else if err != nil {
 		info.Message = err.Error()
+	}
+	if err == nil {
+		d.connect.Linked(seq, version)
+	} else {
+		if le != nil && le.NotRunning && d.servers != nil {
+			// While the startup page still shows: the offline page tells them.
+			info.Backends = d.servers.Backends(ctx, b.Target)
+		}
+		if c := d.connect.Snapshot(); c.Seq == seq && !c.WSLAt.IsZero() {
+			info.WSLUp = true
+		}
+		d.connect.Finish(seq, err)
 	}
 	// Under d.mu, where beginConnect begins a newer connection.
 	d.mu.Lock()

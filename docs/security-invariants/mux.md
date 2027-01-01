@@ -50,6 +50,41 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   not disabled) and no start of it failed; it names no
   error. Reading health starts nothing. The CLI waits up to `backendStartWait` (40 s) and only warns when the
   backend does not come up. `update` and the service's own start at login never ask.
+- **Backend install** (`termote backend list|install|license`, `server/cli_backend.go`, `server/cli_backend_install.go`,
+  `server/backend_find.go`, `server/backend_scripts/`): installs a terminal backend for the user who runs it. There is
+  no HTTP route for it, on the server or a socket: only the CLI, and the desktop app running it (Desktop
+  backend choice in [desktop.md](desktop.md)). Nothing is installed without a yes: the prompt in a terminal
+  (default no), or `--yes`; without either it refuses. It refuses root and the container, never runs `sudo`, does
+  nothing when the backend is there, and refuses one that is there but too old, naming its own update. It never
+  reads or changes the saved backend beyond saying which one is saved. herdr-core and Herdr are installed by upstream's own scripts, **the
+  reviewed copies in the binary**, never one fetched: `server/backend_scripts/README.md` records each copy's source, date
+  and SHA-256, which a test compares with the files (kept byte for byte by `.gitattributes`), with upstream's
+  Apache-2.0 license beside them (`termote backend license` prints both). A weekly workflow
+  (`backend-scripts.yml`, read-only) fails when upstream's differ and changes nothing. A newer copy is taken by
+  hand, after reading the difference. Before the question the CLI reads upstream's manifest from the
+  fixed sources of Mux backend update and refuses a release Termote would not drive (Herdr's `protocol`, herdr-core's
+  `generation`, the minimum version). The script then downloads the archive over HTTPS and checks its SHA-256
+  against the manifest itself; there is no signature on Linux and Windows, which the question says, as it says that
+  herdr-core is an early version and turns on systemd linger on Linux. herdr-core's version is pinned to the checked one
+  (`HC_VERSION`); Herdr's script takes none, so what it installed is compared with the checked version afterwards, and
+  a newer one is checked again. herdr-core's script asks for its archive with `?src=install`, upstream's count of downloads: nothing of
+  the user's or of Termote's is in it, and it is kept because the copies stay as upstream published them. The scripts run as `/bin/sh -s`
+  with the script on stdin, or on Windows as `powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File
+  <temporary copy>`, without `TERMOTE_*` and without every variable that would change what they download, check or
+  write (`backendScriptDrop`); on Windows `PSModulePath` goes too. A script gets 10 minutes (herdr-core, which sets no
+  limit of its own) or 30 (Herdr): then, or when the command is told to end, it is ended with every process it started
+  (its process group, on Windows a kill-on-close job), and the lock is released (`runBackendProgram`,
+  `TestBackendInstallThatHangs`, `TestBackendRunnerEndsTheTree`). After any failure the program files that were not there
+  before the run are removed, so a half-copied one never counts as a backend, and its temporary folder too. Homebrew and
+  winget have no limit. tmux and Zellij are installed only by a Homebrew
+  whose Cellar this user may write (absolute path, argv), psmux only by winget (`--id marlocarlo.psmux --exact`);
+  everywhere else `list` gives the command for the user to run. One install at a time (`backend-install.lock` in the
+  state dir); a success writes an `audit:` line `backend_install` with the backend and version. Afterwards the program has to run
+  and pass `start`'s own check. `start` and the service look for a backend in PATH, then only in the fixed folders its
+  installer uses under this user's home (`~/.local/bin`, `%LOCALAPPDATA%\Programs\herdr-core`,
+  `%LOCALAPPDATA%\Programs\Herdr\bin`, winget's) and in a Homebrew this user may write: another
+  user's is never run unless PATH names it. The service puts such a folder at the end of its own PATH, never
+  before one of the user's.
 - **Zellij sessions** (`server/mux_zellij*.go`, `server/zellij_*.go`; Zellij 0.45 or later,
   `newMux` and `start` check it; Linux and macOS natively, refused on Windows by `start`/`restart`
   and `newMux`, never by the shared `validateMux`, so `container up --mux zellij` works on any

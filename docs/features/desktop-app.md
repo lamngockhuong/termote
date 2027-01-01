@@ -145,6 +145,16 @@ Everything it changes on the server, it changes by running the server's own CLI.
   constant time and stripped, and only from the app's own origin; the app's own event feed
   `/api/mux/desktop*` is refused to the page (`desktop/internal/core/proxy.go#Proxy.tokenOK`,
   `#Proxy.serveAPI`, `pwa/src/utils/desktop-net.ts`).
+- **Startup screen:** when the target cannot be reached, the page has a row for WSL, the server and the terminal
+  backend, and one main button (`desktop/internal/core/backends.go#offlineOffers`): Install Termote, which brings
+  herdr-core (Herdr on Windows on ARM) when no backend is there; Install and start, when only the backend is missing;
+  Start, when both are there. The other backends are links below it, or their command to copy. Each asks in a native dialog
+  first. A failed install or start shows what was said, a retry and the same choices
+  (`#Proxy.offlineChoices`). A target that was started before, or whose Termote cannot list its backends,
+  has Start alone (`#ServerControl.Backends`). A container's server, or one the user runs by hand, that answers
+  `termote status` on a machine where Termote was never started does not count as running there
+  (`desktop/internal/core/webtoggle.go#ServerStatus.nativeAnswers`). The words of the CLI that tell these states are in
+  `desktop/internal/core/cli_messages.txt`; a test on each side checks them.
 - **Own pages:** offline (target unreachable, with Start and Install), crashed, app-old (server API
   newer than the app's page), update progress, server action progress, install progress
   (`desktop/internal/core/proxy.go#Proxy.Middleware`).

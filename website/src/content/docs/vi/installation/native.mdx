@@ -32,33 +32,39 @@ trở lên (Ubuntu 22.04 đi kèm 2.34). Với git cũ hơn, những link đó k
   <TabItem label="Linux">
 
     ```bash
-    # herdr-core (nên dùng): xem https://herdr.dev/core/
-    # hoặc Herdr: xem https://herdr.dev/#install
-    # hoặc tmux:
-    sudo apt install tmux
+    # herdr-core (nên dùng), sau khi đã cài Termote:
+    termote backend install hc
+    # hoặc Herdr: termote backend install herdr
+    # hoặc tmux: sudo apt install tmux
     # hoặc Zellij 0.45+: xem https://zellij.dev/documentation/installation
     ```
   </TabItem>
   <TabItem label="macOS">
 
     ```bash
-    # herdr-core (nên dùng): xem https://herdr.dev/core/
-    # hoặc Herdr: xem https://herdr.dev/#install
-    # hoặc tmux:
-    brew install tmux
+    # herdr-core (nên dùng), sau khi đã cài Termote:
+    termote backend install hc
+    # hoặc Herdr: termote backend install herdr
+    # hoặc tmux: brew install tmux
     # hoặc Zellij 0.45+: brew install zellij
     ```
   </TabItem>
   <TabItem label="Windows">
 
     ```powershell
-    # herdr-core (nên dùng; không có bản cho ARM): xem https://herdr.dev/core/
-    # hoặc Herdr: xem https://herdr.dev/#install
-    # hoặc psmux, bản tương thích tmux cho Windows:
-    winget install psmux
+    # herdr-core (nên dùng; không có bản cho ARM), sau khi đã cài Termote:
+    termote backend install hc
+    # hoặc Herdr: termote backend install herdr
+    # hoặc psmux, bản tương thích tmux cho Windows: winget install psmux
     ```
   </TabItem>
 </Tabs>
+
+`termote backend list` cho biết máy đang có backend nào và cách cài những backend còn lại. `termote backend install` hỏi
+bạn trước, rồi cài backend cho riêng tài khoản của bạn, không bao giờ dùng `sudo`: lệnh chạy bản sao trình cài đặt của
+chính backend đi kèm Termote, tải bản phát hành mới nhất và kiểm tra SHA-256. herdr-core còn là phiên bản sớm, chưa có
+chữ ký trên Linux và Windows; trên Linux nó bật systemd linger cho tài khoản của bạn, nên các dịch vụ của bạn vẫn chạy
+sau khi bạn đăng xuất.
 
 ### Cấu hình tmux (Khuyến nghị)
 

@@ -146,6 +146,7 @@ func TestClassifyMuxBin(t *testing.T) {
 		{"psmux setup", win, "psmux", "x", `C:\Users\u\AppData\Local\psmux\tmux.exe`, muxKindPsmuxSetup, "", "", false},
 		{"psmux cargo", win, "psmux", "x", `C:\Users\u\.cargo\bin\TMUX.EXE`, muxKindCargo, "", `C:\Users\u\.cargo\bin`, false},
 		{"herdr on Windows", win, "herdr", "x", `C:\Users\u\AppData\Local\Programs\Herdr\versions\0.9.5\herdr.exe`, muxKindHerdrSelf, "", "", false},
+		{"herdr's release folder on Windows", win, "herdr", `C:\Users\u\AppData\Local\Programs\Herdr\bin\herdr.exe`, `C:\Users\u\.herdr\packages\standalone\releases\0.9.5-x86_64-pc-windows-msvc\herdr.exe`, muxKindHerdrSelf, "", "", false},
 		{"hc on Windows", win, "hc", "x", `c:\users\u\appdata\local\programs\herdr-core\herdr-core.exe`, muxKindHcSelf, "", "", false},
 		{"Windows by hand", win, "psmux", "x", `D:\tools\tmux.exe`, muxKindManual, "", "", false},
 		{"no LOCALAPPDATA", with(win, nil), "herdr", "x", `\Programs\Herdr\herdr.exe`, muxKindManual, "", "", false},

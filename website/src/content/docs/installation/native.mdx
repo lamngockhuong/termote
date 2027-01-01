@@ -32,33 +32,38 @@ Files and Changes use your **git**; following a link into another work tree of t
   <TabItem label="Linux">
 
     ```bash
-    # herdr-core (recommended): see https://herdr.dev/core/
-    # or Herdr: see https://herdr.dev/#install
+    # herdr-core (recommended), once Termote is installed:
+    termote backend install hc
+    # or Herdr: termote backend install herdr
     # or Zellij 0.45+: see https://zellij.dev/documentation/installation
-    # or tmux:
-    sudo apt install tmux
+    # or tmux: sudo apt install tmux
     ```
   </TabItem>
   <TabItem label="macOS">
 
     ```bash
-    # herdr-core (recommended): see https://herdr.dev/core/
-    # or Herdr: see https://herdr.dev/#install
+    # herdr-core (recommended), once Termote is installed:
+    termote backend install hc
+    # or Herdr: termote backend install herdr
     # or Zellij 0.45+: brew install zellij
-    # or tmux:
-    brew install tmux
+    # or tmux: brew install tmux
     ```
   </TabItem>
   <TabItem label="Windows">
 
     ```powershell
-    # herdr-core (recommended; not on ARM): see https://herdr.dev/core/
-    # or Herdr: see https://herdr.dev/#install
-    # or psmux, a tmux-compatible multiplexer for Windows:
-    winget install psmux
+    # herdr-core (recommended; not on ARM), once Termote is installed:
+    termote backend install hc
+    # or Herdr: termote backend install herdr
+    # or psmux, a tmux for Windows: winget install psmux
     ```
   </TabItem>
 </Tabs>
+
+`termote backend list` shows which backends are here and how to get the others. `termote backend install` asks first,
+then installs one for your user only, never with `sudo`: it runs a copy of the backend's own installer that Termote
+carries, which downloads the newest release and checks its SHA-256. herdr-core is an early version, not signed on Linux
+and Windows; on Linux it turns on systemd linger for your user, so your services keep running after you log out.
 
 ### tmux Configuration (Recommended)
 

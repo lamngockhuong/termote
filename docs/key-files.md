@@ -135,6 +135,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/cli_update_progress.go`                   | `termote update`: the download's percentage, or lines for the app   |
 | `desktop/internal/core/self_update.go`            | Desktop: the app's own update: download, ready, restart, quit       |
 | `pwa/src/components/update-progress-bar.tsx`      | Desktop: the update's bar in the sidebar or the header              |
+| `desktop/internal/core/backends.go`               | Desktop: the startup screen's backends, button and links            |
 | `desktop/internal/core/server_control.go`         | Desktop: Start, Stop, Restart through the target's CLI              |
 | `desktop/internal/core/server_page.go`            | Desktop: `/desktop/server*` routes, offline Start, its page         |
 | `desktop/internal/core/userpath.go`               | Desktop: the user's shell PATH read before the first start          |
@@ -425,6 +426,9 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/mux_herdr.go`                             | Herdr backend                                                       |
 | `server/mux_herdr_layout.go`                      | Herdr pane layout: `pane.split/zoom/swap/resize`                    |
 | `server/herdr_autostart.go`                       | Starts `herdr server` from a full client's snapshot                 |
+| `server/backend_find.go`                          | Where a backend's installer puts it, for `start` and the service    |
+| `server/backend_run.go`                           | Runs a backend's installer, ends one that hangs                     |
+| `server/backend_scripts/`                         | Upstream's reviewed installers of herdr-core and Herdr              |
 | `server/backend_start.go`                         | `start`/`restart` have the server start Herdr or herdr-core at once |
 | `server/herdr_autostart_{unix,windows}.go`        | Per-OS detach flags and not-listening check                         |
 | `server/mux_zellij.go`                            | Zellij backend: snapshot, tabs, sessions, input, text, attach       |
@@ -653,6 +657,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/cli_agents_ask.go`                        | `agents ask add/list/close`: the questions for the user             |
 | `server/cli_agents_finish.go`                     | `agents job finish`: checks it can make, the one request            |
 | `server/job_finish_user.go`                       | The user's own finish of a job in the PWA, and what a job left      |
+| `server/cli_backend.go`                           | `termote backend list`, `license`                                   |
+| `server/cli_backend_install.go`                   | `termote backend install`                                           |
 | `server/cli_skills.go`                            | `skills install/uninstall/refresh/status`: the embedded skill       |
 | `server/cli_debug.go`                             | `debug profile`: the server's Go profile over the local socket      |
 | `server/cli_gate.go`                              | `termote gate -- <cmd>` and `termote gate config`                   |

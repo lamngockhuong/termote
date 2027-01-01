@@ -1425,6 +1425,7 @@ vi.mock('./components/session-tabs', () => ({
   SessionTabs: ({
     sessions,
     onAdd,
+    onAddFirst,
     askName,
     onRemove,
     onMove,
@@ -1433,6 +1434,7 @@ vi.mock('./components/session-tabs', () => ({
   }: {
     sessions: { id: string }[]
     onAdd: (name?: string, icon?: string) => void
+    onAddFirst?: () => void
     askName?: boolean
     onRemove: (id: string) => void
     onMove?: (id: string, index: number) => void
@@ -1446,6 +1448,7 @@ vi.mock('./components/session-tabs', () => ({
       data-rename-tab={String(renameTab)}
     >
       <button onClick={() => onAdd()}>STAdd</button>
+      {onAddFirst && <button onClick={onAddFirst}>STAddFirst</button>}
       <button onClick={() => onAdd('api', '🚀')}>STAddNamed</button>
       {onUpdate && (
         <button onClick={() => onUpdate('1', { name: 'Renamed' })}>
@@ -2739,7 +2742,7 @@ describe('App', () => {
     mockIsMobile.mockReturnValue(true)
     let created!: () => void
     const addSession = vi.fn(
-      () => new Promise<void>((resolve) => (created = resolve)),
+      () => new Promise<boolean>((resolve) => (created = () => resolve(true))),
     )
     mockUseLocalSessions.mockReturnValue({
       ...mockUseLocalSessions(),
@@ -3550,6 +3553,29 @@ describe('App', () => {
       'Open this Zellij session in a terminal (or in Termote) before adding a tab',
     )
     // The sheet stays open on a refusal
+    expect(screen.getByTestId('session-sidebar')).toHaveAttribute(
+      'data-open',
+      'true',
+    )
+    mockIsMobile.mockReturnValue(false)
+  })
+
+  it('says a tab could not be added when the server made none', async () => {
+    mockIsMobile.mockReturnValue(true)
+    mockUseLocalSessions.mockReturnValue({
+      ...mockUseLocalSessions(),
+      addSession: vi.fn(async () => false),
+    })
+    render(<App />)
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open sessions menu' }),
+    )
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'MobileAdd' }))
+    })
+    expect(await screen.findByTestId('toast')).toHaveTextContent(
+      'Could not add a tab',
+    )
     expect(screen.getByTestId('session-sidebar')).toHaveAttribute(
       'data-open',
       'true',
@@ -9359,6 +9385,66 @@ describe('App — group actions', () => {
     render(<App />)
     await screen.findAllByTestId('session-sidebar')
     expect(screen.queryByText('GroupNew')).toBeNull()
+  })
+
+  it('the welcome screen’s New asks for a workspace while there is none to put a tab in', async () => {
+    const addSession = vi.fn(async () => true)
+    const show = (groups: { id: string; name: string; other?: boolean }[]) => {
+      withGroups('hc', { renameGroup: false })
+      mockUseLocalSessions.mockReturnValue({
+        ...mockUseLocalSessions(),
+        sessions: [],
+        groups,
+        addSession,
+      } as any)
+      return render(<App />)
+    }
+    // herdr-core's other terminals take no new tab: they are no workspace
+    for (const groups of [[], [{ id: 'other', name: 'Other', other: true }]]) {
+      const { unmount } = show(groups)
+      await screen.findByTestId('welcome-host')
+      act(() => welcomeProps.onStartSession())
+      expect(screen.getByLabelText(/^Directory/)).toBeInTheDocument()
+      expect(addSession).not.toHaveBeenCalled()
+      unmount()
+    }
+    show([{ id: 'w1', name: 'api' }])
+    await screen.findByTestId('welcome-host')
+    act(() => welcomeProps.onStartSession())
+    await waitFor(() => expect(addSession).toHaveBeenCalledWith(''))
+    expect(screen.queryByLabelText(/^Directory/)).toBeNull()
+  })
+
+  it.each([
+    ['the tab bar’s +', false, 'STAddFirst'],
+    ['a tab from its form', false, 'STAddNamed'],
+    ['a tab from the phone’s sheet', true, 'MobileAdd'],
+  ])('asks for a workspace first: %s', async (_, mobile, button) => {
+    mockIsMobile.mockReturnValue(mobile)
+    const addSession = vi.fn(async () => true)
+    const base = mockUseSettings()
+    mockUseSettings.mockReturnValue({
+      ...base,
+      settings: { ...base.settings, showSessionTabs: true },
+    } as ReturnType<typeof mockUseSettings>)
+    withGroups('hc', { renameGroup: false })
+    mockUseLocalSessions.mockReturnValue({
+      ...mockUseLocalSessions(),
+      sessions: [],
+      groups: [],
+      addSession,
+    } as any)
+    render(<App />)
+    if (mobile)
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Open sessions menu' }),
+      )
+    await act(async () => {
+      fireEvent.click(await screen.findByRole('button', { name: button }))
+    })
+    expect(screen.getByLabelText(/^Directory/)).toBeInTheDocument()
+    expect(addSession).not.toHaveBeenCalled()
+    mockIsMobile.mockReturnValue(false)
   })
 
   it('tmux: names them tmux sessions; the default one cannot be renamed', async () => {

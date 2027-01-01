@@ -62,6 +62,9 @@ interface Props {
   // Unset (view-only role): no Add button. A name and icon come from the
   // form; without them the backend's default name is used.
   onAdd?: (name?: string, icon?: string) => void
+  // Set while there is no workspace to put a tab in: the Add button asks for
+  // one with this, and no form opens
+  onAddFirst?: () => void
   // The Add button asks for a name and icon first (the compact sidebar,
   // whose own form is not on screen); else it adds a tab at once
   askName?: boolean
@@ -172,6 +175,7 @@ export function SessionTabs({
   activeId,
   onSelect,
   onAdd,
+  onAddFirst,
   askName = false,
   onRemove,
   canRemove = sessions.length > 1,
@@ -633,12 +637,15 @@ export function SessionTabs({
     setFormOpen(false)
     if (!byPress) formFrom.current?.focus()
   }
+  const asksName = askName && !onAddFirst
   const addTab = () =>
-    askName
-      ? formOpen
-        ? closeForm()
-        : openForm(addRef.current, groupOfTab(activeId))
-      : onAdd!()
+    onAddFirst
+      ? onAddFirst()
+      : askName
+        ? formOpen
+          ? closeForm()
+          : openForm(addRef.current, groupOfTab(activeId))
+        : onAdd!()
 
   // Scroll active tab into view only if not visible
   // biome-ignore lint/correctness/useExhaustiveDependencies: activeId triggers scroll when tab changes
@@ -1280,9 +1287,9 @@ export function SessionTabs({
           size="sm"
           // Not a press outside the form: + itself closes it, where it is
           // the one that opens it
-          data-new-tab-toggle={askName || undefined}
+          data-new-tab-toggle={asksName || undefined}
           onClick={addTab}
-          aria-expanded={askName ? formOpen : undefined}
+          aria-expanded={asksName ? formOpen : undefined}
           className="mb-0.5"
           aria-label={t('shell.tabs.add')}
           title={t('shell.tabs.add')}

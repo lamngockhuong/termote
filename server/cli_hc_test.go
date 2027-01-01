@@ -27,10 +27,14 @@ var testHcBin = func() string {
 	return "/usr/bin/hc"
 }()
 
-// absHcRunner finds hc, once on the fake PATH, at testHcBin.
+// absHcRunner finds hc, once on the fake PATH, at testHcBin, and the others
+// as fakeRunner does.
 type absHcRunner struct{ *fakeRunner }
 
 func (r absHcRunner) LookPath(name string) (string, error) {
+	if name != "hc" {
+		return r.fakeRunner.LookPath(name)
+	}
 	if !r.paths[name] {
 		return "", exec.ErrNotFound
 	}
@@ -70,7 +74,7 @@ func TestFindHc(t *testing.T) {
 		t.Fatalf("no version = %v", err)
 	}
 	tc.runner.outputs[testHcBin+" --version"] = "hc 0.1.15\n"
-	if _, err := tc.findHc(); err == nil || !strings.Contains(err.Error(), "hc update") {
+	if _, err := tc.findHc(); err == nil || !strings.Contains(err.Error(), testHcBin+" update") {
 		t.Fatalf("0.1.15 = %v", err)
 	}
 	tc.runner.outputs[testHcBin+" --version"] = "hc 0.1.16 (built 2026-11-01)\n"

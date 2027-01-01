@@ -1,9 +1,12 @@
 package main
 
 import (
+	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -25,6 +28,44 @@ func readDesktopContract(t *testing.T) map[string][]string {
 		found[f[0]] = append(found[f[0]], f[1:]...)
 	}
 	return found
+}
+
+// The desktop app tells some states by the commands' words: it looks for the
+// texts of desktop/internal/core/cli_messages.txt, which its own test ties to
+// its code.
+func TestDesktopMessages(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "desktop", "internal", "core", "cli_messages.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tc := newTestCLI(t, runtime.GOOS)
+	never, restart := tc.cmdDesktopLink(nil), tc.dispatch("restart", nil)
+	if err := tc.saveConfig(savedConfig{Port: 7680, PasswordHash: testHash("secret")}); err != nil {
+		t.Fatal(err)
+	}
+	old := dialDesktopServer
+	t.Cleanup(func() { dialDesktopServer = old })
+	dialDesktopServer = func(string, int) (net.Conn, error) { return nil, os.ErrNotExist }
+	says := map[string]string{
+		"desktop-link-never-started":    fmt.Sprint(never),
+		"desktop-link-not-running":      fmt.Sprint(tc.cmdDesktopLink(nil)),
+		"restart-never-started":         fmt.Sprint(restart),
+		"backend-install-download-exit": strconv.Itoa(backendDownload),
+	}
+	found := 0
+	for line := range strings.SplitSeq(string(b), "\n") {
+		name, text, ok := strings.Cut(line, ": ")
+		if !ok || strings.HasPrefix(line, "#") {
+			continue
+		}
+		found++
+		if got, ok := says[name]; !ok || !strings.Contains(got, strings.TrimSpace(text)) {
+			t.Errorf("%s: the app looks for %q, the command says %q", name, text, got)
+		}
+	}
+	if found != len(says) {
+		t.Errorf("%d texts in cli_messages.txt, %d checked", found, len(says))
+	}
 }
 
 // Every command and flag the desktop app runs exists: help lists it, and

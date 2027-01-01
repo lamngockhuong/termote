@@ -65,6 +65,8 @@ interface Props {
   onSelectTab: (id: string) => void
   // Unset (view-only role): no Add button
   onAddTab?: (name?: string, icon?: string) => void
+  // Set while there is no workspace to put a tab in: what + does instead
+  onAddTabFirst?: () => void
   // The Add button asks for a name and icon first (compact sidebar)
   addTabAsksName?: boolean
   // Unset (view-only role): a tab's menu offers no rename and no icon.
@@ -286,6 +288,7 @@ function DesktopHeader(p: Props) {
           active={rowGroup}
           onSelect={selectRow}
           onAdd={p.onAddTab}
+          onAddFirst={p.onAddTabFirst}
           onMove={p.onMoveTab && moveRow}
         />
       )}
@@ -307,6 +310,7 @@ function DesktopHeader(p: Props) {
           activeId={session.id}
           onSelect={p.onSelectTab}
           onAdd={p.onAddTab}
+          onAddFirst={p.onAddTabFirst}
           askName={p.addTabAsksName}
           onRemove={p.onRemoveTab}
           canRemove={p.canRemoveTab}

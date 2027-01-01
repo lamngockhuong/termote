@@ -79,15 +79,13 @@ func TestServeStarting(t *testing.T) {
 	p, h := newTestProxy(t, nil)
 	tg := WSLTarget("Ubuntu")
 	p.Connect = func() (ConnectInfo, Target) { return ConnectInfo{TargetID: tg.ID, WSL: true}, tg }
-	key := "k"
-	p.serverKey.Store(&key)
-	p.installKey.Store(&key)
+	p.offlineKeys.Store(&map[string]OfflineChoice{"k": {}})
 	w := do(h, http.MethodGet, ConnectPath, nil, nil)
 	if w.Code != http.StatusOK || w.Header().Get("Content-Security-Policy") != pagePolicy || !strings.Contains(w.Body.String(), "Ubuntu") {
 		t.Fatalf("%d %v %s", w.Code, w.Header(), w.Body.String())
 	}
 	// It uses up the offline page's one-time keys.
-	if p.serverKey.Load() != nil || p.installKey.Load() != nil {
+	if p.offlineKeys.Load() != nil {
 		t.Fatal("keys kept")
 	}
 	if w := do(h, http.MethodHead, ConnectPath, nil, nil); w.Code != http.StatusOK {

@@ -23,8 +23,7 @@ const connectRefresh = "1"
 // ForgetPageKeys uses up the one-time keys of the offline page's buttons:
 // another page, or another target, now shows.
 func (p *Proxy) ForgetPageKeys() {
-	p.installKey.Store(nil)
-	p.serverKey.Store(nil)
+	p.offlineKeys.Store(nil)
 }
 
 // serveStarting answers the startup page: GET and HEAD only, no token, as
