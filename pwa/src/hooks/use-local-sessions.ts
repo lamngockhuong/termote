@@ -1071,11 +1071,13 @@ export function useLocalSessions(pollInterval = 5) {
 
   // Open a group and show its first tab once a snapshot has it, unless show
   // says no by then (the dialog was cancelled meanwhile). Refusals
-  // (RequestError with the server's code) reach the caller.
+  // (RequestError with the server's code) reach the caller. Resolves to the
+  // group's id.
   const createGroup = useCallback(
     async (name: string, cwd = '', show: () => boolean = () => true) => {
       const id = await apiCreateGroup(name, cwd)
       await showNewGroup(id, show)
+      return id
     },
     [showNewGroup],
   )
@@ -1116,20 +1118,21 @@ export function useLocalSessions(pollInterval = 5) {
   )
 
   // Create a worktree workspace from groupId's repository and show it;
-  // resolves to the setup run the server started in it, if any.
+  // resolves to its id and the setup run the server started in it, if any.
   const createWorktree = useCallback(
     async (
       w: { groupId: string; branch: string; base: string; label: string },
       show: () => boolean = () => true,
-    ): Promise<SetupRunStart | undefined> => {
+    ): Promise<{ id: string; setup?: SetupRunStart }> => {
       const made = await apiCreateWorktree(w).catch(refreshOnUnknown)
       await showNewGroup(made.id, show)
-      return made.setup
+      return made
     },
     [refreshOnUnknown, showNewGroup],
   )
 
-  // Open an existing worktree of groupId's repository and show it.
+  // Open an existing worktree of groupId's repository and show it; resolves
+  // to its group's id.
   const openWorktree = useCallback(
     async (
       groupId: string,
@@ -1138,6 +1141,7 @@ export function useLocalSessions(pollInterval = 5) {
     ) => {
       const id = await apiOpenWorktree(groupId, branch).catch(refreshOnUnknown)
       await showNewGroup(id, show)
+      return id
     },
     [refreshOnUnknown, showNewGroup],
   )
