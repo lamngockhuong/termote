@@ -63,7 +63,7 @@ elsewhere, in another device or in the backend itself, shows at the next read.
   `pwa/src/components/session-tabs.tsx#SessionTabs`, `pwa/src/components/tab-group-row.tsx#TabGroupRows`,
   `pwa/src/components/session-sidebar.tsx#SessionSidebar`).
 - On a desktop the new tab's terminal takes the keyboard focus, unless the person moved the focus
-  elsewhere in the meantime (`pwa/src/App.tsx#addTab`).
+  elsewhere in the meantime (`pwa/src/App.tsx#addTab`, `#focusNewTerminal`).
 
 ### Switching tabs and panes
 

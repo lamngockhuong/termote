@@ -3216,6 +3216,30 @@ describe('App', () => {
       expect(mockFocusTerminal).not.toHaveBeenCalled()
     })
 
+    it('gives no keys to another tab once the new one is gone', async () => {
+      const handle = { paste: vi.fn(), term: null as object | null }
+      terminalHandle = handle
+      tabBar(vi.fn(async () => true))
+      const { rerender } = render(<App />)
+      const plus = await screen.findByRole('button', { name: 'STAdd' })
+      plus.focus()
+      frames.splice(0)
+      mockFocusTerminal.mockClear()
+      await act(async () => {
+        fireEvent.click(plus)
+      })
+      runFrames()
+      const base = mockUseLocalSessions()
+      mockUseLocalSessions.mockReturnValue({
+        ...base,
+        activeSession: { ...base.activeSession, id: 'other' },
+      } as any)
+      rerender(<App />)
+      handle.term = {}
+      runFrames()
+      expect(mockFocusTerminal).not.toHaveBeenCalled()
+    })
+
     it('keeps the focus on + when the tab was not made', async () => {
       terminalHandle = { paste: vi.fn(), term: {} } as any
       tabBar(vi.fn(async () => false))
@@ -9340,7 +9364,7 @@ describe('App — group actions', () => {
     groupId,
     paneId: id,
   })
-  const createGroup = vi.fn(async () => {})
+  const createGroup = vi.fn(async () => '')
   const renameGroup = vi.fn(async () => {})
   const closeGroup = vi.fn(async () => {})
   const withGroups = (backend = 'tmux', caps: Record<string, unknown> = {}) => {
@@ -9376,7 +9400,7 @@ describe('App — group actions', () => {
       this.setAttribute('open', '')
     })
     HTMLDialogElement.prototype.close = vi.fn()
-    createGroup.mockReset().mockResolvedValue(undefined)
+    createGroup.mockReset().mockResolvedValue('')
     closeGroup.mockReset().mockResolvedValue(undefined)
     renameGroup.mockReset().mockResolvedValue(undefined)
   })
@@ -9561,6 +9585,261 @@ describe('App — group actions', () => {
     expect(screen.queryByText('New tmux session')).toBeNull()
   })
 
+  describe('the terminal of a new group', () => {
+    // The frames asked for, run by hand
+    let frames: FrameRequestCallback[]
+    const runFrames = () =>
+      act(() => {
+        for (const cb of frames.splice(0)) cb(0)
+      })
+    const handle = { paste: vi.fn(), term: null as object | null }
+    // What the next render shows once a snapshot has the new group
+    const showNew = () =>
+      mockUseLocalSessions.mockReturnValue({
+        ...mockUseLocalSessions(),
+        activeSession: tab('$5:0', '$5'),
+        sessions: [tab('0', 'main'), tab('$5:0', '$5')],
+        groups: [
+          { id: 'main', name: 'main' },
+          { id: '$5', name: 'api' },
+        ],
+      } as any)
+    const made = async () => {
+      showNew()
+      return '$5'
+    }
+    const openDialog = async (opener: string, name = 'GroupNew') => {
+      const button = await screen.findByText(name)
+      button.focus()
+      fireEvent.click(button)
+      expect(screen.getByText(opener)).toBeInTheDocument()
+      runFrames()
+      fireEvent.change(screen.getByLabelText('Name'), {
+        target: { value: 'api' },
+      })
+      mockFocusTerminal.mockClear()
+      return button
+    }
+    const create = () =>
+      act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+      })
+    beforeEach(() => {
+      frames = []
+      vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+        frames.push(cb)
+        return frames.length
+      })
+      handle.term = {}
+      terminalHandle = handle
+    })
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      terminalHandle = null
+      mockIsMobile.mockReturnValue(false)
+    })
+
+    it('takes the keys on a desktop once its xterm is there', async () => {
+      withGroups()
+      handle.term = null
+      createGroup.mockImplementation(made)
+      render(<App />)
+      const button = await openDialog('New tmux session')
+      await create()
+      expect(screen.queryByText('New tmux session')).toBeNull()
+      // The closed dialog gave the focus back to what opened it
+      expect(button).toHaveFocus()
+      runFrames()
+      expect(mockFocusTerminal).not.toHaveBeenCalled()
+      handle.term = {}
+      runFrames()
+      expect(mockFocusTerminal).toHaveBeenCalledTimes(1)
+      expect(mockFocusTerminal).toHaveBeenCalledWith(handle)
+      runFrames()
+      expect(mockFocusTerminal).toHaveBeenCalledTimes(1)
+    })
+
+    it('takes the keys as the first one, its opener gone with the empty screen', async () => {
+      withGroups()
+      mockUseLocalSessions.mockReturnValue({
+        ...mockUseLocalSessions(),
+        activeSession: { ...tab('', ''), groupId: undefined },
+        sessions: [],
+        groups: [],
+      } as any)
+      createGroup.mockImplementation(made)
+      render(<App />)
+      const button = await openDialog('Name', 'New tmux session')
+      await create()
+      expect(button).not.toBeInTheDocument()
+      runFrames()
+      expect(mockFocusTerminal).toHaveBeenCalledTimes(1)
+    })
+
+    it('waits for the snapshot that lists it: the keys never go to the one before', async () => {
+      withGroups()
+      createGroup.mockResolvedValue('$5')
+      const { rerender } = render(<App />)
+      await openDialog('New tmux session')
+      await create()
+      for (let i = 0; i < 70; i++) runFrames()
+      expect(mockFocusTerminal).not.toHaveBeenCalled()
+      showNew()
+      rerender(<App />)
+      runFrames()
+      expect(mockFocusTerminal).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves the focus moved elsewhere meanwhile where it is', async () => {
+      withGroups()
+      createGroup.mockResolvedValue('$5')
+      const { rerender } = render(<App />)
+      await openDialog('New tmux session')
+      await create()
+      screen.getByText('GroupCloseWork').focus()
+      showNew()
+      rerender(<App />)
+      runFrames()
+      expect(mockFocusTerminal).not.toHaveBeenCalled()
+      expect(screen.getByText('GroupCloseWork')).toHaveFocus()
+    })
+
+    it('takes no keys later once another group was shown instead', async () => {
+      withGroups()
+      createGroup.mockResolvedValue('$5')
+      const { rerender } = render(<App />)
+      await openDialog('New tmux session')
+      await create()
+      mockUseLocalSessions.mockReturnValue({
+        ...mockUseLocalSessions(),
+        activeSession: tab('$3:0', '$3'),
+      } as any)
+      rerender(<App />)
+      showNew()
+      rerender(<App />)
+      runFrames()
+      expect(mockFocusTerminal).not.toHaveBeenCalled()
+    })
+
+    it('leaves the dialog its focus when the group was not made', async () => {
+      withGroups()
+      createGroup.mockRejectedValue(new Error('down'))
+      render(<App />)
+      await openDialog('New tmux session')
+      screen.getByLabelText('Name').focus()
+      await create()
+      runFrames()
+      expect(mockFocusTerminal).not.toHaveBeenCalled()
+      expect(screen.getByLabelText('Name')).toHaveFocus()
+      // Nor later, once it is cancelled
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      runFrames()
+      expect(mockFocusTerminal).not.toHaveBeenCalled()
+    })
+
+    it.each([0, 1])(
+      'gives no keys to another one once it is gone (%i frames on)',
+      async (n) => {
+        withGroups()
+        const old = mockUseLocalSessions()
+        handle.term = null
+        createGroup.mockImplementation(made)
+        const { rerender } = render(<App />)
+        await openDialog('New tmux session')
+        await create()
+        for (let i = 0; i < n; i++) runFrames()
+        mockUseLocalSessions.mockReturnValue(old)
+        rerender(<App />)
+        handle.term = {}
+        runFrames()
+        expect(mockFocusTerminal).not.toHaveBeenCalled()
+      },
+    )
+
+    it('takes no keys once the layout is a phone’s, its xterm still to come', async () => {
+      withGroups()
+      handle.term = null
+      createGroup.mockImplementation(made)
+      const { rerender } = render(<App />)
+      await openDialog('New tmux session')
+      await create()
+      runFrames()
+      mockIsMobile.mockReturnValue(true)
+      rerender(<App />)
+      handle.term = {}
+      runFrames()
+      expect(mockFocusTerminal).not.toHaveBeenCalled()
+    })
+
+    it('takes no keys once the layout was a phone’s before a snapshot lists it', async () => {
+      withGroups()
+      createGroup.mockResolvedValue('$5')
+      const { rerender } = render(<App />)
+      await openDialog('New tmux session')
+      await create()
+      mockIsMobile.mockReturnValue(true)
+      rerender(<App />)
+      // Dropped for good, a desktop's layout again too
+      mockIsMobile.mockReturnValue(false)
+      rerender(<App />)
+      showNew()
+      rerender(<App />)
+      runFrames()
+      expect(mockFocusTerminal).not.toHaveBeenCalled()
+    })
+
+    it('takes no keys when the dialog was cancelled meanwhile', async () => {
+      withGroups()
+      let finish!: () => void
+      createGroup.mockImplementation(
+        () => new Promise<string>((r) => (finish = () => r('$5'))),
+      )
+      const { rerender } = render(<App />)
+      await openDialog('New tmux session')
+      await create()
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      await act(async () => finish())
+      showNew()
+      rerender(<App />)
+      runFrames()
+      expect(mockFocusTerminal).not.toHaveBeenCalled()
+    })
+
+    it('leaves the keyboard down on a phone', async () => {
+      mockIsMobile.mockReturnValue(true)
+      withGroups()
+      createGroup.mockImplementation(made)
+      render(<App />)
+      await openDialog('New tmux session', 'MobileGroupNew')
+      await create()
+      runFrames()
+      expect(createGroup).toHaveBeenCalled()
+      expect(mockFocusTerminal).not.toHaveBeenCalled()
+    })
+
+    it.each(['DlgCreate', 'DlgOpen'])(
+      'takes the keys from the worktree dialog too (%s)',
+      async (action) => {
+        withGroups('herdr', { worktrees: true })
+        mockUseLocalSessions.mockReturnValue({
+          ...mockUseLocalSessions(),
+          createWorktree: async () => ({ id: await made() }),
+          openWorktree: made,
+        } as any)
+        render(<App />)
+        fireEvent.click(await screen.findByText('WorktreeNew'))
+        mockFocusTerminal.mockClear()
+        await act(async () => fireEvent.click(screen.getByText(action)))
+        runFrames()
+        // Not under the open dialog
+        expect(mockFocusTerminal).not.toHaveBeenCalled()
+        fireEvent.click(screen.getByText('DlgClose'))
+        runFrames()
+        expect(mockFocusTerminal).toHaveBeenCalledTimes(1)
+      },
+    )
+  })
+
   it('lists the recent groups, an open group name taken', async () => {
     withGroups('tmux', { recentGroups: true })
     const realFetch = globalThis.fetch
@@ -9616,7 +9895,7 @@ describe('App — group actions', () => {
     withGroups()
     let resolve!: () => void
     createGroup.mockImplementation(
-      () => new Promise<void>((r) => (resolve = r)),
+      () => new Promise<string>((r) => (resolve = () => r('$5'))),
     )
     render(<App />)
     fireEvent.click(await screen.findByText('MobileGroupNew'))
@@ -9754,8 +10033,8 @@ describe('App — group actions', () => {
   describe('worktrees', () => {
     const removeWorktree = vi.fn(async () => {})
     const refreshSessions = vi.fn(async () => {})
-    const createWorktree = vi.fn(async () => {})
-    const openWorktree = vi.fn(async () => {})
+    const createWorktree = vi.fn(async () => ({ id: 'w9' }))
+    const openWorktree = vi.fn(async () => 'w9')
     const showGroup = vi.fn(async () => {})
     const withWorktrees = (worktrees: boolean) => {
       withGroups('herdr')
@@ -9942,10 +10221,13 @@ describe('App — group actions', () => {
       withWorktrees(true)
       setupFollows.length = 0
       createWorktree.mockResolvedValueOnce({
-        runId: 'r1',
-        state: 'running',
-        hasCommands: true,
-        warnings: 0,
+        id: 'w9',
+        setup: {
+          runId: 'r1',
+          state: 'running',
+          hasCommands: true,
+          warnings: 0,
+        },
       } as never)
       render(<App />)
       fireEvent.click(await screen.findByText('WorktreeNew'))
@@ -9977,16 +10259,22 @@ describe('App — group actions', () => {
       setupFollows.length = 0
       createWorktree
         .mockResolvedValueOnce({
-          runId: 'r1',
-          state: 'ok',
-          hasCommands: false,
-          warnings: 2,
+          id: 'w9',
+          setup: {
+            runId: 'r1',
+            state: 'ok',
+            hasCommands: false,
+            warnings: 2,
+          },
         } as never)
         .mockResolvedValueOnce({
-          runId: 'r2',
-          state: 'ok',
-          hasCommands: false,
-          warnings: 0,
+          id: 'w9',
+          setup: {
+            runId: 'r2',
+            state: 'ok',
+            hasCommands: false,
+            warnings: 0,
+          },
         } as never)
       render(<App />)
       fireEvent.click(await screen.findByText('WorktreeNew'))

@@ -73,6 +73,27 @@ test.describe('tmux sessions from the PWA', () => {
     }
   })
 
+  test('a new session takes the keys on a desktop, without a click in the terminal', async ({ page, request }) => {
+    const snap = await (await request.get('/api/mux/snapshot')).json()
+    test.skip(!snap.caps.groups, 'the server cannot manage groups')
+    await open(page)
+
+    const name = fresh('e2e')
+    await page.getByRole('button', { name: 'New tmux session' }).click()
+    await createInDialog(page, name)
+    await expect(page.getByRole('dialog', { name: 'New tmux session' })).toHaveCount(0)
+    await expect(page.locator('[data-testid="terminal-view"] .xterm-helper-textarea')).toBeFocused()
+    // The terminal's stream is the new session's by now
+    await expect
+      .poll(() => tmux('list-clients', '-F', '#{session_name}'), { timeout: 10000 })
+      .toContain(name)
+    await page.keyboard.type('echo keys-$((6*7))')
+    await page.keyboard.press('Enter')
+    await expect
+      .poll(() => tmux('capture-pane', '-p', '-J', '-t', `=${name}:`), { timeout: 10000 })
+      .toContain('keys-42')
+  })
+
   test('create, rename and close a session from the sidebar', async ({ page, request }) => {
     const snap = await (await request.get('/api/mux/snapshot')).json()
     test.skip(!snap.caps.groups, 'the server cannot manage groups')

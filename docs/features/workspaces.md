@@ -71,6 +71,10 @@ through capabilities: `groups` (create and close), `renameGroup` and `reorderGro
    cancelled meanwhile (`pwa/src/hooks/use-local-sessions.ts#showNewGroup`, `#createGroup`). A
    hidden workspace's name given to the new one is unhidden (`pwa/src/App.tsx#GroupDialog`). On a
    phone the sheet closes (`pwa/src/App.tsx#GroupDialog`).
+7. On a desktop the new workspace's terminal takes the keyboard focus once the dialog is closed and a
+   snapshot lists the workspace, unless the person moved the focus elsewhere in the meantime, as a
+   new tab's does. A worktree created or opened from its dialog does the same
+   (`pwa/src/App.tsx#noteMadeGroup`, `#focusNewTerminal`).
 
 ### The directory check
 

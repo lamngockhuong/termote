@@ -315,8 +315,9 @@ const DESKTOP_PROGRESS_MS = 300000
 // An upload slower than this shows that it is running.
 const SLOW_UPLOAD_MS = 300
 
-// How many frames a new tab's terminal is waited for to take the keys
-const NEW_TAB_FOCUS_FRAMES = 60
+// How many frames a new tab's or workspace's terminal is waited for to take
+// the keys
+const NEW_TERMINAL_FOCUS_FRAMES = 60
 
 interface AppProps {
   // Views of the pane; tests register extra ones
@@ -2112,12 +2113,64 @@ export default function App({
   // What a + does then, in place of its form
   const addFirst = needsGroup ? groupActions.onNew : undefined
 
+  // The terminal of what was just made takes the keys from the control left
+  // with the focus (from): its xterm may come frames later, and a focus moved
+  // elsewhere meanwhile stays there. Given up once its tab (the one shown at
+  // the first frame unless given) is no longer the one on screen, and on a
+  // phone, where the focus opens the keyboard.
+  const isMobileRef = useRef(isMobile)
+  isMobileRef.current = isMobile
+  const focusNewTerminal = useCallback(
+    (from: Element | null, tab?: string) => {
+      let frames = NEW_TERMINAL_FOCUS_FRAMES
+      const focusNew = () => {
+        tab ??= activeTabRef.current
+        if (isMobileRef.current || activeTabRef.current !== tab) return
+        const now = document.activeElement
+        if (now !== from && now !== document.body) return
+        const handle = getTerminal()
+        if (handle?.term) focusTerminal(handle)
+        else if (--frames > 0) requestAnimationFrame(focusNew)
+      }
+      requestAnimationFrame(focusNew)
+    },
+    [getTerminal],
+  )
+
+  // The workspace a dialog made, until its terminal is given the keys as a
+  // new tab's is. That waits for the dialog to close, which gives the focus
+  // back to its opener (from), and for the snapshot that lists the workspace:
+  // until then the terminal on screen is another one's.
+  const madeGroupRef = useRef<{ id: string; from?: Element | null } | null>(
+    null,
+  )
+  const noteMadeGroup = (id: string, isOpen: () => boolean) => {
+    if (id && isOpen()) madeGroupRef.current = { id }
+  }
+  const groupDialogOpen = newGroupOpen || worktreeDialog !== null
+  const activeGroupId = activeSession.groupId
+  useEffect(() => {
+    const made = madeGroupRef.current
+    if (!made || groupDialogOpen) return
+    if (activeGroupId === made.id) {
+      madeGroupRef.current = null
+      focusNewTerminal(
+        made.from ?? document.activeElement,
+        activeTabRef.current,
+      )
+    } else if (made.from === undefined && !isMobile) {
+      made.from = document.activeElement
+    } else {
+      // Another workspace was shown instead, or the layout is a phone's
+      madeGroupRef.current = null
+    }
+  }, [groupDialogOpen, activeGroupId, isMobile, focusNewTerminal])
+
   // A tab that was not made is told in a toast, with the reason where the
   // user can act on it (Zellij: no client attached to the session); resolves
   // to whether it was made, or its workspace asked for.
   // On a desktop the new tab's terminal takes the keys, from the + or the
-  // form left with the focus: its xterm may come frames after the add, and
-  // a focus moved elsewhere meanwhile stays there.
+  // form left with the focus.
   const addTab = useCallback(
     async (...args: Parameters<typeof addSession>) => {
       // A form left open while the last workspace closed, too
@@ -2130,17 +2183,7 @@ export default function App({
           showToast(t('shell.addTabFailed'), 'warning')
           return false
         }
-        if (isMobile) return true
-        const from = document.activeElement
-        let frames = NEW_TAB_FOCUS_FRAMES
-        const focusNew = () => {
-          const now = document.activeElement
-          if (now !== from && now !== document.body) return
-          const handle = getTerminal()
-          if (handle?.term) focusTerminal(handle)
-          else if (--frames > 0) requestAnimationFrame(focusNew)
-        }
-        requestAnimationFrame(focusNew)
+        focusNewTerminal(document.activeElement)
         return true
       } catch (err) {
         showToast(
@@ -2154,7 +2197,7 @@ export default function App({
         return false
       }
     },
-    [needsGroup, addSession, isMobile, getTerminal, showToast, t],
+    [needsGroup, addSession, focusNewTerminal, showToast, t],
   )
 
   const startSession = useCallback(() => void addTab(''), [addTab])
@@ -3890,7 +3933,8 @@ export default function App({
           machineId={hidden.machineId}
           onClose={() => setNewGroupOpen(false)}
           onCreate={async (name, cwd, isOpen) => {
-            await createGroup(name, cwd, isOpen)
+            const id = await createGroup(name, cwd, isOpen)
+            noteMadeGroup(id, isOpen)
             // A workspace made with a hidden one's name is shown
             hidden.forgetName(name)
             // As a new session does: the sheet closes on what was made
@@ -3904,7 +3948,8 @@ export default function App({
           groupId={worktreeDialog.groupId}
           onClose={() => setWorktreeDialog(null)}
           onCreate={async (w, isOpen) => {
-            const run = await createWorktree(w, isOpen)
+            const { id, setup: run } = await createWorktree(w, isOpen)
+            noteMadeGroup(id, isOpen)
             if (isMobile && isOpen()) setSidebarOpen(false)
             if (!run) return
             const name = visibleUnsafe(w.branch)
@@ -3922,7 +3967,12 @@ export default function App({
             }
           }}
           onOpen={async (branch, isOpen) => {
-            await openWorktree(worktreeDialog.groupId, branch, isOpen)
+            const id = await openWorktree(
+              worktreeDialog.groupId,
+              branch,
+              isOpen,
+            )
+            noteMadeGroup(id, isOpen)
             if (isMobile && isOpen()) setSidebarOpen(false)
           }}
           onShow={(id) => {
