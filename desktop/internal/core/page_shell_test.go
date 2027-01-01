@@ -1,6 +1,8 @@
 package core
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"regexp"
 	"slices"
@@ -158,7 +160,7 @@ func TestTerminalsRow(t *testing.T) {
 
 // Every full-window page of the app is in the frame, with no script, and
 // whatever a target, a version or a server put in it escaped; the frame's
-// own page and the page that goes on at once stay short.
+// own page stays short.
 func TestPagesUseTheShell(t *testing.T) {
 	full := map[string]string{
 		"offline":         offlinePage("en", OfflineInfo{Target: evil}, false),
@@ -175,6 +177,7 @@ func TestPagesUseTheShell(t *testing.T) {
 		"app old":         appOldPage("en", evil, false, false, "k"),
 		"termote older":   appOldPage("en", evil, true, false, ""),
 		"crash":           crashedPage("en"),
+		"go to":           goToPage("en", "/"+evil),
 		"log":             appLogPage("en", AppLogText{Text: evil, Dir: evil, Crash: evil}, false),
 	}
 	for name, page := range full {
@@ -248,5 +251,55 @@ func TestServerAndInstallRows(t *testing.T) {
 				t.Errorf("no %s in %s", w, c.page)
 			}
 		}
+	}
+}
+
+// The page that sends the window on: it reloads at once, says it opens
+// Termote only where it does, and has its link there from the start, hidden
+// until late.
+func TestGoToPage(t *testing.T) {
+	for _, c := range []struct{ lang, to, title, link string }{
+		{"en", "/", "Opening Termote…", "Continue"},
+		{"vi", "/", "Đang mở Termote…", "Tiếp tục"},
+		{"en", "/?machine=0123456789abcdef#/s/a/b/c", "Opening Termote…", "Continue"},
+		{"en", "/#/s/a/b/c", "Opening Termote…", "Continue"},
+		{"en", "/desktop/install", "One moment…", "Continue"},
+		{"vi", "/desktop/install", "Chờ một chút…", "Tiếp tục"},
+		{"en", "/desktop/offline", "One moment…", "Continue"},
+		{"en", "/desktop/server", "One moment…", "Continue"},
+		{"vi", "/desktop/update", "Chờ một chút…", "Tiếp tục"},
+	} {
+		p := &Proxy{Prefs: &Prefs{}}
+		p.Prefs.serveHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/desktop/prefs", strings.NewReader(`{"locale":"`+c.lang+`"}`)))
+		w := httptest.NewRecorder()
+		p.writeGoTo(w, c.to)
+		for k, want := range map[string]string{
+			"Content-Security-Policy": pagePolicy, "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff",
+			"Cache-Control": "no-store", "Content-Type": "text/html; charset=utf-8", "Location": "",
+		} {
+			if got := w.Header().Get(k); got != want {
+				t.Errorf("%s %s: %s is %q", c.lang, c.to, k, got)
+			}
+		}
+		body := w.Body.String()
+		if w.Code != http.StatusOK {
+			t.Errorf("%s %s: %d", c.lang, c.to, w.Code)
+		}
+		for _, want := range []string{
+			`<html lang="` + c.lang + `">`,
+			`<meta http-equiv="refresh" content="0;url=` + c.to + `">`,
+			pageLogo + `<h1>` + c.title + `</h1><p class="late"><a href="` + c.to + `">` + c.link + `</a></p></main>`,
+		} {
+			if !strings.Contains(body, want) {
+				t.Errorf("%s %s: no %s in %s", c.lang, c.to, want, body)
+			}
+		}
+	}
+	// Hidden by visibility, which keeps the space and takes the link from
+	// the keyboard and screen readers, and shown again by an animation that
+	// no reduced-motion rule stops.
+	if !strings.Contains(pageShellStyle, `.late{text-align:center;visibility:hidden;animation:late 0s 5s forwards}@keyframes late{to{visibility:visible}}`) ||
+		strings.Count(pageShellStyle, "prefers-reduced-motion") != 1 {
+		t.Error("the late link is not hidden first, or not shown later")
 	}
 }

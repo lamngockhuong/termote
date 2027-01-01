@@ -38,19 +38,26 @@ var loginLinkCallErrs = callErrs{
 }
 
 // loginFilePage POSTs the token to the server as soon as it loads; the button
-// is there for a browser that blocks scripts on file:// pages.
+// is there for a browser that blocks scripts on file:// pages, and shows
+// late. It holds a token, so it loads nothing: its style and marks are inline.
 var loginFilePage = template.Must(template.New("login-file").Parse(`<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#09090b">
 <title>Termote</title>
+` + brandHead + `
+` + goingOnStyle + `
 </head>
 <body>
 <form method="post" action="{{.Action}}">
 <input type="hidden" name="t" value="{{.Token}}">
 <input type="hidden" name="hash" value="{{.Hash}}">
-<p>Signing in to Termote... <button type="submit">Continue</button></p>
+<div class="brand">` + brandMark + `<h1>Termote</h1></div>
+<p>Signing in to Termote...</p>
+<button class="late" type="submit">Continue</button>
 </form>
 <script>document.forms[0].submit()</script>
 </body>
