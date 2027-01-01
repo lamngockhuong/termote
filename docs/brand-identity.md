@@ -40,7 +40,7 @@ Edit a source under `assets/branding/termote/`, then run `make brand-assets`
 
 Some copies are inline rather than generated, and a test holds each to the source path:
 `pwa/src/components/brand-mark.tsx` (sidebar, header and About) and `server/brand.go` (the `/login`
-and `/pair` pages and their favicon, served before sign-in while every icon file sits behind it).
+and `/pair` pages and their favicon, so those pages need no other file).
 The website header draws the owl inline too, read from `symbol-light.svg` at build time by
 `website/src/components/SiteTitle.astro`.
 

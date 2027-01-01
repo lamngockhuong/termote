@@ -8,7 +8,7 @@ ttyd, no `/terminal/` iframe).
 
 ### Basic Auth (`serve.go`)
 
-- [ ] `basicAuth()` wraps ALL routes; only `isPWAPublicPath` (manifest, `sw.js`, `workbox-*.js`) skips it
+- [ ] `basicAuth()` wraps ALL routes; only `isPWAPublicPath` (manifest, `sw.js`, `workbox-*.js`, the app icons by exact name) skips it
 - [ ] `termote serve` reads the saved config when one exists and ignores every `TERMOTE_*`
       variable then; only without a saved config (container, manual run) does `validateConfig`
       read the environment — either way, an empty password without `--no-auth`/`TERMOTE_NO_AUTH=true`
