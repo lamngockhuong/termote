@@ -1107,9 +1107,9 @@ func TestTmuxNewGroupOnPsmuxRefusesHash(t *testing.T) {
 	}
 }
 
-// tmuxPaneLine is one tmuxPaneFormat entry as tmux prints it.
+// tmuxPaneLine is one tmuxPaneFormat entry as tmux prints it, without a pid.
 func tmuxPaneLine(sid, win, pane, active, cmd, path string) string {
-	return fmt.Sprintf("%s:%s:%s:%s:%d:%s%d:%s\n", sid, win, pane, active, len(cmd), cmd, len(path), path)
+	return fmt.Sprintf("%s:%s:%s:%s:0:%d:%s%d:%s\n", sid, win, pane, active, len(cmd), cmd, len(path), path)
 }
 
 func TestParseTmuxPanes(t *testing.T) {
@@ -1133,7 +1133,7 @@ func TestParseTmuxPanes(t *testing.T) {
 	}
 
 	// A path holding a newline that spells another pane's entry forges nothing.
-	fake := "/tmp/x\n$9:9:0:1:3:vim1:/"
+	fake := "/tmp/x\n$9:9:0:1:0:3:vim1:/"
 	got = parseTmuxPanes([]byte(tmuxPaneLine("$0", "0", "0", "1", "bash", fake)))
 	if len(got) != 1 || got[w("$0", "0")][0].proc.Name != "bash" || got[w("$9", "9")] != nil {
 		t.Errorf("forged entry: %+v", got)
@@ -1146,11 +1146,11 @@ func TestParseTmuxPanes(t *testing.T) {
 		tail string
 		want []tmuxWindowKey
 	}{
-		"length past the end":  {"$0:1:1:0:40:bash", []tmuxWindowKey{w("$0", "0")}},
-		"n: not expanded":      {"$0:1:1:0:#{n:pane_current_command}:bash#{n:pane_current_path}:/x\n", []tmuxWindowKey{w("$0", "0")}},
-		"short multibyte (_)":  {"$0:1:1:0:4:bash4:/_x\n$0:2:0:1:3:vim2:/y\n", []tmuxWindowKey{w("$0", "0")}},
-		"another window":       {"$0:2:0:1:40:bash", []tmuxWindowKey{w("$0", "0"), w("$0", "1")}},
-		"unreadable window id": {"%1:1:0:1:4:bash2:/x\n", []tmuxWindowKey{w("$0", "0")}},
+		"length past the end":  {"$0:1:1:0:0:40:bash", []tmuxWindowKey{w("$0", "0")}},
+		"n: not expanded":      {"$0:1:1:0:0:#{n:pane_current_command}:bash#{n:pane_current_path}:/x\n", []tmuxWindowKey{w("$0", "0")}},
+		"short multibyte (_)":  {"$0:1:1:0:0:4:bash4:/_x\n$0:2:0:1:0:3:vim2:/y\n", []tmuxWindowKey{w("$0", "0")}},
+		"another window":       {"$0:2:0:1:0:40:bash", []tmuxWindowKey{w("$0", "0"), w("$0", "1")}},
+		"unreadable window id": {"%1:1:0:1:0:4:bash2:/x\n", []tmuxWindowKey{w("$0", "0")}},
 	} {
 		got := parseTmuxPanes([]byte(head + c.tail))
 		if len(got) != len(c.want) {

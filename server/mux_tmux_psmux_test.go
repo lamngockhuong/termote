@@ -321,7 +321,7 @@ func TestTmuxPaneListing(t *testing.T) {
 	}
 	usePsmux(t, false)
 	args, parse = tmuxPaneListing()
-	if strings.Join(args, " ") != "-u list-panes -a -F "+tmuxPaneFormat || len(parse([]byte("$0:0:0:1:4:pwsh2:/a\n"))) != 1 {
+	if strings.Join(args, " ") != "-u list-panes -a -F "+tmuxPaneFormat || len(parse([]byte("$0:0:0:1:0:4:pwsh2:/a\n"))) != 1 {
 		t.Errorf("tmux: %q", args)
 	}
 }

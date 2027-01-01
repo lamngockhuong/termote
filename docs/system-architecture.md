@@ -274,7 +274,9 @@ the first word of what the OS reports (cut at whitespace, `=` or `:`, then after
 at most 32 bytes, with control and format characters (zero-width, bidi) removed; argv and the
 environment never leave the server. tmux fills it from one `list-panes -a` call
 (`#{pane_current_command}`, `#{pane_current_path}`, each after its byte length from `#{n:}`,
-with `-u` on tmux so the lengths match without a UTF-8 locale), read as a stream keyed by session
+with `-u` on tmux so the lengths match without a UTF-8 locale; on macOS a folder tmux does not tell,
+because the first process of the pane's job has ended, is read from the job's other processes,
+`server/tmux_folder_darwin.go`), read as a stream keyed by session
 id and window index, never split into lines; a parse that stops drops the window it stopped in,
 a window missing from a reply keeps its last names for 10 s (psmux sometimes prints nothing),
 and a failure never fails the snapshot. psmux expands no `#{n:}`, so it gets a one-line-per-pane
