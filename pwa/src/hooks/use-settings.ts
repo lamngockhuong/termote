@@ -269,7 +269,8 @@ export interface Settings {
   pollInterval: number // seconds between session list refreshes
   // The welcome screen's version this device has seen (WELCOME_VERSION)
   welcomeSeenVersion: number
-  // The app's language, the welcome screen's and the tour's with it
+  // The app's language; one this version does not offer reads as auto, and
+  // is kept in the storage (unknownLanguage)
   language: LanguageSetting
   // Dismissed the banner saying the whole app speaks Vietnamese now, or
   // picked a language since (components/language-notice.tsx)
@@ -579,6 +580,10 @@ function resolveSettings(raw: Record<string, unknown>): Settings {
 // (a default that depends on the device)
 let cachedJson: string | null = null
 let cachedSettings = DEFAULTS
+// A saved language this version does not offer, one of a newer version whose
+// page shares this storage: the app follows the browser meanwhile, and every
+// write puts it back until a language is picked here
+let unknownLanguage: string | undefined
 
 function getSnapshot(): Settings {
   // Blocked storage (a private window, site data off) reads as no settings
@@ -588,15 +593,18 @@ function getSnapshot(): Settings {
   } catch {}
   if (json !== cachedJson) {
     cachedJson = json
+    let raw: Record<string, unknown> = {}
     try {
       const parsed: unknown = json ? JSON.parse(json) : {}
-      cachedSettings =
-        parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-          ? resolveSettings(parsed as Record<string, unknown>)
-          : resolveSettings({})
-    } catch {
-      cachedSettings = resolveSettings({})
-    }
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed))
+        raw = parsed as Record<string, unknown>
+    } catch {}
+    cachedSettings = resolveSettings(raw)
+    unknownLanguage =
+      typeof raw.language === 'string' &&
+      raw.language !== cachedSettings.language
+        ? raw.language
+        : undefined
   }
   return cachedSettings
 }
@@ -608,12 +616,19 @@ export function readSettings(): Settings {
 
 // Change several settings at once, each through its resolver
 export function writeSettingsPatch(patch: Partial<Settings>) {
-  writeSettings(resolveSettings({ ...getSnapshot(), ...patch }))
+  writeSettings(
+    resolveSettings({ ...getSnapshot(), ...patch }),
+    Object.hasOwn(patch, 'language'),
+  )
 }
 
-function writeSettings(settings: Settings) {
-  const json = JSON.stringify(settings)
+// picked: settings.language is the user's choice now, not what an unknown one
+// reads as
+function writeSettings(settings: Settings, picked: boolean) {
+  const language = picked ? undefined : unknownLanguage
+  const json = JSON.stringify(language ? { ...settings, language } : settings)
   localStorage.setItem(STORAGE_KEY, json)
+  unknownLanguage = language
   cachedJson = json
   cachedSettings = settings
   notifyListeners()
@@ -625,14 +640,17 @@ export function useSettings() {
 
   const updateSetting = useCallback(
     <K extends keyof Settings>(key: K, value: Settings[K]) => {
-      writeSettings({
-        ...cachedSettings,
-        // A language picked now, in Settings or on the welcome screen, is
-        // not one to tell about: only a 'vi' saved before the whole app
-        // spoke it shows the banner
-        ...(key === 'language' && { languageNoticeSeen: true }),
-        [key]: value,
-      })
+      writeSettings(
+        {
+          ...cachedSettings,
+          // A language picked now, in Settings or on the welcome screen, is
+          // not one to tell about: only a 'vi' saved before the whole app
+          // spoke it shows the banner
+          ...(key === 'language' && { languageNoticeSeen: true }),
+          [key]: value,
+        },
+        key === 'language',
+      )
     },
     [],
   )

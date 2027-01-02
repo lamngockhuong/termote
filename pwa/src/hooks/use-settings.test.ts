@@ -16,6 +16,7 @@ import {
   TASK_HISTORY_LINES_MAX,
   TASK_HISTORY_LINES_MIN,
   useSettings,
+  writeSettingsPatch,
 } from './use-settings'
 
 const tEn = tFor('en')
@@ -85,6 +86,57 @@ describe('useSettings', () => {
     const { result } = renderHook(() => useSettings())
     expect(result.current.settings.language).toBe('auto')
     expect(result.current.settings.welcomeSeenVersion).toBe(0)
+  })
+
+  it('keeps a language of a newer version through every write, until one is picked', () => {
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ language: 'zh-CN' }),
+    )
+    const saved = () =>
+      JSON.parse(localStorage.getItem('termote-settings')!).language
+    const { result } = renderHook(() => useSettings())
+    act(() => result.current.updateSetting('sidePanelWidth', 600))
+    act(() => result.current.updateSetting('pollInterval', 10))
+    act(() => writeSettingsPatch({ copyOnSelect: true }))
+    expect(result.current.settings.language).toBe('auto')
+    expect(result.current.settings.copyOnSelect).toBe(true)
+    expect(saved()).toBe('zh-CN')
+
+    act(() => result.current.updateSetting('language', 'auto'))
+    expect(saved()).toBe('auto')
+    act(() => result.current.updateSetting('pollInterval', 5))
+    expect(saved()).toBe('auto')
+  })
+
+  it("takes the language of a patch over an unknown one, and another tab's", () => {
+    const saved = () =>
+      JSON.parse(localStorage.getItem('termote-settings')!).language
+    const store = (language: unknown) =>
+      localStorage.setItem('termote-settings', JSON.stringify({ language }))
+    const { result } = renderHook(() => useSettings())
+    store('zh-CN')
+    act(
+      () =>
+        void window.dispatchEvent(new StorageEvent('storage', { key: null })),
+    )
+    act(() => writeSettingsPatch({ language: 'vi' }))
+    expect(saved()).toBe('vi')
+    store('ja')
+    act(
+      () =>
+        void window.dispatchEvent(new StorageEvent('storage', { key: null })),
+    )
+    act(() => result.current.updateSetting('pollInterval', 10))
+    expect(saved()).toBe('ja')
+    // Not a language at all
+    store(7)
+    act(
+      () =>
+        void window.dispatchEvent(new StorageEvent('storage', { key: null })),
+    )
+    act(() => result.current.updateSetting('pollInterval', 5))
+    expect(saved()).toBe('auto')
   })
 
   it('updates sidePanelWidth and persists', () => {
