@@ -173,8 +173,8 @@ Punctuation and spaces:
 - A name the user gave stands in “” (`关闭“{name}”`); an agent's or a model's name does not (`给 {agent} 发消息`).
 - Where the code joins texts, the marks between them come from `LANGUAGES` (`pwa/src/i18n/languages.ts`): `：`, `，`
   between facts, `、` between names, `；`, `。`, `（）`, and no space after them.
-  Files and worktree setup still join some texts with English marks; make them follow when you
-  translate those areas.
+  Every area does so. English marks stay in the review sent to an agent, which is in English
+  (`pwa/src/utils/review-message.ts`), and `·` is the same in every language.
 - A label, a title, a button and a hint of one line have no full stop. The body of a dialog, a banner, a tour
   step or an empty view ends with 。
 - The name of a button or a screen in a sentence stands in “”, and a path through Settings is written
@@ -286,9 +286,8 @@ Chosen against the Chinese of other tools, read in January 2027:
 | a change of a file's diff (a hunk)                         | 第 {n} 处更改                          |
 | blame                                                      | Blame (the button); blame 信息         |
 | last commit                                                | 最近一次提交                           |
-| check out, checkout; main checkout                         | 检出；主检出                           |
+| check out (a branch)                                       | 检出                                   |
 | base (of a new branch)                                     | 基准分支                               |
-| linked worktree                                            | 关联的 worktree                        |
 | ignored (by git)                                           | 被忽略                                 |
 | review; comment (on lines)                                 | 审查；评论                             |
 | sensitive file; may contain secrets                        | 敏感文件；可能包含密码、密钥等信息     |
@@ -314,8 +313,8 @@ Chosen against the Chinese of other tools, read in January 2027:
   [GitHub's docs](https://docs.github.com/zh/repositories/working-with-files/using-files/viewing-and-understanding-files)
   (单击“Blame”) both show it so on the control, and say 追溯 only where they describe it. 追溯 alone on a button does not
   say what it shows.
-- 主检出: [Claude Code's docs](https://code.claude.com/docs/zh-CN/worktrees). VS Code says 工作树 for a worktree; here
-  that is only git's working tree, as worktree stays in English.
+- The main checkout is 主 worktree, as in the Plan: 检出 is only the act, and the screens say worktree for the rest. VS
+  Code says 工作树 for a worktree; here that is only git's working tree, as worktree stays in English.
 - 素材库: [Excalidraw's own Chinese](https://github.com/excalidraw/excalidraw/blob/master/packages/excalidraw/locales/zh-CN.json).
 - 条目 for an entry of a worktree setup's lists, not 项目, which is read as a project there.
 - 恢复 for what comes back from the trash, 还原 only for the size of a pane.
