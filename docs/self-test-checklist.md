@@ -1809,6 +1809,9 @@ Run on Windows (native and with a WSL target), Linux (with a tray and without) a
 - [ ] macOS: turn web access, keeping awake and the language over from the status icon, the Termote menu or
       Settings: both menus show the change. With another app in front, Web Access on the status icon brings its
       question forward, and Cancel leaves both checks as they were
+- [ ] macOS: change the language, then: the titles in the menu bar follow, Edit still ends with AutoFill, Start
+      Dictation and Emoji & Symbols, the app menu's Services still lists services, and Show All, Paste and Match Style
+      and Bring All to Front do what they say
 - [ ] macOS: Open Termote on the status icon shows the window when it is closed, minimised, or the app is hidden
       with Cmd+H; the Dock icon, its badge, and the Edit, View and Window menus with their keys work as before
 - [ ] No agent waiting: "No agent is waiting"; an agent of a hidden workspace is only counted (`1 in hidden

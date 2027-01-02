@@ -5,9 +5,14 @@ import "github.com/wailsapp/wails/v3/pkg/application"
 // macOS's App, Edit and Window menus are Wails' (Menu.AddRole), with English
 // labels. An item does what its role says: the native selector, the shortcut
 // and, for Services and Window, the menu macOS fills come from the role, never
-// from the label. So only the labels are changed, and the next update of the
-// menu makes the native items from them again. The App menu has no label of
-// its own here: macOS shows the app's name.
+// from the label. So the labels are changed, and the three items Wails gives
+// no native selector get what macOS does for them (fixMacRoles). The App menu
+// has no label of its own here: macOS shows the app's name.
+//
+// The native menu bar is built once and then changed in place, never rebuilt
+// (showMenuBar): NSApp keeps the first Services menu it is given and ignores
+// any later one, and the items macOS adds to Edit (AutoFill, Start Dictation,
+// Emoji & Symbols) go into the menu that is there at the start only.
 
 // macItem is an item of those menus and the key of its text.
 type macItem struct {
@@ -25,7 +30,7 @@ var macRoles = []struct {
 	{application.ServicesMenu, "mac.services"},
 	{application.Hide, "mac.hide"},
 	{application.HideOthers, "mac.hideOthers"},
-	{application.UnHide, "mac.showAll"},
+	{application.ShowAll, "mac.showAll"},
 	{application.Quit, "menu.quit"},
 
 	{application.EditMenu, "mac.edit"},
@@ -44,7 +49,26 @@ var macRoles = []struct {
 	{application.WindowMenu, "mac.window"},
 	{application.Minimise, "mac.minimize"},
 	{application.Zoom, "mac.zoom"},
-	{application.Front, "mac.front"},
+	{application.BringAllToFront, "mac.front"},
+}
+
+// fixMacRoles gives Show All, Bring All to Front and Paste and Match Style in
+// m an action: Wails' menus use roles without a native selector for them, so
+// choosing one did nothing. For the first two Wails has another role with the
+// selector; for the third it has none, so the app sends it. Before the native
+// items are made, which read the role then.
+func fixMacRoles(m *application.Menu) {
+	for _, r := range []struct{ from, to application.Role }{
+		{application.UnHide, application.ShowAll},
+		{application.Front, application.BringAllToFront},
+	} {
+		if item := m.FindByRole(r.from); item != nil {
+			item.SetRole(r.to)
+		}
+	}
+	if item := m.FindByRole(application.PasteAndMatchStyle); item != nil {
+		item.OnClick(func(*application.Context) { onMainThread(pasteAsPlainText) })
+	}
 }
 
 // nameMacMenus gives the items of those menus in m the words of the page's

@@ -425,7 +425,8 @@ func (d *desktop) menus() []*menuItems {
 // eachMenu runs change on the items of every Termote menu, on the main thread,
 // and waits for it: never before the app runs (onMainThreadAsync then). An item
 // is changed nowhere else once its menu is built. Menu.Update, on that thread,
-// frees every native item of the menu bar and makes new ones, and Wails' setters
+// frees every native item of the menu and makes new ones (macOS's menu bar is
+// never rebuilt, showMenuBar), and Wails' setters
 // read the native item on the caller's thread before they move to the main one:
 // called from another, they reach an item freed meanwhile and the app crashes.
 func (d *desktop) eachMenu(change func(*menuItems)) {
@@ -1981,8 +1982,8 @@ func (d *desktop) copyWeb() {
 // itself (wailsapp/wails#6651), and its InvokeSync runs inline here; the wrap
 // stays for tray.SetMenu. A tray icon's menu is set again with that, not with
 // Menu.Update: it refreshes a tray too, but first builds a native menu of its
-// own that nothing here shows. macOS's status icon needs neither: its native
-// items change in place, also while its menu is open.
+// own that nothing here shows. macOS's menu bar (showMenuBar) and status icon
+// need neither: their native items change in place, also while a menu is open.
 //
 // With debug mode on, how long the caller waited for it is traced, measured
 // here once InvokeSync returned (never inside the main thread's closure).
@@ -1998,7 +1999,7 @@ func (d *desktop) rebuildMenu() {
 	case d.tray != nil:
 		d.tray.SetMenu(d.menuBar)
 	case d.menuBar != nil:
-		d.menuBar.Update()
+		showMenuBar(d.menuBar)
 	}
 }
 
@@ -2389,6 +2390,7 @@ func (d *desktop) menu(tray bool) *application.Menu {
 	}
 	if runtime.GOOS == "darwin" {
 		m.AddRole(application.WindowMenu)
+		fixMacRoles(m)
 		d.nameMacMenus(m)
 	}
 	return m

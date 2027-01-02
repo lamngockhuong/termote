@@ -568,7 +568,7 @@ with `logs clean --json` after a dialog (`internal/core/logs.go`); Skills runs `
 | `shortcuts.go`                      | Those shortcuts wired to Wails: the two actions, the notice of a key refused at start                           |
 | `internal/core/zoom.go`             | The interface size: its levels, the next one, a level read from the file brought to the nearest                 |
 | `zoom.go`                           | The interface size and full screen keys, the View menu, the size given to every window                          |
-| `mac_menus.go`                      | macOS's App, Edit and Window menus in the page's language: Wails' items, only their labels changed              |
+| `mac_menus*.go`                     | macOS's App, Edit and Window menus: Wails' items in the page's language, never rebuilt (Services, Edit)         |
 | `internal/core/primary*.go`         | One copy per config folder: `primary.lock`, the socket or pipe another launch asks to show the window on        |
 | `instance.go`                       | That wired to the start: ending a second launch, showing the window, the dialog of a copy that does not answer  |
 | `internal/core/deep_link.go`        | A `termote://` link: the check of every part, the query sent to the running copy, the app's own address of it   |
