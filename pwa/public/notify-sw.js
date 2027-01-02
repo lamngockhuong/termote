@@ -184,6 +184,26 @@
       scheduleProposed: 'Agent đề xuất một lịch',
       prTriggerProposed: 'Agent đề xuất một trigger pull request',
     },
+    'zh-CN': {
+      blocked: '智能体等你处理',
+      done: '智能体已完成',
+      agent: '智能体',
+      fallback: '可能有智能体等你处理',
+      settings: '智能体建议更改设置',
+      worktreeSetup: '智能体提出了 worktree 初始化方案',
+      jobReview: '可以审查了',
+      jobFallback: '有任务等你审查',
+      jobCIFailed: '检查未通过',
+      jobMerged: '拉取请求已合并',
+      jobPRReview: '拉取请求有新的审查意见',
+      jobDispatchFailed: 'Termote 无法为任务启动智能体',
+      jobCheck: '任务的检查未通过或已中止',
+      jobOther: '计划中有任务需要查看',
+      scheduleMissed: '有定时任务没有按时启动',
+      scheduleSkipped: '已跳过一次定时任务：上一次还没完成',
+      scheduleProposed: '智能体建议添加定时任务',
+      prTriggerProposed: '智能体建议添加拉取请求触发器',
+    },
   }
   // Where the page keeps the app's language, so a push read with no page
   // open speaks it too. Equal to LOCALE_CACHE and LOCALE_URL in
