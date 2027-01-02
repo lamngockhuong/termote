@@ -219,6 +219,47 @@ These names belong to screens not translated yet, and translated texts already u
 | Bypass permissions (a start mode in Settings)      | 绕过权限           |
 | Tasks (the switch that hides the view)             | 脚本               |
 
+#### The Plan and the error messages
+
+| English                                                       | Simplified Chinese                             |
+| ------------------------------------------------------------- | ---------------------------------------------- |
+| Automation (the switch that starts runs)                      | 自动化, quoted in a sentence                   |
+| prompt (what an agent is told)                                | 提示词; 提示符 stays a shell's                 |
+| grant; give, end one; in force                                | 授权; 添加授权, 结束授权; 生效中               |
+| delegated answer (given under a grant)                        | 按授权代答                                     |
+| loosens the agent's permissions                               | 放宽权限                                       |
+| run (a job started by Termote); check, check command          | 自动运行; 检查, 检查命令                       |
+| chain of jobs                                                 | 任务链                                         |
+| waits on, the jobs before; needed by, the next ones           | 前置任务; 后续任务                             |
+| a job's work, what the next one goes on from                  | 成果                                           |
+| job states: to do, active, in review, done, failed, abandoned | 待办, 进行中, 待审查, 已完成, 失败, 已放弃     |
+| finished (done, failed or abandoned); open                    | 已结束; 未完成                                 |
+| Done, not read                                                | 结果未读                                       |
+| columns, graph (the Plan's layouts)                           | 分栏, 关系图                                   |
+| note (of a job)                                               | 备注                                           |
+| issue (of GitHub)                                             | 议题                                           |
+| review, reviewer, review bot; request changes                 | 审查, 审查者, 审查机器人; 要求更改             |
+| login (of GitHub)                                             | GitHub 用户名                                  |
+| base branch                                                   | 基准分支                                       |
+| main checkout, main worktree; linked worktree                 | 主 worktree; 链接的 worktree                   |
+| missed run                                                    | 错过的运行                                     |
+| draft trigger (proposed by an agent)                          | 触发器草稿                                     |
+| round (of a trigger); quiet minutes                           | 轮, 轮次; 静默时间                             |
+| dismiss (a question, a proposal); dismiss (a notice)          | 忽略; 关闭                                     |
+| git hook                                                      | git 钩子; hook stays Claude Code's and Codex's |
+| paired device with full access                                | 有完整权限的配对设备                           |
+| native (not in a container)                                   | 以原生方式运行                                 |
+
+- 提示词, 错过: [Claude Code's docs](https://code.claude.com/docs/zh-CN/scheduled-tasks).
+- 议题: [GitHub's docs](https://docs.github.com/zh/issues/tracking-your-work-with-issues/learning-about-issues/about-issues).
+- 审查: [GitHub's docs](https://docs.github.com/zh/pull-requests/reference/pull-request-reviews) use 审查, 评审 and 审阅 for
+  it, and 请求更改 for request changes. 请求 is an agent's request here, so a reviewer 要求更改.
+- 检查: [GitHub's docs](https://docs.github.com/zh/pull-requests/reference/status-checks), for its own checks; the
+  repository's check commands that Termote runs take the same word.
+- 基准分支: the dialogs said so first. GitHub's docs and VS Code say 基础分支.
+- 主 worktree: git's own name is "main worktree"; Claude Code's docs say 主检出 for the main checkout.
+- git 钩子: [Pro Git](https://git-scm.com/book/zh/v2/%E8%87%AA%E5%AE%9A%E4%B9%89-Git-Git-%E9%92%A9%E5%AD%90).
+
 [README.zh-CN.md](../README.zh-CN.md) differs in these, and was left as it is:
 
 | English                         | README.zh-CN.md           | Here                   | Why                                                                                                |
