@@ -24,3 +24,16 @@ export function sitePages(website) {
   }
   return pages;
 }
+
+// The pages a language translates as a whole file, under its folder in src/:
+// each names the English file it was made from and that file's SHA-256 then
+// (translation-source), so that a later change of it can be told
+// (locales.test.mjs, scripts/i18n-status.mjs)
+export const WHOLE_PAGES = [
+  ["content/docs", "index.mdx"],
+  ["pages", "download.astro"],
+  ["pages", "themes.astro"],
+];
+
+// The mark's line: the English file, from the page's own folder, and the hash
+export const SOURCE_MARK = /^((?:#|\/\/) translation-source: (\S+) sha256:)([0-9a-f]{64})$/m;

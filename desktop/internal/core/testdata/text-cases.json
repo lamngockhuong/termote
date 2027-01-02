@@ -1,0 +1,408 @@
+{
+  "texts": [
+    {
+      "name": "English itself, as it is",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "ok": true
+    },
+    {
+      "name": "the arguments in another order",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "%[2]s: <a href=\"https://a.example/x\">ghi chú</a>, %[1]s: <code>termote update</code>",
+      "ok": true
+    },
+    {
+      "name": "no spaces",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "%[2]s %[1]s <code>termote update</code><a href=\"https://a.example/x\">说明</a>。",
+      "ok": true
+    },
+    {
+      "name": "escaped code kept",
+      "key": "k",
+      "english": "Run <code>brew upgrade termote &amp;&amp; termote restart</code>.",
+      "text": "请运行 <code>brew upgrade termote &amp;&amp; termote restart</code>。",
+      "ok": true
+    },
+    {
+      "name": "a dialog's >",
+      "key": "shortcut.failedBody",
+      "english": "%s: Settings > App",
+      "text": "%s: Cài đặt > App",
+      "ok": true
+    },
+    {
+      "name": "a message's &&",
+      "key": "update.msg.noBrew",
+      "english": "Run brew upgrade termote && termote restart",
+      "text": "Chạy brew upgrade termote && termote restart",
+      "ok": true
+    },
+    {
+      "name": "an address before a full stop",
+      "key": "k",
+      "english": "See herdr.dev/docs.",
+      "text": "Xem herdr.dev/docs!",
+      "ok": true
+    },
+    {
+      "name": "a doubled % kept",
+      "key": "k",
+      "english": "%d%% of %s",
+      "text": "%[2]s: %[1]d%%",
+      "ok": true
+    },
+    {
+      "name": "an extra tag",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://a.example/x\">n</a>%s %s<b>x</b>",
+      "ok": false
+    },
+    {
+      "name": "an extra script",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://a.example/x\">n</a>%s %s<script>alert(1)</script>",
+      "ok": false
+    },
+    {
+      "name": "an extra void tag",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://a.example/x\">n</a>%s %s<img src=x onerror=alert(1)>",
+      "ok": false
+    },
+    {
+      "name": "a closing tag too many",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://a.example/x\">n</a>%s %s</main>",
+      "ok": false
+    },
+    {
+      "name": "a comment",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://a.example/x\">n</a>%s %s<!-- x -->",
+      "ok": false
+    },
+    {
+      "name": "a tag left out",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code>n %s %s",
+      "ok": false
+    },
+    {
+      "name": "a tag doubled",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><code>termote update</code><a href=\"https://a.example/x\">n</a>%s %s",
+      "ok": false
+    },
+    {
+      "name": "a closing tag left out",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://a.example/x\">n %s %s",
+      "ok": false
+    },
+    {
+      "name": "tags turned around",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code></a>n<a href=\"https://a.example/x\"> %s %s",
+      "ok": false
+    },
+    {
+      "name": "tags crossed",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update<a href=\"https://a.example/x\"></code>n</a>%s %s",
+      "ok": false
+    },
+    {
+      "name": "a changed attribute",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://b.example/x\">n</a>%s %s",
+      "ok": false
+    },
+    {
+      "name": "another scheme",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"javascript:alert(1)\">n</a>%s %s",
+      "ok": false
+    },
+    {
+      "name": "an added attribute",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://a.example/x\" onclick=\"x()\">n</a>%s %s",
+      "ok": false
+    },
+    {
+      "name": "an attribute with >",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://a.example/x\" title=\">\">n</a>%s %s",
+      "ok": false
+    },
+    {
+      "name": "a tag's case",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><A href=\"https://a.example/x\">n</A>%s %s",
+      "ok": false
+    },
+    {
+      "name": "a bare &",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://a.example/x\">n</a>%s & %s",
+      "ok": false
+    },
+    {
+      "name": "an entity",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://a.example/x\">n</a>%s &lt; %s",
+      "ok": false
+    },
+    {
+      "name": "a bare <",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://a.example/x\">n</a>%s < %s",
+      "ok": false
+    },
+    {
+      "name": "a bare >",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://a.example/x\">n</a>%s > %s",
+      "ok": false
+    },
+    {
+      "name": "an unfinished tag",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://a.example/x\">n</a>%s %s <img src=x",
+      "ok": false
+    },
+    {
+      "name": "changed code",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote upgrade</code><a href=\"https://a.example/x\">n</a>%s %s",
+      "ok": false
+    },
+    {
+      "name": "an added address",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://a.example/x\">n</a>%s %s https://b.example",
+      "ok": false
+    },
+    {
+      "name": "an added domain",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://a.example/x\">n</a>%s %s evil.dev/x",
+      "ok": false
+    },
+    {
+      "name": "a verb left out",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://a.example/x\">n</a>%s",
+      "ok": false
+    },
+    {
+      "name": "a verb too many",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://a.example/x\">n</a>%s %s %s",
+      "ok": false
+    },
+    {
+      "name": "an argument twice",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://a.example/x\">n</a>%[1]s %[1]s",
+      "ok": false
+    },
+    {
+      "name": "an argument past",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://a.example/x\">n</a>%[2]s %s",
+      "ok": false
+    },
+    {
+      "name": "another verb",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://a.example/x\">n</a>%s %d",
+      "ok": false
+    },
+    {
+      "name": "a % that is no verb",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://a.example/x\">n</a>%s %s 100%",
+      "ok": false
+    },
+    {
+      "name": "a % before a letter",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://a.example/x\">n</a>%s %s 5%。",
+      "ok": false
+    },
+    {
+      "name": "a broken index",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://a.example/x\">n</a>%[x]s %s",
+      "ok": false
+    },
+    {
+      "name": "an index not closed",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://a.example/x\">n</a>%s %[2s",
+      "ok": false
+    },
+    {
+      "name": "a doubled %",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "<code>termote update</code><a href=\"https://a.example/x\">n</a>%s %s 5%%",
+      "ok": false
+    },
+    {
+      "name": "nothing",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": " \n",
+      "ok": false
+    },
+    {
+      "name": "a space only Unicode knows",
+      "key": "k",
+      "english": "Run <code>termote update</code> on %s, then see <a href=\"https://a.example/x\">the notes</a> (v%s).",
+      "text": "　",
+      "ok": false
+    },
+    {
+      "name": "an argument moved out of its code",
+      "key": "k",
+      "english": "<code>%s</code> %s",
+      "text": "<code>%[2]s</code> %[1]s",
+      "ok": false
+    },
+    {
+      "name": "code unescaped",
+      "key": "k",
+      "english": "Run <code>brew upgrade termote &amp;&amp; termote restart</code>.",
+      "text": "<code>brew upgrade termote && termote restart</code>",
+      "ok": false
+    },
+    {
+      "name": "an address changed",
+      "key": "k",
+      "english": "See https://%s: x",
+      "text": "Xem http://%s: x",
+      "ok": false
+    },
+    {
+      "name": "a path changed",
+      "key": "k",
+      "english": "See herdr.dev/docs.",
+      "text": "Xem herdr.dev/other.",
+      "ok": false
+    },
+    {
+      "name": "a domain in capitals",
+      "key": "k",
+      "english": "See herdr.dev.",
+      "text": "Xem herdr.dev, EVIL.ſH.",
+      "ok": false
+    },
+    {
+      "name": "a width changed",
+      "key": "k",
+      "english": "%.1f MB",
+      "text": "%f MB",
+      "ok": false
+    },
+    {
+      "name": "English itself wrong",
+      "key": "k",
+      "english": "a & b",
+      "text": "a & b",
+      "ok": false
+    },
+    {
+      "name": "a > left out",
+      "key": "shortcut.failedBody",
+      "english": "%s: Settings > App",
+      "text": "%s: Cài đặt",
+      "ok": false
+    }
+  ],
+  "files": [
+    {
+      "name": "a file",
+      "source": "{\"native\":{\"a\":\"x\"},\"notify\":{\"a\":\"y\"}}",
+      "ok": true
+    },
+    {
+      "name": "empty sections",
+      "source": "{\"native\":{},\"notify\":{}}",
+      "ok": true
+    },
+    {
+      "name": "a key twice",
+      "source": "{\"native\":{\"a\":\"x\",\"a\":\"y\"},\"notify\":{}}",
+      "ok": false
+    },
+    {
+      "name": "a key twice, written otherwise",
+      "source": "{\"native\":{\"a\":\"x\",\"\\u0061\":\"y\"},\"notify\":{}}",
+      "ok": false
+    },
+    {
+      "name": "a section twice",
+      "source": "{\"native\":{},\"notify\":{},\"native\":{}}",
+      "ok": false
+    },
+    {
+      "name": "an unknown section",
+      "source": "{\"native\":{},\"notify\":{},\"other\":{}}",
+      "ok": false
+    },
+    {
+      "name": "a section missing",
+      "source": "{\"native\":{}}",
+      "ok": false
+    },
+    {
+      "name": "a section in capitals",
+      "source": "{\"Native\":{},\"notify\":{}}",
+      "ok": false
+    },
+    {
+      "name": "no JSON",
+      "source": "{\"native\":{},\"notify\":{}",
+      "ok": false
+    }
+  ]
+}

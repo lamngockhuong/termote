@@ -195,7 +195,24 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   it so): a docs page a language has no file for is the English text under that language's prefix, and must
   name the English page as its canonical, have no `noindex` but an archived page's, be in no sitemap and be no
   page's `hreflang`; a folder of a language `locales.mjs` does not have, or a link that leads nowhere on the
-  site, fails too. It guards search results, not installs, so deploy does not run it. `Check Website` is the
+  site, fails too. It guards search results, not installs, so deploy does not run it. On release-please's pull
+  request the job also runs `scripts/i18n-status.mjs --release`, before the built site is downloaded: a text
+  missing, outdated or unstamped in an offered language other than English and Vietnamese, or broken in any
+  (a placeholder, tag, verb or address its English does not have, an empty text, an unknown key), fails it. It
+  runs the checkout's own code: it imports `pwa/src/i18n/languages.ts`, the area files of
+  `pwa/src/i18n/messages/`, and `locales.mjs`, `site-pages.mjs` and the tables of `texts/` in `website/src/`, and
+  evaluates the `TEXT` table of `pwa/public/notify-sw.js`; none of them imports a package (keep it so), and the job
+  installs none. So a pull request can run code of its own there, as it can by editing the workflow, and there is
+  nothing to take: the job has no secret, no environment and no `permissions` of its own (the workflow's
+  `contents: read`, of a public repository), its checkout keeps no credentials, and no job reads an output or
+  an artifact of it. Never give it a secret, a write permission or a dependency. It catches oversights, not an author
+  who means to pass it: that takes the review of the message files, which are code. `release.yml`'s `prepare`
+  runs the script again on the tagged commit, which every other job waits for, so nothing is built, signed or
+  published from a commit it refuses. That step is the last of `prepare`, after the outputs the other jobs build
+  from (`sha`, `version`, the image tags) are set, and `prepare` has no secret, no environment and only
+  `contents: read` either. There is no bypass. The desktop app's texts are written into its pages' HTML, so the
+  script repeats the rules of `desktop/internal/core/texts_test.go`; both are held to
+  `desktop/internal/core/testdata/text-cases.json`: change the rules and the cases together. `Check Website` is the
   only status check main's ruleset requires, and GitHub counts a skipped required check as passed, so the
   job has `if: always()` and needs both `changes` and `build-website`: its first step, which reads their
   results through env, fails unless both succeeded, or `changes` succeeded and `build-website` was skipped

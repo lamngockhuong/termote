@@ -105,6 +105,24 @@ jobs:
             type=raw,value=latest,enable=${{ !contains(steps.version.outputs.version, '-') }}
             type=raw,value=${{ steps.version.outputs.version }}
 
+      # The tagged commit holds no text that a release must not ship (see
+      # check-website in ci.yml, which judged the pull request): every later
+      # job needs this one, so nothing is built, signed or published before.
+      # Last here: it runs that commit's script and message files, after the
+      # outputs above are set. No cache, as in the jobs below.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Check the translations of the tagged commit
+        env:
+          SHA: ${{ steps.version.outputs.sha }}
+        run: |
+          git checkout --quiet --detach "$SHA"
+          node scripts/i18n-status.mjs --release ||
+            { echo "::error::translations hold this release: fill them on main and release a new patch version (CONTRIBUTING.md)"; exit 1; }
+
   # ─────────────────────────────────────────────────────────────
   # Build Jobs (parallel)
   # ─────────────────────────────────────────────────────────────
