@@ -1816,6 +1816,23 @@ jobs:
         with:
           persist-credentials: false
 
+      # Node 24 reads the PWA's .ts messages as they are. No cache: nothing is
+      # installed here.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: needs.build-website.result == 'success'
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # A release has no missing or outdated text in a language it offers, but
+      # for Vietnamese (reported alone), and no broken placeholder, tag or verb
+      # in any. On release-please's pull request only, so that a change of an
+      # English text needs no other language. Before the built site, which
+      # dependency code made, is here. release.yml runs it again on the tag.
+      - name: Check the translations (release pull request)
+        if: startsWith(github.head_ref, 'release-please--')
+        run: node scripts/i18n-status.mjs --release
+
       # By id, as deploy does: an artifact deleted and uploaded again under
       # the same name by another job's process has another id. An empty id
       # would download every artifact of the run.
@@ -1892,6 +1909,32 @@ jobs:
 
       - name: Check the code references of docs/features
         run: node scripts/check-spec-refs.mjs
+
+  # What is left to translate, on main at any time: a report, which holds
+  # nothing (check-website does, on the release pull request). The tests of
+  # that script run on every pull request: it reads files of the PWA, the
+  # desktop app and the website, and repeats rules of the desktop's Go tests.
+  translations:
+    name: Translations
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Run the translation status tests
+        run: node --test tests/test-i18n-status.mjs
+
+      - name: Report what is left to translate
+        if: github.event_name == 'push'
+        continue-on-error: true
+        run: |
+          { echo '```'; node scripts/i18n-status.mjs; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Secrets in any commit of the history of the ref under test, not only the
   # files at HEAD; other branches on origin are not scanned, so a leak there

@@ -3,6 +3,7 @@
   "release-type": "simple",
   "draft": true,
   "force-tag-creation": true,
+  "always-update": true,
   "packages": {
     ".": {
       "package-name": "termote",
