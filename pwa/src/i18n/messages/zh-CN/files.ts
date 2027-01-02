@@ -920,12 +920,12 @@ export default {
     '将删除 <name></name>。被 git 忽略的文件（.env、node_modules）也会删除。分支会保留。',
   'files.worktree.reposReading': '正在被 git 忽略的文件夹中查找 git 仓库…',
   'files.worktree.repos_other':
-    '被 git 忽略的文件夹中还有 {count} 个其他 git 仓库或关联的 worktree，也会一并删除：包括其中的文件，以及存放在所删文件夹内的全部 git 历史记录，从未推送的提交也不例外。',
+    '被 git 忽略的文件夹中还有 {count} 个其他 git 仓库或链接的 worktree，也会一并删除：包括其中的文件，以及存放在所删文件夹内的全部 git 历史记录，从未推送的提交也不例外。',
   'files.worktree.reposMore_other': '另外还有 {count} 个',
   'files.worktree.reposCut':
     'Termote 未能检查所有文件夹：可能还有其他仓库，它们也会被删除。',
   'files.worktree.reposUnread':
-    'Termote 无法检查被 git 忽略的文件夹中是否有其他 git 仓库或关联的 worktree。如果有，也会一并删除：包括其中的文件，以及存放在所删文件夹内的全部 git 历史记录，从未推送的提交也不例外。',
+    'Termote 无法检查被 git 忽略的文件夹中是否有其他 git 仓库或链接的 worktree。如果有，也会一并删除：包括其中的文件，以及存放在所删文件夹内的全部 git 历史记录，从未推送的提交也不例外。',
   'files.definition.searching': '正在查找定义…',
   'files.definition.notFound': '未找到“{name}”的定义',
   'files.definition.notFoundPartial': '未找到“{name}”的定义；搜索提前停止',

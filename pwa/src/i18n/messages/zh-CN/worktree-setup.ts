@@ -11,7 +11,7 @@ export default {
   'worktree.sheet.readOnly':
     '这些设置由更新版本的 Termote 保存。要更改，请更新这台机器上的 Termote。',
   'worktree.sheet.noGrant':
-    '只有用密码登录的浏览器，或拥有完整权限的配对设备，才能更改这些设置。',
+    '只有用密码登录的浏览器，或拥有完整权限的已配对设备，才能更改这些设置。',
   'worktree.sheet.herdrPlugin':
     'Herdr 插件 lamngockhuong.worktree-setup 已启用，它也会在每个新 worktree 中运行。',
   'worktree.sheet.herdrRepoConfig':
@@ -36,14 +36,14 @@ export default {
   'worktree.sheet.mine': '我的版本',
   'worktree.field.copy': '要复制的文件',
   'worktree.field.copyHelp':
-    'worktree 中没有这些文件时，从主检出复制，例如 .env.local。路径相对于检出目录。',
+    'worktree 中没有这些文件时，从主 worktree 复制，例如 .env.local。路径相对于 worktree 的根目录。',
   'worktree.field.symlink': '符号链接',
   'worktree.field.symlinkHelp':
-    '链接到主检出中的文件或文件夹，例如 node_modules。',
+    '链接到主 worktree 中的文件或文件夹，例如 node_modules。',
   'worktree.field.symlinkWarning':
-    '在 worktree 中工作的智能体，可以通过符号链接更改主检出中的文件。',
+    '在 worktree 中工作的智能体，可以通过符号链接更改主 worktree 中的文件。',
   'worktree.field.symlinkInstalled':
-    '有一条初始化命令会把软件包安装到 {items}：由于是符号链接，主检出的依赖也会变成新分支的依赖。pnpm 使用共享存储，在每个 worktree 中单独安装的开销很小，建议不要链接它。',
+    '有一条初始化命令会把软件包安装到 {items}：由于是符号链接，主 worktree 的依赖也会变成新分支的依赖。pnpm 使用共享存储，在每个 worktree 中单独安装的开销很小，建议不要链接它。',
   'worktree.field.setup': '初始化命令',
   'worktree.field.setupHelp':
     '在新 worktree 中通过 shell 依次运行。命令必须可以安全地重复运行：“重新运行初始化”会再次运行它们。',
@@ -54,7 +54,7 @@ export default {
     '命令会以你的权限运行该分支的代码。对于不了解的分支，建议加上 --ignore-scripts 之类的参数（npm ci --ignore-scripts）。',
   'worktree.field.check': '检查命令',
   'worktree.field.checkHelp':
-    '只用于你开启了检查的任务：智能体表示完成后，在该任务的 worktree 中依次运行，例如 pnpm test。所有命令的退出码都必须是 0。其他 worktree 不会运行这些命令。',
+    '只用于开启了“智能体完成后运行仓库的检查”的任务：智能体表示完成后，在该任务的 worktree 中依次运行，例如 pnpm test。所有命令的退出码都必须是 0。其他 worktree 不会运行这些命令。',
   'worktree.field.checkWarning':
     '这些命令会以你的权限运行智能体刚写的代码，包括测试和脚本，而且无人看管。',
   'worktree.field.setupTimeout': '初始化超时时间（分钟，1–60）',
@@ -83,9 +83,9 @@ export default {
   'worktree.check.tooLong': '内容过长',
   'worktree.check.hidden': '含有控制字符或隐藏字符',
   'worktree.check.badChar': '含有 \\ 或 :',
-  'worktree.check.absolute': '请使用相对于检出目录的路径',
+  'worktree.check.absolute': '请使用相对于 worktree 根目录的路径',
   'worktree.check.emptyPart': '路径中有一段为空或只有 .',
-  'worktree.check.outside': '超出了检出目录（..）',
+  'worktree.check.outside': '超出了 worktree 的根目录（..）',
   'worktree.check.git': '位于 .git 中',
   'worktree.check.oneLine': '只能是一行',
   'worktree.check.spaces': '含有普通空格以外的空白字符，或连续超过 8 个空格',
@@ -96,9 +96,9 @@ export default {
   'worktree.check.server': '服务器拒绝了此项',
   'worktree.proposal.bar': '智能体为“{repo}”提出了 worktree 初始化方案',
   'worktree.proposal.barMachine':
-    '{machine} 上的智能体为“{repo}”提出了 worktree 初始化方案',
+    '“{machine}”上的智能体为“{repo}”提出了 worktree 初始化方案',
   'worktree.proposal.onMachine':
-    '此方案用于 {machine}，命令会在那台机器上运行。',
+    '此方案用于“{machine}”，命令会在那台机器上运行。',
   'worktree.proposal.review': '查看',
   'worktree.proposal.dismiss': '忽略',
   'worktree.proposal.title': 'worktree 初始化方案',
@@ -108,7 +108,7 @@ export default {
     '智能体提出方案后，设置又有更改。请让智能体重新提出。',
   'worktree.proposal.gone': '此方案已被替换或已过期。',
   'worktree.proposal.noGrant':
-    '只有用密码登录的浏览器，或拥有完整权限的配对设备，才能应用此方案。',
+    '只有用密码登录的浏览器，或拥有完整权限的已配对设备，才能应用此方案。',
   'worktree.proposal.apply': '应用',
   'worktree.proposal.applied': '已应用 worktree 初始化方案',
   'worktree.proposal.failed': '无法应用此方案',
