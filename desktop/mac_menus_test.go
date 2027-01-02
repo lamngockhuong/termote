@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"os/exec"
+	"regexp"
 	"runtime"
 	"testing"
 
@@ -48,6 +49,7 @@ func TestMacMenusSpeakPageLanguage(t *testing.T) {
 	d := &desktop{proxy: core.NewProxy(core.NewToken(), "wails://localhost", nil), wins: newWindowSet()}
 	d.app = application.New(application.Options{Name: "Termote"})
 	m, plain := wailsMacMenus(), menuRows(wailsMacMenus())
+	fixMacRoles(m)
 	d.nameMacMenus(m)
 	rows := menuRows(m)
 	if len(rows) != len(plain) || len(d.macItems) != len(macRoles) {
@@ -90,4 +92,49 @@ func TestMacMenusSpeakPageLanguage(t *testing.T) {
 	d.proxy.Prefs.Restore("en")
 	d.relabelMenu()
 	check("en")
+
+	// The roles without a native selector are gone: choosing them did nothing.
+	for _, role := range []application.Role{application.UnHide, application.Front} {
+		if item := m.FindByRole(role); item != nil {
+			t.Errorf("%q has a role without an action", item.Label())
+		}
+	}
+}
+
+// Show All and Bring All to Front take the roles the linked Wails has a
+// selector for; Paste and Match Style has none there, so the app's own click
+// sends it. Once Wails gives it one, the click never runs and can go.
+func TestWailsSelectorsOfMacRoles(t *testing.T) {
+	src := linkedWails(t, "menuitem_selectors_darwin.go")
+	for role, selector := range map[string]string{"ShowAll": "unhideAllApplications:", "BringAllToFront": "arrangeInFront:"} {
+		if !regexp.MustCompile(`(?m)^\s*` + role + `:\s*"` + selector + `"`).MatchString(src) {
+			t.Errorf("the linked Wails has no selector %s for the role %s: its menu item does nothing", selector, role)
+		}
+	}
+	if regexp.MustCompile(`(?m)^\s*PasteAndMatchStyle:`).MatchString(src) {
+		t.Error("the linked Wails has a selector for PasteAndMatchStyle: drop the click fixMacRoles gives it")
+	}
+}
+
+// A change of the menu bar goes through showMenuBar, which on macOS never
+// rebuilds the native menu: a rebuild takes Services from macOS and drops
+// what macOS added to Edit.
+func TestMenuBarChangesInPlaceOnMacOS(t *testing.T) {
+	origMain, origShow := onMainThread, showMenuBar
+	t.Cleanup(func() { onMainThread, showMenuBar = origMain, origShow })
+	onMainThread = func(fn func()) { fn() }
+	var shown []*application.Menu
+	showMenuBar = func(m *application.Menu) { shown = append(shown, m) }
+	d := &desktop{menuBar: application.NewMenu()}
+	d.updateMenu()
+	if len(shown) != 1 || shown[0] != d.menuBar {
+		t.Fatalf("showMenuBar got %v, want the menu bar once", shown)
+	}
+	src, err := os.ReadFile("mac_menus_darwin.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if regexp.MustCompile(`\.Update\(\)|\.Menu\.Set\(`).Match(src) {
+		t.Error("macOS's menu bar is rebuilt: change its items in place")
+	}
 }
