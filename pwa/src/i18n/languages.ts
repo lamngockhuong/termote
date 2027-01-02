@@ -37,6 +37,15 @@ export const LANGUAGES = {
     drawingCode: 'vi-VN',
     webhookLang: 'vi',
   },
+  'zh-CN': {
+    name: '简体中文',
+    shortName: '中文',
+    // The website has no pages in it yet: the English ones
+    sitePrefix: '',
+    docsPrefix: '',
+    drawingCode: 'zh-CN',
+    webhookLang: 'en',
+  },
 } as const satisfies Record<string, Language>
 
 export type Locale = keyof typeof LANGUAGES
