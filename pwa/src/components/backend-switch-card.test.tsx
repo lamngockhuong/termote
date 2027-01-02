@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { loadLocale } from '../i18n/catalogs'
+import { renderWithLocale } from '../i18n/test-utils'
 import type { BackendOffer, SwitchResult } from '../utils/backend-switch'
 import { BackendMoveHint, BackendSwitchCard } from './backend-switch-card'
 
@@ -56,6 +58,32 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('BackendSwitchCard', () => {
+  it('joins an agent and why it stayed with the marks of the language', async () => {
+    await loadLocale('zh-CN')
+    mock.offer.mockResolvedValueOnce(onTmux).mockResolvedValue(onHc)
+    mock.move.mockResolvedValue({
+      kind: 'done',
+      agents: [
+        {
+          workspace: 'api',
+          tab: 'tab 2',
+          name: 'claude',
+          state: 'stays',
+          reason: 'working',
+          command: '',
+        },
+      ],
+    })
+    renderWithLocale(<BackendSwitchCard />, 'zh-CN')
+    const go = await screen.findByRole('button', {
+      name: '切换到 herdr-core…',
+    })
+    await act(async () => fireEvent.click(go))
+    expect(
+      screen.getByText('api / tab 2：claude（正在工作）'),
+    ).toBeInTheDocument()
+  })
+
   it('tells what became of the agents taken along', async () => {
     mock.offer.mockResolvedValueOnce(onTmux).mockResolvedValue(onHc)
     const agent = { workspace: 'api', name: 'claude', tab: '', command: '' }

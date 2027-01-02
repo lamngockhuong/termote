@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useDevices } from '../hooks/use-devices'
 import { type PairedDevice, revokeDevice } from '../hooks/use-mux-api'
 import type { Locale } from '../i18n'
+import { LANGUAGES } from '../i18n'
 import { formatDate } from '../i18n/format'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
@@ -88,6 +89,7 @@ export function DevicesSection({
   reload = 0,
 }: Props) {
   const { t, locale } = useT()
+  const { listComma, sentenceGap } = LANGUAGES[locale]
   const { devices, error, refresh, revoke, pair } = useDevices(true)
   const seenReload = useRef(reload)
   useEffect(() => {
@@ -136,7 +138,7 @@ export function DevicesSection({
         also.length
           ? t('settings.devices.revokedAlso', {
               name: d.name,
-              names: also.join(', '),
+              names: also.join(listComma),
             })
           : t('settings.devices.revoked', { name: d.name }),
       )
@@ -274,7 +276,7 @@ export function DevicesSection({
             {t('settings.devices.confirmPaired', {
               names: pairedBy(pending.id)
                 .map((d) => d.name)
-                .join(', '),
+                .join(listComma),
             })}
           </p>
         )}
@@ -283,7 +285,8 @@ export function DevicesSection({
             <Trans
               k="settings.devices.confirmFull"
               tags={{ code: (s) => <code>{s}</code> }}
-            />{' '}
+            />
+            {sentenceGap}
             <a
               href={SECURITY_MODEL_URL}
               target="_blank"

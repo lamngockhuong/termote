@@ -11,6 +11,17 @@ import {
 const t = tFor('en')
 
 describe('formatSettingValue', () => {
+  it('lists names with the comma of the language', () => {
+    const row: SettingChange = { key: 'findExcludes', before: [], after: [] }
+    const list = (locale: 'en' | 'vi' | 'zh-CN') =>
+      formatSettingValue(row, ['a', 'b'], t, locale, false)
+    expect([list('en'), list('vi'), list('zh-CN')]).toEqual([
+      'a, b',
+      'a, b',
+      'a、b',
+    ])
+  })
+
   const row: SettingChange = { key: 'x', before: 1, after: 2 }
   const cmd: SettingChange = {
     key: 'shortcuts',
@@ -19,45 +30,57 @@ describe('formatSettingValue', () => {
     after: undefined,
   }
   it('words each kind of value', () => {
-    expect(formatSettingValue(row, undefined, t, false)).toBe('not set')
-    expect(formatSettingValue(cmd, undefined, t, false)).toBe('default')
-    expect(formatSettingValue(row, true, t, false)).toBe('on')
-    expect(formatSettingValue(row, false, t, false)).toBe('off')
-    expect(formatSettingValue(row, 13, t, false)).toBe('13')
-    expect(formatSettingValue(row, '', t, false)).toBe('empty')
-    expect(formatSettingValue(row, 'Mono‮', t, false)).toBe('Mono⟨U+202E⟩')
-    expect(formatSettingValue(row, [], t, false)).toBe('empty')
-    expect(formatSettingValue(row, ['a', 1, 'b​'], t, false)).toBe(
+    expect(formatSettingValue(row, undefined, t, 'en', false)).toBe('not set')
+    expect(formatSettingValue(cmd, undefined, t, 'en', false)).toBe('default')
+    expect(formatSettingValue(row, true, t, 'en', false)).toBe('on')
+    expect(formatSettingValue(row, false, t, 'en', false)).toBe('off')
+    expect(formatSettingValue(row, 13, t, 'en', false)).toBe('13')
+    expect(formatSettingValue(row, '', t, 'en', false)).toBe('empty')
+    expect(formatSettingValue(row, 'Mono‮', t, 'en', false)).toBe('Mono⟨U+202E⟩')
+    expect(formatSettingValue(row, [], t, 'en', false)).toBe('empty')
+    expect(formatSettingValue(row, ['a', 1, 'b​'], t, 'en', false)).toBe(
       'a, 1, b⟨U+200B⟩',
     )
-    expect(formatSettingValue(row, { a: 1 }, t, false)).toBe('{"a":1}')
-    expect(formatSettingValue(row, null, t, false)).toBe('null')
+    expect(formatSettingValue(row, { a: 1 }, t, 'en', false)).toBe('{"a":1}')
+    expect(formatSettingValue(row, null, t, 'en', false)).toBe('null')
   })
 
   it('names a color theme, and shows one not here as it came', () => {
     const dark: SettingChange = { key: 'darkTheme', before: 'auto', after: 'x' }
-    expect(formatSettingValue(dark, 'auto', t, false)).toBe('Follow style')
-    expect(formatSettingValue(dark, 'rose-pine', t, false)).toBe('Rosé Pine')
-    expect(formatSettingValue(dark, 'custom:mine', t, false)).toBe(
+    expect(formatSettingValue(dark, 'auto', t, 'en', false)).toBe(
+      'Follow style',
+    )
+    expect(formatSettingValue(dark, 'rose-pine', t, 'en', false)).toBe(
+      'Rosé Pine',
+    )
+    expect(formatSettingValue(dark, 'custom:mine', t, 'en', false)).toBe(
       'custom:mine',
     )
-    expect(formatSettingValue(dark, 5, t, false)).toBe('5')
+    expect(formatSettingValue(dark, 5, t, 'en', false)).toBe('5')
   })
 
   it('writes a chord as the platform does', () => {
-    expect(formatSettingValue(cmd, { key: 'Mod+Shift+K' }, t, false)).toBe(
-      'Ctrl+Shift+K',
-    )
-    expect(formatSettingValue(cmd, { key: 'Mod+Shift+K' }, t, true)).toBe('⇧⌘K')
     expect(
-      formatSettingValue(cmd, { key: null, inTerminal: true }, t, false),
+      formatSettingValue(cmd, { key: 'Mod+Shift+K' }, t, 'en', false),
+    ).toBe('Ctrl+Shift+K')
+    expect(formatSettingValue(cmd, { key: 'Mod+Shift+K' }, t, 'en', true)).toBe(
+      '⇧⌘K',
+    )
+    expect(
+      formatSettingValue(cmd, { key: null, inTerminal: true }, t, 'en', false),
     ).toBe('none · in the terminal too')
-    expect(formatSettingValue(cmd, { inTerminal: false }, t, false)).toBe(
+    expect(formatSettingValue(cmd, { inTerminal: false }, t, 'en', false)).toBe(
       'default',
     )
     // A skipped entry shows as it came
     expect(
-      formatSettingValue({ ...cmd, skip: 'invalid' }, { key: 5 }, t, false),
+      formatSettingValue(
+        { ...cmd, skip: 'invalid' },
+        { key: 5 },
+        t,
+        'en',
+        false,
+      ),
     ).toBe('{"key":5}')
   })
 })
@@ -200,19 +223,31 @@ describe('settingName and value words', () => {
 
   it('words a choice and an interval', () => {
     const row = (key: string): SettingChange => ({ key, before: 1, after: 2 })
-    expect(formatSettingValue(row('theme'), 'dark', t, false)).toBe('Dark')
-    expect(formatSettingValue(row('language'), 'auto', t, false)).toBe('Auto')
-    expect(formatSettingValue(row('language'), 'vi', t, false)).toBe(
+    expect(formatSettingValue(row('theme'), 'dark', t, 'en', false)).toBe(
+      'Dark',
+    )
+    expect(formatSettingValue(row('language'), 'auto', t, 'en', false)).toBe(
+      'Auto',
+    )
+    expect(formatSettingValue(row('language'), 'vi', t, 'en', false)).toBe(
       'Tiếng Việt',
     )
-    expect(formatSettingValue(row('language'), 'xx', t, false)).toBe('xx')
-    expect(formatSettingValue(row('pasteSource'), 'tmux', t, false)).toBe(
+    expect(formatSettingValue(row('language'), 'xx', t, 'en', false)).toBe('xx')
+    expect(formatSettingValue(row('pasteSource'), 'tmux', t, 'en', false)).toBe(
       'Paste buffer',
     )
-    expect(formatSettingValue(row('theme'), 'blue', t, false)).toBe('blue')
-    expect(formatSettingValue(row('pollInterval'), 10, t, false)).toBe('10s')
-    expect(formatSettingValue(row('pollInterval'), 120, t, false)).toBe('2m')
-    expect(formatSettingValue(row('editorFontSize'), 14, t, false)).toBe('14')
+    expect(formatSettingValue(row('theme'), 'blue', t, 'en', false)).toBe(
+      'blue',
+    )
+    expect(formatSettingValue(row('pollInterval'), 10, t, 'en', false)).toBe(
+      '10s',
+    )
+    expect(formatSettingValue(row('pollInterval'), 120, t, 'en', false)).toBe(
+      '2m',
+    )
+    expect(formatSettingValue(row('editorFontSize'), 14, t, 'en', false)).toBe(
+      '14',
+    )
   })
 
   const dark = { background: '#181613', foreground: '#d8d0c3' }
