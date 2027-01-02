@@ -9,7 +9,7 @@ export default {
   'files.trash.unreadable': '无法读取回收站',
   'files.trash.retry': '重试',
   'files.trash.empty':
-    '回收站是空的。如果文件与回收站不在同一个文件系统上，删除时会直接永久删除，不会出现在这里。',
+    '回收站是空的。与回收站不在同一个文件系统上的文件只能永久删除，不会出现在这里。',
   'files.trash.truncated': '仅显示最新的 500 项',
   'files.trash.list': '已删除的项目',
   'files.trash.sensitive': '敏感',
@@ -141,7 +141,7 @@ export default {
   'files.delete.notFound': '找不到，可能已不存在',
   'files.delete.failed': '无法删除',
   'files.delete.changed': '读取后，文件有改动',
-  'files.delete.notEmpty': '文件夹不是空的',
+  'files.delete.notEmpty': '文件夹不为空',
   'files.delete.notFile': '这不是普通文件',
   'files.delete.notDirectory': '这不是文件夹',
   'files.delete.notAllowed': '不能删除那里的文件',
@@ -189,7 +189,7 @@ export default {
   'files.search.incomplete': '搜索提前停止，部分文件未搜索',
   'files.search.skippedSensitive_other': '{count} 个敏感文件未搜索',
   'files.search.skippedHidden_other': '主目录中有 {count} 个隐藏文件未搜索',
-  'files.search.stale': '文件夹已变，请重新搜索',
+  'files.search.stale': '文件夹变了，请重新搜索',
   'files.search.results': '搜索结果',
   'files.search.more_other': '此文件中还有 {count} 行',
   'files.restore.rootChanged': '窗格所在的文件夹变了，“{name}”未恢复',
@@ -208,7 +208,7 @@ export default {
   'files.tree.empty': '空',
   'files.tree.unreadable': '无法读取此文件夹',
   'files.tree.actions': '“{name}”的操作',
-  'files.tree.deleteNotEmpty': '删除（不是空的）',
+  'files.tree.deleteNotEmpty': '删除（文件夹不为空）',
   'files.actions.copyRelative': '复制相对路径',
   'files.actions.copyAbsolute': '复制绝对路径',
   'files.actions.copyWindows': '复制 Windows 路径',
@@ -233,7 +233,7 @@ export default {
   'files.openLocal.askRunBody':
     '系统可能不只是显示“<name></name>”，还会把它当作程序，以你的账户权限运行：从名称或内容看，无法确定系统只会显示它。仅在你信任它时才运行。',
   'files.openLocal.askRunMetadata':
-    '“<name></name>”除了名称，还带有其他设置（例如它是程序包、带有文件类型信息，或指定了打开它的应用），系统可能因此把它当作程序，以你的账户权限运行。仅在你信任它时才运行。',
+    '“<name></name>”除名称外还带有其他属性（例如它是程序包、带有文件类型信息，或指定了打开它的应用），系统可能因此把它当作程序，以你的账户权限运行。仅在你信任它时才运行。',
   'files.openLocal.askRunDownloaded':
     '“<name></name>”是从互联网下载的，系统可能会把它当作程序，以你的账户权限运行。仅在你信任它时才运行。',
   'files.openWindows.done': '已在 Windows 中打开“{name}”',
@@ -249,7 +249,7 @@ export default {
   'files.openWindows.runsProgram':
     'Windows 可能会把“{name}”当作程序运行，未打开',
   'files.openWindows.folderReaches':
-    '“{name}”或其上级文件夹的里面或旁边，有快捷方式、desktop.ini、shell 文件夹或失效的链接。Windows 显示它们时，可能会随之连接到另一台电脑，因此未打开',
+    '“{name}”或其上级文件夹中，或者与它们同级的位置，有快捷方式、desktop.ini、shell 文件夹或失效的链接。Windows 显示这些内容时，可能会因此连接到另一台电脑，所以未打开',
   'files.openWindows.askRun': '将此文件作为程序运行？',
   'files.openWindows.askRunBody':
     'Windows 可能不只是显示“<name></name>”，还会把它当作程序，在服务器所在的电脑上以你的 Windows 账户权限运行：无法确定 Windows 只会显示这类文件。仅在你信任它时才运行。',
@@ -263,11 +263,12 @@ export default {
   'files.placeLost': '该位置不可用，已改为显示窗格所在的文件夹',
   'files.undo': '撤销',
   'files.deleted': '已删除“{name}”',
-  'files.deleted.swapped': '“{name}”有变化；当时位于该处的文件已移到回收站',
+  'files.deleted.swapped':
+    '“{name}”在删除过程中有变化；当时在该位置的文件已移到回收站',
   'files.renamed': '已将“{from}”重命名为“{to}”',
   'files.moved': '已将“{name}”移动到 {dir}',
   'files.movedToRoot': '已将“{name}”移动到窗格所在的文件夹',
-  'files.renamed.noUndo': '{text}。此名称无法撤销重命名',
+  'files.renamed.noUndo': '{text}。原名称不能再使用，因此无法撤销',
   'files.renamed.changed': '重命名期间，文件有改动；它现在位于 {path}',
   'files.renameBack.dirty': '“{name}”有未保存的更改，未改回原名',
   'files.renameBack.done': '已改回“{name}”',
@@ -282,7 +283,7 @@ export default {
   'files.upload.confirm': '上传',
   'files.upload.viewOnly': '仅查看的设备不能上传',
   'files.upload.folders': '不能上传文件夹',
-  'files.upload.rootLeft': '此文件的目标文件夹已不是窗格所在的文件夹，未上传',
+  'files.upload.rootLeft': '目标文件夹已不在窗格所在的文件夹中，未上传',
   'files.upload.waiting': '正在等待另一项上传…',
   'files.upload.running': '正在上传“{name}”',
   'files.upload.progress': '（第 {index} 个，共 {total} 个）',
@@ -398,7 +399,7 @@ export default {
   'files.viewer.askDelimiter': '用另一种分隔符编辑？',
   'files.viewer.editAnyway': '仍要编辑',
   'files.viewer.askDelimiterBody':
-    '此文件看起来是{detected}，但当前按{delimiter}显示。编辑内容会按当前的分隔符写入，可能导致列错位。',
+    '此文件看起来是{detected}的，但当前按{delimiter}显示。编辑内容会按当前的分隔符写入，可能导致列错位。',
   'files.viewer.askShow': '显示此文件？',
   'files.viewer.askShowBody': '此文件可能包含密码、密钥等信息。要显示内容吗？',
   'files.document.notDocument':
@@ -573,9 +574,9 @@ export default {
   'files.table.fitColumns': '自动调整列宽',
   'files.table.resetWidths': '重置列宽',
   'files.table.unpin': '取消固定“{name}”',
-  'files.table.showAll': '全部显示',
+  'files.table.showAll': '显示全部',
   'files.table.wrap': '自动换行',
-  'files.table.lines': '显示行数',
+  'files.table.lines': '单元格显示行数',
   'files.table.lineCount_other': '{count} 行',
   'files.table.columnsCut':
     '仅显示 {shown} 列，共 {total} 列。在“源码”中可查看全部',
@@ -785,7 +786,8 @@ export default {
   'files.discard.deletedNote': '文件会恢复为暂存区中的版本。',
   'files.discard.untrackedNote':
     '文件会移到 Termote 的回收站，点击“撤销”可恢复。',
-  'files.discard.note': '当前文件会移到 Termote 的回收站，点击“撤销”可恢复。',
+  'files.discard.note':
+    '文件的当前内容会存入 Termote 的回收站，点击“撤销”可恢复。',
   'files.discard.sensitive': '这是敏感文件',
   'files.discard.delete': '删除',
   'files.discard.restore': '恢复',
@@ -819,7 +821,7 @@ export default {
   'files.commit.noMessage': '（没有提交说明）',
   'files.commit.merge': '合并提交：显示相对于第一个父提交的更改',
   'files.commit.backToCommit': '返回提交',
-  'files.blame.toggle': '追溯',
+  'files.blame.toggle': 'Blame',
   'files.blame.toggleTitle': '显示每行最后由谁更改',
   'files.blame.notCommitted': '未提交',
   'files.blame.cellLabel': '{author}，{age}：第 {line} 行',
@@ -828,13 +830,14 @@ export default {
   'files.blame.hashCopied': '已复制哈希值',
   'files.blame.hashCopyFailed': '无法复制哈希值',
   'files.blame.mismatch':
-    '追溯信息已隐藏：由于文件编码，git 划分的行与这里不同',
+    'blame 信息已隐藏：由于文件编码，git 统计的行数与这里不同',
   'files.blame.loading': '正在读取每行由谁更改…',
-  'files.blame.error.notRepo': '只有 git 仓库中的文件才能追溯',
-  'files.blame.error.notTracked': '最近一次提交中没有此文件，无法追溯',
-  'files.blame.error.tooLarge': '文件过大，无法追溯（超过 1 MiB）',
-  'files.blame.error.timeout': 'git 追溯此文件超时',
-  'files.blame.error.busy': 'git 正忙于其他操作，请关闭“追溯”后再打开重试',
+  'files.blame.error.notRepo': '只有 git 仓库中的文件才有 blame 信息',
+  'files.blame.error.notTracked':
+    '最近一次提交中没有此文件，因此没有 blame 信息',
+  'files.blame.error.tooLarge': '文件过大，无法显示 blame 信息（超过 1 MiB）',
+  'files.blame.error.timeout': 'git 读取此文件的 blame 信息超时',
+  'files.blame.error.busy': 'git 正忙于其他操作，请关闭“Blame”后再打开重试',
   'files.blame.error.changing': '文件一直在变，重新加载后才能查看每行由谁更改',
   'files.blame.error.failed': '无法读取每行由谁更改',
   'files.review.comment': '评论',
@@ -882,7 +885,7 @@ export default {
   'files.review.askClear': '清空审查评论？',
   'files.review.askClearBody_other': '{count} 条评论将被删除。',
   'files.worktree.existingNote': '将检出已有的分支，不使用基准分支',
-  'files.worktree.enterBranch': '请输入分支',
+  'files.worktree.enterBranch': '请输入分支名称',
   'files.worktree.labelTooLong': '名称最多 {max} 字节',
   'files.worktree.badLabel': '无法使用此工作区名称',
   'files.worktree.openTitle': '打开 worktree',
@@ -902,9 +905,9 @@ export default {
   'files.worktree.askForce': '仍要移除 worktree“{name}”？',
   'files.worktree.removeAnyway': '仍要移除',
   'files.worktree.forceBody':
-    '此 worktree 中有未提交的更改或未跟踪的文件。仍要移除吗？它们会丢失；其中的终端会先被结束。',
+    '此 worktree 中有未提交的更改或未跟踪的文件，移除后会全部丢失。移除前会先结束其中的终端。仍要移除吗？',
   'files.worktree.forceBodyClosed':
-    '此 worktree 中有未提交的更改或未跟踪的文件。仍要移除吗？它们会丢失。',
+    '此 worktree 中有未提交的更改或未跟踪的文件，移除后会全部丢失。仍要移除吗？',
   'files.worktree.removeTitle': '移除 worktree',
   'files.worktree.readingOne': '正在读取 worktree…',
   'files.worktree.ask': '移除 worktree“{name}”？',
