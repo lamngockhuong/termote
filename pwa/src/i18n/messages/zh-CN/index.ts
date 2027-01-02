@@ -2,8 +2,11 @@ import type { Messages } from '../en'
 import type { PartialTranslation } from '../types'
 import chat from './chat'
 import common from './common'
+import desktop from './desktop'
+import dialogs from './dialogs'
 import help from './help'
 import shell from './shell'
+import tasks from './tasks'
 import tour from './tour'
 import welcome from './welcome'
 
@@ -11,8 +14,11 @@ import welcome from './welcome'
 export default {
   ...chat,
   ...common,
+  ...desktop,
+  ...dialogs,
   ...help,
   ...shell,
+  ...tasks,
   ...tour,
   ...welcome,
 } satisfies PartialTranslation<Messages>
