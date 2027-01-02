@@ -603,6 +603,16 @@ func TestSelfUpdateReadyRestart(t *testing.T) {
 	if len(key) != 32 || s.RestartWith(strings.Repeat("0", 32)) != ErrUpdateNotReady || s.RestartKey() != key {
 		t.Fatal("restart key")
 	}
+	// Declined (unsaved changes): still ready, nothing swapped; not asked
+	// with another run's key.
+	asked := 0
+	s.AllowRestart = func() bool { asked++; return asked > 1 }
+	if s.RestartWith(strings.Repeat("0", 32)) != ErrUpdateNotReady || asked != 0 || s.Restart() != ErrRestartDeclined || s.Status().State != SelfReady || s.RestartKey() != key {
+		t.Fatal("declined restart")
+	}
+	if c, _, _ := h.staged.counts(); c != 0 || h.restarts != 0 {
+		t.Fatal("a declined restart swapped the version in")
+	}
 	if s.Restart() != nil || s.Restart() != ErrUpdateNotReady || s.RestartWith(key) != ErrUpdateNotReady {
 		t.Fatal("Restart")
 	}

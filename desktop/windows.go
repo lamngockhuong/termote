@@ -82,6 +82,9 @@ type windowSet struct {
 	mainStarting bool
 	// pageTitles are the titles the pages told, the main window's too.
 	pageTitles map[uint]string
+	// unsaved are the windows whose page holds changes only it has
+	// (unsaved.go).
+	unsaved map[uint]bool
 	// label names the target when there are several, "" otherwise; lang,
 	// when set, is the page's language, which this computer's label takes.
 	label string
@@ -90,7 +93,7 @@ type windowSet struct {
 }
 
 func newWindowSet() *windowSet {
-	return &windowSet{secondaries: map[uint]appWindow{}, gone: map[uint]bool{}, pageTitles: map[uint]string{}, now: time.Now}
+	return &windowSet{secondaries: map[uint]appWindow{}, gone: map[uint]bool{}, pageTitles: map[uint]string{}, unsaved: map[uint]bool{}, now: time.Now}
 }
 
 // setMain makes w the main window.
@@ -170,6 +173,7 @@ func (s *windowSet) closed(id uint) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.pageTitles, id)
+	delete(s.unsaved, id)
 	if _, ok := s.secondaries[id]; ok {
 		delete(s.secondaries, id)
 		return
@@ -188,6 +192,10 @@ func (s *windowSet) bumpEpoch() []appWindow {
 	s.epoch++
 	if s.main != nil {
 		delete(s.pageTitles, s.main.ID())
+	}
+	// Go closes these itself: no question holds them.
+	for id := range s.secondaries {
+		delete(s.unsaved, id)
 	}
 	return s.secondariesLocked()
 }
@@ -455,6 +463,9 @@ func (d *desktop) onWindowCreated(w application.Window) {
 		return
 	}
 	ww.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
+		// A new page: what the one before held is gone. Before the token,
+		// which the page needs to tell of its own.
+		d.wins.dropUnsaved(ww.ID())
 		d.giveToken(ww)
 		d.giveWebAddress(ww)
 		d.syncZoom(ww)
@@ -533,12 +544,16 @@ func fileDropScript(origin string, paths []string, target string) string {
 // in the background (keepRunning): the windows Go opened stay. Otherwise it
 // closes every other and the app quits with it. Another window is
 // forgotten. Wails' quit closes every window through here too: quitting is
-// set first, so nothing hides then.
+// set first, so nothing hides then. A close that would lose unsaved changes
+// is cancelled, and asked first (unsaved.go).
 func (d *desktop) windowClosing(id uint) (cancel bool) {
 	if d.wins.isMain(id) {
 		if d.keepRunning() {
 			d.wins.hideMain()
 			d.hideMain()
+			return true
+		}
+		if d.holdQuit() {
 			return true
 		}
 		for _, w := range d.wins.closeMain() {
@@ -551,6 +566,9 @@ func (d *desktop) windowClosing(id uint) (cancel bool) {
 			go d.quit()
 		}
 		return false
+	}
+	if d.holdClose(id) {
+		return true
 	}
 	d.wins.closed(id)
 	d.renderers.forget(id)

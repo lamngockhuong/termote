@@ -173,6 +173,9 @@ Everything it changes on the server, it changes by running the server's own CLI.
 - **Closing the window** hides it and the app keeps running, unless Settings > Desktop app turns
   that off; on Linux without a tray host closing always quits, since nothing could show it again
   (`desktop/windows.go#desktop.windowClosing`, `desktop/README.md#termote-desktop-app`).
+- **Unsaved changes:** quitting, closing a window for good or restarting for an update asks first, in a native
+  dialog, while a window edits a file whose changes the device does not keep (sensitive, or too large)
+  (`desktop/unsaved.go#desktop.holdQuit`, `#desktop.allowRestart`, `pwa/src/utils/desktop-unsaved.ts#reportUnsaved`).
 - **Updates:** Settings > About learns of a newer Termote from the target's
   `termote update --check --json`, never from GitHub; the app runs `termote update` itself after a
   native dialog, and updates its own binary separately (`desktop/internal/core/release.go`,

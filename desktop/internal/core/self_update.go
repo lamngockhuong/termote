@@ -190,6 +190,9 @@ type SelfUpdater struct {
 	// step and the download's progress; it ends early when ctx is
 	// cancelled.
 	Stage func(ctx context.Context, version string, step func(string), progress func(done, total int64)) (StagedApp, error)
+	// AllowRestart, when set, may ask the user before a restart (unsaved
+	// changes): false leaves the update ready.
+	AllowRestart func() bool
 	// OnRestart runs once the user's restart swapped the new version in:
 	// the caller quits, and h starts the new copy.
 	OnRestart func(h *Handoff)
@@ -785,6 +788,9 @@ func (s *SelfUpdater) CancelApp() bool {
 // ErrUpdateNotReady: no update waits for a restart.
 var ErrUpdateNotReady = errors.New("no update waits for a restart")
 
+// ErrRestartDeclined: the user did not let the restart lose unsaved changes.
+var ErrRestartDeclined = errors.New("the restart was declined")
+
 // Restart swaps the ready version in and has the caller quit for it
 // (OnRestart): ErrUpdateNotReady unless an update waits ready. A commit
 // refused because another copy runs swapped nothing: the update waits ready
@@ -808,11 +814,29 @@ func (s *SelfUpdater) RestartKey() string {
 	return ""
 }
 
-func (s *SelfUpdater) restart(key string) error {
-	s.mu.Lock()
+// readyLocked is the run a restart with key may swap in, nil for none.
+func (s *SelfUpdater) readyLocked(key string) *selfRun {
 	r := s.run
 	if r == nil || r.state != SelfReady || r.staged == nil ||
 		key != "" && subtle.ConstantTimeCompare([]byte(key), []byte(r.key)) != 1 {
+		return nil
+	}
+	return r
+}
+
+func (s *SelfUpdater) restart(key string) error {
+	s.mu.Lock()
+	r := s.readyLocked(key)
+	s.mu.Unlock()
+	if r == nil {
+		return ErrUpdateNotReady
+	}
+	if s.AllowRestart != nil && !s.AllowRestart() {
+		return ErrRestartDeclined
+	}
+	// Read again: the question may have been open for long.
+	s.mu.Lock()
+	if r = s.readyLocked(key); r == nil {
 		s.mu.Unlock()
 		return ErrUpdateNotReady
 	}

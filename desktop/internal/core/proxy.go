@@ -208,11 +208,12 @@ type Proxy struct {
 	// OpenFile opens a file of Files with the system's app, or shows it in
 	// the file manager (open_file.go); nil answers its route 404.
 	OpenFile *FileOpener
-	// OpenWindow, OpenInMain and SetTitle serve the window routes
+	// OpenWindow, OpenInMain, SetTitle and SetUnsaved serve the window routes
 	// (windows.go); nil answers them 404.
 	OpenWindow WindowOpener
 	OpenInMain MainOpener
 	SetTitle   TitleSetter
+	SetUnsaved UnsavedSetter
 	// runtime keeps the parts of split runtime calls.
 	runtime runtimeFilter
 	// htmlFrames are the HTML preview frame's keys (html_frame.go).
@@ -424,6 +425,8 @@ func (p *Proxy) serveOwn(w http.ResponseWriter, r *http.Request) {
 		p.serveWindowMain(w, r)
 	case "/desktop/title":
 		p.serveTitle(w, r)
+	case "/desktop/unsaved":
+		p.serveUnsaved(w, r)
 	case AppSettingsPath:
 		p.serveAppSettings(w, r)
 	case AppLogPath, AppLogOpenPath, AppLogDumpPath:

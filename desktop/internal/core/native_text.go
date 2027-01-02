@@ -15,6 +15,15 @@ var nativeTexts = map[string]map[string]string{
 		// Buttons every dialog shares.
 		"cancel": "Cancel",
 
+		// Unsaved changes only a window's page holds.
+		"unsaved.title.quit":    "Quit without saving?",
+		"unsaved.title.close":   "Close without saving?",
+		"unsaved.title.restart": "Restart without saving?",
+		"unsaved.message":       "A file you are editing has unsaved changes. They will be lost.",
+		"unsaved.yes.quit":      "Quit Anyway",
+		"unsaved.yes.close":     "Close Anyway",
+		"unsaved.yes.restart":   "Restart Anyway",
+
 		// This computer's target, standing alone and inside a sentence.
 		"target.local":       "This computer",
 		"target.localInText": "This computer",
@@ -325,6 +334,14 @@ var nativeTexts = map[string]map[string]string{
 	},
 	"vi": {
 		"cancel": "Hủy",
+
+		"unsaved.title.quit":    "Thoát mà không lưu?",
+		"unsaved.title.close":   "Đóng mà không lưu?",
+		"unsaved.title.restart": "Khởi động lại mà không lưu?",
+		"unsaved.message":       "Có file bạn đang sửa chưa được lưu. Các thay đổi đó sẽ mất.",
+		"unsaved.yes.quit":      "Vẫn thoát",
+		"unsaved.yes.close":     "Vẫn đóng",
+		"unsaved.yes.restart":   "Vẫn khởi động lại",
 
 		"target.local":       "Máy này",
 		"target.localInText": "máy này",

@@ -181,6 +181,7 @@ Covers the desktop app and its proxy between the webview and the desktop socket.
 - Desktop proxy
 - Desktop windows and device permissions
 - Desktop window titles
+- Desktop unsaved changes
 - Desktop webview recovery
 - Desktop file drop
 - Desktop device cookie

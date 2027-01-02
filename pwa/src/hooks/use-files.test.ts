@@ -35,6 +35,8 @@ import { type FileEntry, type MuxSnapshot, RequestError } from './use-mux-api'
 const mockTree = vi.fn()
 const mockMentioned = vi.fn()
 const mockFind = vi.fn()
+const reportUnsaved = vi.hoisted(() => vi.fn())
+vi.mock('../utils/desktop-unsaved', () => ({ reportUnsaved }))
 vi.mock('./use-mux-api', async (orig) => ({
   ...(await orig<typeof import('./use-mux-api')>()),
   fetchFilesTree: (...a: unknown[]) => mockTree(...a),
@@ -2524,8 +2526,11 @@ describe('drafts kept on the device', () => {
     expect(Object.keys(localStorage).join()).not.toContain('.env')
     expect(JSON.stringify(localStorage)).not.toContain('mine')
     expect(unload()).toBe(true)
+    // The desktop app asks as it quits, where no beforeunload runs
+    expect(reportUnsaved).toHaveBeenLastCalledWith(true)
     act(() => dropDraft('%1', '/r', '.env'))
     expect(unload()).toBe(false)
+    expect(reportUnsaved).toHaveBeenLastCalledWith(false)
   })
 
   it('that cannot be written are not lost silently', () => {
