@@ -5,6 +5,7 @@ import { buildSessions } from '../hooks/use-local-sessions'
 import type { MuxPane, MuxSnapshot, MuxTab } from '../hooks/use-mux-api'
 import { LOCALES } from '../i18n'
 import { tFor } from '../i18n/i18n-context'
+import zhDialogs from '../i18n/messages/zh-CN/dialogs'
 import { cleanName, notificationContent } from '../utils/agent-notify'
 import { formatOverviewJobLink, OVERVIEW_PLAN_HASH } from '../utils/deep-link'
 import {
@@ -847,6 +848,16 @@ describe('notify-sw.js', () => {
         expect(match).toHaveBeenCalledWith('/__locale', {
           cacheName: 'termote-prefs',
         })
+      })
+
+      it('speaks Simplified Chinese, though it is not offered, as the page words it', async () => {
+        keep('zh-CN')
+        const words = await shown()
+        expect(words).toEqual([
+          [zhDialogs['dialogs.notify.blocked'], 'claude · work / build'],
+          [zhDialogs['dialogs.notify.done'], zhDialogs['dialogs.notify.agent']],
+          ['Termote', zhDialogs['dialogs.notify.fallback']],
+        ])
       })
 
       it('has words for every offered language', () => {

@@ -185,7 +185,7 @@ func appLogPage(lang string, text AppLogText, failed bool) string {
 	var b strings.Builder
 	b.WriteString(`<p>` + tr("appLog.intro") + `</p>`)
 	if text.Dir != "" {
-		b.WriteString(`<p>` + tr("appLog.folder") + ` <code>` + html.EscapeString(text.Dir) + `</code></p>`)
+		b.WriteString(`<p>` + tr("appLog.folder") + marksOf(lang).sentenceGap + `<code>` + html.EscapeString(text.Dir) + `</code></p>`)
 	}
 	if text.Crash != "" {
 		b.WriteString(`<p role="note">` + html.EscapeString(NativeText(lang, "appLog.crash", text.Crash)) + `</p>`)

@@ -302,7 +302,7 @@ func MachineHostKeyText(lang string, s MachineScan) MachineConfirm {
 	for _, k := range s.Keys {
 		fmt.Fprintf(&b, "  %s %s", k.Type, k.Fingerprint)
 		if k.Known {
-			b.WriteString("  " + NativeText(lang, "machine.keyKnown"))
+			b.WriteString(strings.Repeat(marksOf(lang).sentenceGap, 2) + NativeText(lang, "machine.keyKnown"))
 			known = true
 		}
 		b.WriteString("\n")
@@ -315,7 +315,7 @@ func MachineHostKeyText(lang string, s MachineScan) MachineConfirm {
 	} else {
 		b.WriteString("\n" + NativeText(lang, "machine.keyCompare"))
 	}
-	b.WriteString(" " + NativeText(lang, "machine.keyOnly"))
+	b.WriteString(marksOf(lang).sentenceGap + NativeText(lang, "machine.keyOnly"))
 	return MachineConfirm{Title: NativeText(lang, "machine.keyTitle", s.Alias), Yes: NativeText(lang, "machine.keyYes", s.Alias),
 		Message: b.String(), Risky: !known}
 }

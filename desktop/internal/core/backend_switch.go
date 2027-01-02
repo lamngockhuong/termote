@@ -327,15 +327,16 @@ func SwitchConfirmText(lang string, t Target, p SwitchPlan) string {
 		}
 		part(tr(key, a...) + "\n" + strings.Join(lines, "\n") + more)
 	}
+	colon := marksOf(lang).colon
 	line := func(workspace, what string) string {
-		return "• " + cutText(oneLine(workspace), 40) + ": " + cutText(oneLine(what), 80)
+		return "• " + cutText(oneLine(workspace), 40) + colon + cutText(oneLine(what), 80)
 	}
 	// who names what runs, by its tab too where the workspace has two alike.
 	who := func(workspace, tab, name string) string {
 		if tab == "" {
 			return line(workspace, name)
 		}
-		return "• " + cutText(oneLine(workspace), 40) + " / " + cutText(oneLine(tab), 40) + ": " + cutText(oneLine(name), 80)
+		return "• " + cutText(oneLine(workspace), 40) + " / " + cutText(oneLine(tab), 40) + colon + cutText(oneLine(name), 80)
 	}
 	var lines []string
 	for _, s := range p.Skipped {

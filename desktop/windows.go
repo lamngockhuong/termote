@@ -385,17 +385,20 @@ func (s *windowSet) title(id uint) string {
 	if s.main != nil && s.main.ID() == id && (s.mainOffline || s.mainStarting) {
 		page = ""
 	}
-	label := s.label
-	if label != "" && s.lang != nil {
-		label = core.TargetName(s.lang(), label)
+	label, lang := s.label, "en"
+	if s.lang != nil {
+		lang = s.lang()
 	}
-	return composeTitle(page, label)
+	if label != "" {
+		label = core.TargetName(lang, label)
+	}
+	return composeTitle(lang, page, label)
 }
 
 // composeTitle is a window's title: the page's part, at most maxPageTitle
 // characters, then the app's own, which the page cannot push out; the target
-// when label names one.
-func composeTitle(page, label string) string {
+// when label names one, in lang's parentheses.
+func composeTitle(lang, page, label string) string {
 	page = strings.TrimSpace(strings.TrimSuffix(page, pageTitleSuffix))
 	if utf8.RuneCountInString(page) > maxPageTitle {
 		page = strings.TrimSpace(string([]rune(page)[:maxPageTitle]))
@@ -419,7 +422,7 @@ func composeTitle(page, label string) string {
 		return "Termote"
 	}
 	if label != "" {
-		return page + " — Termote (" + label + ")"
+		return page + " — Termote" + core.InParens(lang, label)
 	}
 	return page + " — Termote"
 }

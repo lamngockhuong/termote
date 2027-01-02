@@ -118,7 +118,7 @@ export default {
   'shell.rootClose.confirm': '放弃更改并关闭',
   'shell.rootClose.keep': '保留',
   'shell.rootClose.body':
-    '窗格所在的目录变了。关闭文件会丢失更改；保留的文件无法再保存，但可以复制其中的文本。',
+    '窗格所在的文件夹变了。关闭文件会丢失更改；保留的文件无法再保存，但可以复制其中的文本。',
   'shell.search.clear': '清除搜索内容',
   'shell.search.clearShort': '清除',
   'shell.search.close': '关闭搜索',

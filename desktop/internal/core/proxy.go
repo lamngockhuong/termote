@@ -665,7 +665,7 @@ func offlinePageWith(lang string, info OfflineInfo, canUpdate bool, button strin
 			"\ntermote restart</pre>")
 	case info.Old:
 		if canUpdate {
-			b.WriteString(`<p><a class="button" href="/desktop/update?start=1">` + tr("offline.updateButton") + `</a> ` + tr("page.asksFirst") +
+			b.WriteString(`<p><a class="button" href="/desktop/update?start=1">` + tr("offline.updateButton") + `</a>` + marksOf(lang).sentenceGap + tr("page.asksFirst") +
 				`</p><p>` + tr("offline.orUpdate") + `</p>`)
 		} else {
 			b.WriteString(`<p>` + tr("offline.update") + `</p>`)
@@ -684,7 +684,7 @@ func offlinePageWith(lang string, info OfflineInfo, canUpdate bool, button strin
 	// Never started: the page says so, and its button does what this would
 	// have the user do in a terminal.
 	if info.Message != "" && !strings.Contains(info.Message, neverStartedText) {
-		b.WriteString(`<p>` + tr("page.termoteSaid") + ` <code>` + html.EscapeString(info.Message) + `</code></p>`)
+		b.WriteString(`<p>` + tr("page.termoteSaid") + marksOf(lang).sentenceGap + `<code>` + html.EscapeString(info.Message) + `</code></p>`)
 	}
 	b.WriteString(`<p><a href="/desktop/retry">` + tr("page.retry") + `</a> · <a href="` + AppLogViewPath + `">` +
 		tr("offline.showLog") + `</a></p>`)
