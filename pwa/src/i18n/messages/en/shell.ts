@@ -445,6 +445,10 @@ export default {
   'shell.menu.logoutClearHint':
     'For a shared computer: also removes the tabs, drafts, hidden workspaces and command history this browser keeps',
   'shell.menu.clearing': 'Clearing...',
+  'shell.leave.title': 'Lose unsaved changes?',
+  'shell.leave.body':
+    'A file you are editing has unsaved changes. They will be lost.',
+  'shell.leave.confirm': 'Continue anyway',
   'shell.menu.clearCache': 'Clear cache & reload',
   // The session list (components/session-sidebar.tsx)
   'shell.move.busy': 'Another move is running; try again',

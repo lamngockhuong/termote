@@ -1,3 +1,5 @@
+import { confirmLeave, leavingLoses } from './leave-guard'
+
 // The machine the app works on: this server (none), or one it reaches over
 // SSH, named by its id in the page's ?machine= (GET /api/mux/machines). Every
 // pane, files and stream request goes to that machine's /api/mux, which
@@ -48,5 +50,9 @@ export function machineURL(id: string, hash = ''): string {
 // Loads the app on machine id ('' for this server), at hash when given.
 export function switchMachine(id: string, hash = '') {
   if ((isMachineId(id) ? id : '') === current && !hash) return
-  window.location.assign(machineURL(id, hash))
+  const go = () => window.location.assign(machineURL(id, hash))
+  if (!leavingLoses()) return go()
+  void confirmLeave().then((yes) => {
+    if (yes) go()
+  })
 }

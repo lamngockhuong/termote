@@ -121,6 +121,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/utils/desktop-save.ts`                   | Desktop: downloads saved through the app's save dialog              |
 | `pwa/src/utils/desktop-windows.ts`                | Desktop: Open in new / main window through the app's Go side        |
 | `pwa/src/utils/desktop-unsaved.ts`                | Desktop: tells the app's Go side this window has unsaved files      |
+| `pwa/src/utils/leave-guard.ts`                    | Asks before the app leaves a page with unsaved files                |
 | `pwa/src/hooks/use-desktop-web-address.ts`        | Desktop: the web address Copy link puts the pane's link on          |
 | `desktop/main.go`                                 | Desktop app: Wails window, menu, dialogs, notifications             |
 | `desktop/windows.go`                              | Desktop: windows Go opens for the page, titles, file drops          |

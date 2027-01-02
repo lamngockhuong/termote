@@ -10,7 +10,6 @@ import { isAbsolutePath, underRoot } from '../utils/chat-file-links'
 import type { TableOp } from '../utils/csv-edits'
 import type { Delimiter } from '../utils/csv-parse'
 import { isDesktop } from '../utils/desktop'
-import { reportUnsaved } from '../utils/desktop-unsaved'
 import { isFileEncoding } from '../utils/file-encoding'
 import { formatMarks, type LineMark } from '../utils/file-position'
 import {
@@ -39,6 +38,7 @@ import {
   saveTabs,
   writeDraft,
 } from '../utils/files-persist'
+import { setUnsavedDrafts } from '../utils/leave-guard'
 import type { LinkPath } from '../utils/markdown-links'
 import { onPaneRemap, remapEntries } from '../utils/pane-remap'
 import {
@@ -1580,12 +1580,12 @@ const isDirty = (d: FileDraft) => d.text !== d.base
 // Leaving the page asks first while a file has unsaved changes the device
 // does not keep (a sensitive file's, one too big, storage full), whether or
 // not its editor is on screen
-const askBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault()
 function guardUnload() {
-  const lost = [...drafts.values()].some((d) => isDirty(d) && !kept.has(d))
-  if (lost) window.addEventListener('beforeunload', askBeforeUnload)
-  else window.removeEventListener('beforeunload', askBeforeUnload)
-  reportUnsaved(lost)
+  const dirty = [...drafts.values()].filter(isDirty)
+  setUnsavedDrafts({
+    dirty: dirty.length > 0,
+    lost: dirty.some((d) => !kept.has(d)),
+  })
 }
 
 // Keeps next, paneId's draft of path, on the device at once (prev: the draft

@@ -8,8 +8,10 @@ import (
 
 // Files edited in a window whose changes live in its page alone (a sensitive
 // file's, one too large to keep): the page tells (POST /desktop/unsaved), and
-// the app asks before a quit, an update's restart or a window's closing loses
-// them. The web view asks nothing itself: closing it runs no beforeunload.
+// the app asks before a quit, an update's restart, a window's closing, its
+// reload or another target loses them. Closing a web view runs no
+// beforeunload; where one runs (a reload, a navigation), letPageGo ends the
+// page's own question once the user answered the app's.
 
 // holdQuit reports whether a quit must wait for the user's answer, and asks
 // then: Yes quits. It never waits for the answer, so a quit asked on the main
@@ -42,7 +44,10 @@ func (d *desktop) holdClose(id uint) bool {
 // allowRestart asks before an update's restart loses changes, and waits for
 // the answer: false when the user keeps them, or is being asked already.
 // Never called on the main thread.
-func (d *desktop) allowRestart() bool {
+func (d *desktop) allowRestart() bool { return d.allowLosing("restart") }
+
+// allowLosing is allowRestart for what.
+func (d *desktop) allowLosing(what string) bool {
 	if !d.wins.anyUnsaved() {
 		return true
 	}
@@ -50,7 +55,62 @@ func (d *desktop) allowRestart() bool {
 		return false
 	}
 	defer d.askingUnsaved.Store(false)
-	return d.askLose("restart")
+	return d.askLose(what)
+}
+
+// chooseTarget makes t the target unless it is already, asking before that
+// loses changes. The menu checked t as it was clicked: the current target is
+// checked again when the user keeps them. Never called on the main thread.
+func (d *desktop) chooseTarget(t core.Target) {
+	isCurrent := func() bool {
+		b := d.current()
+		return b != nil && b.Target.ID == t.ID
+	}
+	if isCurrent() {
+		return
+	}
+	if !d.allowLosing("switch") {
+		onMainThreadAsync(d.checkTarget)
+		return
+	}
+	// A link may have switched to it while the question was open.
+	if !isCurrent() {
+		switchTarget(d, t)
+	}
+}
+
+// holdReload is holdQuit for the reload of window id: Yes runs reload.
+func (d *desktop) holdReload(id uint, reload func()) bool {
+	if !d.wins.isUnsaved(id) {
+		return false
+	}
+	d.askUnsaved("reload", func() {
+		d.letGo(id)
+		reload()
+	})
+	return true
+}
+
+// letGo forgets the changes of window id, whose page is about to be
+// replaced with the user's yes.
+func (d *desktop) letGo(id uint) {
+	if d.wins.isUnsaved(id) {
+		letPageGo(d, id)
+		d.wins.dropUnsaved(id)
+	}
+}
+
+// letGoScript tells the page that the user agreed to lose its changes
+// (LEAVE_EVENT in pwa/src/utils/leave-guard.ts): it drops its beforeunload
+// question, which WebView2 would ask a second time. Stopped from outside it
+// would still run: a window's listeners run in the order they were added.
+const letGoScript = "window.dispatchEvent(new Event('termote-desktop-leave'))"
+
+// letPageGo runs letGoScript in window id; a test replaces it.
+var letPageGo = func(d *desktop, id uint) {
+	if w, ok := d.app.Window.GetByID(id); ok {
+		w.ExecJS(letGoScript)
+	}
 }
 
 // askUnsaved asks in the background and runs yes after Yes. One question at
@@ -68,7 +128,7 @@ func (d *desktop) askUnsaved(what string, yes func()) {
 	}()
 }
 
-// askLose asks whether what (quit, close, restart) may lose the changes.
+// askLose asks whether what (quit, close, restart, reload, switch) may lose the changes.
 func (d *desktop) askLose(what string) bool {
 	return d.ask(context.Background(), d.tr("unsaved.title."+what), d.tr("unsaved.message"), d.tr("unsaved.yes."+what))
 }

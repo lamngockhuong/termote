@@ -8,6 +8,7 @@ import {
 import { takeCatalogError } from '../i18n/catalogs'
 import { APP_INFO } from './app-info'
 import { isDesktop } from './desktop'
+import { confirmLeave, stayedOnPage } from './leave-guard'
 
 // Server apiVersion this tab already reloaded for, so a server that really
 // runs another version does not cause a reload loop.
@@ -188,10 +189,18 @@ export async function reloadToNewVersion(
   } catch {
     // No service worker (dev, private mode): a plain reload is enough.
   }
+  // Asked last: what is edited while the worker takes over counts too
+  if (!(await confirmLeave())) {
+    setState({ reloading: false })
+    return
+  }
   reload()
-  // Still here after a while: an unsaved edit's "Leave page?" was answered
+  // Still here after a while: the browser's own "Leave page?" was answered
   // no (reload() only starts the navigation, so not at once).
-  setTimeout(() => setState({ reloading: false }), RELOAD_SETTLE_MS)
+  setTimeout(() => {
+    stayedOnPage()
+    setState({ reloading: false })
+  }, RELOAD_SETTLE_MS)
 }
 
 // How long the Reload button stays busy after the reload started
