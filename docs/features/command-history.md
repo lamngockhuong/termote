@@ -59,7 +59,8 @@ the key toolbar, so the palette command still opens it (`pwa/src/App.tsx#Command
 - Empty list: one message for no history at all, another for a search that matches nothing
   (`pwa/src/components/command-history-dropdown.tsx#OpenDropdown`).
 - Up and Down move the highlighted entry, Enter sends the highlighted one, Escape closes. Nothing is
-  highlighted at first, so Enter before an arrow does nothing
+  highlighted at first, so Enter before an arrow does nothing, nor does
+  an Enter that confirms an input method's candidate
   (`pwa/src/components/command-history-dropdown.tsx#selectedIndex`, `#handleKeyDown`).
 - Maximised side panel: opening it closes the history (`pwa/src/App.tsx#App`).
 

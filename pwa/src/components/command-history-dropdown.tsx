@@ -3,6 +3,7 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import type { HistoryCommand } from '../hooks/use-command-history'
 import { useExitTransition } from '../hooks/use-exit-transition'
 import { useT } from '../i18n/i18n-context'
+import { imeComposing } from '../utils/ime-composing'
 import { FOCUS_RING } from './ui/button'
 
 interface Props {
@@ -70,6 +71,8 @@ function OpenDropdown({
           setSelectedIndex((prev) => (prev > 0 ? prev - 1 : prev))
           break
         case 'Enter':
+          // One that ends a word being composed (IME) is the composer's
+          if (imeComposing(e)) break
           if (selectedIndex >= 0 && filtered[selectedIndex]) {
             e.preventDefault()
             onSelect(filtered[selectedIndex].text)

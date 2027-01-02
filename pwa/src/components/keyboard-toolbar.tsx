@@ -34,6 +34,7 @@ import { useKeyRepeat } from '../hooks/use-key-repeat'
 import { scrollEdgeMask, useScrollEdges } from '../hooks/use-scroll-edges'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
+import { imeComposing } from '../utils/ime-composing'
 import {
   QUICK_ACTIONS,
   type QuickActionHandlers,
@@ -441,7 +442,7 @@ export function KeyboardToolbar({
 
   const handleImeKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+      if (e.key === 'Enter' && !imeComposing(e)) {
         e.preventDefault()
         handleImeSend()
       }

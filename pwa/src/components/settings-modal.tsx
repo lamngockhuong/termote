@@ -96,6 +96,7 @@ import type { AppCommand } from '../utils/app-commands'
 import type { ServerInfo } from '../utils/app-update'
 import { CHAT_LAYOUTS, type ChatLayout } from '../utils/chat-layout'
 import { isDesktop } from '../utils/desktop'
+import { imeComposing } from '../utils/ime-composing'
 import { NEW_TAB_VIEWS } from '../utils/new-tab-view'
 import {
   needsHomeScreenApp,
@@ -589,7 +590,7 @@ function TerminalFontRow({
         autoCorrect="off"
         onChange={(e) => setDraft(e.target.value)}
         onBlur={save}
-        onKeyDown={(e) => e.key === 'Enter' && save()}
+        onKeyDown={(e) => e.key === 'Enter' && !imeComposing(e) && save()}
         className={`w-36 px-2 ui-terminal:font-label ${CONTROL} ${FOCUS_RING}`}
       />
     </SettingsRow>
@@ -682,7 +683,7 @@ function ExcludedFoldersRow({
                 setProblem(undefined)
               }}
               onKeyDown={(e) => {
-                if (e.key !== 'Enter') return
+                if (e.key !== 'Enter' || imeComposing(e)) return
                 e.preventDefault()
                 add()
               }}

@@ -33,6 +33,8 @@ describe('SessionSearchField', () => {
     const { input, onChange, onSubmit } = renderField('nihon')
     fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
     fireEvent.keyDown(input, { key: 'Escape', isComposing: true })
+    // Safari's Enter comes after the composition ended
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 })
     expect(onSubmit).not.toHaveBeenCalled()
     expect(onChange).not.toHaveBeenCalled()
   })

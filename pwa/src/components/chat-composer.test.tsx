@@ -886,6 +886,8 @@ describe('ChatComposer', () => {
       render(<ChatComposer {...props()} />)
       type('xin chào')
       fireEvent.keyDown(box(), { key: 'Enter', isComposing: true })
+      // Safari's comes after the composition ended
+      fireEvent.keyDown(box(), { key: 'Enter', keyCode: 229 })
       expect(mockSend).not.toHaveBeenCalled()
     })
 
@@ -1519,6 +1521,17 @@ describe('ChatComposer', () => {
       // Enter is a new line again once arguments are being typed
       key('Enter')
       expect(mockSend).not.toHaveBeenCalled()
+    })
+
+    it('an Enter that confirms an IME word picks no command', () => {
+      render(<ChatComposer {...props()} />)
+      type('/comp')
+      key('Enter', { isComposing: true })
+      // Safari's, after the composition ended
+      key('Enter', { keyCode: 229 })
+      expect(box()).toHaveValue('/comp')
+      key('Enter')
+      expect(box()).toHaveValue('/compact ')
     })
 
     it('no built-in in the middle of a message; a space or a new line closes it', () => {

@@ -158,7 +158,8 @@ autocomplete, autocorrect, auto-capitalisation and spell check
 
 - Send, or Enter outside an active composition, sends the field's text to the terminal, clears the
   field and keeps focus in it (`pwa/src/components/keyboard-toolbar.tsx#handleImeSend`,
-  `#handleImeKeyDown`). Enter while the input method is still composing does not send.
+  `#handleImeKeyDown`). Enter while the input method is still composing, or the
+  one that confirms its candidate, does not send (`pwa/src/utils/ime-composing.ts#imeComposing`).
 - Text that is empty or only spaces is not sent; the Send key is disabled
   (`pwa/src/components/keyboard-toolbar.tsx#handleImeSend`, `#KeyboardToolbar`).
 - With **Text input send behavior** set to _Send + Enter_, Enter is sent after the text; with the

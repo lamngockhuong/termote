@@ -13,6 +13,7 @@ import {
   type PromptField,
 } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
+import { imeComposing } from '../utils/ime-composing'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import {
   CHOICE_ROW,
@@ -985,7 +986,7 @@ function Choices({ field: f, id, held, busy, onChange, onPicked }: FieldProps) {
               onChange={(e) => setOther(e.target.value)}
               onKeyDown={(e) => {
                 // Enter adds the text, rather than leave the question
-                if (e.key !== 'Enter' || !canAdd) return
+                if (e.key !== 'Enter' || imeComposing(e) || !canAdd) return
                 e.preventDefault()
                 add()
               }}

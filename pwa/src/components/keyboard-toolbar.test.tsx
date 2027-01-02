@@ -559,6 +559,8 @@ describe('KeyboardToolbar', () => {
       })
       Object.defineProperty(event, 'isComposing', { value: true })
       input.dispatchEvent(event)
+      // Safari's comes after the composition ended
+      fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 })
       fireEvent.keyDown(input, { key: 'a' })
       expect(onSendText).not.toHaveBeenCalled()
     })

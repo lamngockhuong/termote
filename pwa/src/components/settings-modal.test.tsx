@@ -1395,6 +1395,9 @@ describe('SettingsModal', () => {
     fireEvent.change(input, { target: { value: ' build ' } })
     expect(within(group).queryByRole('alert')).toBeNull()
     fireEvent.keyDown(input, { key: 'a' })
+    // Safari's Enter that confirms an IME word (keyCode 229) does not
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 })
+    expect(input).toHaveValue(' build ')
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(onUpdateSetting).toHaveBeenLastCalledWith('findExcludes', [
       'dist',
@@ -1487,6 +1490,8 @@ describe('SettingsModal', () => {
     expect(onUpdateSetting).not.toHaveBeenCalled()
     fireEvent.change(input, { target: { value: '' } })
     fireEvent.keyDown(input, { key: 'a' })
+    // Safari's Enter that confirms an IME word (keyCode 229) saves nothing
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 })
     expect(onUpdateSetting).not.toHaveBeenCalled()
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(onUpdateSetting).toHaveBeenCalledWith('terminalFont', '')

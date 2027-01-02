@@ -2,6 +2,7 @@ import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
 import type { PromptTemplate } from '../hooks/use-mux-api'
 import { usePromptTemplates } from '../hooks/use-prompt-templates'
 import { useT } from '../i18n/i18n-context'
+import { imeComposing } from '../utils/ime-composing'
 import { firstLine, matchTemplates } from '../utils/prompt-templates'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { Button } from './ui/button'
@@ -48,7 +49,7 @@ function OpenPicker({ onClose, onPick, onManage }: Omit<Props, 'isOpen'>) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       setActive((i) => (i + (e.key === 'ArrowDown' ? 1 : n - 1)) % n)
-    } else if (e.key === 'Enter') {
+    } else if (e.key === 'Enter' && !imeComposing(e)) {
       e.preventDefault()
       onPick(matches[at])
     }

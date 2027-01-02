@@ -5,6 +5,7 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
 import { type FindOptions, MAX_FIND } from '../utils/csv-find'
+import { imeComposing } from '../utils/ime-composing'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { FOCUS_RING, IconButton } from './ui/button'
 
@@ -97,14 +98,14 @@ export function TableFindBar({
   const { t } = useT()
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     // Escape while composing (IME) drops the word composed, not find
-    if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
+    if (e.key === 'Escape' && !imeComposing(e)) {
       e.preventDefault()
       onClose()
     }
   }
   const onInputKey = (e: KeyboardEvent<HTMLInputElement>) => {
     // A key that ends a word being composed (IME) is the composer's
-    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+    if (e.key !== 'Enter' || imeComposing(e)) return
     e.preventDefault()
     onStep(e.shiftKey ? -1 : 1)
   }

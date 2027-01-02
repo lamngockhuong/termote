@@ -32,6 +32,7 @@ import type { AppCommand, PaletteMode } from '../utils/app-commands'
 import { requestDraftInsert } from '../utils/chat-draft'
 import { parseFindQuery } from '../utils/file-position'
 import { splitPath } from '../utils/files-format'
+import { imeComposing } from '../utils/ime-composing'
 import {
   parseLine,
   parsePrefix,
@@ -596,7 +597,7 @@ export function CommandPalette({
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     // Enter or an arrow that ends an IME composition is the composition's
-    if (e.nativeEvent.isComposing) return
+    if (imeComposing(e)) return
     // The palette's own keys change the mode here, never the browser's
     // (Ctrl+P would print); its key again moves down the list
     const chord = chordFromEvent(e, apple)

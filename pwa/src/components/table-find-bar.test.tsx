@@ -133,6 +133,8 @@ describe('TableFindBar', () => {
     fireEvent.keyDown(box(), { key: 'Enter' })
     fireEvent.keyDown(box(), { key: 'Enter', shiftKey: true })
     fireEvent.keyDown(box(), { key: 'Enter', isComposing: true })
+    // Safari's comes after the composition ended
+    fireEvent.keyDown(box(), { key: 'Enter', keyCode: 229 })
     fireEvent.keyDown(box(), { key: 'a' })
     expect(p.onStep.mock.calls).toEqual([[1], [-1]])
     fireEvent.click(screen.getByRole('button', { name: 'Next match' }))
@@ -148,6 +150,7 @@ describe('TableFindBar', () => {
   it("Escape while composing is the composer's", () => {
     const p = bar()
     fireEvent.keyDown(box(), { key: 'Escape', isComposing: true })
+    fireEvent.keyDown(box(), { key: 'Escape', keyCode: 229 })
     expect(p.onClose).not.toHaveBeenCalled()
   })
 

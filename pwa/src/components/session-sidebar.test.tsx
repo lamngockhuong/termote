@@ -425,6 +425,17 @@ describe('SessionSidebar — desktop expanded (default)', () => {
     expect(onAdd).toHaveBeenCalledWith('NewSess', undefined)
   })
 
+  it('add form: an Enter that confirms an IME word adds nothing', () => {
+    renderDesktop()
+    fireEvent.click(screen.getByTitle('Add new session'))
+    const input = screen.getByPlaceholderText('Session name')
+    fireEvent.change(input, { target: { value: '日本' } })
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+    // Safari's, after the composition ended
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 })
+    expect(onAdd).not.toHaveBeenCalled()
+  })
+
   it('add form: clicking Add button calls onAdd', () => {
     renderDesktop()
     fireEvent.click(screen.getByTitle('Add new session'))

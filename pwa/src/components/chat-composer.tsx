@@ -91,6 +91,7 @@ import {
   setChatSelection,
 } from '../utils/chat-selection'
 import { dirName, hasControlChar, serverPath } from '../utils/file-drop'
+import { imeComposing } from '../utils/ime-composing'
 import { matchTemplates } from '../utils/prompt-templates'
 import { isSendKey } from '../utils/send-key'
 import { serverErrorText } from '../utils/server-error'
@@ -997,6 +998,8 @@ export function ChatComposer({
         case 'Enter':
         case 'Tab':
           if (e.shiftKey || at < 0) break
+          // An Enter that ends a word being composed (IME) picks nothing
+          if (e.key === 'Enter' && imeComposing(e)) break
           e.preventDefault()
           if (at < matches.length) pick(matches[at])
           else pickTemplate(templateMatches[at - matches.length])

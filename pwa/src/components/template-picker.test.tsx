@@ -75,6 +75,11 @@ describe('TemplatePicker', () => {
     expect(box()).toHaveAttribute('aria-activedescendant', options[0].id)
     fireEvent.change(box(), { target: { value: 'rev' } })
     expect(screen.getAllByRole('option')).toHaveLength(1)
+    // An Enter that confirms an IME word picks nothing; Safari's comes after
+    // the composition ended (keyCode 229)
+    fireEvent.keyDown(box(), { key: 'Enter', isComposing: true })
+    fireEvent.keyDown(box(), { key: 'Enter', keyCode: 229 })
+    expect(onPick).not.toHaveBeenCalled()
     fireEvent.keyDown(box(), { key: 'Enter' })
     expect(onPick).toHaveBeenCalledWith(tpl('1', 'Code review'))
   })

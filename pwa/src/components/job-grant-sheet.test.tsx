@@ -346,6 +346,9 @@ describe('JobGrantSheet', () => {
     expect(screen.getByRole('checkbox', { name: 'coderabbitai' })).toBeChecked()
     fireEvent.click(screen.getByRole('checkbox', { name: 'coderabbitai' }))
     fireEvent.change(box, { target: { value: 'sourcery-ai[bot]' } })
+    // Safari's Enter that confirms an IME word (keyCode 229) adds nothing
+    fireEvent.keyDown(box, { key: 'Enter', keyCode: 229 })
+    expect(box).toHaveValue('sourcery-ai[bot]')
     fireEvent.keyDown(box, { key: 'Enter' })
     expect(
       screen.getByRole('checkbox', { name: 'sourcery-ai[bot]' }),
