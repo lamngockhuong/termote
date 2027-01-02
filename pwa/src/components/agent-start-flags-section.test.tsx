@@ -163,6 +163,11 @@ describe('AgentStartFlagsSection', () => {
     render(<Section />)
     await act(async () => {})
     fireEvent.change(claudeBox(), { target: { value: '--verbose' } })
+    // Safari's Enter that confirms an IME word (keyCode 229) saves nothing
+    await act(async () => {
+      fireEvent.keyDown(claudeBox(), { key: 'Enter', keyCode: 229 })
+    })
+    expect(fetch).toHaveBeenCalledTimes(1)
     await act(async () => {
       fireEvent.keyDown(claudeBox(), { key: 'Enter' })
     })

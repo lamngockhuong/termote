@@ -198,6 +198,12 @@ describe('PromptForm', () => {
     expect(onSend).toHaveBeenLastCalledWith({ q1: ['M'] }, {})
     // Enter adds the text typed; with nothing to add it is the form's
     type('Other answer', 'XS')
+    // Safari's Enter that confirms an IME word (keyCode 229) adds nothing
+    fireEvent.keyDown(screen.getByLabelText('Other answer'), {
+      key: 'Enter',
+      keyCode: 229,
+    })
+    expect(screen.getByLabelText('Other answer')).toHaveValue('XS')
     fireEvent.keyDown(screen.getByLabelText('Other answer'), { key: 'Enter' })
     expect(screen.getByRole('checkbox', { name: 'XS' })).toBeChecked()
     expect(screen.getByLabelText('Other answer')).toHaveValue('')

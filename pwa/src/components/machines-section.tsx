@@ -24,6 +24,7 @@ import {
   type ToolError,
   type UserKey,
 } from '../utils/desktop-tools'
+import { imeComposing } from '../utils/ime-composing'
 import { toolProblem } from './desktop-tool-problem'
 import { CopyButton } from './phone-section'
 import { STATUS_DOT, STATUS_LABEL } from './sidebar-machines'
@@ -429,7 +430,7 @@ export function MachinesSection() {
             disabled={working}
             onChange={(e) => setAlias(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !working) connect()
+              if (e.key === 'Enter' && !imeComposing(e) && !working) connect()
             }}
             className={FIELD}
           />

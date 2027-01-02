@@ -189,7 +189,10 @@ condition drops, while the session list catches up with an agent that is startin
 
 - Ctrl/Cmd+Enter sends by default. Settings → Chat → **Send messages and comments with** can make
   Enter alone send (`pwa/src/hooks/use-settings.ts#ChatSendKey`, `#PasteSource`,
-  `pwa/src/components/chat-composer.tsx#onKeyDown`).
+  `pwa/src/components/chat-composer.tsx#onKeyDown`). An Enter that confirms an input method's
+  candidate neither sends nor picks from the "/" list, also in Safari, where it arrives after the
+  composition ended (`pwa/src/utils/send-key.ts#isSendKey`,
+  `pwa/src/utils/ime-composing.ts#imeComposing`).
 - Tab in an empty box takes the agent's suggested next message
   (`pwa/src/components/chat-composer.tsx#onKeyDown`).
 - The composer counts the server's 16 KB limit in UTF-8 bytes

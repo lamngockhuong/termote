@@ -1,6 +1,7 @@
 import { Search, X } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useRef } from 'react'
 import { useT } from '../i18n/i18n-context'
+import { imeComposing } from '../utils/ime-composing'
 import { IconButton } from './ui/button'
 
 interface FieldProps {
@@ -46,7 +47,7 @@ export function SessionSearchField({
   }, [])
 
   const onKey = (e: KeyboardEvent) => {
-    if (e.nativeEvent.isComposing) return
+    if (imeComposing(e)) return
     if (e.key === 'Escape') {
       if (value) onChange('')
       else onClose()

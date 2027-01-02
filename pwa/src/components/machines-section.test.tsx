@@ -354,6 +354,14 @@ describe('MachinesSection', () => {
     mock.add.mockResolvedValue({ kind: 'ok', value: 'Kitchen' })
     render(<MachinesSection />)
     await startAdd(' pi ')
+    // Safari's Enter that confirms an IME word (keyCode 229) does not connect
+    await act(async () => {
+      fireEvent.keyDown(screen.getByLabelText('SSH alias or host name'), {
+        key: 'Enter',
+        keyCode: 229,
+      })
+    })
+    expect(mock.scan).not.toHaveBeenCalled()
     await act(async () => {
       fireEvent.keyDown(screen.getByLabelText('SSH alias or host name'), {
         key: 'Enter',

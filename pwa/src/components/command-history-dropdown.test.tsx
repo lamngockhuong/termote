@@ -185,6 +185,18 @@ describe('CommandHistoryDropdown', () => {
     expect(defaultProps.onSelect).toHaveBeenCalledWith('git status')
   })
 
+  it('an Enter that confirms an IME word sends nothing', () => {
+    render(<CommandHistoryDropdown {...defaultProps} />)
+    const search = screen.getByLabelText('Search command history')
+    fireEvent.keyDown(search, { key: 'ArrowDown' })
+    fireEvent.keyDown(search, { key: 'Enter', isComposing: true })
+    // Safari's, after the composition ended
+    fireEvent.keyDown(search, { key: 'Enter', keyCode: 229 })
+    expect(defaultProps.onSelect).not.toHaveBeenCalled()
+    fireEvent.keyDown(search, { key: 'Enter' })
+    expect(defaultProps.onSelect).toHaveBeenCalledWith('git status')
+  })
+
   it('Enter does nothing when no item selected', () => {
     render(<CommandHistoryDropdown {...defaultProps} />)
     const wrapper = screen

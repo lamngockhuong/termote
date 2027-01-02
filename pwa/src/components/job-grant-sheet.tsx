@@ -15,6 +15,7 @@ import {
   MAX_GRANT_PREFIX,
   type PrefixProblem,
 } from '../utils/grant-prefix'
+import { imeComposing } from '../utils/ime-composing'
 import {
   botSuggestions,
   MAX_GRANT_BOTS,
@@ -356,7 +357,7 @@ export function JobGrantSheet({
                         setBotProblem(null)
                       }}
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
+                        if (e.key === 'Enter' && !imeComposing(e)) {
                           e.preventDefault()
                           addBot()
                         }

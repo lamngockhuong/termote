@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react'
 import { useT } from '../i18n/i18n-context'
+import { imeComposing } from '../utils/ime-composing'
 import { WRAP_LINE_HEIGHT, WRAP_PAD_Y } from '../utils/table-columns'
 import { FOCUS_RING } from './ui/button'
 
@@ -96,7 +97,7 @@ export function InlineCellEditor({
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     // A key that ends a word being composed (IME) is the composer's
-    if (e.nativeEvent.isComposing) return
+    if (imeComposing(e)) return
     if (e.key === 'Enter' && !e.shiftKey && !e.altKey) {
       e.preventDefault()
       end(() => onCommit(input), true)

@@ -301,7 +301,11 @@ describe('CommandPalette', () => {
       const p = renderPalette({ mode: 'commands' })
       type('>help')
       fireEvent.keyDown(input(), { key: 'Enter', isComposing: true })
+      // Safari's comes after the composition ended
+      fireEvent.keyDown(input(), { key: 'Enter', keyCode: 229 })
       expect(p.onRun).not.toHaveBeenCalled()
+      key('Enter')
+      expect(p.onRun).toHaveBeenCalled()
     })
 
     it('says what to do when nothing was opened yet', () => {

@@ -128,6 +128,8 @@ describe('InlineCellEditor', () => {
     const p = mount()
     fireEvent.keyDown(p.box, { key: 'Enter', isComposing: true })
     fireEvent.keyDown(p.box, { key: 'Escape', isComposing: true })
+    // Safari's Enter comes after the composition ended
+    fireEvent.keyDown(p.box, { key: 'Enter', keyCode: 229 })
     expect(p.onCommit).not.toHaveBeenCalled()
     expect(p.onCancel).not.toHaveBeenCalled()
   })

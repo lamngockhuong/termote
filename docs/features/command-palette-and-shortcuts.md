@@ -59,7 +59,8 @@ Keys in the input (`pwa/src/components/command-palette.tsx#onKeyDown`): ↑ and 
 Up and Page Down move ten rows, stopping at the ends while the arrows wrap
 (`pwa/src/components/command-palette.tsx#onKeyDown`), Enter runs the row, Mod+Enter (Cmd on Apple,
 Ctrl elsewhere) runs it "pinned". A palette shortcut pressed inside the palette switches to its
-mode, or moves down the list when already in it. An Enter that ends an IME composition is ignored.
+mode, or moves down the list when already in it. An Enter that ends an IME composition is ignored
+(`pwa/src/utils/ime-composing.ts#imeComposing`).
 Escape, the close button or a click outside close it (`pwa/src/components/ui/sheet.tsx#Sheet`). A
 row that cannot run is listed dimmed with its reason, and Enter or a click on it does nothing
 (`pwa/src/components/command-palette.tsx#choose`, `#CommandPalette`). The palette closes when

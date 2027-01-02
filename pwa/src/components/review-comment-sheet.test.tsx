@@ -124,6 +124,7 @@ describe('ReviewCommentSheet with Enter set to send', () => {
     type('Why?')
     fireEvent.keyDown(box(), { key: 'Enter', shiftKey: true })
     fireEvent.keyDown(box(), { key: 'Enter', isComposing: true })
+    fireEvent.keyDown(box(), { key: 'Enter', keyCode: 229 })
     expect(onSave).not.toHaveBeenCalled()
     fireEvent.keyDown(box(), { key: 'Enter' })
     expect(onSave).toHaveBeenCalledWith('Why?')

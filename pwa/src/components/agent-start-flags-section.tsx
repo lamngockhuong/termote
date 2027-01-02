@@ -8,6 +8,7 @@ import {
   saveAgentStartFlags,
 } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
+import { imeComposing } from '../utils/ime-composing'
 import { serverErrorText } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { Button } from './ui/button'
@@ -238,7 +239,7 @@ function FlagsRow({
             setDone(false)
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && changed) void save()
+            if (e.key === 'Enter' && !imeComposing(e) && changed) void save()
           }}
           className="h-9 min-w-0 flex-1 rounded-control border border-border bg-bg px-2 font-mono text-[13px] text-fg pointer-coarse:h-touch"
         />

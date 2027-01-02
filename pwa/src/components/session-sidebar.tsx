@@ -46,6 +46,7 @@ import {
   type SessionPane,
   worstAgentStatus,
 } from '../types/session'
+import { imeComposing } from '../utils/ime-composing'
 import { dropIndex, movableGroups, targetIndex } from '../utils/reorder'
 import {
   blockedFirst,
@@ -1428,7 +1429,9 @@ export function SessionSidebar({
           type="text"
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
+          onKeyDown={(e) =>
+            e.key === 'Enter' && !imeComposing(e) && handleAdd()
+          }
           aria-label={t('shell.sidebar.sessionName')}
           placeholder={t('shell.sidebar.sessionName')}
           className={INPUT_CLASSES}
