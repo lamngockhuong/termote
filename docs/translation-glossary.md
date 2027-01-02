@@ -227,7 +227,7 @@ These names belong to screens not translated yet, and translated texts already u
 | index (of git)                                             | 暂存区                                 |
 | working tree, working copy                                 | 工作树                                 |
 | a change of a file's diff (a hunk)                         | 第 {n} 处更改                          |
-| blame                                                      | 追溯                                   |
+| blame                                                      | Blame (the button); blame 信息         |
 | last commit                                                | 最近一次提交                           |
 | check out, checkout; main checkout                         | 检出；主检出                           |
 | base (of a new branch)                                     | 基准分支                               |
@@ -252,10 +252,15 @@ These names belong to screens not translated yet, and translated texts already u
 | Finder; Explorer (of Windows)                              | 访达；文件资源管理器                   |
 
 - 暂存, 放弃更改, 全字匹配, 大纲, 访达 and 文件资源管理器:
-  [VS Code's language pack](https://github.com/microsoft/vscode-loc/tree/main/i18n/vscode-language-pack-zh-hans). It
-  keeps the command Git Blame in English and says 追溯 where it describes it; one word is used for both here.
+  [VS Code's language pack](https://github.com/microsoft/vscode-loc/tree/main/i18n/vscode-language-pack-zh-hans).
+- Blame stays in English: VS Code's language pack (`Git Blame`) and
+  [GitHub's docs](https://docs.github.com/zh/repositories/working-with-files/using-files/viewing-and-understanding-files)
+  (单击“Blame”) both show it so on the control, and say 追溯 only where they describe it. 追溯 alone on a button does not
+  say what it shows.
 - 主检出: [Claude Code's docs](https://code.claude.com/docs/zh-CN/worktrees). VS Code says 工作树 for a worktree; here
   that is only git's working tree, as worktree stays in English.
+- 素材库: [Excalidraw's own Chinese](https://github.com/excalidraw/excalidraw/blob/master/packages/excalidraw/locales/zh-CN.json).
+- 条目 for an entry of a worktree setup's lists, not 项目, which is read as a project there.
 - 恢复 for what comes back from the trash, 还原 only for the size of a pane.
 
 [README.zh-CN.md](../README.zh-CN.md) differs in these, and was left as it is:
