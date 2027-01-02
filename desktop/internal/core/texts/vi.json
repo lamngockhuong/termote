@@ -1,6 +1,13 @@
 {
   "native": {
     "cancel": "Hủy",
+    "unsaved.title.quit": "Thoát mà không lưu?",
+    "unsaved.title.close": "Đóng mà không lưu?",
+    "unsaved.title.restart": "Khởi động lại mà không lưu?",
+    "unsaved.message": "Có file bạn đang sửa chưa được lưu. Các thay đổi đó sẽ mất.",
+    "unsaved.yes.quit": "Vẫn thoát",
+    "unsaved.yes.close": "Vẫn đóng",
+    "unsaved.yes.restart": "Vẫn khởi động lại",
     "target.local": "Máy này",
     "target.localInText": "máy này",
     "menu.target": "Chọn Termote",

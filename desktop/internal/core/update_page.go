@@ -276,6 +276,8 @@ func (p *Proxy) serveUpdateRestart(w http.ResponseWriter, r *http.Request) {
 	switch err := p.Self.Restart(); {
 	case errors.Is(err, ErrUpdateNotReady):
 		writeJSONCode(w, http.StatusConflict, "update_not_ready", "no update waits for a restart")
+	case errors.Is(err, ErrRestartDeclined):
+		writeJSONCode(w, http.StatusConflict, "restart_declined", "the restart was declined")
 	case err != nil:
 		// The status tells why (the bar reads it).
 		writeJSONCode(w, http.StatusConflict, "update_failed", "the restart failed")

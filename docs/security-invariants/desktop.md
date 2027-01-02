@@ -174,6 +174,17 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   for a window Go finds by ID then, never into JS or HTML, and is never logged. This is the only way a page
   changes a window's title: the runtime filter refuses `Window.SetTitle` (Desktop proxy), and Wails'
   native message channel has no title command.
+- **Desktop unsaved changes** (`desktop/unsaved.go`, `desktop/internal/core/windows.go` `serveUnsaved`,
+  `pwa/src/utils/desktop-unsaved.ts`): closing the web view runs no `beforeunload`, so the page tells with
+  `POST /desktop/unsaved` (checks and limits as `/desktop/title`; `{"unsaved": bool}`, 204) whether it holds
+  changes of files the device does not keep. Only that boolean goes, never a file's name or text, and it
+  counts only for the window in `x-wails-window-id` (403 `not_a_window`). While one is set, a quit (Wails'
+  own too, `shouldQuit`), closing a window that does not hide, and an update's restart (before anything is
+  swapped in; 409 `restart_declined`) ask first in a native dialog a page cannot click, Cancel its default,
+  one question at a time; its words are the app's own (`texts/<locale>.json`). The page can only make the app ask, never quit, and never
+  stop a quit the user confirms. Nothing is asked once the app quits for good, as Windows ends the session
+  (`sessionEnding`), or for windows Go closes itself. The state is dropped as a new page loads and as its
+  window closes, and does not count under the offline and startup pages.
 - **Desktop webview recovery** (`desktop/internal/core/renderer_gone.go`, `desktop/webview_gone*.go`,
   `desktop/internal/core/proxy.go` `serveCrashed`, `servePage`): when the process of a window's page ends (a
   crash, out of memory, the OS killing it), the app only ever loads again the page that window's own view

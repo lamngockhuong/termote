@@ -64,6 +64,10 @@ type MainOpener func(sender uint, link string) error
 // TitleSetter takes title, cleaned, as the page title of window sender.
 type TitleSetter func(sender uint, title string) error
 
+// UnsavedSetter takes whether the page of window sender holds changes of
+// files that closing it would lose.
+type UnsavedSetter func(sender uint, unsaved bool) error
+
 // windowLinkRe is a link of the app's page: the root, this server or one
 // machine (MACHINE_ID of the PWA), and an empty fragment, a pane's or the
 // overview's (formatDeepLink and formatOverviewLink in
@@ -255,6 +259,30 @@ func (p *Proxy) serveTitle(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := p.SetTitle(sender, cleanTitle(body.Title)); err != nil {
 		writeWindowError(w, "title", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// serveUnsaved takes one boolean, never a file's name or text.
+func (p *Proxy) serveUnsaved(w http.ResponseWriter, r *http.Request) {
+	if p.SetUnsaved == nil {
+		writeJSONCode(w, http.StatusNotFound, "not_found", "not found")
+		return
+	}
+	var body struct {
+		Unsaved bool `json:"unsaved"`
+	}
+	if !readJSONBody(w, r, maxTitleBody, &body) {
+		return
+	}
+	sender, ok := SenderID(r)
+	if !ok {
+		writeWindowError(w, "unsaved", ErrNotAWindow)
+		return
+	}
+	if err := p.SetUnsaved(sender, body.Unsaved); err != nil {
+		writeWindowError(w, "unsaved", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

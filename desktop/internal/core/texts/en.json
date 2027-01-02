@@ -1,6 +1,13 @@
 {
   "native": {
     "cancel": "Cancel",
+    "unsaved.title.quit": "Quit without saving?",
+    "unsaved.title.close": "Close without saving?",
+    "unsaved.title.restart": "Restart without saving?",
+    "unsaved.message": "A file you are editing has unsaved changes. They will be lost.",
+    "unsaved.yes.quit": "Quit Anyway",
+    "unsaved.yes.close": "Close Anyway",
+    "unsaved.yes.restart": "Restart Anyway",
     "target.local": "This computer",
     "target.localInText": "This computer",
     "menu.target": "Target",

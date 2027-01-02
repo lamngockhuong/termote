@@ -534,12 +534,13 @@ with `logs clean --json` after a dialog (`internal/core/logs.go`); Skills runs `
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `main.go`                           | Wails wiring: main window, tray or menu bar (target, web access, server version), dialogs, notifications        |
 | `windows.go`                        | The windows Go opens for the page, their shared options, token, titles, closing                                 |
+| `unsaved.go`                        | The question before a quit, a close or an update's restart loses a file's unsaved changes                       |
 | `internal/core/transport.go`        | The `desktop-link` process and its yamux session                                                                |
 | `internal/core/proxy.go`            | The asset middleware: token, Origin checks, forwarding, offline page                                            |
 | `internal/core/connect_state.go`    | Each connection's steps (WSL, link, health, done or failed), its `startup:` log lines                           |
 | `internal/core/connect_page.go`     | `/desktop/starting`: the startup page, refreshed each second, never leaving by itself                           |
 | `internal/core/page_shell.go`       | The look shared by the app's own pages: logo, title, status rows, both themes                                   |
-| `internal/core/windows.go`          | `/desktop/window`, `/desktop/window/main`, `/desktop/title`: the link grammar, the title filter                 |
+| `internal/core/windows.go`          | `/desktop/window*`, `/desktop/title`, `/desktop/unsaved`: the link grammar, the title filter, the unsaved state |
 | `internal/core/runtime_filter.go`   | The Wails runtime calls the page may make (clipboard, browser), split calls joined first                        |
 | `internal/core/pairing.go`          | Sign-in through the server's `/pair` and `/login`, the app's own cookie store                                   |
 | `internal/core/streams.go`          | The terminal over Wails Streams, relayed to the server's WebSocket                                              |
