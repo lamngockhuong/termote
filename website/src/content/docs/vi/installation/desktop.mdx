@@ -193,15 +193,15 @@ chữ ký, rồi cài cho riêng người dùng của bạn, không cần quyề
 `GH_TOKEN` trong môi trường của nó sang bộ cài, nên bộ cài luôn lấy bản mới nhất và luôn kiểm tra chữ ký; nếu máy
 không kiểm tra được chữ ký, bộ cài dừng lại và nói cần cài thêm gì.
 
-Termote còn cần một backend terminal, tức chương trình giữ các terminal của bạn luôn mở. Nếu máy chưa có, ứng dụng cài
-herdr-core cùng với Termote (trên Windows ARM là Herdr); muốn dùng Herdr thì bấm **Cài Termote cùng Herdr** ngay dưới nút
-chính. Hộp thoại nói rõ sẽ cài gì và tải từ đâu: herdr-core còn là phiên bản sớm, chưa có chữ ký trên Linux và Windows,
-và trên Linux nó bật systemd linger cho tài khoản của bạn, nên các dịch vụ của bạn vẫn chạy sau khi bạn đăng xuất.
+Termote còn cần một backend terminal, tức chương trình giữ cho các terminal của bạn luôn mở. Nếu máy chưa có, ứng dụng cài
+luôn herdr-core cùng với Termote (trên Windows ARM là Herdr); muốn dùng Herdr thì bấm **Cài Termote cùng Herdr** ngay dưới nút
+chính. Hộp thoại nói rõ sẽ cài gì và tải từ đâu: herdr-core còn ở giai đoạn đầu phát triển, chưa có chữ ký trên Linux và Windows,
+và trên Linux, nó bật systemd linger cho tài khoản của bạn, nên các dịch vụ của bạn vẫn chạy sau khi bạn đăng xuất.
 
 Trang hiện từng bước và những gì bộ cài in ra. Cài xong, ứng dụng khởi động server mới không có cổng web, giống nút
 **Khởi động Termote**, rồi tự đăng nhập. Khi một bộ cài dừng giữa chừng (mất mạng, checksum không khớp), trang hiện nguyên
 văn lời bộ cài, kèm nút **Thử lại** và các lựa chọn như trước. Ứng dụng không bao giờ ngắt
-bộ cài của Termote giữa chừng; bộ cài của backend nếu bị treo thì được dừng sau 10 phút (Herdr là 30 phút).
+bộ cài của Termote giữa chừng; riêng bộ cài của backend, nếu bị treo, sẽ bị dừng sau 10 phút (với Herdr là 30 phút).
 
 ## Khởi động và dừng server
 
@@ -223,15 +223,15 @@ Khi server chưa chạy, trang cho biết WSL, server và backend terminal đã 
 khởi động Termote, nút đó là:
 
 - **Khởi động Termote** khi máy đã có backend. Ứng dụng dùng backend mà `termote start` sẽ tự chọn: herdr-core hoặc Herdr
-  nếu đang chạy, nếu không thì backend đã cài đầu tiên theo thứ tự herdr-core, Herdr, tmux (psmux), Zellij (trên Windows ARM
+  nếu một trong hai đang chạy, nếu không thì backend đã cài đứng đầu theo thứ tự herdr-core, Herdr, tmux (psmux), Zellij (trên Windows ARM
   thì Herdr đứng trước herdr-core).
 - **Cài herdr-core và khởi động** (trên Windows ARM là Herdr) khi máy chưa có backend nào.
 
-Phần **Lựa chọn khác** bên dưới để khởi động với một backend khác hoặc cài backend đó; backend nào ứng dụng không cài được thì
-trang hiện lệnh để bạn chạy trong terminal. Ứng dụng hỏi bằng hộp thoại trước, sau đó hiện tiến trình, hoặc lỗi kèm nút **Thử
-lại** và các lựa chọn như trước. Nếu herdr-core hay Herdr chưa chạy, Termote khởi động luôn, và dòng **Terminal** hiện **Đang
-khởi động…** trong lúc đó. Với Termote cũ chưa liệt kê được backend, nút **Khởi động Termote** hỏi dùng backend nào ngay trong
-hộp thoại khi máy có nhiều hơn một. Sau này muốn đổi backend thì vào Cài đặt; danh sách ở đó chỉ gồm các backend máy chạy
+Ở phần **Lựa chọn khác** bên dưới, bạn có thể khởi động với một backend khác hoặc cài backend đó; với backend mà ứng dụng không
+cài được, trang hiện lệnh để bạn chạy trong terminal. Ứng dụng hỏi bằng hộp thoại trước, sau đó hiện tiến trình, hoặc hiện lỗi kèm nút **Thử
+lại** và các lựa chọn như trước. Nếu herdr-core hay Herdr chưa chạy, Termote cũng khởi động giúp, và dòng **Terminal** hiện **Đang
+khởi động…** trong lúc đó. Với bản Termote cũ chưa liệt kê được backend, khi máy có nhiều hơn một backend, nút
+**Khởi động Termote** hỏi ngay trong hộp thoại xem bạn muốn dùng backend nào. Sau này muốn đổi backend thì vào Cài đặt; danh sách ở đó chỉ gồm các backend máy chạy
 được và backend đang dùng.
 
 Mỗi đích chỉ chạy một thay đổi một lúc: khi Truy cập web, một lần cập nhật hay một lần khởi động đang chạy, các
@@ -241,10 +241,10 @@ thao tác khác phải chờ (Cài đặt sẽ báo). `termote start`, `stop` v�
 ## Chuyển sang herdr-core hoặc Herdr
 
 Khi server dùng tmux, psmux hoặc Zellij, **Cài đặt → Termote trên máy này → Backend terminal** có nút để chuyển sang herdr-core
-hoặc Herdr. Ứng dụng hiện một hộp thoại của hệ điều hành cho biết sẽ tạo gì ở đó, bỏ qua gì và chương trình nào vẫn chạy trong
-backend cũ; sau đó Termote khởi động lại với đúng các workspace và tab của bạn. Nút **Quay lại tmux…** (hoặc psmux, Zellij) đưa bạn
-quay lại, còn **Để sau** ẩn gợi ý trên thiết bị này. Xem
-[Chuyển sang backend khác](/vi/installation/native/#chuyển-sang-backend-khác) để biết những gì được chuyển và những gì ở lại.
+hoặc Herdr. Trước tiên, ứng dụng hiện một hộp thoại của hệ điều hành, cho biết sẽ tạo những gì ở đó, bỏ qua những gì và chương trình
+nào vẫn chạy trong backend cũ; sau đó Termote khởi động lại với đúng các workspace và tab của bạn. Nút **Quay lại tmux…** (hoặc psmux, Zellij) đưa bạn
+về backend cũ, còn **Để sau** ẩn gợi ý này trên thiết bị đang dùng. Xem
+[Chuyển sang backend khác](/vi/installation/native/#chuyển-sang-backend-khác) để biết thứ gì được chuyển, thứ gì ở lại.
 
 ## Đổi tùy chọn khởi động
 

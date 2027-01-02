@@ -14,10 +14,10 @@ nên không phải cài thêm tiến trình terminal nào khác.
 
 ## Yêu cầu
 
-Termote cần một backend terminal. Thứ tự Termote ưu tiên:
+Termote cần một backend terminal. Các backend xếp theo thứ tự Termote ưu tiên:
 
 1. **[herdr-core](https://herdr.dev/core/)** (`hc`) 0.1.16 trở lên, tức phần lõi mà ứng dụng herdr kết nối tới (xem
-   [Backend herdr-core](#backend-herdr-core)). herdr-core chưa có bản cho Windows ARM: trên máy đó Herdr đứng đầu.
+   [Backend herdr-core](#backend-herdr-core)). herdr-core chưa có bản cho Windows ARM, nên trên máy đó Herdr đứng đầu.
 2. **[Herdr](https://herdr.dev/#install)** (xem [Backend Herdr](#backend-herdr)).
 3. **tmux** (trên Windows là **psmux**).
 4. **[Zellij](https://zellij.dev/documentation/installation)** 0.45.0 trở lên, trên Linux và macOS (xem
@@ -60,39 +60,39 @@ trở lên (Ubuntu 22.04 đi kèm 2.34). Với git cũ hơn, những link đó k
   </TabItem>
 </Tabs>
 
-`termote backend list` cho biết máy đang có backend nào và cách cài những backend còn lại. `termote backend install` hỏi
-bạn trước, rồi cài backend cho riêng tài khoản của bạn, không bao giờ dùng `sudo`: lệnh chạy bản sao trình cài đặt của
-chính backend đi kèm Termote, tải bản phát hành mới nhất và kiểm tra SHA-256. herdr-core còn là phiên bản sớm, chưa có
-chữ ký trên Linux và Windows; trên Linux nó bật systemd linger cho tài khoản của bạn, nên các dịch vụ của bạn vẫn chạy
+`termote backend list` cho biết máy đang có những backend nào và cách cài các backend còn lại. `termote backend install` hỏi
+bạn trước, rồi cài backend cho riêng tài khoản của bạn và không bao giờ dùng `sudo`: lệnh này chạy trình cài đặt của chính
+backend (bản sao đi kèm Termote) để tải bản phát hành mới nhất và kiểm tra SHA-256. herdr-core còn ở giai đoạn đầu phát triển,
+chưa có chữ ký trên Linux và Windows; trên Linux, nó bật systemd linger cho tài khoản của bạn, nên các dịch vụ của bạn vẫn chạy
 sau khi bạn đăng xuất.
 
 ### Chuyển sang backend khác
 
-Nếu bạn đang dùng tmux, psmux hoặc Zellij, bạn có thể chuyển sang herdr-core hoặc Herdr mà vẫn có đúng các workspace và tab
-của mình ở đó:
+Nếu đang dùng tmux, psmux hoặc Zellij, bạn có thể chuyển sang herdr-core hoặc Herdr mà vẫn giữ các workspace và tab của
+mình:
 
 ```bash
-termote backend switch hc --dry-run   # chỉ cho xem những gì sẽ chuyển
-termote backend switch hc             # hoặc herdr; tự cài trước nếu máy chưa có
+termote backend switch hc --dry-run   # chỉ xem trước những gì sẽ chuyển
+termote backend switch hc             # hoặc herdr; máy chưa có thì cài trước
 termote backend switch tmux           # quay lại
-termote backend switch hc --agents    # đưa cả các agent đang rảnh đi cùng
+termote backend switch hc --agents    # chuyển luôn cả các agent đang rảnh
 ```
 
-Lệnh tạo lại các workspace của bạn cùng tab, tên, thư mục và cách chia pane gần như cũ, và hỏi bạn trước khi thay đổi gì. Chương
-trình đang chạy, nội dung đã in ra và hội thoại của các agent ở lại trong backend cũ. Termote không dừng backend đó, nên bạn sẽ
-thấy lại chúng khi quay lại. Termote phải khởi động lại nên mọi thiết bị đang kết nối sẽ mất kết nối trong giây lát. Nếu backend
-mới không khởi động được, Termote tự trở về backend cũ.
+Lệnh này tạo lại các workspace cùng tab, tên, thư mục và cách chia pane gần như cũ, và luôn hỏi bạn trước khi thay đổi bất cứ
+thứ gì. Chương trình đang chạy, nội dung đã in ra và hội thoại của các agent ở lại trong backend cũ. Termote không dừng backend
+đó, nên khi quay lại bạn vẫn thấy chúng. Vì Termote phải khởi động lại, mọi thiết bị đang kết nối sẽ mất kết nối trong giây lát.
+Nếu backend mới không khởi động được, Termote tự quay về backend cũ.
 
-Với `--agents`, hoặc khi bạn đồng ý lúc lệnh hỏi, các agent đang rảnh (Claude Code, Codex, OpenCode) sẽ đi cùng: mỗi agent được
-kết thúc trong backend cũ và hội thoại của nó tiếp tục trong backend mới, cùng các việc và câu hỏi của nó. Agent đang làm việc, đang
-chờ trả lời hoặc còn bản nháp thì ở lại, và lệnh cho biết vì sao. Mỗi agent chạy lại ở chế độ quyền mặc định, có thể khác với
+Với `--agents`, hoặc khi bạn đồng ý lúc lệnh hỏi, các agent đang rảnh (Claude Code, Codex, OpenCode) sẽ chuyển theo: mỗi agent
+được tắt trong backend cũ rồi tiếp tục hội thoại trong backend mới, mang theo các việc và câu hỏi của mình. Agent đang làm việc,
+đang chờ trả lời hoặc còn bản nháp thì ở lại, và lệnh cho biết lý do. Các agent chạy lại ở chế độ quyền mặc định, có thể khác với
 chế độ trước đó. Trên Windows, agent luôn ở lại.
 
-Mỗi trình duyệt sẽ quên những gì nó lưu cho các tab cũ: biểu tượng và mô tả, bản nháp, nhận xét khi review, và workspace nào
-đang thu gọn. Cài đặt, phiên đăng nhập và thiết bị đã ghép vẫn giữ nguyên.
+Trình duyệt sẽ không còn giữ những gì đã lưu cho các tab cũ: biểu tượng và mô tả, bản nháp, nhận xét khi review, và trạng thái
+thu gọn của các workspace. Cài đặt, phiên đăng nhập và thiết bị đã ghép vẫn giữ nguyên.
 
-Trong [ứng dụng desktop](/vi/installation/desktop/), bạn làm việc này bằng nút ở **Cài đặt → Termote trên máy này**. Trình duyệt
-thì hiện lệnh ở **Cài đặt → Giới thiệu**. Ở chế độ container, backend đi kèm image: hãy dùng
+Trong [ứng dụng desktop](/vi/installation/desktop/), bạn chuyển bằng các nút ở **Cài đặt → Termote trên máy này**. Trên trình duyệt,
+lệnh để chạy nằm ở **Cài đặt → Giới thiệu**. Ở chế độ container, backend có sẵn trong image, nên hãy dùng
 `termote container up --mux <backend>`.
 
 ### Cấu hình tmux (Khuyến nghị)
@@ -162,15 +162,15 @@ nháp chưa lưu vẫn nằm ở `localhost`, và app đã cài phải được 
 ## `termote start` làm những gì
 
 <Steps>
-1. **Chọn backend** ở lần đầu: herdr-core hoặc Herdr nếu đang chạy (socket của Herdr là `$HERDR_SOCKET_PATH`, nếu không có
+1. **Chọn backend** ở lần đầu: herdr-core hoặc Herdr nếu một trong hai đang chạy (socket của Herdr là `$HERDR_SOCKET_PATH`, nếu không có
    thì là `herdr.sock` trong thư mục config của Herdr: `$XDG_CONFIG_HOME/herdr` hoặc `~/.config/herdr`; trên Windows
-   là `%APPDATA%\herdr`, kết nối qua named pipe), nếu không thì backend đã cài đầu tiên theo thứ tự herdr-core, Herdr,
+   là `%APPDATA%\herdr`, kết nối qua named pipe), nếu không thì backend đã cài đứng đầu theo thứ tự herdr-core, Herdr,
    tmux (trên Windows là psmux), Zellij; trên Windows ARM thì Herdr đứng trước herdr-core. Khi máy có nhiều backend, nó hỏi
-   bạn và lấy backend đó làm mặc định; nếu không có terminal để hỏi, nó dùng luôn backend đó và in ra cách đổi. Với
-   `--no-auth`, nó bỏ qua herdr-core và Herdr, trừ khi có `--allow-hc-no-auth` hoặc `--allow-herdr-no-auth`. Không có
-   backend nào thì nó dừng lại và cho biết cần cài gì. Lựa chọn được lưu lại và không dò lại nữa, trừ khi bạn truyền
+   bạn, với backend đó là lựa chọn mặc định; nếu không có terminal để hỏi, nó dùng luôn backend đó và in ra cách đổi. Với
+   `--no-auth`, nó bỏ qua herdr-core và Herdr, trừ khi có `--allow-hc-no-auth` hoặc `--allow-herdr-no-auth`. Nếu máy chưa có
+   backend nào, nó dừng lại và cho biết cần cài gì. Lựa chọn được lưu lại và không dò lại nữa, trừ khi bạn truyền
    `--mux`. Muốn đổi thì chạy `termote restart --mux <backend>`, hoặc chọn qua menu (`termote` không kèm lệnh). Nếu
-   herdr-core hay Herdr chưa chạy, `start` khởi động luôn; khởi động không được thì Termote vẫn chạy và in cảnh báo.
+   herdr-core hay Herdr chưa chạy, `start` cũng khởi động giúp; nếu không khởi động được, Termote vẫn chạy và in cảnh báo.
 
 2. **Tạo mật khẩu admin** ở lần đầu (hoặc khi có `--fresh`): gõ một mật khẩu, hoặc nhấn Enter để tự sinh. Mật
    khẩu chỉ được in ra một lần, và chỉ khi `start` chạy trong terminal: khi agent lập trình, script hay một pipe
@@ -288,7 +288,7 @@ termote start --mux herdr
   - Mỗi pane có một huy hiệu trạng thái agent (`idle`/`working`/`blocked`/`done`), được làm mới
   nhiều nhất một lần mỗi chu kỳ poll đã cấu hình; trạng thái không cập nhật ngay lập tức.
   - Herdr không cần chạy sẵn. Khi không có gì trả lời trên socket của Herdr, `termote start` và `termote restart` chạy
-  `herdr server` ở nền; mở trang cũng vậy, và trang kết nối được sau vài giây (khi Termote tự khởi động lúc đăng nhập, 15 giây
+  `herdr server` ở nền; khi bạn mở trang cũng vậy, và trang kết nối được sau vài giây (khi Termote tự khởi động lúc đăng nhập, 15 giây
   đầu dành cho bạn hoặc cho một dịch vụ khởi động Herdr; sau một lần khởi động thất bại Termote chờ 30 giây, tăng gấp đôi mỗi lần đến tối đa 10 phút). Thiết bị chỉ xem
   không bao giờ khởi động Herdr. Không có tùy chọn nào để tắt tính năng này.
   - Herdr chạy theo cách này vẫn chạy sau `termote stop`, `restart` và `update`, giống tmux, và `termote stop` không dừng nó.
@@ -308,7 +308,7 @@ termote start --mux herdr
 
 Linux và macOS có thể điều khiển các phiên [Zellij](https://zellij.dev/documentation/installation) của bạn thay
 cho tmux. Cần Zellij 0.45.0 trở lên (đã thử với 0.45.1); `start` kiểm tra `zellij` có trong PATH và phiên bản của
-nó. Lần `start` đầu tiên xếp Zellij cuối cùng, sau mọi backend khác dùng được; để chọn backend này:
+nó. Ở lần `start` đầu tiên, Zellij xếp cuối, sau mọi backend khác dùng được; để chọn backend này:
 
 ```bash
 termote start --mux zellij
@@ -340,7 +340,7 @@ và, trên macOS, `TMPDIR` từ shell của bạn sang service, để service th
 `--mux hc`, Termote cũng là một client như thế: nó hiện các space, tab và pane của terminal trên máy này, theo
 bố cục riêng của Termote hoặc theo bố cục của ứng dụng herdr. Cần có `hc` 0.1.16 trở lên trong PATH (bản phát hành của hc chỉ kèm
 mã băm để đối chiếu, không có chữ ký); `start` kiểm tra phiên bản rồi lưu lại đường dẫn tới `hc`. Lần `start` đầu tiên
-ưu tiên backend này; để chọn nó về sau:
+ưu tiên backend này; muốn chọn về sau thì chạy:
 
 ```bash
 termote start --mux hc
@@ -379,7 +379,7 @@ termote start --mux hc
   không còn hiện "done" bên ứng dụng, và ngược lại.
 - **Group mới mang tên thư mục** khi ứng dụng herdr giữ bố cục (ứng dụng tự đặt tên); với bố cục riêng của
   Termote, group lấy tên bạn nhập.
-- **Termote tự khởi động phần lõi** khi bạn chạy `termote start`, `termote restart`, hoặc mở trang mà nó chưa chạy, giống cách Termote khởi động Herdr. Phần
+- **Termote tự khởi động phần lõi** khi bạn chạy `termote start`, `termote restart`, hoặc khi bạn mở trang mà phần lõi chưa chạy, giống cách Termote khởi động Herdr. Phần
   lõi do Termote khởi động mang môi trường của service, và terminal ứng dụng mở sau đó thừa hưởng môi trường
   ấy. `termote stop` và `termote uninstall` không bao giờ dừng phần lõi.
 - `start` lưu `HC_SESSION` và `HC_SOCKET` của shell vào config, để service nói chuyện với đúng phần lõi mà shell
