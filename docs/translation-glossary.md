@@ -219,6 +219,45 @@ These names belong to screens not translated yet, and translated texts already u
 | Bypass permissions (a start mode in Settings)      | 绕过权限           |
 | Tasks (the switch that hides the view)             | 脚本               |
 
+#### Files, Changes and worktree setup
+
+| English                                                    | Simplified Chinese                     |
+| ---------------------------------------------------------- | -------------------------------------- |
+| stage, unstage; staged, not staged, untracked              | 暂存，取消暂存；已暂存、未暂存、未跟踪 |
+| index (of git)                                             | 暂存区                                 |
+| working tree, working copy                                 | 工作树                                 |
+| a change of a file's diff (a hunk)                         | 第 {n} 处更改                          |
+| blame                                                      | 追溯                                   |
+| last commit                                                | 最近一次提交                           |
+| check out, checkout; main checkout                         | 检出；主检出                           |
+| base (of a new branch)                                     | 基准分支                               |
+| linked worktree                                            | 关联的 worktree                        |
+| ignored (by git)                                           | 被忽略                                 |
+| review; comment (on lines)                                 | 审查；评论                             |
+| sensitive file; may contain secrets                        | 敏感文件；可能包含密码、密钥等信息     |
+| delete permanently; restore (from the trash)               | 永久删除；恢复                         |
+| the pane's folder, the pane's directory                    | 窗格所在的文件夹                       |
+| source, preview, outline (of a file)                       | 源码，预览，大纲                       |
+| keep open (a tab shown as a preview)                       | 保持打开                               |
+| wrap lines                                                 | 自动换行                               |
+| match case, whole word, regular expression                 | 区分大小写，全字匹配，正则表达式       |
+| find (in what is open); search (in files)                  | 查找；搜索                             |
+| encoding, delimiter                                        | 编码，分隔符                           |
+| row, column, header row, record (of a table); pin a column | 行，列，标题行，记录；固定列           |
+| sheet (of a spreadsheet)                                   | 工作表                                 |
+| library (of Excalidraw)                                    | 素材库                                 |
+| symlink                                                    | 符号链接                               |
+| setup, teardown, check (commands of a worktree)            | 初始化，清理，检查                     |
+| proposal (of a worktree setup)                             | 方案                                   |
+| Finder; Explorer (of Windows)                              | 访达；文件资源管理器                   |
+
+- 暂存, 放弃更改, 全字匹配, 大纲, 访达 and 文件资源管理器:
+  [VS Code's language pack](https://github.com/microsoft/vscode-loc/tree/main/i18n/vscode-language-pack-zh-hans). It
+  keeps the command Git Blame in English and says 追溯 where it describes it; one word is used for both here.
+- 主检出: [Claude Code's docs](https://code.claude.com/docs/zh-CN/worktrees). VS Code says 工作树 for a worktree; here
+  that is only git's working tree, as worktree stays in English.
+- 恢复 for what comes back from the trash, 还原 only for the size of a pane.
+
 [README.zh-CN.md](../README.zh-CN.md) differs in these, and was left as it is:
 
 | English                         | README.zh-CN.md           | Here                   | Why                                                                                                |
