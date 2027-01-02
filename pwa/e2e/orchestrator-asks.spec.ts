@@ -175,7 +175,9 @@ test.describe('orchestrator questions', () => {
     const list = await overSocket(port, '/api/mux/asks?state=open&delivery=1')
     expect(list.body.asks?.find((q) => q.id === id)).toMatchObject({ state: 'answered', answeredBy: 'pwa' })
     expect(transcriptText(claudeDir)).not.toContain(`${id} answered`)
-    expect(tmux('capture-pane', '-p', '-t', pane)).toContain('half typed')
+    // Polled: the page that opened resized the pane, and the stand-in clears
+    // its screen before it draws the box again
+    await expect.poll(() => tmux('capture-pane', '-p', '-t', pane)).toContain('half typed')
     // Ctrl+C clears the stand-in's box
     tmux('send-keys', '-t', pane, 'C-c')
   })
