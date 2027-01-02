@@ -837,75 +837,79 @@ export default {
     'Chạy lệnh này trong một terminal trên máy chạy server:',
   'settings.backendSwitch.title': 'Chuyển sang {name}?',
   'settings.backendSwitch.why':
-    '{from} chỉ giữ cho terminal chạy tiếp. {to} được làm cho coding agent: nó biết agent nào đang làm, đang chờ hay cần bạn, và giữ các workspace cùng tab và pane của chúng.',
+    '{from} chỉ giữ cho các terminal tiếp tục chạy. {to} được thiết kế cho agent lập trình: biết agent nào đang làm việc, đang chờ hay cần đến bạn, đồng thời giữ các workspace cùng tab và pane bên trong.',
   'settings.backendSwitch.what':
-    'Các workspace và tab của bạn được tạo lại ở đó, giữ tên, thư mục và cách chia pane. Những gì đang chạy ở lại trong {from}, và bạn có thể quay lại.',
+    'Termote tạo lại các workspace và tab của bạn ở đó, giữ nguyên tên, thư mục và cách chia pane. Những gì đang chạy vẫn ở lại trong {from}, và bạn có thể quay lại bất cứ lúc nào.',
   'settings.backendSwitch.move': 'Chuyển sang {name}…',
   'settings.backendSwitch.back': 'Quay lại {name}…',
   'settings.backendSwitch.backHint':
-    'Các workspace của bạn trong {name} vẫn còn nguyên. Termote không tạo lại gì.',
+    'Các workspace của bạn trong {name} vẫn còn nguyên, Termote không phải tạo lại gì.',
   'settings.backendSwitch.resume': 'Chuyển nốt sang {name}…',
   'settings.backendSwitch.resumeHint':
-    'Lần chuyển trước chưa tạo đủ. Chuyển tiếp chỉ tạo phần còn thiếu.',
+    'Lần chuyển trước chưa xong. Nếu chuyển tiếp, Termote chỉ tạo những phần còn thiếu.',
   'settings.backendSwitch.later': 'Để sau',
   'settings.backendSwitch.how':
     'Để chuyển, chạy lệnh này trong terminal trên máy đang chạy Termote:',
   'settings.backendSwitch.howMachine':
     'Để chuyển, chạy lệnh này trong terminal trên {label}:',
   'settings.backendSwitch.working':
-    'Đang thực hiện: hãy trả lời câu hỏi của ứng dụng. Termote khởi động lại và mọi thiết bị sẽ mất kết nối trong giây lát.',
-  'settings.backendSwitch.done': 'Termote đang dùng {name}.',
+    'Đang chuyển: hãy trả lời câu hỏi mà ứng dụng đưa ra. Termote sẽ khởi động lại và mọi thiết bị sẽ mất kết nối trong giây lát.',
+  'settings.backendSwitch.done': 'Termote hiện dùng {name}.',
   'settings.backendSwitch.rolledBack':
-    '{to} không khởi động được nên Termote dùng lại {from}.',
+    '{to} không khởi động được nên Termote đã quay về {from}.',
   'settings.backendSwitch.cause': 'Lý do: {cause}',
   'settings.backendSwitch.agents.moved':
-    'Số agent đã đi cùng: {count}. Mỗi agent chạy ở chế độ quyền mặc định, có thể khác với chế độ trước đó.',
-  'settings.backendSwitch.agents.left': 'Agent ở lại nơi đang chạy:',
+    'Số agent đã chuyển theo: {count}. Các agent này chạy ở chế độ quyền mặc định, có thể khác với chế độ trước đó.',
+  'settings.backendSwitch.agents.left': 'Các agent vẫn ở lại chỗ cũ:',
   'settings.backendSwitch.agents.failed':
-    'Agent đã kết thúc nhưng không chạy lại:',
-  'settings.backendSwitch.agents.byHand': 'Tự tiếp tục bằng lệnh:',
-  'settings.backendSwitch.agent.background': 'nó còn việc chạy nền',
-  'settings.backendSwitch.agent.changed': 'nó đã thay đổi từ lúc được chọn',
-  'settings.backendSwitch.agent.dialog': 'nó đang chờ trả lời',
-  'settings.backendSwitch.agent.draft': 'ô nhập của nó có bản nháp',
-  'settings.backendSwitch.agent.gone': 'nó đã tự kết thúc',
-  'settings.backendSwitch.agent.job': 'Termote đang xử lý một việc của nó',
+    'Các agent đã tắt nhưng không chạy lại được:',
+  'settings.backendSwitch.agents.byHand':
+    'Để tự tiếp tục hội thoại, hãy chạy lệnh:',
+  'settings.backendSwitch.agent.background': 'còn việc đang chạy nền',
+  'settings.backendSwitch.agent.changed': 'đã thay đổi từ lúc được chọn',
+  'settings.backendSwitch.agent.dialog': 'đang chờ trả lời',
+  'settings.backendSwitch.agent.draft': 'ô nhập còn bản nháp',
+  'settings.backendSwitch.agent.gone': 'đã tự thoát',
+  'settings.backendSwitch.agent.job':
+    'Termote đang xử lý một việc của agent này',
   'settings.backendSwitch.agent.kind':
     'Termote không tiếp tục được hội thoại của agent này',
   'settings.backendSwitch.agent.no_process':
-    'không xác định chắc được tiến trình của nó',
-  'settings.backendSwitch.agent.no_session': 'không biết hội thoại của nó',
+    'không xác định chắc chắn được tiến trình',
+  'settings.backendSwitch.agent.no_session': 'không xác định được hội thoại',
   'settings.backendSwitch.agent.no_shell':
-    'không có shell nào trong pane mới nhận lệnh',
+    'pane mới không có shell nào nhận lệnh',
   'settings.backendSwitch.agent.no_workspace':
-    'workspace của nó không còn trong {to}',
+    'workspace của agent không còn trong {to}',
   'settings.backendSwitch.agent.not_asked':
-    'lần chuyển này tiếp tục mà không đưa agent theo',
+    'lần chuyển tiếp này không đưa agent theo',
   'settings.backendSwitch.agent.not_ended':
-    'nó được yêu cầu kết thúc nhưng vẫn chạy',
-  'settings.backendSwitch.agent.not_found': 'không tìm thấy hội thoại của nó',
-  'settings.backendSwitch.agent.not_shown': 'nó chưa đi cùng được lúc hỏi bạn',
-  'settings.backendSwitch.agent.not_started': 'nó không chạy lại',
-  'settings.backendSwitch.agent.self': 'nó đang chạy chính lệnh chuyển',
+    'đã được yêu cầu thoát nhưng vẫn chạy',
+  'settings.backendSwitch.agent.not_found': 'không tìm thấy hội thoại',
+  'settings.backendSwitch.agent.not_shown':
+    'chưa chuyển theo được vào lúc hỏi bạn',
+  'settings.backendSwitch.agent.not_started': 'không chạy lại được',
+  'settings.backendSwitch.agent.self': 'đang chạy chính lệnh chuyển này',
   'settings.backendSwitch.agent.session_live':
-    'hội thoại của nó đang mở ở tiến trình khác',
+    'hội thoại đang mở ở một tiến trình khác',
   'settings.backendSwitch.agent.session_not_found':
-    'không tìm thấy hội thoại của nó từ pane mới',
+    'từ pane mới không tìm thấy hội thoại',
   'settings.backendSwitch.agent.shared':
-    'hội thoại của nó còn mở ở tiến trình khác',
-  'settings.backendSwitch.agent.skipped': 'nó không có pane để chuyển tới',
-  'settings.backendSwitch.agent.started_there': 'nó không đi cùng từ {to}',
-  'settings.backendSwitch.agent.status': 'không rõ trạng thái của nó',
+    'hội thoại còn đang mở ở cả tiến trình khác',
+  'settings.backendSwitch.agent.skipped': 'không có pane để chuyển tới',
+  'settings.backendSwitch.agent.started_there':
+    'không phải agent từ {to} chuyển sang',
+  'settings.backendSwitch.agent.status': 'không rõ trạng thái',
   'settings.backendSwitch.agent.target_busy':
-    'pane của nó trong {to} đang chạy thứ khác',
+    'pane của agent trong {to} đang chạy chương trình khác',
   'settings.backendSwitch.agent.unreachable':
-    'backend nó đang chạy không trả lời',
-  'settings.backendSwitch.agent.unread': 'không đọc được ô nhập của nó',
+    'backend đang chạy agent này không phản hồi',
+  'settings.backendSwitch.agent.unread': 'không đọc được ô nhập',
   'settings.backendSwitch.agent.windows':
-    'trên Windows không kết thúc agent an toàn được',
-  'settings.backendSwitch.agent.working': 'nó đang làm việc',
+    'trên Windows không có cách tắt agent an toàn',
+  'settings.backendSwitch.agent.working': 'đang làm việc',
   'settings.backendSwitch.unfinished':
-    'Termote đang dùng {name}, nhưng chưa tạo đủ mọi thứ ở đó.',
+    'Termote hiện dùng {name}, nhưng chưa tạo lại được đầy đủ ở đó.',
   'settings.backend.release': 'Trang phát hành',
   'settings.backend.run': 'Cập nhật {name} trong tab mới',
   'settings.backend.runStarted': 'Đang cập nhật {name} trong tab {tab}.',

@@ -85,9 +85,9 @@ export default {
   'errors.finish_agent_background':
     'Agent vẫn còn việc chạy nền. Hãy chờ nó xong',
   'errors.backend_changed':
-    'Termote đang dùng backend terminal khác. Hãy thử lại',
+    'Termote đã chuyển sang backend terminal khác. Hãy thử lại',
   'errors.finish_agent_elsewhere':
-    'Agent của việc này ở trong backend terminal Termote dùng trước đó nên không nhìn thấy được. Hãy quay lại backend đó trước',
+    'Agent của việc này nằm trong backend terminal mà Termote dùng trước đây nên Termote không thấy được. Hãy quay lại backend đó trước',
   'errors.finish_agent_left':
     'Agent đã thoát trong lúc bạn đang xem. Hãy xem lại việc này rồi thử lại',
   'errors.finish_agent_changed': 'Pane của việc này giờ chạy một agent khác',
@@ -404,10 +404,10 @@ export default {
     'Windows hiểu đường dẫn này theo cách khác (do có \\, dấu phẩy hoặc ký tự tương tự)',
   'errors.worktree_failed': 'Không thay đổi được worktree',
   'errors.worktree_folder_moved':
-    'Thư mục của repo này đã bị đổi tên hoặc di chuyển. Hãy chuyển terminal đầu tiên của workspace vào thư mục mới, hoặc đóng workspace rồi tạo lại',
+    'Thư mục của repo này đã bị đổi tên hoặc di chuyển. Hãy vào thư mục mới trong terminal đầu tiên của workspace này, hoặc đóng workspace rồi tạo lại',
   'errors.worktree_not_pushed': 'Worktree có commit chưa push và chưa merge',
   'errors.worktree_occupied':
-    'Có terminal đang làm việc trong worktree này. Hãy đóng terminal đó hoặc chuyển nó sang thư mục khác rồi xóa lại',
+    'Có terminal đang làm việc trong worktree này. Hãy đóng terminal đó hoặc cho nó sang thư mục khác, rồi xóa lại',
   'errors.worktree_runs_termote':
     'Termote đang chạy từ worktree này: hãy chạy termote start từ một checkout hoặc bản cài khác trước',
   'errors.worktree_setup_conflict':
