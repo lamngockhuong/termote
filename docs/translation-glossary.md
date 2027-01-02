@@ -127,6 +127,7 @@ Not offered yet. Written as software made in mainland China is: short, with 你 
 | account (of an agent's provider)                                                             | 账户                                                   |
 | approve, needs approval                                                                      | 批准，需要批准                                         |
 | collapse, expand                                                                             | 收起，展开                                             |
+| close, remove, delete (a session, a tab: all of them close it)                               | 关闭                                                   |
 | color mode: light, dark, system                                                              | 颜色模式：浅色、深色、跟随系统                         |
 | command history; session history (of an agent)                                               | 命令历史记录；会话历史记录                             |
 | compact (a conversation)                                                                     | 压缩                                                   |
@@ -149,7 +150,10 @@ Not offered yet. Written as software made in mainland China is: short, with 你 
 | queued                                                                                       | 已排队                                                 |
 | resume (a session)                                                                           | 恢复                                                   |
 | rewind                                                                                       | 回退                                                   |
+| revoke (a paired device)                                                                     | 撤销配对                                               |
 | sandbox                                                                                      | 沙箱                                                   |
+| scrollback, history (what a terminal printed)                                                | 历史输出                                               |
+| selection (in an editor); what is selected                                                   | 选区；选中内容                                         |
 | skill                                                                                        | 技能                                                   |
 | split right, split down                                                                      | 向右拆分，向下拆分                                     |
 | status line (of Claude Code)                                                                 | 状态栏                                                 |
@@ -196,7 +200,9 @@ Chosen against the Chinese of other tools, read in January 2027:
   [commands](https://code.claude.com/docs/zh-CN/commands), the
   [status line](https://code.claude.com/docs/zh-CN/statusline) and [hooks](https://code.claude.com/docs/zh-CN/hooks).
   VS Code says 挂钩 for a hook.
-- 放弃更改, 转到, 向右拆分: VS Code's language pack.
+- 放弃更改, 转到, 向右拆分, 分叉, 推理强度, 绕过权限, 选区: VS Code's language pack. It says 沙盒 for a sandbox, Claude Code's
+  docs 沙箱. tmux's own "vertical" and "horizontal" splits are 向右拆分 and 向下拆分 too: 垂直拆分 is read both ways.
+- 历史输出: 回滚, VS Code's word for scrollback, is also the word for a rollback.
 - 双指张合: [Chrome's blog](https://developer.chrome.com/blog/300ms-tap-delay-gone-away?hl=zh-CN). 捏合 is only the
   closing half of the gesture.
 
