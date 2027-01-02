@@ -285,7 +285,7 @@ export default {
     'Dark mode uses it, and goes back to the colors of the interface style.',
   'settings.themes.saveUse': 'Save and use',
   'settings.themes.replaceUse': 'Replace and use',
-  'settings.themes.error.tooLarge': 'This is larger than {size} KB',
+  'settings.themes.error.tooLarge': 'This is larger than {size} KiB',
   'settings.themes.error.json': 'This is not JSON',
   'settings.themes.error.format':
     'This is neither a Termote theme nor a Windows Terminal color scheme',
@@ -731,7 +731,7 @@ export default {
   'settings.devices.confirmPaired':
     'The devices it paired are revoked with it: {names}.',
   'settings.devices.confirmFull':
-    'A full device could open a terminal on this computer. To be sure nothing it left behind stays, also run <code>termote start --fresh</code>.',
+    'A full device could open a terminal on this computer. Run <code>termote start --fresh</code> to set a new password and sign out every device and browser. That undoes nothing done in a terminal, such as an added SSH key: check that yourself.',
 
   // Signed-in browsers (components/signins-section.tsx)
   'settings.signins.intro':
@@ -1032,7 +1032,7 @@ export default {
   'settings.templates.file': 'Templates file to import',
   'settings.templates.deleteFailed': 'Could not delete the template',
   'settings.templates.exportFailed': 'Could not export the templates',
-  'settings.templates.fileTooLarge': 'The file is larger than {size} MB',
+  'settings.templates.fileTooLarge': 'The file is larger than {size} MiB',
   'settings.templates.readFileFailed': 'Could not read the file',
   'settings.templates.imported': 'Imported: {added} added, {replaced} replaced',
   'settings.templates.at': 'Template {n}: {problem}',
@@ -1044,7 +1044,7 @@ export default {
   'settings.templates.noUndo': 'An import cannot be undone.',
   'settings.templates.newTitle': 'New prompt template',
   'settings.templates.text': 'Text',
-  'settings.templates.size': '{used} KB of {max} KB',
+  'settings.templates.size': '{used} KiB of {max} KiB',
   'settings.templates.insertVariable': 'Insert a variable',
   'settings.templates.insert': 'Insert {token}: {hint}',
   'settings.templates.filledIn':
@@ -1055,7 +1055,7 @@ export default {
   'settings.templates.varInput': 'typed when inserting',
   'settings.templates.nameIt': 'Name the template',
   'settings.templates.empty': 'The template is empty',
-  'settings.templates.tooLarge': 'The template is larger than {max} KB',
+  'settings.templates.tooLarge': 'The template is larger than {max} KiB',
   'settings.templates.textHidden':
     'The template contains hidden characters ({code} at character {index})',
   'settings.templates.notJson': 'This is not a JSON file',
@@ -1196,7 +1196,7 @@ export default {
   'settings.transfer.error.format': 'This is not an export of termote settings',
   'settings.transfer.error.version':
     'These settings come from a newer Termote: update this one first',
-  'settings.transfer.error.tooLarge': 'This is larger than {size} KB',
+  'settings.transfer.error.tooLarge': 'This is larger than {size} KiB',
   'settings.transfer.applied_one': 'Applied {count} change',
   'settings.transfer.applied_other': 'Applied {count} changes',
   'settings.key.terminalFontSize': 'Terminal text size',
@@ -1399,7 +1399,7 @@ export default {
     "Notifications and the count on the Dock icon go on. To quit, press Cmd+Q or choose Quit in the Dock icon's menu.",
   'settings.desktopApp.autoDownloadUpdates': 'Download updates automatically',
   'settings.desktopApp.autoDownloadUpdatesDesc':
-    'A new version of the app is downloaded and checked in the background, then waits for you to restart. Closing the app installs it. The server is never updated without you.',
+    'A new version of the app is downloaded and checked in the background, then waits for you to restart. Quitting the app also installs it. The server is never updated without you.',
   'settings.desktopApp.debug': 'Debug mode',
   'settings.desktopApp.debugDesc':
     "Adds to the app's log the tray icon's clicks, how long the menu waited to be rebuilt, and each window shown, hidden, focused, minimised or closed, by its number only: never a title, a link or text. Turns off by itself after 24 hours.",

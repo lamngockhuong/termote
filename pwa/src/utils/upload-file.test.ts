@@ -106,7 +106,7 @@ describe('checkUpload', () => {
     expect(fetchMock.mock.calls[0][0]).toContain('reveal=1')
   })
 
-  it('refuses a file over 100 MB without a request', async () => {
+  it('refuses a file over 100 MiB without a request', async () => {
     const fetchMock = stubFetch(200, {})
     const big = file()
     Object.defineProperty(big, 'size', { value: MAX_FILE_UPLOAD_BYTES + 1 })
@@ -275,12 +275,12 @@ describe('fileUploadErrorMessage', () => {
   ])('%s has its own words, never the image texts', (reason) => {
     const msg = fileUploadErrorMessage(reason, tFor('en'))
     expect(msg).toBeTruthy()
-    expect(msg).not.toMatch(/image|10 MB|saves/i)
+    expect(msg).not.toMatch(/image|10 Mi?B|saves/i)
   })
 
   it('says the limit and the busy slot plainly', () => {
     expect(fileUploadErrorMessage('too_large', tFor('en'))).toBe(
-      'File is larger than 100 MB',
+      'File is larger than 100 MiB',
     )
     expect(fileUploadErrorMessage('upload_busy', tFor('en'))).toBe(
       'Another upload is running. Try again shortly',

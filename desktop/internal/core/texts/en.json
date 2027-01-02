@@ -257,7 +257,7 @@
     "notify.reply.sessionChanged": "The agent moved to another session. Your message was kept",
     "notify.reply.shell": "A message starting with \"!\" is not sent from a notification. It was kept",
     "notify.reply.notReady": "The agent cannot take a message now. Your message was kept",
-    "notify.reply.tooLong": "The message is longer than 16 KB. It was kept",
+    "notify.reply.tooLong": "The message is longer than 16 KiB. It was kept",
     "notify.reply.stale": "This notification is out of date. Your message was kept",
     "notify.reply.failed": "Termote could not send the message. It was kept",
     "notify.reply.locked": "Unlock the computer to send from a notification. Your message was kept",

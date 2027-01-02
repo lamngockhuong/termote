@@ -663,10 +663,10 @@ describe('WorktreeRemoveDialog', () => {
     expect(await screen.findByText('Remove worktree "/"?')).toBeInTheDocument()
   })
 
-  it('offers no Remove for a workspace Herdr does not manage', async () => {
+  it('offers no Remove for a workspace that is no linked worktree', async () => {
     renderRemove({ groupId: 'w1' })
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Herdr does not manage this worktree',
+      'This is not a linked worktree',
     )
     expect(
       screen.getByRole('button', { name: 'Remove worktree' }),

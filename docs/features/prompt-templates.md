@@ -61,7 +61,7 @@ Templates are listed by name, case-insensitive first, then as written, on the se
 1. **New template** opens the editor with a name field and a text area; the name field takes the
    focus (`pwa/src/components/prompt-templates-section.tsx#PromptTemplatesSection`,
    `pwa/src/components/template-editor.tsx#Sheet`).
-2. Under the text, a size line shows _KB used of 16 KB_, red past the limit, and one button per
+2. Under the text, a size line shows _KiB used of 16 KiB_, red past the limit, and one button per
    variable puts `{{name}}` at the caret (`pwa/src/components/template-editor.tsx#insertVariable`,
    `#TemplateEditor`).
 3. **Save** checks the name and text in the browser first (the same rules as the server) and marks

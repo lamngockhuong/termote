@@ -5373,7 +5373,7 @@ describe('App', () => {
       await screen.findByTestId('terminal-view')
       await act(async () => pasteImage!(image))
       const toast = screen.getByTestId('toast')
-      expect(toast).toHaveTextContent('Image is larger than 10 MB')
+      expect(toast).toHaveTextContent('Image is larger than 10 MiB')
       expect(toast).toHaveAttribute('data-variant', 'danger')
     })
   })
@@ -10347,7 +10347,7 @@ describe('App — group actions', () => {
       for (const [code, text] of [
         ['changed', 'This worktree changed; look again'],
         ['unknown', 'The change is still running; check the list in a moment'],
-        ['not_linked', 'Herdr does not manage this worktree'],
+        ['not_linked', 'This is not a linked worktree'],
       ] as const) {
         removeWorktree.mockRejectedValueOnce(new RequestError(409, code, 'x'))
         fireEvent.click(screen.getByText('WorktreeRemove'))

@@ -330,8 +330,8 @@ export default {
   'chat.fill.readingBranch': '正在读取分支…',
   'chat.fill.nothing': '未找到内容，请手动输入或留空',
   'chat.fill.preview': '预览',
-  'chat.fill.size': '{used} KB，上限 {max} KB',
-  'chat.fill.sizeTooLong': '{used} KB，上限 {max} KB：请缩短后再发送',
+  'chat.fill.size': '{used} KiB，上限 {max} KiB',
+  'chat.fill.sizeTooLong': '{used} KiB，上限 {max} KiB：请缩短后再发送',
   'chat.fill.note': '内容只会填入消息框，不会发送。',
   'chat.fill.insert': '插入',
   'chat.composer.unreachable': '无法连接服务器，消息没有发送。',
@@ -346,7 +346,7 @@ export default {
     '文本已粘贴，但没有提交。再次发送前，请先查看终端。',
   'chat.composer.sessionChanged':
     '此窗格已切换到另一个会话，对话已重新加载。如果仍要发送，请再发送一次。',
-  'chat.composer.tooLong': '内容过长：上限为 {size} KB。',
+  'chat.composer.tooLong': '内容过长：上限为 {size} KiB。',
   'chat.composer.shellConfirm': '在 {agent} 中将此内容作为 shell 命令运行？',
   'chat.composer.shellRun': '运行',
   'chat.composer.hasDraft':
@@ -374,7 +374,7 @@ export default {
   'chat.composer.exitTitle': '退出 {agent}？',
   'chat.composer.exit': '退出',
   'chat.composer.exitBody': '此窗格中的智能体会结束，界面将回到终端。',
-  'chat.composer.size': '{used} KB，上限 {max} KB：请缩短消息后再发送。',
+  'chat.composer.size': '{used} KiB，上限 {max} KiB：请缩短消息后再发送。',
   'chat.composer.hint': '按 Ctrl+Enter 发送',
   'chat.composer.useSuggestion': '使用建议',
   'chat.composer.hintSuggestion': '按 Tab 使用建议',

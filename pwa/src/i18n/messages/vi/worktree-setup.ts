@@ -117,8 +117,6 @@ export default {
   'worktree.proposal.applied': 'Đã áp dụng thiết lập worktree',
   'worktree.proposal.failed': 'Không áp dụng được đề xuất',
   'worktree.proposal.dismissFailed': 'Không bỏ qua được đề xuất',
-  'worktree.proposal.reading': 'Đang đọc đề xuất…',
-  'worktree.diff.field': 'Mục',
   'worktree.diff.before': 'Hiện tại',
   'worktree.diff.after': 'Đề xuất',
   'worktree.diff.added': 'thêm',
@@ -149,7 +147,7 @@ export default {
   'worktree.run.started': 'Đang thiết lập worktree {name}…',
   'worktree.run.ended': 'Worktree {name}: {run}',
   'worktree.remove.teardown_other':
-    'Lệnh dọn dẹp sẽ chạy trước (tối đa {count} phút). Bạn có thể đóng hộp thoại này và theo dõi trong danh sách.',
+    'Lệnh dọn dẹp sẽ chạy trước (tối đa {count} phút). Khi bạn xác nhận, hộp thoại này sẽ đóng lại và bạn có thể theo dõi việc xóa trong danh sách.',
   'worktree.remove.running': 'Đang chạy lệnh dọn dẹp rồi xóa {name}…',
   'worktree.remove.done': 'Đã xóa worktree {name}. {run}',
   'worktree.log.setup': 'Log thiết lập',

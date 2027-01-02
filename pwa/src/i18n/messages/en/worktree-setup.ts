@@ -126,8 +126,6 @@ export default {
   'worktree.proposal.applied': 'Worktree setup applied',
   'worktree.proposal.failed': 'Could not apply the proposal',
   'worktree.proposal.dismissFailed': 'Could not dismiss the proposal',
-  'worktree.proposal.reading': 'Reading the proposal…',
-  'worktree.diff.field': 'Field',
   'worktree.diff.before': 'Now',
   'worktree.diff.after': 'Proposed',
   'worktree.diff.added': 'added',
@@ -161,9 +159,9 @@ export default {
   'worktree.run.ended': 'Worktree {name}: {run}',
   // A remove with a teardown
   'worktree.remove.teardown_one':
-    'Its teardown runs first (up to {count} minute). You can close this and follow it in the list.',
+    'Its teardown runs first (up to {count} minute). Once you confirm, this dialog closes and you can follow the removal in the list.',
   'worktree.remove.teardown_other':
-    'Its teardown runs first (up to {count} minutes). You can close this and follow it in the list.',
+    'Its teardown runs first (up to {count} minutes). Once you confirm, this dialog closes and you can follow the removal in the list.',
   'worktree.remove.running': 'Running the teardown, then removing {name}…',
   'worktree.remove.done': 'Worktree {name} removed. {run}',
   // The log of one run, as plain text

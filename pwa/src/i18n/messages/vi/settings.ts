@@ -278,7 +278,7 @@ export default {
     'Chế độ tối đang dùng theme đó và sẽ trở về màu của kiểu giao diện.',
   'settings.themes.saveUse': 'Lưu và dùng',
   'settings.themes.replaceUse': 'Thay và dùng',
-  'settings.themes.error.tooLarge': 'Nội dung lớn hơn {size} KB',
+  'settings.themes.error.tooLarge': 'Nội dung lớn hơn {size} KiB',
   'settings.themes.error.json': 'Đây không phải JSON',
   'settings.themes.error.format':
     'Đây không phải theme của Termote hay bảng màu Windows Terminal',
@@ -715,7 +715,7 @@ export default {
   'settings.devices.confirmPaired':
     'Các thiết bị nó đã ghép cũng bị thu hồi theo: {names}.',
   'settings.devices.confirmFull':
-    'Thiết bị toàn quyền có thể đã mở terminal trên máy này. Để chắc chắn nó không để lại gì, hãy chạy thêm <code>termote start --fresh</code>.',
+    'Thiết bị toàn quyền có thể đã mở terminal trên máy này. Hãy chạy <code>termote start --fresh</code> để đặt mật khẩu mới và đăng xuất mọi thiết bị, mọi trình duyệt. Lệnh này không hoàn tác những gì đã làm trong terminal, chẳng hạn một SSH key được thêm vào: bạn cần tự kiểm tra.',
 
   'settings.signins.intro':
     'Đăng xuất sẽ hủy cookie của trình duyệt đó. Nếu mật khẩu có thể đã lộ, hãy chạy <code>termote start --fresh</code>.',
@@ -1014,7 +1014,7 @@ export default {
   'settings.templates.file': 'File mẫu cần nhập',
   'settings.templates.deleteFailed': 'Không xóa được mẫu',
   'settings.templates.exportFailed': 'Không xuất được các mẫu',
-  'settings.templates.fileTooLarge': 'File lớn hơn {size} MB',
+  'settings.templates.fileTooLarge': 'File lớn hơn {size} MiB',
   'settings.templates.readFileFailed': 'Không đọc được file',
   'settings.templates.imported': 'Đã nhập: thêm {added}, thay {replaced}',
   'settings.templates.at': 'Mẫu {n}: {problem}',
@@ -1026,7 +1026,7 @@ export default {
   'settings.templates.noUndo': 'Nhập rồi thì không hoàn tác được.',
   'settings.templates.newTitle': 'Mẫu prompt mới',
   'settings.templates.text': 'Nội dung',
-  'settings.templates.size': '{used} KB / {max} KB',
+  'settings.templates.size': '{used} KiB / {max} KiB',
   'settings.templates.insertVariable': 'Chèn biến',
   'settings.templates.insert': 'Chèn {token}: {hint}',
   'settings.templates.filledIn': 'Tự điền khi chèn mẫu vào Chat: {list}.',
@@ -1036,7 +1036,7 @@ export default {
   'settings.templates.varInput': 'bạn gõ khi chèn',
   'settings.templates.nameIt': 'Hãy đặt tên cho mẫu',
   'settings.templates.empty': 'Mẫu đang trống',
-  'settings.templates.tooLarge': 'Mẫu lớn hơn {max} KB',
+  'settings.templates.tooLarge': 'Mẫu lớn hơn {max} KiB',
   'settings.templates.textHidden':
     'Mẫu chứa ký tự ẩn ({code} ở ký tự thứ {index})',
   'settings.templates.notJson': 'Đây không phải file JSON',
@@ -1163,7 +1163,7 @@ export default {
     'Đây không phải file cài đặt xuất từ Termote',
   'settings.transfer.error.version':
     'Cài đặt này đến từ bản Termote mới hơn: hãy cập nhật bản này trước',
-  'settings.transfer.error.tooLarge': 'Nội dung lớn hơn {size} KB',
+  'settings.transfer.error.tooLarge': 'Nội dung lớn hơn {size} KiB',
   'settings.transfer.applied_other': 'Đã áp dụng {count} thay đổi',
   'settings.key.terminalFontSize': 'Cỡ chữ terminal',
   'settings.key.sidebarFilter': 'Phiên hiện trong sidebar',

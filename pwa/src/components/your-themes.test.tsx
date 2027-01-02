@@ -159,7 +159,7 @@ describe('YourThemes', () => {
     )
     const big = new File(['{}'], 'x.json')
     Object.defineProperty(big, 'size', { value: THEME_FILE_MAX_BYTES + 1 })
-    await says(big, 'larger than 64 KB')
+    await says(big, 'larger than 64 KiB')
     const broken = new File(['x'], 'x.json')
     broken.text = () => Promise.reject(new Error('gone'))
     await says(broken, 'The file could not be read')

@@ -1552,7 +1552,7 @@ Cách xem từng byte pane nhận được có trong [docs/android-device-testin
       nếu có dấu cách) được gõ vào pane kèm một dấu cách ở cuối, không Enter
 - [ ] Dán khi clipboard chỉ có ảnh (dán trong terminal, phím dán, nhấn giữ) cũng tải ảnh lên
       như vậy; clipboard có chữ thì dán chữ
-- [ ] Trên 10 MB: "Ảnh lớn hơn 10 MB"; loại khác: "Chỉ đính kèm được ảnh PNG, JPEG, GIF và WebP";
+- [ ] Trên 10 MiB: "Ảnh lớn hơn 10 MiB"; loại khác: "Chỉ đính kèm được ảnh PNG, JPEG, GIF và WebP";
       HEIC: "Không hỗ trợ ảnh HEIC. Hãy chia sẻ ảnh dưới dạng JPEG"
 - [ ] Tải lên chậm thì hiện "Đang tải ảnh lên…"; chuyển pane trước khi tải xong thì hiện "Đã tải ảnh lên:
       <path>" kèm Chèn

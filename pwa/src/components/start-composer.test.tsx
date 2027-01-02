@@ -213,7 +213,7 @@ describe('StartComposer', () => {
     show()
     expect(box().value.length).toBe(17 * 1024)
     expect((sendButton() as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByText(/KB/)).toBeTruthy()
+    expect(screen.getByText(/KiB/)).toBeTruthy()
   })
 
   it('attaches images for Claude Code and sends them with their positions', async () => {

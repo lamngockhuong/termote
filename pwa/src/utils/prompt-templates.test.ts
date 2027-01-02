@@ -105,7 +105,7 @@ describe('templateProblem', () => {
     expect(
       templateProblem('a', `é${'é'.repeat(MAX_TEMPLATE_TEXT / 2)}`, tEn)
         ?.message,
-    ).toBe('The template is larger than 16 KB')
+    ).toBe('The template is larger than 16 KiB')
     expect(
       templateProblem('a', '\r\n'.repeat(MAX_TEMPLATE_TEXT), tEn),
     ).toBeNull()

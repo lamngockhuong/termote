@@ -312,7 +312,7 @@ describe('PromptTemplatesSection', () => {
       'This is not a JSON file',
     )
     await importFile('{}', 5 * 1024 * 1024)
-    expect(screen.getByRole('alert')).toHaveTextContent('larger than 4 MB')
+    expect(screen.getByRole('alert')).toHaveTextContent('larger than 4 MiB')
     store.previewImport.mockRejectedValueOnce(
       new RequestError(400, 'invalid_template', 'the name is empty', {
         index: 1,

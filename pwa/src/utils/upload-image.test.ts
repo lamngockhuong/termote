@@ -92,7 +92,7 @@ describe('uploadImage', () => {
     expect(await uploadImage(png())).toEqual({ ok: false, reason: 'timeout' })
   })
 
-  it('refuses before sending: HEIC, other types, over 10 MB', async () => {
+  it('refuses before sending: HEIC, other types, over 10 MiB', async () => {
     const fetchMock = stubFetch(200, {})
     for (const [blob, reason] of [
       [new Blob(['x'], { type: 'image/heic' }), 'heic'],

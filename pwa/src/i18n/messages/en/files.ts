@@ -790,7 +790,7 @@ export default {
   'files.uploadError.notFound': 'The folder is no longer on the host',
   'files.uploadError.permission': "The server can't write in this folder",
   'files.uploadError.placeGone': "This place isn't available any more",
-  'files.uploadError.tooLarge': 'File is larger than 100 MB',
+  'files.uploadError.tooLarge': 'File is larger than 100 MiB',
   'files.uploadError.timeout':
     'The upload stalled. Try again on a better connection',
   'files.uploadError.busy': 'Another upload is running. Try again shortly',
