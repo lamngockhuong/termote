@@ -209,11 +209,7 @@ func (a *Answers) reply(ctx context.Context, token, text string) string {
 		}
 	case replyNotices[out] != "" && a.Notify != nil:
 		lang := a.lang()
-		text := texts[lang]
-		if text == nil {
-			text = texts["en"]
-		}
-		note := Notification{ID: "termote-reply", Title: text["done"], Body: NativeText(lang, replyNotices[out]), Link: "/"}
+		note := Notification{ID: "termote-reply", Title: noteText(lang, "done"), Body: NativeText(lang, replyNotices[out]), Link: "/"}
 		if rec != nil {
 			// Its link opens the pane's Chat, where the page puts the
 			// kept reply in the composer.

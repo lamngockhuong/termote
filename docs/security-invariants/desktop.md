@@ -55,8 +55,11 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `/desktop/starting`, `/desktop/retry`, `/desktop/app-old`, `/desktop/crashed` and `GET`/`HEAD /desktop/update` take no token and show only the
   target's label, the CLI's first line, or the app's own update's output (`GET`/`HEAD /desktop/app-log/view`: the
   app's own log, Desktop app log), HTML-escaped, under `pagePolicy`
-  (no script, no frame), in the page's language: their words are constants of `nativeTexts`
-  (`native_text.go`, `page_text.go`), and every value put into one is escaped first; `/desktop/retry` starts the target's process at most once every 2 s,
+  (no script, no frame), in the page's language: their words are constants the app embeds
+  (`texts/<locale>.json`, read into `nativeTexts` by `texts.go`), written into the HTML unescaped, and every value
+  put into one is escaped first. So a translation holds the tags, attributes, `<code>` contents and addresses of its
+  English and no others, and no other `<`, `>` or `&`, which `texts_test.go` checks for every file, one of a language
+  not offered yet too; `/desktop/retry` starts the target's process at most once every 2 s,
   `/desktop/update?start=1` only asks for the app's update, and `/desktop/update?check=1` (reads the server's
   version again) and `GET /desktop/app-old?start=app&key=<k>` (asks to update the app itself) share the retry's 2 s
   (see Desktop update and Desktop self-update). `GET`/`HEAD /desktop/server` takes no token either: the
@@ -178,7 +181,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   counts only for the window in `x-wails-window-id` (403 `not_a_window`). While one is set, a quit (Wails'
   own too, `shouldQuit`), closing a window that does not hide, and an update's restart (before anything is
   swapped in; 409 `restart_declined`) ask first in a native dialog a page cannot click, Cancel its default,
-  one question at a time; its words are Go's own. The page can only make the app ask, never quit, and never
+  one question at a time; its words are the app's own (`texts/<locale>.json`). The page can only make the app ask, never quit, and never
   stop a quit the user confirms. Nothing is asked once the app quits for good, as Windows ends the session
   (`sessionEnding`), or for windows Go closes itself. The state is dropped as a new page loads and as its
   window closes, and does not count under the offline and startup pages.
@@ -424,8 +427,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   with buttons (Desktop notification answers); a hidden workspace's keeps the names-only body. The page
   tells Go its language, hidden workspaces and finished-turn choice through `POST /desktop/prefs` (token
   required, 64 KB limit, unknown values ignored, at most 1024 hidden keys). The language only picks which of
-  the app's own word tables (en, vi) the dialogs, the menu and the app's pages use: no text of the page
-  reaches them. It is kept in `settings.json` (`locale`, only `en` or `vi`; `SetLocale`), so the next start's
+  the app's own word tables (`texts/<locale>.json`) the dialogs, the menu and the app's pages use: no text of the page
+  reaches them. Only a language the app offers is taken (`speaks` in `prefs.go`, the list `locales`); a development
+  build also takes one that has a file, never a release build. It is kept in `settings.json` (`locale`; `SetLocale`), so the next start's
   menu and dialogs speak it before a page loads; a saved value the app does not speak reads as `en`
   (`SavedLocale`). A click opens only a link Go
   built itself and that matches `ValidLink` (a pane of this server or a machine, that pane's Chat with the

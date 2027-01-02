@@ -47,9 +47,22 @@ type prefsUpdate struct {
 }
 
 var (
+	// locales are the languages the app offers, in the page's order: LOCALES
+	// in pwa/src/i18n/languages.ts, whose tests read this line and hold the two
+	// equal. Each has a file in texts/; a file may come before its language.
 	locales     = []string{"en", "vi"}
 	notifyModes = []string{"off", "long", "always"}
 )
+
+// speaks reports a language the app takes from the page or its settings: one
+// it offers, and in a development build (previewLocales) any with a file in
+// texts/, to try one before it is offered.
+func speaks(locale string) bool { return speaksWith(locale, previewLocales) }
+
+func speaksWith(locale string, preview bool) bool {
+	_, written := nativeTexts[locale]
+	return slices.Contains(locales, locale) || preview && written
+}
 
 func (p *Prefs) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -64,7 +77,7 @@ func (p *Prefs) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	p.mu.Lock()
 	changed := false
-	if in.Locale != nil && slices.Contains(locales, *in.Locale) && *in.Locale != p.locale {
+	if in.Locale != nil && speaks(*in.Locale) && *in.Locale != p.locale {
 		// "en" is the zero value's language already.
 		changed = p.locale != "" || *in.Locale != "en"
 		p.locale = *in.Locale
@@ -96,7 +109,7 @@ func (p *Prefs) serveHTTP(w http.ResponseWriter, r *http.Request) {
 // Restore takes back the language saved at the last run (SavedLocale), before
 // the page says: OnLocale does not run.
 func (p *Prefs) Restore(locale string) {
-	if !slices.Contains(locales, locale) {
+	if !speaks(locale) {
 		return
 	}
 	p.mu.Lock()

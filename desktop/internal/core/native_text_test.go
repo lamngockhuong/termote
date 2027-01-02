@@ -3,45 +3,10 @@ package core
 import (
 	"net/http"
 	"net/http/httptest"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
 )
-
-var verbRe = regexp.MustCompile(`%[-+# 0]*[0-9]*(\.[0-9]+)?[a-zA-Z%]`)
-
-// Every native text exists in every language, with the same format verbs in
-// the same order: a missing key would show English, a verb more or less
-// would print %!.
-func TestNativeTextsComplete(t *testing.T) {
-	for lang, texts := range nativeTexts {
-		for key, s := range nativeTexts["en"] {
-			other, ok := texts[key]
-			if !ok || strings.TrimSpace(other) == "" {
-				t.Errorf("%s: %q has no text", lang, key)
-				continue
-			}
-			if want, got := verbRe.FindAllString(s, -1), verbRe.FindAllString(other, -1); !slices.Equal(want, got) {
-				t.Errorf("%s: %q takes %v, English %v", lang, key, got, want)
-			}
-		}
-		for key := range texts {
-			if _, ok := nativeTexts["en"][key]; !ok {
-				t.Errorf("%s: %q is not an English key", lang, key)
-			}
-		}
-	}
-	if !slices.Equal(slices.Sorted(func(yield func(string) bool) {
-		for l := range nativeTexts {
-			if !yield(l) {
-				return
-			}
-		}
-	}), locales) {
-		t.Errorf("nativeTexts has other languages than %v", locales)
-	}
-}
 
 // A device lifetime the page offers has words in every language.
 func TestNativeTextsPhoneExpires(t *testing.T) {

@@ -170,6 +170,9 @@ Everything it changes on the server, it changes by running the server's own CLI.
   same as the menu bar's Termote menu, with the tray icon's tooltip; the menu bar and the Dock icon stay as they
   are, and closing the window does not depend on it (`desktop/status_icon.go#desktop.addStatusIcon`,
   `desktop/main.go#desktop.menus`).
+- **Menu bar (macOS):** its Edit and Window menus and the items of the app's own menu speak the app's language
+  too, each item with the action and shortcut macOS gives it (`desktop/mac_menus.go#desktop.nameMacMenus`). What
+  macOS adds to them itself (AutoFill, dictation, emoji) is in the system's words.
 - **Closing the window** hides it and the app keeps running, unless Settings > Desktop app turns
   that off; on Linux without a tray host closing always quits, since nothing could show it again
   (`desktop/windows.go#desktop.windowClosing`, `desktop/README.md#termote-desktop-app`).
@@ -278,8 +281,9 @@ stateDiagram-v2
 ## Validation and messages
 
 N/A as identifiers: the app's messages are its own strings in
-`desktop/internal/core/native_text.go`, in English and Vietnamese
-(`desktop/internal/core/native_text.go#nativeTexts`).
+`desktop/internal/core/texts/`, a file per language, in English and Vietnamese
+(`desktop/internal/core/texts.go#loadTexts`). A text another language lacks shows in English
+(`desktop/internal/core/texts.go#lookupText`), so no title or button is ever empty.
 
 ## Data touched
 

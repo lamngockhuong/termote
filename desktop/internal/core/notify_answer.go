@@ -600,11 +600,7 @@ func (a *Answers) answer(ctx context.Context, token string, button int) string {
 		}
 	case out != "" && out != "busy" && a.Notify != nil:
 		lang := a.lang()
-		text := texts[lang]
-		if text == nil {
-			text = texts["en"]
-		}
-		note := Notification{ID: "termote-answer", Title: text["blocked"], Body: NativeText(lang, "notify.answer."+out), Link: "/"}
+		note := Notification{ID: "termote-answer", Title: noteText(lang, "blocked"), Body: NativeText(lang, "notify.answer."+out), Link: "/"}
 		if rec != nil {
 			note.ID, note.Link = rec.id, rec.link
 		}

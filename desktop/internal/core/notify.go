@@ -252,48 +252,6 @@ func eventMachine(ev feedEvent) string {
 	return ""
 }
 
-// texts are the words of notify-sw.js, in each language of the app.
-var texts = map[string]map[string]string{
-	"en": {
-		"blocked":           "Agent needs you",
-		"done":              "Agent finished",
-		"agent":             "Agent",
-		"settings":          "An agent proposes settings changes",
-		"worktreeSetup":     "An agent proposes a worktree setup",
-		"jobReview":         "Ready for review",
-		"jobFallback":       "A job is ready for you to review",
-		"jobCIFailed":       "Checks failed",
-		"jobMerged":         "Pull requests merged",
-		"jobPRReview":       "New review on a pull request",
-		"jobDispatch":       "Termote could not start a job's agent",
-		"jobCheck":          "A job's check did not pass, or it stopped",
-		"jobOther":          "A job of the plan needs a look",
-		"scheduleMissed":    "A scheduled run did not start",
-		"scheduleSkipped":   "A scheduled run was skipped: the one before is not done",
-		"scheduleProposed":  "An agent proposes a schedule",
-		"prTriggerProposed": "An agent proposes a pull request trigger",
-	},
-	"vi": {
-		"blocked":           "Agent cần bạn",
-		"done":              "Agent đã xong",
-		"agent":             "Agent",
-		"settings":          "Agent đề xuất thay đổi cài đặt",
-		"worktreeSetup":     "Agent đề xuất thiết lập worktree",
-		"jobReview":         "Có việc chờ bạn xem lại",
-		"jobFallback":       "Có một việc đang chờ bạn xem lại",
-		"jobCIFailed":       "Có check không đạt",
-		"jobMerged":         "Đã merge mọi pull request",
-		"jobPRReview":       "Pull request có review mới",
-		"jobDispatch":       "Termote không khởi động được agent của một việc",
-		"jobCheck":          "Một việc chưa qua kiểm tra hoặc đã dừng",
-		"jobOther":          "Một việc trong kế hoạch cần bạn xem",
-		"scheduleMissed":    "Một lượt theo lịch chưa chạy",
-		"scheduleSkipped":   "Đã bỏ qua một lượt theo lịch vì lượt trước chưa xong",
-		"scheduleProposed":  "Agent đề xuất một lịch",
-		"prTriggerProposed": "Agent đề xuất một trigger pull request",
-	},
-}
-
 var (
 	machineIDRe = regexp.MustCompile(`^[0-9a-f]{16}$`)
 	jobHeads    = map[string]string{
@@ -328,20 +286,18 @@ func jobLink(machine, id string) string {
 // compose is the notification of ev; ok false when it shows none.
 func (f *Feed) compose(ctx context.Context, b *Backend, ev feedEvent) (Notification, bool) {
 	prefs := f.proxy.Prefs
-	text := texts[prefs.Locale()]
-	if text == nil {
-		text = texts["en"]
-	}
+	lang := prefs.Locale()
+	text := func(key string) string { return noteText(lang, key) }
 	switch ev.Kind {
 	case "settings":
-		return Notification{ID: "termote-settings", Title: text["settings"], Link: "/"}, true
+		return Notification{ID: "termote-settings", Title: text("settings"), Link: "/"}, true
 	case "worktree-setup":
-		return Notification{ID: "termote-worktree-setup", Title: text["worktreeSetup"], Link: "/"}, true
+		return Notification{ID: "termote-worktree-setup", Title: text("worktreeSetup"), Link: "/"}, true
 	}
 	// A schedule's event, or a proposed trigger's, names none: the Plan shows
 	// them.
 	if head, ok := scheduleHeads[ev.Kind]; ok {
-		return Notification{ID: "termote-" + strings.ReplaceAll(ev.Kind, "_", "-"), Title: text[head], Link: planLink}, true
+		return Notification{ID: "termote-" + strings.ReplaceAll(ev.Kind, "_", "-"), Title: text(head), Link: planLink}, true
 	}
 	if head, ok := jobHeads[ev.Kind]; ok {
 		if !machineIDRe.MatchString(ev.JobID) {
@@ -358,12 +314,12 @@ func (f *Feed) compose(ctx context.Context, b *Backend, ev feedEvent) (Notificat
 			body = ""
 		}
 		if body == "" {
-			body = text["jobOther"]
+			body = text("jobOther")
 			if ev.Kind == "job_review" {
-				body = text["jobFallback"]
+				body = text("jobFallback")
 			}
 		}
-		return Notification{ID: "termote-job-" + ev.JobID, Title: text[head], Body: body, Link: jobLink(machine, ev.JobID)}, true
+		return Notification{ID: "termote-job-" + ev.JobID, Title: text(head), Body: body, Link: jobLink(machine, ev.JobID)}, true
 	}
 	if ev.Kind != "blocked" && ev.Kind != "done" || ev.GroupID == "" || ev.TabID == "" || ev.PaneID == "" {
 		return Notification{}, false
@@ -375,7 +331,7 @@ func (f *Feed) compose(ctx context.Context, b *Backend, ev feedEvent) (Notificat
 		return Notification{}, false
 	}
 	machine := eventMachine(ev)
-	n := Notification{ID: ev.PaneID, Title: text[ev.Kind], Link: paneLink(machine, ev), machine: machine, pane: ev.PaneID}
+	n := Notification{ID: ev.PaneID, Title: text(ev.Kind), Link: paneLink(machine, ev), machine: machine, pane: ev.PaneID}
 	if machine != "" {
 		n.ID = machine + "/" + ev.PaneID
 	}
@@ -389,7 +345,7 @@ func (f *Feed) compose(ctx context.Context, b *Backend, ev feedEvent) (Notificat
 			agent = cleanName(names.agent)
 		}
 		if agent == "" {
-			agent = text["agent"]
+			agent = text("agent")
 		}
 		var place []string
 		for _, s := range []string{cleanName(names.group), names.tab} {

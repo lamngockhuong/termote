@@ -121,11 +121,7 @@ func buildWaiting(snap snapshot, prefs *Prefs) WaitingList {
 func WaitingLabel(lang string, a WaitingAgent) string {
 	name := a.Name
 	if name == "" {
-		text := texts[lang]
-		if text == nil {
-			text = texts["en"]
-		}
-		name = text["agent"]
+		name = noteText(lang, "agent")
 	}
 	var place []string
 	for _, s := range []string{a.Group, a.Tab} {
