@@ -783,15 +783,30 @@ func (d *desktop) mainWebview() *application.WebviewWindow {
 
 // reloadWindow reloads window w (the Reload shortcut, or the menu item on
 // the window in front): a window Go opened reloads its page, the main one
-// goes back to the app's start.
+// goes back to the app's start. Unsaved changes there are asked about first.
 func (d *desktop) reloadWindow(w application.Window) {
+	id, run := d.mainID(), func() { reloadMain(d) }
 	if w != nil && d.wins.isSecondary(w.ID()) {
-		d.renderers.userReload(w.ID())
-		w.ExecJS("location.reload()")
-		return
+		id, run = w.ID(), func() {
+			d.renderers.userReload(w.ID())
+			reloadPage(w)
+			// Kept while the target was not reached: tried again.
+			if d.wins.takeKept() {
+				d.tryKeptAgain()
+			}
+		}
 	}
-	d.reload()
+	if !d.holdReload(id, run) {
+		run()
+	}
 }
+
+// reloadMain and reloadPage reload the main window and one Go opened; a test
+// replaces them.
+var (
+	reloadMain = func(d *desktop) { d.reload() }
+	reloadPage = func(w application.Window) { w.ExecJS("location.reload()") }
+)
 
 // anyWindowInFront reports a window on screen and focused, asked of each
 // window as it is now: the page shows its own banner then.

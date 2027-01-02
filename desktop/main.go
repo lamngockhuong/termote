@@ -696,6 +696,11 @@ func (d *desktop) setTarget(t core.Target, reload bool) {
 	if len(d.targets) > 1 {
 		d.wins.setLabel(t.Label)
 	}
+	if reload {
+		// The user agreed (chooseTarget, deliverLink): the old target's page
+		// does not stay for its changes.
+		d.letGo(d.mainID())
+	}
 	old := d.useBackend(b, reload)
 	if old != nil {
 		old.Close()
@@ -2406,9 +2411,7 @@ func (d *desktop) addTermoteItems(t *application.Menu, it *menuItems, icon bool)
 		it.targetMenu = t.FindByLabel(d.tr("menu.target"))
 		for _, tg := range d.targets {
 			it.targetItems[tg.ID] = sub.AddRadio(core.TargetName(d.lang(), tg.Label), false).OnClick(func(*application.Context) {
-				if b := d.current(); b == nil || b.Target.ID != tg.ID {
-					d.setTarget(tg, true)
-				}
+				d.chooseTarget(tg)
 			})
 		}
 	}

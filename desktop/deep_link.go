@@ -132,7 +132,12 @@ func (d *desktop) deliverLink(reloaded bool) {
 	}
 	d.links.ask()
 	go func() {
-		yes := d.ask(context.Background(), d.tr("link.switchTitle"), d.tr("link.switchBody", t.Label), d.tr("link.switch"))
+		// One question for both: the switch also loses unsaved changes.
+		body, told := d.tr("link.switchBody", t.Label), d.wins.anyUnsaved()
+		if told {
+			body += "\n\n" + d.tr("unsaved.message")
+		}
+		yes := d.ask(context.Background(), d.tr("link.switchTitle"), body, d.tr("link.switch"))
 		if d.links.done(seq) {
 			// A newer link came while the dialog was open: its own turn.
 			d.deliverLink(false)
@@ -142,6 +147,10 @@ func (d *desktop) deliverLink(reloaded bool) {
 			return
 		}
 		if b := d.current(); b == nil || b.Target.ID != t.ID {
+			// Changes made while the dialog was open were not told.
+			if !told && !d.allowLosing("switch") {
+				return
+			}
 			switchTarget(d, t)
 		}
 		navigateMain(d, t.ID, l.AppLink())
