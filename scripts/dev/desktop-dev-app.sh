@@ -64,6 +64,10 @@ cat >"$INNER/Contents/Info.plist" <<EOF
 </dict>
 </plist>
 EOF
+# The release's own list: macOS words its dialogs and system menu items by it.
+plutil -insert CFBundleLocalizations \
+  -json "$(plutil -extract CFBundleLocalizations json -o - "$REPO/desktop/build/darwin/Info.plist")" \
+  "$INNER/Contents/Info.plist" || die "cannot write the app's languages into its Info.plist"
 
 cat >"$APP/Contents/Info.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
