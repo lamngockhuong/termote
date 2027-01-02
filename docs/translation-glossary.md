@@ -319,6 +319,37 @@ Chosen against the Chinese of other tools, read in January 2027:
 - 条目 for an entry of a worktree setup's lists, not 项目, which is read as a project there.
 - 恢复 for what comes back from the trash, 还原 only for the size of a pane.
 
+#### The desktop app and notifications
+
+| English                                                | Simplified Chinese                             | Why                                                                    |
+| ------------------------------------------------------ | ---------------------------------------------- | ---------------------------------------------------------------------- |
+| Copy (the Edit menu of macOS)                          | 拷贝                                           | macOS's own word, in that menu alone; 复制 everywhere else             |
+| View (menu)                                            | 显示                                           | macOS's word; Linux shows the same menu                                |
+| Services, Hide Others, Show All, Bring All to Front    | 服务, 隐藏其他, 全部显示, 前置全部窗口         | macOS's own items                                                      |
+| Zoom (the Window menu); Zoom In, Zoom Out, Actual Size | 缩放; 放大, 缩小, 实际大小                     | macOS's own items                                                      |
+| Activity Monitor, Task Manager                         | 活动监视器, 任务管理器                         | The names macOS and Windows show                                       |
+| Library (of Microsoft Store)                           | 库                                             | Microsoft's support pages in Chinese                                   |
+| passphrase (of an SSH key)                             | 密码短语                                       | Not 密码, which is Termote's; GitHub's and Microsoft's docs use it     |
+| checksum, signature (of a release)                     | 校验和, 签名                                   |                                                                        |
+| installer                                              | 安装程序                                       | As in Settings                                                         |
+| listen on a port; a port in use                        | 监听端口; 正被其他程序使用                     |                                                                        |
+| quit, close, restart, reload … anyway                  | 仍要退出, 仍要关闭, 仍要重新启动, 仍要重新加载 | 仍要 as on the web app's buttons                                       |
+| take agents along (to another backend)                 | 带上智能体                                     | They end here and go on there; 迁移 would promise that they never stop |
+| out of date (a notification)                           | 已过期                                         |                                                                        |
+| allow once, deny (a permission, on a notification)     | 允许一次, 拒绝                                 |                                                                        |
+| reply (to an agent's finished turn)                    | 回复                                           | 回答 is for a question it asked                                        |
+| Termote said:                                          | Termote 提示：                                 | Before a message in English, as the CLI wrote it                       |
+
+- The words of the Edit, View and Window menus are those of macOS 27 in Chinese (TextEdit, Preview, Notes and
+  Terminal).
+- 库: [Microsoft Support](https://support.microsoft.com/zh-cn/windows/get-updates-for-apps-and-games-in-microsoft-store-a1fe19c0-532d-ec47-7035-d1c5a1dd464f).
+  密码短语: [GitHub Docs](https://docs.github.com/zh/authentication/connecting-to-github-with-ssh/working-with-ssh-key-passphrases)
+  and [Microsoft Learn](https://learn.microsoft.com/zh-cn/windows-server/administration/openssh/openssh_keymanagement),
+  which use 密码 and 口令 beside it.
+- The path to a setting is written with `>` in `shortcut.failedBody`, not the › of the web app: a desktop text keeps the
+  marks of its English.
+- A notification of the desktop app and a push say the same words as the page's own (`dialogs.notify.*`).
+
 [README.zh-CN.md](../README.zh-CN.md) differs in these, and was left as it is:
 
 | English                         | README.zh-CN.md           | Here                   | Why                                                                                                |

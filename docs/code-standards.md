@@ -210,8 +210,9 @@ it) and `LOCALES`, the offered ones. Nothing else names a language: read the row
 3. Add its words to `TEXT` in `public/notify-sw.js` (the worker words a push with no page open) and write
    `desktop/internal/core/texts/<locale>.json`. Both may lack texts, which show in English, and may come before
    the language is offered. In the desktop file a text may take its arguments in another order (`%[2]s`), and
-   holds the tags, `<code>` contents and addresses of its English and no others: `texts_test.go` checks it. A
-   development build of the desktop app takes any language that has a file.
+   holds the tags, `<code>` contents and addresses of its English and no others: `texts_test.go` checks it. Its
+   marks where the code joins texts are a row of `languageMarks` in `desktop/internal/core/text_marks.go`, if they are not
+   English's. A development build of the desktop app takes any language that has a file.
 4. Add it to `LOCALES` to offer it, and to the lists the tests hold equal to it
    (`src/i18n/language-lists.test.ts`): `language` in `server/pwa_settings_schema.json` and `locales` in
    `desktop/internal/core/prefs.go`. The desktop tests (`metadata_languages_test.go`) then ask for its name on
