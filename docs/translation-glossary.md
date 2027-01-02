@@ -76,3 +76,72 @@ they are in every language. A language's table comes with its translation.
 | session (of an agent)                                                                                                | phiên           |
 | template                                                                                                             | mẫu             |
 | trash                                                                                                                | thùng rác       |
+
+### Simplified Chinese (`zh-CN`)
+
+Not offered yet. Written as software made in mainland China is: short, with 你 or no pronoun, never 您.
+
+| English                                                                      | Simplified Chinese              |
+| ---------------------------------------------------------------------------- | ------------------------------- |
+| worktree, diff, token, Esc, Ctrl, Tab, Enter and the other key names         | kept in English                 |
+| gate (the command `termote gate`)                                            | kept in English                 |
+| Terminal (the view)                                                          | 终端                            |
+| Chat (the view), conversation                                                | 对话                            |
+| Files (the view)                                                             | 文件                            |
+| Changes (the view), changes                                                  | 变更                            |
+| Tasks (the view), task (a script of the project or a command the user saved) | 脚本                            |
+| Plan (the tab)                                                               | 计划                            |
+| Machines, machine                                                            | 机器                            |
+| Places, place (a folder offered in Files)                                    | 位置                            |
+| Settings                                                                     | 设置                            |
+| About (in Settings)                                                          | 关于                            |
+| Agent overview                                                               | 智能体概览                      |
+| Command palette                                                              | 命令面板                        |
+| Usage Guide                                                                  | 使用指南                        |
+| welcome screen                                                               | 欢迎页                          |
+| tour                                                                         | 导览                            |
+| sidebar (the sessions), side panel (Files and Changes beside the terminal)   | 侧边栏，侧边面板                |
+| toolbar, pane strip                                                          | 工具栏，窗格栏                  |
+| agent, subagent                                                              | 智能体，子智能体                |
+| backend                                                                      | 后端                            |
+| branch, commit, pull request                                                 | 分支，提交，拉取请求            |
+| device, this device                                                          | 设备，此设备                    |
+| gesture, swipe, pinch                                                        | 手势，滑动，双指捏合            |
+| heavy command, slot (of `termote gate`)                                      | 高负载命令，槽位                |
+| job (of the plan)                                                            | 任务                            |
+| needs you, waiting for you                                                   | 等你处理；等你回答 (a question) |
+| notification                                                                 | 通知                            |
+| orchestrator                                                                 | 编排器                          |
+| pair a device, one-time code                                                 | 配对设备，一次性配对码          |
+| pane                                                                         | 窗格                            |
+| password, sign in, log out                                                   | 密码，登录，退出登录            |
+| schedule                                                                     | 定时任务                        |
+| session                                                                      | 会话                            |
+| tab, window                                                                  | 标签页，窗口                    |
+| tap, click                                                                   | 点击                            |
+| template                                                                     | 模板                            |
+| trash                                                                        | 回收站                          |
+| trigger                                                                      | 触发器                          |
+| view only                                                                    | 仅查看                          |
+| workspace                                                                    | 工作区                          |
+
+Punctuation and spaces:
+
+- Chinese punctuation (，。：；？！、“”（）) in Chinese text. Half-width stays inside commands, paths, versions
+  and key names (`Ctrl+C`, `Home/End`). An ellipsis is one `…`, as in English.
+- One space between Chinese and Latin letters, digits, a key name or a placeholder that stands for one
+  (`打开 Termote`, `{count} 个会话`), and none beside Chinese punctuation. No space beside a placeholder or a tag
+  that holds Chinese (`<b>{files}</b>和<b>{changes}</b>`).
+- A label, a title, a button and a hint of one line have no full stop. The body of a dialog, a banner, a tour
+  step or an empty view ends with 。
+- The name of a button or a screen in a sentence stands in “”, and a path through Settings is written
+  `“设置 › 关于”`.
+
+[README.zh-CN.md](../README.zh-CN.md) differs in these, and was left as it is:
+
+| English                         | README.zh-CN.md           | Here                   | Why                                                                                                |
+| ------------------------------- | ------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------- |
+| agent, subagent                 | 代理, 子代理, once 智能体 | 智能体, 子智能体       | 代理 is also the word for a proxy, which Termote's settings and its README name too (反向代理)     |
+| Chat, Files, Changes, Plan, ... | kept in English           | 对话, 文件, 变更, 计划 | The README was written for an app in English; the names follow the app once it speaks Chinese      |
+| Tasks (the view)                | kept in English           | 脚本                   | 任务 is the README's word for a job of the plan; two things on neighbouring screens would share it |
+| tap, click                      | 点一下, 点击              | 点击                   | One word for a phone and a desktop                                                                 |
