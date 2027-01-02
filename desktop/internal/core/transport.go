@@ -124,7 +124,9 @@ type Link struct {
 	// "not found" tells that no Termote is installed there.
 	Shell bool
 
-	startMu sync.Mutex // one start at a time
+	// starting holds one value while a start runs, so there is one at a time:
+	// a channel, not a mutex, so a wait for it ends with its context.
+	starting chan struct{}
 
 	mu       sync.Mutex
 	sess     *yamux.Session
@@ -144,7 +146,7 @@ func NewLink(argv, env []string) *Link {
 
 // NewLinkFunc returns the link that runs what argv returns at each start.
 func NewLinkFunc(argv func() []string, env []string) *Link {
-	return &Link{argv: argv, env: env, greetTimeout: 45 * time.Second, retryAfter: time.Second, stopWait: 3 * time.Second}
+	return &Link{argv: argv, env: env, starting: make(chan struct{}, 1), greetTimeout: 45 * time.Second, retryAfter: time.Second, stopWait: 3 * time.Second}
 }
 
 // DialContext opens a connection to the server: a new stream on the link's
@@ -189,9 +191,30 @@ func (l *Link) Version() string {
 
 // Restart ends the running process, if any, so the next connection starts
 // the command again (computed anew): after the target's Termote was
-// updated. Under the start lock, so no start runs meanwhile; the open
-// streams end with the process.
-func (l *Link) Restart() { l.restartIf(func(*yamux.Session) bool { return true }) }
+// updated. Under the start lock, so no start runs meanwhile, however long
+// one takes; the open streams end with the process.
+func (l *Link) Restart() {
+	_ = l.restartIf(context.Background(), func(*yamux.Session) bool { return true })
+}
+
+// lockStart waits until no start runs and keeps others from starting until
+// unlockStart. It returns ctx's error, without the lock, once ctx is done:
+// a start may take up to greetTimeout.
+func (l *Link) lockStart(ctx context.Context) error {
+	select {
+	case l.starting <- struct{}{}:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	// Both may have been ready.
+	if err := ctx.Err(); err != nil {
+		l.unlockStart()
+		return err
+	}
+	return nil
+}
+
+func (l *Link) unlockStart() { <-l.starting }
 
 // current is the session that runs now, nil when none does.
 func (l *Link) current() *yamux.Session {
@@ -204,21 +227,25 @@ func (l *Link) current() *yamux.Session {
 }
 
 // restartIf is Restart when still says so of the session that runs once no
-// start does.
-func (l *Link) restartIf(still func(*yamux.Session) bool) {
-	l.startMu.Lock()
-	defer l.startMu.Unlock()
+// start does. It returns ctx's error, the session left as it is, when ctx
+// is done first.
+func (l *Link) restartIf(ctx context.Context, still func(*yamux.Session) bool) error {
+	if err := l.lockStart(ctx); err != nil {
+		return err
+	}
+	defer l.unlockStart()
 	l.mu.Lock()
 	s := l.sess
 	if !still(s) {
 		l.mu.Unlock()
-		return
+		return nil
 	}
 	l.sess, l.version, l.failErr = nil, "", nil
 	l.mu.Unlock()
 	if s != nil {
 		s.Close()
 	}
+	return nil
 }
 
 // Close ends the session and the process with it, or the start waiting
@@ -238,8 +265,10 @@ func (l *Link) Close() {
 }
 
 func (l *Link) session(ctx context.Context, force bool) (*yamux.Session, error) {
-	l.startMu.Lock()
-	defer l.startMu.Unlock()
+	if err := l.lockStart(ctx); err != nil {
+		return nil, err
+	}
+	defer l.unlockStart()
 	l.mu.Lock()
 	s, closed, failedAt, failErr := l.sess, l.closed, l.failedAt, l.failErr
 	l.mu.Unlock()

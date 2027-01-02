@@ -470,12 +470,104 @@ func TestLinkRestartIfKeepsANewerSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	newer := b.Link.current()
-	b.Link.restartIf(func(s *yamux.Session) bool { return s == old })
+	if err := b.Link.restartIf(ctx, func(s *yamux.Session) bool { return s == old }); err != nil {
+		t.Fatal(err)
+	}
 	if b.Link.current() != newer || !b.Link.Running() {
 		t.Fatal("the newer session was closed")
 	}
-	b.Link.restartIf(func(s *yamux.Session) bool { return s == newer })
+	if err := b.Link.restartIf(ctx, func(s *yamux.Session) bool { return s == newer }); err != nil {
+		t.Fatal(err)
+	}
 	if b.Link.Running() {
 		t.Fatal("still running")
+	}
+}
+
+// holdStart starts link in the background, its command one that never
+// greets, and returns once that start waits for the greeting. The start
+// ends with the test, before the link is closed.
+func holdStart(t *testing.T, link *Link) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = link.Check(ctx)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(time.Millisecond) {
+		link.mu.Lock()
+		waiting := link.stopSpawn != nil
+		link.mu.Unlock()
+		if waiting {
+			return
+		}
+		if time.Now().After(end) {
+			t.Error("the start did not begin")
+			return
+		}
+	}
+}
+
+// Whoever waits for another start gives up at its own deadline: that start
+// may wait for its greeting for much longer.
+func TestLinkWaitForAnotherStartEndsAtTheDeadline(t *testing.T) {
+	for name, call := range map[string]func(context.Context, *Backend) error{
+		"Backend.Check": func(ctx context.Context, b *Backend) error { return b.Check(ctx) },
+		"Link.Check":    func(ctx context.Context, b *Backend) error { return b.Link.Check(ctx) },
+		"DialContext": func(ctx context.Context, b *Backend) error {
+			_, err := b.Link.DialContext(ctx, "", "")
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := newFakeBackend(t, "silent")
+			b.Link.greetTimeout = 5 * time.Second
+			holdStart(t, b.Link)
+			ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+			defer cancel()
+			start := time.Now()
+			err := call(ctx, b)
+			if d := time.Since(start); !errors.Is(err, context.DeadlineExceeded) || d > 3*time.Second {
+				t.Fatalf("%v after %v, want the deadline's error at 100ms", err, d)
+			}
+		})
+	}
+}
+
+// roundTrip is an http.RoundTripper made of a function.
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// Backend.Check gives up at its deadline too when the other start began
+// after the server did not answer, where Check waits to restart the link.
+func TestBackendCheckRestartWaitEndsAtTheDeadline(t *testing.T) {
+	dir := t.TempDir()
+	link := NewLink(fakeLinkArgv(t), append(fakeLinkEnvFor("then-silent"), "CORE_FAKE_APP_DIR="+dir))
+	link.greetTimeout = 5 * time.Second
+	b := NewBackend(NativeTarget(""), link, OpenCookieStore(filepath.Join(t.TempDir(), "cookies.json")))
+	t.Cleanup(b.Close)
+	if err := link.Check(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	b.client.Transport = roundTrip(func(*http.Request) (*http.Response, error) {
+		if err := os.WriteFile(filepath.Join(dir, "silent"), nil, 0o600); err != nil {
+			return nil, err
+		}
+		link.Restart()
+		holdStart(t, link)
+		return nil, errors.New("no answer")
+	})
+	start := time.Now()
+	err := b.Check(ctx)
+	if d := time.Since(start); !errors.Is(err, context.DeadlineExceeded) || d > 3*time.Second {
+		t.Fatalf("%v after %v, want the deadline's error at 1s", err, d)
 	}
 }
