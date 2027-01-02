@@ -1,5 +1,15 @@
 import { act, renderHook } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
+import type { Locale } from '../i18n'
+import { loadLocale } from '../i18n/catalogs'
 import { tFor } from '../i18n/i18n-context'
 import type {
   UploadAt,
@@ -69,11 +79,16 @@ const notify = vi.fn()
 const start = (
   files: File[],
   dir = '.',
-  opts: { announce?: boolean; folders?: number } = {},
+  opts: { announce?: boolean; folders?: number; locale?: Locale } = {},
   over: Partial<UploadTo> = {},
 ) =>
   act(() =>
-    startUploads(files, to(dir, over), { notify, t: tFor('en'), ...opts }),
+    startUploads(files, to(dir, over), {
+      notify,
+      t: tFor(opts.locale ?? 'en'),
+      locale: 'en',
+      ...opts,
+    }),
   )
 // Lets every pending promise run
 const settle = () => act(async () => {})
@@ -590,5 +605,30 @@ describe('file uploads', () => {
     resetFileUploads()
     await settle()
     expect(mockUpload).not.toHaveBeenCalled()
+  })
+})
+
+// The sentences of a result follow one another with the language's own marks
+describe('the result in Chinese', () => {
+  beforeAll(() => loadLocale('zh-CN'))
+
+  it('says the folders after the files saved', async () => {
+    happyPath()
+    start([file('a.pdf'), file('b.pdf')], '.', { folders: 1, locale: 'zh-CN' })
+    await settle()
+    expect(last()[0]).toBe('已上传 2 个文件。不能上传文件夹。')
+  })
+
+  it('says how many, why one failed, how many more, then the folders', async () => {
+    happyPath()
+    for (let i = 0; i < 2; i++) mockCheck.mockResolvedValueOnce(no('too_large'))
+    start([file('a'), file('b'), file('c')], '.', {
+      folders: 1,
+      locale: 'zh-CN',
+    })
+    await settle()
+    expect(last()[0]).toBe(
+      '已上传 1 个，共 3 个。a：文件超过 100 MiB（另有 1 个未上传）。不能上传文件夹。',
+    )
   })
 })

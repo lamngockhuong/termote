@@ -68,6 +68,7 @@ import { ENTER_FROM, useNewKeys } from '../hooks/use-new-keys'
 import { useReviewComposer } from '../hooks/use-review-composer'
 import { useSettings } from '../hooks/use-settings'
 import { useShortcutKey } from '../hooks/use-shortcuts'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { Trans } from '../i18n/trans'
@@ -389,7 +390,7 @@ function PaneFiles({
   | 'showView'
   | 'insertText'
 >) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const f = useFiles(paneId)
   const places = usePlaces(canPlaces)
   const placeRoots = useMemo(() => places.map((p) => p.path), [places])
@@ -553,7 +554,7 @@ function PaneFiles({
         root: f.root as string,
         dir: uploadDir(dir),
       },
-      { notify, t, ...opts },
+      { notify, t, locale, ...opts },
     )
   // What the New file box was opened for, while it is open: under which
   // root, starting in which folder, for a file or a folder
@@ -1698,7 +1699,7 @@ function PaneFiles({
 // percentage is not read out at every step. A live region, not a status
 // role: the content search's result count is the panel's status.
 function UploadStatusRow() {
-  const { t } = useT()
+  const { t, locale } = useT()
   const { status: up, asking } = useFileUploads()
   return (
     <>
@@ -1714,7 +1715,7 @@ function UploadStatusRow() {
                 ? t('files.upload.waiting')
                 : t('files.upload.running', { name: visibleUnsafe(up.name) })}
               {up.total > 1 &&
-                ` ${t('files.upload.progress', { index: up.index, total: up.total })}`}
+                `${LANGUAGES[locale].sentenceGap}${t('files.upload.progress', { index: up.index, total: up.total })}`}
             </span>
             {!up.waiting && (
               <span aria-hidden="true" className="shrink-0 tabular-nums">
@@ -1773,7 +1774,8 @@ function FilesListOverlay({
   onClose: () => void
   children: ReactNode
 }) {
-  const { t } = useT()
+  const { t, locale } = useT()
+  const [open, close] = LANGUAGES[locale].parens
   const ref = useRef<HTMLElement>(null)
   // Opened: the focus goes to the search box, or to the tree's row
   // biome-ignore lint/correctness/useExhaustiveDependencies: once opened
@@ -1808,7 +1810,7 @@ function FilesListOverlay({
           variant="ghost"
           onClick={onClose}
           aria-label={t('common.close')}
-          title={`${t('common.close')} (Esc)`}
+          title={`${t('common.close')}${open}Esc${close}`}
         >
           <X size={15} aria-hidden="true" />
         </IconButton>

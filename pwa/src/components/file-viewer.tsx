@@ -66,6 +66,7 @@ import {
   type MarkdownEditLayout as EditLayout,
   useSettings,
 } from '../hooks/use-settings'
+import { LANGUAGES, type Locale } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
@@ -473,7 +474,11 @@ const SKIP_REASONS: Record<Skipped['reason'], MessageKey> = {
   unreadable: 'files.skipped.unreadable',
 }
 
-export function describeOp(op: TableOp, t: Translate<MessageKey>): string {
+export function describeOp(
+  op: TableOp,
+  t: Translate<MessageKey>,
+  locale: Locale,
+): string {
   if (op.kind === 'cell') {
     return t('files.op.cell', {
       row: op.row + 1,
@@ -492,8 +497,11 @@ export function describeOp(op: TableOp, t: Translate<MessageKey>): string {
       op.added.reduce((sum, r) => sum + r.length, 0)
     return t('files.op.cells', { count: n })
   }
+  const [open, close] = LANGUAGES[locale].quotes
   const column =
-    op.name === null ? String(op.col + 1) : `"${visibleUnsafe(op.name)}"`
+    op.name === null
+      ? String(op.col + 1)
+      : `${open}${visibleUnsafe(op.name)}${close}`
   if (op.kind === 'delete-col') return t('files.op.deleteCol', { column })
   return t(
     op.side === 'left' ? 'files.op.insertColBefore' : 'files.op.insertColAfter',
@@ -507,7 +515,7 @@ function SkippedEdits(props: {
   skipped: Skipped[]
   onCopy: (value: string) => void
 }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   return (
     <Banner variant="warning">
       {t('files.skipped')}
@@ -515,7 +523,9 @@ function SkippedEdits(props: {
         {props.skipped.map(({ op, reason }, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: the list is replaced whole
           <li key={i} className="flex flex-wrap items-center gap-1.5 py-0.5">
-            <bdi>{describeOp(op, t)}</bdi>: {t(SKIP_REASONS[reason])}
+            <bdi>{describeOp(op, t, locale)}</bdi>
+            {LANGUAGES[locale].colon}
+            {t(SKIP_REASONS[reason])}
             {op.kind === 'cell' && (
               <Button
                 size="sm"

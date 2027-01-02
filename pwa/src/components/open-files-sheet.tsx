@@ -1,4 +1,5 @@
 import { Files, FolderTree, Pin, X } from 'lucide-react'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import { type TabListProps, tabTitle } from './file-tab-bar'
 import { FOCUS_RING, IconButton } from './ui/button'
@@ -47,7 +48,8 @@ export function OpenFilesSheet({
   isOpen,
   onDismiss,
 }: TabListProps & { isOpen: boolean; onDismiss: () => void }) {
-  const { t } = useT()
+  const { t, locale } = useT()
+  const { sentenceGap } = LANGUAGES[locale]
   const show = (id: string | null) => {
     onActivate(id)
     onDismiss()
@@ -83,7 +85,10 @@ export function OpenFilesSheet({
                     {tab.name}
                   </span>
                   {tab.missing && (
-                    <span className="sr-only"> {t('files.tabs.notFound')}</span>
+                    <span className="sr-only">
+                      {sentenceGap}
+                      {t('files.tabs.notFound')}
+                    </span>
                   )}
                   {tab.dirty && (
                     <>
@@ -92,7 +97,7 @@ export function OpenFilesSheet({
                         className="size-1.5 shrink-0 rounded-full bg-accent"
                       />
                       <span className="sr-only">
-                        {' '}
+                        {sentenceGap}
                         {t('files.tabs.unsaved')}
                       </span>
                     </>

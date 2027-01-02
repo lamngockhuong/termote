@@ -1,5 +1,6 @@
 import { Lock } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { splitPath } from '../utils/files-format'
@@ -49,7 +50,7 @@ export function ChangeRowButton({
   disabled?: boolean
 }) {
   const [dir, name] = splitPath(path)
-  const { t } = useT()
+  const { t, locale } = useT()
   return (
     <button
       type="button"
@@ -65,7 +66,8 @@ export function ChangeRowButton({
       </span>
       {code && (
         <span className="sr-only">
-          {STATUS[code] ? t(STATUS[code]) : code}:{' '}
+          {STATUS[code] ? t(STATUS[code]) : code}
+          {LANGUAGES[locale].colon}
         </span>
       )}
       <span className="flex min-w-0 flex-1 items-baseline gap-1.5 truncate">
