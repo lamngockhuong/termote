@@ -539,7 +539,12 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   bytes, control and format characters (zero-width, bidi) removed; argv and the environment never
   leave the server. tmux: one `list-panes -a`, read by `#{n:}` byte lengths keyed by session id and
   window index (a path can hold `\n` or `:`; psmux numbers panes per session), with `-u` on
-  tmux. psmux expands no `#{n:}`: it gets `psmuxPaneFormat`, one pane a line,
+  tmux. On macOS tmux tells no folder once the first process of the pane's foreground job has ended
+  (`git log | less`, and for a moment after each command): then, in the snapshot, `PaneDir`,
+  `paneFolders` and a split, it is the folder the live processes of that job work in
+  (`foregroundFolders`, `server/tmux_folder_darwin.go`, from the pane's pid, never a dead pane's),
+  read from the system for at most 100 ms. Processes in different folders, or one of another user among
+  them, tell none, and no other folder (the pane's first shell, the last one read) stands in for it. psmux expands no `#{n:}`: it gets `psmuxPaneFormat`, one pane a line,
   `<nonce>|#{session_id}|#{window_index}|#{pane_index}|#{pane_active}|#{pane_current_command}|#{pane_current_path}`,
   the nonce 16 hex digits from `crypto/rand`, new for each call (psmux copies text outside `#{}` as
   it is; hex holds no `%`, which would make psmux run strftime over the line). A line runs from the
@@ -1225,8 +1230,9 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   makes it close the window's last pane, which closes the window too. The layout actions
   (`layoutPane`, never on psmux: 501) read the pane the same way first, then target its `%N`
   only, argv through `tmuxCmd`: `split-window -d -h|-v -t %N -c <dir> -P -F '#{pane_id}'` (`-d`
-  keeps the focus; without a cwd `<dir>` is the format `#{pane_current_path}`, which tmux
-  expands, else the checked directory through `tmuxLiteral`, so tmux expands nothing in it; the
+  keeps the focus; without a cwd `<dir>` is, on macOS, the folder of the pane's foreground job when
+  `foregroundFolders` tells it, through `tmuxLiteral`, else the format `#{pane_current_path}`, which tmux
+  expands; with one, the checked directory through `tmuxLiteral`, so tmux expands nothing in it; the
   reply must be a `%N`); `resize-pane -Z -t %N` once or twice from the reply's
   `#{window_zoomed_flag}` and `#{pane_active}` (zooming focuses the pane, for every client);
   `list-panes -t %N` for the order and the focused pane, `swap-pane -d -s %N -t <neighbour>`

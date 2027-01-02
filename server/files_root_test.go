@@ -903,8 +903,8 @@ func TestTmuxPaneRootAfterServerRestart(t *testing.T) {
 	rr := newRootResolver(newGitRunner())
 	open := func(dir string) (filesRoot, string) {
 		t.Helper()
-		if err := tmuxCmd(ctx, "-f", "/dev/null", "new-session", "-d", "-s", tmuxSession, "-c", dir, "exec sleep 60").Run(); err != nil {
-			t.Fatal(err)
+		if out, err := tmuxCmd(ctx, "-f", "/dev/null", "new-session", "-d", "-s", tmuxSession, "-c", dir, "exec sleep 60").CombinedOutput(); err != nil {
+			t.Fatalf("new-session: %v %s", err, out)
 		}
 		var key string
 		waitUntil(t, "pane directory", func() bool {
@@ -927,6 +927,12 @@ func TestTmuxPaneRootAfterServerRestart(t *testing.T) {
 	if err := tmuxCmd(ctx, "kill-server").Run(); err != nil {
 		t.Fatal(err)
 	}
+	// kill-server returns before the server has ended, and one on its way
+	// out drops a new client ("server exited unexpectedly").
+	waitUntil(t, "the old server gone", func() bool {
+		_, err := tmuxCmd(ctx, "list-sessions").Output()
+		return tmuxNoServer(err)
+	})
 	rootB, keyB := open(b)
 	if rootB.Root != b {
 		t.Errorf("root after restart = %q (keys %q, %q), want %q", rootB.Root, keyA, keyB, b)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -43,7 +44,11 @@ func TestTmuxSplitPane(t *testing.T) {
 		}
 		lines := strings.Split(strings.TrimSpace(args()), "\n")
 		want := "split-window -d " + tc.flag + " -t %7 -c " + tc.c + " -P -F #{pane_id}"
-		if len(lines) != 2 || lines[1] != want {
+		asked := 1
+		if tc.cwd == "" && runtime.GOOS == "darwin" {
+			asked = 2 // the folder of the pane's job too (foregroundFolders)
+		}
+		if len(lines) != asked+1 || lines[asked] != want {
 			t.Errorf("argv = %q, want %q", lines, want)
 		}
 	}

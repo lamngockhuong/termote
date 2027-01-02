@@ -817,11 +817,16 @@ func attachTmuxPaneNames(groups []tmuxGroup, texts map[string]tmuxPaneText) {
 	}
 }
 
-// tmuxPaneFormat is every pane of every session: its window, its index and
-// whether it is the window's active one, then the command and the directory,
+// tmuxLivePID is a pane's first process, 0 once the pane is dead (kept after
+// its program ended): its pid may be another process's by then.
+const tmuxLivePID = "#{?pane_dead,0,#{pane_pid}}"
+
+// tmuxPaneFormat is every pane of every session: its window, its index,
+// whether it is the window's active one and its pid, then the command and the
+// directory,
 // each after its length in bytes (#{n:}). A directory can hold a newline or
 // a ':', so the output is read by those lengths, never split into lines.
-const tmuxPaneFormat = "#{session_id}:#{window_index}:#{pane_index}:#{pane_active}:" +
+const tmuxPaneFormat = "#{session_id}:#{window_index}:#{pane_index}:#{pane_active}:" + tmuxLivePID + ":" +
 	"#{n:pane_current_command}:#{pane_current_command}#{n:pane_current_path}:#{pane_current_path}"
 
 // tmuxWindowKey names a window across sessions: psmux numbers panes per
@@ -832,6 +837,7 @@ type tmuxWindowKey struct{ sessionID, index string }
 type tmuxPaneProc struct {
 	index  int
 	active bool
+	pid    int // tmuxLivePID; 0 on psmux
 	proc   ProcessInfo
 }
 
@@ -867,6 +873,7 @@ func newPsmuxNonce() string {
 type tmuxPaneEntry struct {
 	w                      tmuxWindowKey
 	idx, active, cmd, path string
+	pid                    int
 }
 
 // tmuxPaneReader reads the entry at the start of b, returning what follows
@@ -904,6 +911,11 @@ func readTmuxPaneSized(b []byte) (e tmuxPaneEntry, rest []byte, ok bool) {
 	if e.active, b, ok = field(b); !ok {
 		return e, nil, false
 	}
+	var pid string
+	if pid, b, ok = field(b); !ok || !tmuxIndexRe.MatchString(pid) {
+		return e, nil, false
+	}
+	e.pid, _ = strconv.Atoi(pid)
 	if e.cmd, b, ok = sized(b); !ok {
 		return e, nil, false
 	}
@@ -1009,7 +1021,7 @@ func collectTmuxPanes(out []byte, read tmuxPaneReader) map[tmuxWindowKey][]tmuxP
 			order = append(order, k)
 		}
 		if name := processName(e.cmd); name != "" {
-			procs[k] = tmuxPaneProc{index: n, active: e.active == "1", proc: ProcessInfo{Name: name, Cwd: processCwd(e.path)}}
+			procs[k] = tmuxPaneProc{index: n, active: e.active == "1", pid: e.pid, proc: ProcessInfo{Name: name, Cwd: processCwd(e.path)}}
 		}
 	}
 	windows := map[tmuxWindowKey][]tmuxPaneProc{}
@@ -1072,6 +1084,7 @@ func tmuxPaneProcesses(ctx context.Context) map[tmuxWindowKey][]tmuxPaneProc {
 	var got map[tmuxWindowKey][]tmuxPaneProc
 	if err == nil {
 		got = parse(out)
+		fillTmuxFolders(got)
 	}
 	now := time.Now()
 	tmuxProcs.Lock()
@@ -1098,15 +1111,54 @@ func tmuxPaneProcesses(ctx context.Context) map[tmuxWindowKey][]tmuxPaneProc {
 	return all
 }
 
+// fillTmuxFolders gives each pane tmux told no folder for the one its
+// foreground job works in, where that can be told (foregroundFolders).
+func fillTmuxFolders(windows map[tmuxWindowKey][]tmuxPaneProc) {
+	var pids []int
+	for _, panes := range windows {
+		for _, p := range panes {
+			if p.proc.Cwd == "" && p.pid > 0 {
+				pids = append(pids, p.pid)
+			}
+		}
+	}
+	if len(pids) == 0 {
+		return
+	}
+	dirs := foregroundFolders(pids)
+	for _, panes := range windows {
+		for i, p := range panes {
+			if p.proc.Cwd == "" {
+				panes[i].proc.Cwd = processCwd(dirs[p.pid])
+			}
+		}
+	}
+}
+
+// tmuxForegroundFolder is foregroundFolders for the pane id (%N) alone, ""
+// when it tells none.
+func tmuxForegroundFolder(ctx context.Context, id string) string {
+	if tmuxIsPsmux {
+		return ""
+	}
+	out, err := tmuxCmd(ctx, "display-message", "-p", "-t", id, "#{pane_id}:"+tmuxLivePID).Output()
+	got, pid, _ := strings.Cut(strings.TrimSpace(string(out)), ":")
+	if err != nil || got != id || !positivePID(pid) {
+		return ""
+	}
+	n, _ := strconv.Atoi(pid)
+	return foregroundFolders([]int{n})[n]
+}
+
 // tmuxFolderFormat is tmuxPaneFormat with whether the pane is dead (kept
 // after its program ended) in place of active, and no command.
-const tmuxFolderFormat = "#{session_id}:#{window_index}:#{pane_index}:#{pane_dead}:" +
+const tmuxFolderFormat = "#{session_id}:#{window_index}:#{pane_index}:#{pane_dead}:" + tmuxLivePID + ":" +
 	"0:#{n:pane_current_path}:#{pane_current_path}"
 
 // paneFolders reads the folder of every pane now, past what
 // tmuxPaneProcesses keeps, in one reply: between two, a pane may end. A reply
 // that failed, cannot be read to its end or does not tell the folder of a
-// live pane is an error; a dead one has none. psmux may not know a pane's
+// live pane (nor does foregroundFolders) is an error; a dead one has none. psmux may not know a pane's
 // folder, which is left out there: Windows deletes no folder a process works
 // in.
 func (tmuxMux) paneFolders(ctx context.Context) ([]string, error) {
@@ -1119,7 +1171,12 @@ func (tmuxMux) paneFolders(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("tmux list-panes: %w", err)
 	}
+	type unknown struct {
+		at, pid int
+		w       tmuxWindowKey
+	}
 	var dirs []string
+	var ask []unknown
 	for b := out; len(b) > 0; {
 		e, rest, ok := read(b)
 		if !ok {
@@ -1127,9 +1184,21 @@ func (tmuxMux) paneFolders(ctx context.Context) ([]string, error) {
 		}
 		dir := processCwd(e.path)
 		if dir == "" && !tmuxIsPsmux && e.active != "1" {
-			return nil, fmt.Errorf("tmux list-panes: no folder for a live pane of %s:%s", e.w.sessionID, e.w.index)
+			ask = append(ask, unknown{at: len(dirs), pid: e.pid, w: e.w})
 		}
 		dirs, b = append(dirs, dir), rest
+	}
+	if len(ask) > 0 {
+		pids := make([]int, len(ask))
+		for i, u := range ask {
+			pids[i] = u.pid
+		}
+		told := foregroundFolders(pids)
+		for _, u := range ask {
+			if dirs[u.at] = processCwd(told[u.pid]); dirs[u.at] == "" {
+				return nil, fmt.Errorf("tmux list-panes: no folder for a live pane of %s:%s", u.w.sessionID, u.w.index)
+			}
+		}
 	}
 	if len(dirs) == 0 {
 		return nil, errors.New("tmux list-panes: no pane")
@@ -1690,7 +1759,9 @@ func layoutPane(ctx context.Context, paneID string) (tmuxResolvedPane, error) {
 // SplitPane opens a pane beside or under paneID with split-window -d, which
 // leaves the focus where it is, and returns its %N. Without cwd it starts in
 // paneID's directory (#{pane_current_path}, which tmux expands); a cwd goes
-// through tmuxLiteral, so tmux expands nothing in it.
+// through tmuxLiteral, so tmux expands nothing in it, and so does the folder
+// of the pane's foreground job where tmux may tell none (macOS): it would
+// open the pane in Termote's own.
 func (tmuxMux) SplitPane(ctx context.Context, paneID string, dir SplitDir, cwd string) (string, error) {
 	p, err := layoutPane(ctx, paneID)
 	if err != nil {
@@ -1701,6 +1772,9 @@ func (tmuxMux) SplitPane(ctx context.Context, paneID string, dir SplitDir, cwd s
 		flag = "-v"
 	}
 	start := "#{pane_current_path}"
+	if cwd == "" && runtime.GOOS == "darwin" {
+		cwd = tmuxForegroundFolder(ctx, p.paneID)
+	}
 	if cwd != "" {
 		start = tmuxLiteral(cwd)
 	}
@@ -2072,8 +2146,9 @@ func tmuxAgentSession(ctx context.Context, paneID string, find func(string, int)
 // goes last so a ':' in it is kept; a session name has none (tmux turns it
 // into '_', psmux refuses it). The path is the foreground process's working
 // directory, verbatim (psmux too: pwsh 7 and cmd.exe keep it in step,
-// Windows PowerShell 5.1 does not). The key it returns keys the root's
-// state, so it must be unique on the server. A restarted tmux numbers its
+// Windows PowerShell 5.1 does not), or the foreground job's when tmux tells
+// none (foregroundFolders). The key it returns keys the root's state, so it
+// must be unique on the server. A restarted tmux numbers its
 // panes from %0 again, so there the key is the pane id with the server's
 // pid: a new pane never starts from the root an old one with its id had.
 // psmux numbers panes per session (two sessions both have %1) and does not
@@ -2091,6 +2166,9 @@ func (tmuxMux) PaneDir(ctx context.Context, paneID string) (string, string, erro
 	if err != nil || len(parts) != 7 || !w.matches(parts[0], parts[5], parts[1], parts[2]) ||
 		!tmuxPaneIDRe.MatchString(parts[2]) || !positivePID(parts[3]) || !positivePID(parts[4]) {
 		return "", "", errUnknownPane
+	}
+	if parts[6] == "" {
+		parts[6] = tmuxForegroundFolder(ctx, parts[2])
 	}
 	if parts[6] == "" || strings.HasPrefix(parts[6], "#{") {
 		return "", "", errUnsupported
