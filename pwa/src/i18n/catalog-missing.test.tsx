@@ -168,11 +168,14 @@ describe('a catalog that cannot be loaded', () => {
   })
 
   // The loader keeps failing, as the import() of a browser that keeps a
-  // failed module does
+  // failed module does. So does the file at an address it failed at once:
+  // the one address the page names must be asked for in another form.
   it('asks for the file at another address when it tries again', async () => {
-    const file = (words: string) =>
-      `data:text/javascript,export default ${encodeURIComponent(words)}//`
-    window.termoteCatalogs = { ja: file('null.gone') }
+    const source = `if (!globalThis.catalogThere) throw new Error('gone')
+      export default { 'common.next': '次へ' }//`
+    window.termoteCatalogs = {
+      ja: `data:text/javascript,${encodeURIComponent(source)}`,
+    }
     show()
     await settle()
     expect(LOADERS[JA]).toHaveBeenCalledTimes(1)
@@ -182,7 +185,7 @@ describe('a catalog that cannot be loaded', () => {
     await settle()
     expect(screen.getByText(NOTICE)).toBeInTheDocument()
 
-    window.termoteCatalogs = { ja: file('{"common.next":"次へ"}') }
+    vi.stubGlobal('catalogThere', true)
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await settle()
     expect(screen.getByText('ja:次へ saved:ja stale:false')).toBeInTheDocument()
