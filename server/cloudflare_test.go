@@ -239,7 +239,7 @@ func TestStatusCloudflare(t *testing.T) {
 		t.Fatalf("status: %d", code)
 	}
 	out := tc.stdout.String()
-	for _, want := range []string{"Cloudflare: https://term.example.com (Access: off)", "Client header: CF-Connecting-IP", "Cloudflare Access is OFF"} {
+	for _, want := range []string{"Cloudflare: https://term.example.com (Access sign-in: off)", "Client header: CF-Connecting-IP", "Cloudflare Access is OFF"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("status misses %q:\n%s", want, out)
 		}
@@ -268,7 +268,7 @@ func TestPanelCloudflare(t *testing.T) {
 		t.Fatalf("code %d", code)
 	}
 	out := tc.stdout.String()
-	for _, want := range []string{"https://term.example.com/", "Cloudflare: https://term.example.com (Access: off)", "Cloudflare Access is OFF"} {
+	for _, want := range []string{"https://term.example.com/", "Cloudflare: https://term.example.com (Access sign-in: off)", "Cloudflare Access is OFF"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("panel misses %q:\n%s", want, out)
 		}
@@ -404,10 +404,10 @@ func TestMenuStartCloudflare(t *testing.T) {
 
 func TestDescribeAccess(t *testing.T) {
 	for r, want := range map[accessResult]string{
-		{State: accessOn}:                "on",
-		{State: accessOff}:               "off",
-		{accessUnknown, "not reachable"}: "unknown, not reachable",
-		{State: accessUnknown}:           "unknown",
+		{State: accessOn}:                "Access sign-in: on; tunnel not checked",
+		{State: accessOff}:               "Access sign-in: off",
+		{accessUnknown, "not reachable"}: "Access sign-in: unknown, not reachable",
+		{State: accessUnknown}:           "Access sign-in: unknown",
 	} {
 		if got := describeAccess(r); got != want {
 			t.Errorf("%+v: %q, want %q", r, got, want)

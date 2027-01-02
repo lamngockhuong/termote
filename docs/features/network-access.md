@@ -171,6 +171,8 @@ Termote never runs `cloudflared` nor holds a tunnel token: the user runs the tun
   answered (on), Termote answered (off, with a loud warning) or neither could be told
   (`server/cloudflare.go#probeCloudflareAccess`, `#classifyAccess`, `#cli.reportCloudflareAccess`;
   `server/cli_start.go#cli.reportStarted`, `#cli.cmdStatus`). The check never fails the command.
+  Access answers before the tunnel, so the line for on adds that the tunnel was not checked
+  (`server/cloudflare.go#describeAccess`).
 - A warning at every start reminds the user to put Cloudflare Access in front
   (`server/cli_start.go#cli.warnExposure`).
 - `--no-cloudflare` drops it; giving both is refused (`server/cloudflare.go#proxyFlags.checkSet`).

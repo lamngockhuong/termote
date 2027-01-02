@@ -2088,7 +2088,7 @@ func (c *cli) cmdStatus(args []string) error {
 			fmt.Fprintf(c.out, "  Cloudflare: %s\n", cloudflareURL(saved.Cloudflare))
 		} else if saved.Cloudflare != "" {
 			r := cloudflareProbe(context.Background(), saved.Cloudflare)
-			fmt.Fprintf(c.out, "  Cloudflare: %s (Access: %s)\n", cloudflareURL(saved.Cloudflare), describeAccess(r))
+			fmt.Fprintf(c.out, "  Cloudflare: %s (%s)\n", cloudflareURL(saved.Cloudflare), describeAccess(r))
 			if r.State == accessOff {
 				c.warnf("Cloudflare Access is OFF for %s: anyone on the Internet reaches the sign-in page (%s)", saved.Cloudflare, cloudflareAccessDocs)
 			}
