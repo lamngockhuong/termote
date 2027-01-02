@@ -92,6 +92,7 @@ jobs:
               - 'website/**'
               - 'pwa/**'
               - 'scripts/check-site-installs.mjs'
+              - 'scripts/check-site-locales.mjs'
               - 'scripts/install.sh'
               - 'scripts/install.ps1'
               - 'server/agent-guide.md'
@@ -1601,6 +1602,9 @@ jobs:
       - name: Run website install check tests
         run: ./tests/test-check-site-installs.sh
 
+      - name: Run website language check tests
+        run: node --test tests/test-check-site-locales.mjs
+
       - name: Run spec reference check tests
         run: ./tests/test-check-spec-refs.sh
 
@@ -1747,6 +1751,9 @@ jobs:
       - name: Test the download page's logic
         run: node --test website/src/desktop-release.test.mjs website/src/detect-platform.test.mjs
 
+      - name: Test the languages and their texts
+        run: node --test website/src/locales.test.mjs website/src/texts/texts.test.mjs
+
       # The PWA's too: the site publishes the interactive demo, as deploy does
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --filter @termote/website... --filter termote...
@@ -1836,6 +1843,14 @@ jobs:
             cmp "${pair%%:*}" "site/${pair#*:}" || {
               echo "::error::${pair%%:*} differs from the build: commit what the build makes of it"; exit 1; }
           done
+
+      # A docs page with no translation is built in English under every
+      # language: it must point to the English one, out of the sitemap. Node
+      # alone, like the check above; it imports website/src/*.mjs, this
+      # repository's own, from the checkout.
+      - name: Check the site's languages
+        if: needs.build-website.result == 'success'
+        run: node scripts/check-site-locales.mjs site .
 
       # llms-full.txt and llms-small.txt are the docs as text, committed and
       # served from the tag, so they only have to be right in the release
