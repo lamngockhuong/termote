@@ -1089,7 +1089,8 @@ func (d *desktop) currentConnection(b *core.Backend, seq uint64) bool {
 }
 
 // unreached is the end of connection seq that did not reach b: the offline
-// page, with nothing of b's left in the windows or the menu.
+// page, with nothing of b's left in the windows or the menu, but for a
+// window with unsaved changes, which keeps its page (leaveUnreached).
 func (d *desktop) unreached(b *core.Backend, seq uint64) {
 	d.navMu.Lock()
 	defer d.navMu.Unlock()
@@ -1097,23 +1098,30 @@ func (d *desktop) unreached(b *core.Backend, seq uint64) {
 	if !d.currentConnection(b, seq) {
 		return
 	}
-	// No page counts there: the count shown would be stale.
-	go d.badge.Set(0)
-	// Nor do its agents keep this computer awake, or wait in the menu.
+	// The windows Go opened show what cannot be reached now.
+	offline, others := d.wins.leaveUnreached()
+	d.closeAll(others)
+	if offline {
+		// No page counts there: the count shown would be stale.
+		go d.badge.Set(0)
+		// Nor does one tell its hidden workspaces. A page that stays tells
+		// neither again unless it changes.
+		d.forgetHidden()
+	}
+	// Its agents neither keep this computer awake nor wait in the menu.
 	if d.awake != nil {
 		d.awake.Reset()
 	}
-	d.forgetWaiting()
+	d.resetWaiting()
 	// Nor are its web addresses offered.
 	d.setWebLinks(b, "", "")
-	// The windows Go opened show what cannot be reached now.
-	d.closeWindows()
-	d.wins.setOffline(true)
 	// A deep link held by the startup page waits for the target to come
 	// back (backOnline).
 	d.startArm = 0
 	d.wins.setStarting(false)
-	setMainURL(d, "/desktop/offline")
+	if offline {
+		setMainURL(d, "/desktop/offline")
+	}
 	d.applyTitle(d.mainID())
 }
 
@@ -1152,6 +1160,7 @@ func (d *desktop) connectionEnded(ctx context.Context, b *core.Backend, seq uint
 		setMainURL(d, to)
 	}
 	d.wins.setOffline(false)
+	d.wins.takeKept()
 	// The version and its watch are b's: set under d.mu only while b is
 	// still the target, before the menu's wait for the main thread, so a
 	// target change meanwhile (useBackend resets them under d.mu) keeps
@@ -1252,8 +1261,9 @@ var setMainURL = func(d *desktop, url string) {
 
 // backOnline sends the main window from the offline page back to Termote
 // once the event feed reached the target again, when the target is reached.
+// Windows kept with unsaved changes stay on their page; the menu follows.
 func (d *desktop) backOnline() {
-	if !d.wins.isOffline() {
+	if !d.wins.isOffline() && !d.wins.isKept() {
 		return
 	}
 	b, seq := d.beginConnect()
@@ -1324,7 +1334,7 @@ func (d *desktop) feedConnected() {
 	d.waiting.Poke()
 	// The server came up after the app (at login): the offline page does not
 	// try again by itself.
-	if d.wins.isOffline() {
+	if d.wins.isOffline() || d.wins.isKept() {
 		go d.backOnline()
 	}
 	d.webAddressesChanged()

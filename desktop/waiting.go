@@ -107,9 +107,19 @@ func (d *desktop) startWaiting() {
 // forgetWaiting empties the list and names nobody until the page posts
 // the hidden workspaces again: the target changed or cannot be reached.
 func (d *desktop) forgetWaiting() {
+	d.forgetHidden()
+	d.resetWaiting()
+}
+
+// forgetHidden drops the page's word on its hidden workspaces.
+func (d *desktop) forgetHidden() {
 	if d.proxy != nil {
 		d.proxy.Prefs.ForgetHidden()
 	}
+}
+
+// resetWaiting drops the agents read as waiting.
+func (d *desktop) resetWaiting() {
 	if d.waiting != nil {
 		d.waiting.Reset()
 	}

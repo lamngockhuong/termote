@@ -179,6 +179,8 @@ Everything it changes on the server, it changes by running the server's own CLI.
 - **Unsaved changes:** quitting, closing a window for good or restarting for an update asks first, in a native
   dialog, while a window edits a file whose changes the device does not keep (sensitive, or too large)
   (`desktop/unsaved.go#desktop.holdQuit`, `#desktop.allowRestart`, `pwa/src/utils/desktop-unsaved.ts#reportUnsaved`).
+  A target that cannot be reached does not replace a page with such changes: the offline page waits until they
+  are saved or discarded (`desktop/unsaved.go#windowSet.leaveUnreached`).
 - **Updates:** Settings > About learns of a newer Termote from the target's
   `termote update --check --json`, never from GitHub; the app runs `termote update` itself after a
   native dialog, and updates its own binary separately (`desktop/internal/core/release.go`,
@@ -262,7 +264,7 @@ Everything it changes on the server, it changes by running the server's own CLI.
 ```mermaid
 stateDiagram-v2
     [*] --> Linking: app starts, target chosen
-    Linking --> Offline: no greeting / server not running
+    Linking --> Offline: no greeting / server not running, no unsaved changes
     Offline --> Linking: Start, Install, or server comes up
     Linking --> SignedOut: 401
     SignedOut --> SignedIn: first run auto-pair, or Pair automatically / manual form
