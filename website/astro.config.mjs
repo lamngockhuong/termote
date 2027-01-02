@@ -7,6 +7,9 @@ import starlight from "@astrojs/starlight";
 import starlightLlmsTxt from "starlight-llms-txt";
 import starlightVersions from "starlight-versions";
 import { ARCHIVED, MOVED } from "./src/archived.mjs";
+import { ENGLISH, LOCALES, localeOfPath } from "./src/locales.mjs";
+import { sitePages } from "./src/site-pages.mjs";
+import { SITE_TEXTS } from "./src/texts/site.mjs";
 import { desktopDownloads, parseDesktopReleases } from "./src/desktop-release.mjs";
 
 // Page views and four events (src/scripts/track-events.js), counted by
@@ -31,6 +34,21 @@ const cliVersion = /var cliVersion = "(\d+\.\d+\.\d+)"/.exec(
 )?.[1];
 if (!cliVersion) throw new Error("no version in server/cli_version.go");
 const DESKTOP = desktopDownloads(cliVersion, parseDesktopReleases(process.env.TERMOTE_DESKTOP_RELEASES));
+
+// Every page with a source file, for the sitemap and, as __TERMOTE_PAGES__,
+// src/route-data.ts: Vite bundles that one, so it cannot read the folders.
+const PAGES = sitePages(fileURLToPath(new URL(".", import.meta.url)));
+
+// A sidebar entry's name in every language (src/texts/site.mjs)
+const label = (key) => ({
+  label: SITE_TEXTS.en.sidebar[key],
+  translations: Object.fromEntries(
+    LOCALES.filter(({ lang }) => lang !== ENGLISH.lang && SITE_TEXTS[lang]?.sidebar?.[key]).map(({ lang }) => [
+      lang,
+      SITE_TEXTS[lang].sidebar[key],
+    ]),
+  ),
+});
 
 // The date of the last commit to a page's source, for the sitemap's lastmod:
 // a build date would mark every page changed on every release. Needs the
@@ -67,14 +85,26 @@ const satteriExternal = {
 
 export default defineConfig({
   site: SITE,
-  vite: { define: { __TERMOTE_DESKTOP__: JSON.stringify(DESKTOP) }, plugins: [satteriExternal] },
+  vite: {
+    define: { __TERMOTE_DESKTOP__: JSON.stringify(DESKTOP), __TERMOTE_PAGES__: JSON.stringify([...PAGES]) },
+    plugins: [satteriExternal],
+  },
   integrations: [
     // Starlight adds no sitemap of its own when one is here; the i18n block
-    // keeps its hreflang alternates (en, vi)
+    // keeps its hreflang alternates, made of the pages the filter leaves
     sitemap({
-      i18n: { defaultLocale: "en", locales: { en: "en", vi: "vi" } },
-      // Not the archived docs, nor the pages that only send a reader on
-      filter: (page) => !ARCHIVED.test(new URL(page).pathname) && !MOVED.test(new URL(page).pathname),
+      i18n: {
+        defaultLocale: ENGLISH.lang,
+        locales: Object.fromEntries(LOCALES.map(({ prefix, lang }) => [prefix || lang, lang])),
+      },
+      // Not the archived docs, nor the pages that only send a reader on, nor
+      // a page in English under another language's prefix (Starlight's
+      // fallback, whose canonical is the English page: src/route-data.ts)
+      filter: (page) => {
+        const path = new URL(page).pathname;
+        const fallback = localeOfPath(path) !== ENGLISH && !PAGES.has(path);
+        return !ARCHIVED.test(path) && !MOVED.test(path) && !fallback;
+      },
       // The interactive demo: the PWA's demo build, which deploy-website.yml
       // copies into the site after this build
       customPages: [`${SITE}/demo/`],
@@ -114,9 +144,8 @@ export default defineConfig({
         SiteTitle: "./src/components/SiteTitle.astro",
       },
       title: "Termote",
-      // The home page's description, for pages without one of their own
-      description:
-        "Open-source, self-hosted PWA to control Claude Code, Codex and your tmux, Herdr or Zellij sessions from your phone or another computer.",
+      // For a page without one of its own; in another language, route-data.ts
+      description: SITE_TEXTS.en.description,
       // Prompt Owl, generated from assets/branding by `make brand-assets`.
       // The header draws it inline (src/components/SiteTitle.astro), which
       // does not read this option; kept so dropping the override brings the
@@ -127,7 +156,7 @@ export default defineConfig({
         alt: "",
       },
       customCss: ["./src/styles/custom.css"],
-      // noindex for the archived 0.x docs, JSON-LD on the home page
+      // noindex for the archived 0.x docs, JSON-LD, the links between languages
       routeMiddleware: "./src/route-data.ts",
       // The date of the page's last commit, from git (full history in CI)
       lastUpdated: true,
@@ -177,82 +206,56 @@ export default defineConfig({
         },
       ],
       defaultLocale: "root",
-      locales: {
-        root: { label: "English", lang: "en" },
-        vi: { label: "Tiếng Việt", lang: "vi" },
-      },
+      locales: Object.fromEntries(LOCALES.map(({ prefix, label, lang }) => [prefix || "root", { label, lang }])),
       sidebar: [
-        { label: "Getting Started", link: "/getting-started/", translations: { vi: "Bắt đầu" } },
-        { label: "Download", link: "/download/", translations: { vi: "Tải về" } },
+        { ...label("gettingStarted"), link: "/getting-started/" },
+        { ...label("download"), link: "/download/" },
         {
-          label: "Installation",
-          translations: { vi: "Cách cài đặt" },
+          ...label("installation"),
           items: [
-            { label: "Container", link: "/installation/docker/" },
-            { label: "Native", link: "/installation/native/" },
-            { label: "Desktop App", link: "/installation/desktop/", translations: { vi: "Ứng dụng desktop" } },
-            { label: "Install with an agent", link: "/installation/agent/", translations: { vi: "Cài bằng agent" } },
+            { ...label("container"), link: "/installation/docker/" },
+            { ...label("native"), link: "/installation/native/" },
+            { ...label("desktopApp"), link: "/installation/desktop/" },
+            { ...label("installWithAnAgent"), link: "/installation/agent/" },
             { label: "Tailscale", link: "/installation/tailscale/" },
             { label: "Cloudflare Tunnel", link: "/installation/cloudflare/" },
           ],
         },
         {
-          label: "Guides",
-          translations: { vi: "Hướng dẫn" },
+          ...label("guides"),
           items: [
-            {
-              label: "Claude Code from Your Phone",
-              link: "/guides/claude-code-from-phone/",
-              translations: { vi: "Claude Code từ điện thoại" },
-            },
-            {
-              label: "Remote Control Alternatives",
-              link: "/guides/remote-control-alternatives/",
-              translations: { vi: "Lựa chọn thay Remote Control" },
-            },
+            { ...label("claudeCodeFromYourPhone"), link: "/guides/claude-code-from-phone/" },
+            { ...label("remoteControlAlternatives"), link: "/guides/remote-control-alternatives/" },
           ],
         },
         {
-          label: "Usage",
-          translations: { vi: "Sử dụng" },
+          ...label("usage"),
           items: [
-            { label: "Agent Chat", link: "/usage/agent-chat/", translations: { vi: "Chat với agent" } },
-            { label: "Agent Overview", link: "/usage/overview/", translations: { vi: "Tổng quan agent" } },
-            { label: "Color Themes", link: "/usage/themes/", translations: { vi: "Theme màu" } },
-            { label: "Theme Library", link: "/themes/", translations: { vi: "Thư viện theme" } },
-            { label: "Files", link: "/usage/files/", translations: { vi: "File" } },
-            { label: "Editing Files", link: "/usage/file-editing/", translations: { vi: "Sửa file" } },
-            { label: "File Previews", link: "/usage/file-previews/", translations: { vi: "Xem trước file" } },
-            { label: "Changes", link: "/usage/changes/", translations: { vi: "Thay đổi" } },
-            {
-              label: "Command Gate",
-              link: "/usage/command-gate/",
-              translations: { vi: "Xếp hàng lệnh nặng" },
-            },
-            { label: "Gestures", link: "/usage/gestures/", translations: { vi: "Cử chỉ" } },
-            { label: "Herdr Plugin", link: "/usage/herdr-plugin/", translations: { vi: "Plugin Herdr" } },
-            { label: "Keyboard", link: "/usage/keyboard/", translations: { vi: "Bàn phím" } },
-            {
-              label: "Keyboard Shortcuts",
-              link: "/usage/keyboard-shortcuts/",
-              translations: { vi: "Phím tắt và bảng lệnh" },
-            },
-            { label: "Machines", link: "/usage/machines/", translations: { vi: "Máy" } },
-            { label: "Orchestrator", link: "/usage/orchestrator/" },
-            { label: "Pair a Device", link: "/usage/devices/", translations: { vi: "Ghép cặp thiết bị" } },
-            { label: "Prompt Templates", link: "/usage/prompt-templates/", translations: { vi: "Mẫu prompt" } },
-            { label: "Security Model", link: "/usage/security/", translations: { vi: "Mô hình bảo mật" } },
-            { label: "Sessions", link: "/usage/sessions/", translations: { vi: "Phiên" } },
-            { label: "Settings", link: "/usage/settings/", translations: { vi: "Cài đặt" } },
-            { label: "Tasks", link: "/usage/tasks/", translations: { vi: "Task" } },
+            { ...label("agentChat"), link: "/usage/agent-chat/" },
+            { ...label("agentOverview"), link: "/usage/overview/" },
+            { ...label("colorThemes"), link: "/usage/themes/" },
+            { ...label("themeLibrary"), link: "/themes/" },
+            { ...label("files"), link: "/usage/files/" },
+            { ...label("editingFiles"), link: "/usage/file-editing/" },
+            { ...label("filePreviews"), link: "/usage/file-previews/" },
+            { ...label("changes"), link: "/usage/changes/" },
+            { ...label("commandGate"), link: "/usage/command-gate/" },
+            { ...label("gestures"), link: "/usage/gestures/" },
+            { ...label("herdrPlugin"), link: "/usage/herdr-plugin/" },
+            { ...label("keyboard"), link: "/usage/keyboard/" },
+            { ...label("keyboardShortcuts"), link: "/usage/keyboard-shortcuts/" },
+            { ...label("machines"), link: "/usage/machines/" },
+            { ...label("orchestrator"), link: "/usage/orchestrator/" },
+            { ...label("pairADevice"), link: "/usage/devices/" },
+            { ...label("promptTemplates"), link: "/usage/prompt-templates/" },
+            { ...label("securityModel"), link: "/usage/security/" },
+            { ...label("sessions"), link: "/usage/sessions/" },
+            { ...label("settings"), link: "/usage/settings/" },
+            { ...label("tasks"), link: "/usage/tasks/" },
           ],
         },
-        { label: "About", link: "/about/", translations: { vi: "Giới thiệu" } },
-        {
-          label: "Changelog",
-          link: "https://github.com/lamngockhuong/termote/releases",
-          translations: { vi: "Nhật ký thay đổi" },
-        },
+        { ...label("about"), link: "/about/" },
+        { ...label("changelog"), link: "https://github.com/lamngockhuong/termote/releases" },
       ],
     }),
   ],

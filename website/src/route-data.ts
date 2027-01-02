@@ -1,5 +1,12 @@
 import { defineRouteMiddleware } from "@astrojs/starlight/route-data";
 import { ARCHIVED } from "./archived.mjs";
+import { englishPath, LOCALES } from "./locales.mjs";
+import { SITE_TEXTS } from "./texts/site.mjs";
+import { textsFor } from "./texts/texts.mjs";
+
+// The paths of the pages with a source file (astro.config.mjs)
+declare const __TERMOTE_PAGES__: string[];
+const PAGES = new Set(__TERMOTE_PAGES__);
 
 const SITE = "https://termote.ohnice.app";
 const REPO = "https://github.com/lamngockhuong/termote";
@@ -14,7 +21,7 @@ const homeGraph = {
       "@id": `${SITE}/#website`,
       url: `${SITE}/`,
       name: "Termote",
-      inLanguage: ["en", "vi"],
+      inLanguage: LOCALES.map((l) => l.lang),
       publisher: { "@id": `${SITE}/#author` },
     },
     {
@@ -111,12 +118,42 @@ function docsGraph(route: Route, path: string) {
   };
 }
 
+// The head's links between languages and, on a page shown in English because
+// the language has no file for it (Starlight's fallback), its address: search
+// engines are sent to the English page. No noindex on such a page for that:
+// it would contradict the canonical.
+function languageLinks(route: Route, path: string) {
+  // Starlight names every language, whether the page is translated or not
+  route.head = route.head.filter(
+    ({ tag, attrs }) =>
+      !(tag === "link" && attrs?.rel === "alternate" && attrs.hreflang) ||
+      PAGES.has(new URL(String(attrs.href)).pathname),
+  );
+  if (!route.isFallback) return;
+  const english = `${SITE}${englishPath(path)}`;
+  for (const { tag, attrs } of route.head) {
+    if (tag === "link" && attrs?.rel === "canonical") attrs.href = english;
+    if (tag === "meta" && attrs?.property === "og:url") attrs.content = english;
+  }
+}
+
 export const onRequest = defineRouteMiddleware((context) => {
   const route = context.locals.starlightRoute;
   const path = context.url.pathname;
 
   if (ARCHIVED.test(path)) {
     route.head.push({ tag: "meta", attrs: { name: "robots", content: "noindex, follow" }, content: "" });
+  }
+
+  languageLinks(route, path);
+
+  // The site's description in the page's language, where the page has none
+  // (Starlight's `description` option is one text for all)
+  if (!route.entry.data.description) {
+    for (const { tag, attrs } of route.head) {
+      if (tag === "meta" && (attrs?.name === "description" || attrs?.property === "og:description"))
+        attrs.content = textsFor(SITE_TEXTS, route.lang).description;
+    }
   }
 
   // A page whose frontmatter sets its <title> shares that title, not the
@@ -128,8 +165,11 @@ export const onRequest = defineRouteMiddleware((context) => {
     }
   }
 
-  const isHome = path === "/" || path === "/vi/";
-  if (!isHome && !ARCHIVED.test(path) && route.entry.data.template === "doc" && route.id !== "404") {
+  const isHome = englishPath(path) === "/";
+  // No article data on a page in English under another language: the English
+  // page has it
+  const isArticle = route.entry.data.template === "doc" && route.id !== "404";
+  if (!isHome && isArticle && !route.isFallback && !ARCHIVED.test(path)) {
     route.head.push({
       tag: "script",
       attrs: { type: "application/ld+json" },

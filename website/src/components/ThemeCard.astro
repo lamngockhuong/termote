@@ -3,49 +3,26 @@
 // take it. "Copy JSON" stays hidden until ThemeLibrary.astro's script shows
 // it; the download is a plain link.
 import type { LibraryTheme } from "../theme-library";
+import { THEMES } from "../texts/themes.mjs";
+import { fill, textsFor } from "../texts/texts.mjs";
 import ThemePreview from "./ThemePreview.astro";
 
 interface Props {
-  lang: "en" | "vi";
+  // A language tag of src/locales.mjs
+  lang: string;
   theme: LibraryTheme;
 }
 
 const { lang, theme } = Astro.props;
 
-const S = {
-  en: {
-    dark: "Dark theme",
-    light: "Light theme",
-    both: "Dark and light theme",
-    by: (author: string) => `by ${author}`,
-    license: (name: string) => `${name} license`,
-    source: "Source",
-    basedOn: "Based on the work of",
-    copy: "Copy JSON",
-    download: "Download file",
-    refused: "The browser did not allow copying. Download the file instead.",
-    preview: { text: "Text", muted: "Muted text", button: "Button" },
-  },
-  vi: {
-    dark: "Theme tối",
-    light: "Theme sáng",
-    both: "Theme tối và sáng",
-    // "for iTerm2 by": how theme-library.json credits who ported a theme
-    by: (author: string) => `của ${author.replace(", for iTerm2 by ", ", bản cho iTerm2 của ")}`,
-    license: (name: string) => `Giấy phép ${name}`,
-    source: "Nguồn",
-    basedOn: "Dựa trên theme của",
-    copy: "Sao chép JSON",
-    download: "Tải file",
-    refused: "Trình duyệt không cho sao chép. Bạn hãy tải file về.",
-    preview: { text: "Chữ chính", muted: "Chữ phụ", button: "Nút" },
-  },
-}[lang];
+const S = textsFor(THEMES, lang).card;
 
 const mode = theme.sides.length > 1 ? S.both : S[theme.sides[0].mode];
+// "… , for iTerm2 by …": how theme-library.json credits who ported a theme
+const [author, porter] = theme.author.split(", for iTerm2 by ");
 const credits = [
-  { ...theme, lead: `${mode} ${S.by(theme.author)}` },
-  ...(theme.basedOn ? [{ ...theme.basedOn, lead: `${S.basedOn} ${theme.basedOn.author}` }] : []),
+  { ...theme, lead: fill(porter ? S.byPorted : S.by, { mode, author, porter }) },
+  ...(theme.basedOn ? [{ ...theme.basedOn, lead: fill(S.basedOn, { author: theme.basedOn.author }) }] : []),
 ];
 ---
 
@@ -60,8 +37,8 @@ const credits = [
         <p class="tl-credit">
           {credit.lead}
           <br />
-          <a href={credit.licenseUrl} aria-label={`${S.license(credit.license)}: ${theme.name}, ${credit.author}`}>
-            {S.license(credit.license)}
+          <a href={credit.licenseUrl} aria-label={`${fill(S.license, { name: credit.license })}: ${theme.name}, ${credit.author}`}>
+            {fill(S.license, { name: credit.license })}
           </a>
           {" · "}
           <a href={credit.source} aria-label={`${S.source}: ${theme.name}, ${credit.author}`}>

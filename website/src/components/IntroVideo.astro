@@ -3,16 +3,18 @@
 // video/ (`TermoteIntro`, poster `TermotePoster`). Until then only its poster
 // is on the page, loaded as it nears the screen; a tap puts the player in its
 // place and starts it. Its captions (public/video/*.vtt, the words on screen)
-// are on in the page's language.
+// are on in the page's language, in English where there are none in it.
 interface Props {
   label: string;
-  lang: "en" | "vi";
+  // A language tag of src/locales.mjs
+  lang: string;
 }
 const { label, lang } = Astro.props;
 const captions = [
   { srclang: "en", label: "English" },
   { srclang: "vi", label: "Tiếng Việt" },
 ];
+const shown = captions.some((c) => c.srclang === lang) ? lang : "en";
 ---
 
 <div class="intro-video">
@@ -49,7 +51,7 @@ const captions = [
             src={`/video/termote-intro.${c.srclang}.vtt`}
             srclang={c.srclang}
             label={c.label}
-            default={c.srclang === lang}
+            default={c.srclang === shown}
           />
         ))
       }
