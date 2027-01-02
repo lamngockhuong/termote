@@ -9,6 +9,7 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"regexp"
 	"slices"
 	"strconv"
@@ -23,6 +24,7 @@ import (
 // translation holds as many of each.
 var plainTexts = map[string]bool{"shortcut.failedBody": true, "update.msg.noBrew": true}
 
+// scripts/i18n-rules.mjs repeats these rules: change both.
 var (
 	codeRe = regexp.MustCompile(`<code>([^<>]*)</code>`)
 	tagRe  = regexp.MustCompile(`</?[a-zA-Z](?:[^<>"']|"[^"]*"|'[^']*')*>`)
@@ -210,19 +212,17 @@ func TestTextFiles(t *testing.T) {
 			t.Errorf("%s: %s", f.Name(), p)
 		}
 	}
-	for name, data := range map[string]string{
-		"a key twice":        `{"native":{"a":"x","a":"y"},"notify":{}}`,
-		"a section twice":    `{"native":{},"notify":{},"native":{}}`,
-		"an unknown section": `{"native":{},"notify":{},"other":{}}`,
-		"a section missing":  `{"native":{}}`,
-	} {
-		if fileProblem([]byte(data)) == "" {
-			t.Errorf("%s passes", name)
+	for _, c := range readTextCases(t).Files {
+		if p := fileProblem([]byte(c.Source)); (p == "") != c.OK {
+			t.Errorf("%s: %q, want fine %v", c.Name, p, c.OK)
 		}
 	}
 }
 
 func fileProblem(data []byte) string {
+	if !json.Valid(data) {
+		return "no JSON"
+	}
 	d := json.NewDecoder(bytes.NewReader(data))
 	var at []map[string]bool
 	key := true
@@ -265,84 +265,41 @@ func fileProblem(data []byte) string {
 	return ""
 }
 
+// textCases are texts and files the checks above let through or refuse.
+// scripts/i18n-rules.mjs has the same rules for the release, and its test
+// (tests/test-i18n-status.mjs) reads the same file.
+type textCases struct {
+	Texts []struct {
+		Name, Key, English, Text string
+		OK                       bool
+	}
+	Files []struct {
+		Name, Source string
+		OK           bool
+	}
+}
+
+func readTextCases(t *testing.T) (c textCases) {
+	t.Helper()
+	data, err := os.ReadFile("testdata/text-cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &c); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Texts) == 0 || len(c.Files) == 0 {
+		t.Fatal("no cases")
+	}
+	return c
+}
+
 // What the check of a translation lets through, and what it refuses.
 func TestTextProblems(t *testing.T) {
-	const (
-		english = `Run <code>termote update</code> on %s, then see <a href="https://a.example/x">the notes</a> (v%s).`
-		amp     = `Run <code>brew upgrade termote &amp;&amp; termote restart</code>.`
-	)
-	for _, text := range []string{
-		english,
-		`%[2]s: <a href="https://a.example/x">ghi chú</a>, %[1]s: <code>termote update</code>`,
-		`%[2]s %[1]s <code>termote update</code><a href="https://a.example/x">说明</a>。`,
-	} {
-		if p := textProblems("k", english, text); len(p) > 0 {
-			t.Errorf("%q: %v", text, p)
+	for _, c := range readTextCases(t).Texts {
+		if p := textProblems(c.Key, c.English, c.Text); (len(p) == 0) != c.OK {
+			t.Errorf("%s: %q: %v, want fine %v", c.Name, c.Text, p, c.OK)
 		}
-	}
-	if p := textProblems("k", amp, `请运行 <code>brew upgrade termote &amp;&amp; termote restart</code>。`); len(p) > 0 {
-		t.Error(p)
-	}
-	link := `<a href="https://a.example/x">n</a>`
-	code := `<code>termote update</code>`
-	for name, text := range map[string]string{
-		"an extra tag":           code + link + `%s %s<b>x</b>`,
-		"an extra script":        code + link + `%s %s<script>alert(1)</script>`,
-		"an extra void tag":      code + link + `%s %s<img src=x onerror=alert(1)>`,
-		"a closing tag too many": code + link + `%s %s</main>`,
-		"a comment":              code + link + `%s %s<!-- x -->`,
-		"a tag left out":         code + `n %s %s`,
-		"a tag doubled":          code + code + link + `%s %s`,
-		"a closing tag left out": code + `<a href="https://a.example/x">n %s %s`,
-		"tags turned around":     code + `</a>n<a href="https://a.example/x"> %s %s`,
-		"tags crossed":           `<code>termote update<a href="https://a.example/x"></code>n</a>%s %s`,
-		"a changed attribute":    code + `<a href="https://b.example/x">n</a>%s %s`,
-		"another scheme":         code + `<a href="javascript:alert(1)">n</a>%s %s`,
-		"an added attribute":     code + `<a href="https://a.example/x" onclick="x()">n</a>%s %s`,
-		"an attribute with >":    code + `<a href="https://a.example/x" title=">">n</a>%s %s`,
-		"a tag's case":           code + `<A href="https://a.example/x">n</A>%s %s`,
-		"a bare &":               code + link + `%s & %s`,
-		"an entity":              code + link + `%s &lt; %s`,
-		"a bare <":               code + link + `%s < %s`,
-		"a bare >":               code + link + `%s > %s`,
-		"an unfinished tag":      code + link + `%s %s <img src=x`,
-		"changed code":           `<code>termote upgrade</code>` + link + `%s %s`,
-		"an added address":       code + link + `%s %s https://b.example`,
-		"an added domain":        code + link + `%s %s evil.dev/x`,
-		"a verb left out":        code + link + `%s`,
-		"a verb too many":        code + link + `%s %s %s`,
-		"an argument twice":      code + link + `%[1]s %[1]s`,
-		"an argument past":       code + link + `%[2]s %s`,
-		"another verb":           code + link + `%s %d`,
-		"a % that is no verb":    code + link + `%s %s 100%`,
-		"a % before a letter":    code + link + `%s %s 5%。`,
-		"a broken index":         code + link + `%[x]s %s`,
-		"an index not closed":    code + link + `%s %[2s`,
-		"a doubled %":            code + link + `%s %s 5%%`,
-		"nothing":                " \n",
-	} {
-		if len(textProblems("k", english, text)) == 0 {
-			t.Errorf("%s passes: %q", name, text)
-		}
-	}
-	for name, c := range map[string][2]string{
-		"an argument moved out of its code": {`<code>%s</code> %s`, `<code>%[2]s</code> %[1]s`},
-		"code unescaped":                    {amp, `<code>brew upgrade termote && termote restart</code>`},
-		"an address changed":                {`See https://%s: x`, `Xem http://%s: x`},
-		"a path changed":                    {`See herdr.dev/docs.`, `Xem herdr.dev/other.`},
-		"a width changed":                   {`%.1f MB`, `%f MB`},
-		"English itself":                    {`a & b`, `a & b`},
-	} {
-		if len(textProblems("k", c[0], c[1])) == 0 {
-			t.Errorf("%s passes: %q", name, c[1])
-		}
-	}
-	// A dialog's > is as many in a translation.
-	if p := textProblems("shortcut.failedBody", "%s: Settings > App", "%s: Cài đặt > App"); len(p) > 0 {
-		t.Error(p)
-	}
-	if len(textProblems("shortcut.failedBody", "%s: Settings > App", "%s: Cài đặt")) == 0 {
-		t.Error("a > left out passes")
 	}
 }
 
