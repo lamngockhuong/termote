@@ -1,12 +1,18 @@
 import { render, screen } from '@testing-library/react'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { AgentFilterBar } from '../components/agent-filter-bar'
+import { JobOwnerChip, JobWaitsChip } from '../components/job-card'
+import { JobDetail } from '../components/job-detail'
+import { JobPRChip } from '../components/job-pr-chip'
+import { RunCliStart, runState } from '../components/job-run-section'
 import { LanNetworkBanner } from '../components/lan-network-banner'
 import { OrchestratorIcon } from '../components/orchestrator-icon'
 import { reorderPausedHint } from '../components/session-sidebar'
 import { subagentFacts } from '../components/subagent-tree'
 import { ToolbarRail } from '../components/toolbar-rail'
+import type { Job } from '../hooks/use-mux-api'
 import { taskItems } from '../hooks/use-tasks'
+import { ciSetNumbers } from '../utils/job-ci'
 import { formatRunning } from '../utils/running-commands'
 import { resetLabel } from '../utils/usage-format'
 import type { Locale } from '.'
@@ -28,6 +34,15 @@ const RAIL = {
 } satisfies Parameters<typeof ToolbarRail>[0]
 
 type Row = readonly [Locale, string]
+
+const job = (over: Partial<Job> = {}): Job => ({
+  id: 'a',
+  title: 'Fix login',
+  state: 'todo',
+  updated: 'u1',
+  live: {},
+  ...over,
+})
 
 describe('joined texts', () => {
   it.each<Row>([
@@ -154,6 +169,114 @@ describe('joined texts', () => {
     const now = new Date(2026, 9, 14, 12).getTime()
     const at = new Date(2026, 9, 28, 9).toISOString()
     expect(resetLabel(at, now, tFor(locale), locale)).toBe(text)
+  })
+
+  it.each<Row>([
+    ['en', 'Waits on: Fix login, Add tests'],
+    ['vi', 'Đang chờ: Fix login, Add tests'],
+    ['zh-CN', '等待：Fix login、Add tests'],
+  ])('names the jobs a job waits on in %s', (locale, name) => {
+    renderWithLocale(
+      <JobWaitsChip
+        job={job({ id: 'c', waitsOn: ['a', 'b'] })}
+        jobs={[job(), job({ id: 'b', title: 'Add tests' })]}
+      />,
+      locale,
+    )
+    expect(screen.getByTestId('job-waits')).toHaveAttribute('title', name)
+  })
+
+  it.each<Row>([
+    ['en', 'Pull requests #1, #2: checks failed'],
+    ['zh-CN', '拉取请求 #1、#2：检查未通过'],
+  ])('lists pull requests in %s', (locale, name) => {
+    renderWithLocale(
+      <JobPRChip
+        summary={{ count: 2, numbers: [1, 2], worst: 'fail' } as never}
+      />,
+      locale,
+    )
+    expect(screen.getByRole('img', { name })).toBeInTheDocument()
+  })
+
+  it.each<Row>([
+    ['en', '#12, #15'],
+    ['vi', '#12, #15'],
+    ['zh-CN', '#12、#15'],
+  ])('lists the pull requests of a grant in %s', (locale, text) => {
+    expect(ciSetNumbers('12@abc,15@def', locale)).toBe(text)
+  })
+
+  it.each<Row>([
+    ['en', '. '],
+    ['vi', '. '],
+    ['zh-CN', '。'],
+  ])('goes on after what a job says in %s', (locale, stop) => {
+    const t = tFor(locale)
+    const left = job({
+      run: { kind: 'claude' },
+      runView: { used: true },
+      dispatch: { error: 'tab_left' },
+    } as Partial<Job>)
+    expect(runState(left, t, locale).state).toBe(
+      `${t('jobs.run.used')}${stop}${t('jobs.run.leftTab')}`,
+    )
+    renderWithLocale(
+      <JobOwnerChip
+        job={job({
+          owners: [{ status: 'running', paneId: '%1', ref: 'web:claude' }],
+        } as Partial<Job>)}
+        onFilter={vi.fn()}
+      />,
+      locale,
+    )
+    expect(
+      screen.getByRole('button', {
+        name: `${t('jobs.card.assignedBy', { ref: 'web:claude' })}${stop}${t('shell.orchestrator.open')}`,
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it.each<Row>([
+    ['en', ' '],
+    ['vi', ' '],
+    ['zh-CN', ''],
+  ])('puts whole sentences side by side in %s', (locale, gap) => {
+    const t = tFor(locale)
+    const { container } = renderWithLocale(
+      <RunCliStart
+        job={job({
+          run: { kind: 'claude', afterCheck: true },
+          runView: { approved: true, loosens: true },
+        } as Partial<Job>)}
+      />,
+      locale,
+    )
+    expect(container.textContent).toBe(
+      [
+        t('jobs.run.cliStart', { command: 'termote agents start --job a' }),
+        t('jobs.run.cliStartAfter'),
+        t('jobs.run.once'),
+      ].join(gap),
+    )
+  })
+
+  it.each<Row>([
+    ['en', 'State changed: Done'],
+    ['zh-CN', '状态已更改：已完成'],
+  ])('says what an event was in %s', (locale, text) => {
+    renderWithLocale(
+      <JobDetail
+        job={job({
+          events: [{ at: '2026-11-23T10:00:00Z', kind: 'state', text: 'done' }],
+        } as Partial<Job>)}
+        now={Date.parse('2026-11-23T10:00:00Z')}
+      />,
+      locale,
+    )
+    expect(
+      screen.getByText((_, el) => el?.textContent === text),
+    ).toBeInTheDocument()
   })
 
   it('leaves English when no provider names a language', () => {

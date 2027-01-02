@@ -7,6 +7,7 @@ import {
 } from '../contexts/open-machine-context'
 import { runJob, setJobAfterCheck, setJobCheck } from '../hooks/use-jobs'
 import { type Job, RequestError } from '../hooks/use-mux-api'
+import { LANGUAGES, type Locale } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
@@ -83,6 +84,7 @@ const isBang = (l: string) => l.trimStart().startsWith('!')
 export function runState(
   job: Job,
   t: Translate<MessageKey>,
+  locale: Locale,
 ): { state: string; tone: string } {
   const { run, runView: view, dispatch } = job
   if (dispatch?.lease)
@@ -91,7 +93,7 @@ export function runState(
     const used = t(view.blocked ? errorKey(view.blocked) : 'jobs.run.used')
     const left = LEFT[dispatch?.error ?? '']
     return {
-      state: left ? `${used}. ${t(left)}` : used,
+      state: left ? `${used}${LANGUAGES[locale].stop}${t(left)}` : used,
       tone: 'text-warning',
     }
   }
@@ -141,7 +143,7 @@ type Run = NonNullable<Job['run']>
 
 // The agent, its mode and the worktree of a run
 export function RunSummary({ run }: { run: Run }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const kind = agentLabel(run.kind)
   const heads = (run.afterCheck && run.afterHeads) || []
   return (
@@ -173,7 +175,11 @@ export function RunSummary({ run }: { run: Run }) {
       {heads.length > 0 && (
         <span className="block text-warning">
           {t('jobs.chain.keptFrom', {
-            shas: markHiddenLine(heads.map((h) => h.slice(0, 12)).join(', ')),
+            shas: markHiddenLine(
+              heads
+                .map((h) => h.slice(0, 12))
+                .join(LANGUAGES[locale].listComma),
+            ),
           })}
         </span>
       )}
@@ -215,7 +221,7 @@ export function RunLoosens() {
 // What an approval of job's run allows besides Automation, while there is one
 // to give or one in force
 export function RunCliStart({ job }: { job: Job }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const view = job.runView
   if (!runApprovable(job) && !(runOpen(job) && view?.approved)) return null
   return (
@@ -223,8 +229,9 @@ export function RunCliStart({ job }: { job: Job }) {
       {t('jobs.run.cliStart', {
         command: `termote agents start --job ${visibleUnsafe(job.id)}`,
       })}
-      {job.run?.afterCheck && ` ${t('jobs.run.cliStartAfter')}`}
-      {view?.loosens && ` ${t('jobs.run.once')}`}
+      {job.run?.afterCheck &&
+        `${LANGUAGES[locale].sentenceGap}${t('jobs.run.cliStartAfter')}`}
+      {view?.loosens && `${LANGUAGES[locale].sentenceGap}${t('jobs.run.once')}`}
     </p>
   )
 }
@@ -312,7 +319,7 @@ export function JobRunSection({
   canChain,
   jobs = NO_JOBS,
 }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const checkId = useId()
   const chainId = useId()
   const [busy, setBusy] = useState(false)
@@ -358,7 +365,7 @@ export function JobRunSection({
       setBusy(false)
     }
   }
-  const { state, tone } = runState(job, t)
+  const { state, tone } = runState(job, t, locale)
   const failure = untoldFailure(job)
   const canApproveNow = runApprovable(job)
   if (

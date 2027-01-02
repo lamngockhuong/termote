@@ -12,6 +12,7 @@ import {
   type StartAgentKind,
 } from '../hooks/use-mux-api'
 import { saveSchedule, scheduleById } from '../hooks/use-schedules'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
@@ -306,7 +307,8 @@ export function ScheduleEditSheet({
         {proposal && !schedule && (
           <p role="status" className={HINT}>
             {t('jobs.schedules.form.proposalHint')}
-            {proposal.from && ` ${t('jobs.schedules.proposal.from')}`}
+            {proposal.from &&
+              `${LANGUAGES[locale].sentenceGap}${t('jobs.schedules.proposal.from')}`}
           </p>
         )}
         {enable !== undefined && (
