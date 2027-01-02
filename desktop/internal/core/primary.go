@@ -501,14 +501,19 @@ func sendOpen(dir, query string) error {
 // SendLink hands the link of query to the primary of dir, trying again while
 // it is busy, for at most the handover's time: what a copy that quits for
 // its update does with a link it got meanwhile (macOS), so its new copy
-// opens it.
+// opens it. A primary that closes also cuts, without a word, a connection
+// it had not accepted yet: only one that does so twice in a row is a copy
+// that does not open links.
 func SendLink(dir, query string) error {
 	start := time.Now()
+	cut := false
 	for {
 		err := sendOpen(dir, query)
-		if err == nil || errors.Is(err, errNoOpen) || time.Since(start) > claimWaits.handover {
+		noOpen := errors.Is(err, errNoOpen)
+		if err == nil || noOpen && cut || time.Since(start) > claimWaits.handover {
 			return err
 		}
+		cut = noOpen
 		time.Sleep(claimWaits.poll)
 	}
 }
