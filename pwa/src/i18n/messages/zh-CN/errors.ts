@@ -30,7 +30,7 @@ export default {
   'errors.review_ask_user_only': '审查只能由你在已登录的浏览器中回应',
   'errors.review_files_changed': '智能体提问后，待审查的文件有更改，请重新阅读',
   'errors.review_file_invalid':
-    '无法审查该文件：它不是任务的 worktree 中的普通文件，或者含有机密信息',
+    '无法审查该文件：它不是任务的 worktree 中的普通文件，或者属于含有密码、密钥等信息的敏感文件',
   'errors.review_no_worktree': '任务没有 worktree，没有可供审查的文件',
   'errors.base_not_found': '找不到基准分支对应的提交',
   'errors.base_required': '这是主 worktree，请指定基准分支',
@@ -59,7 +59,7 @@ export default {
     '已退出登录，但由该登录配对的设备仍处于配对状态',
   'errors.dirty': 'worktree 中有未提交的更改或未跟踪的文件',
   'errors.draft_changed': '终端输入框中的内容有变化，没有发送任何内容',
-  'errors.draft_cli_refused': '从命令行不能发送用户的草稿',
+  'errors.draft_cli_refused': '不能从命令行发送用户的草稿',
   'errors.draft_not_submitted': '已按下 Enter，但草稿仍在输入框中，请查看终端',
   'errors.duplicate_name': '有两项的名称相同',
   'errors.empty_match': '该模式会匹配空文本',
@@ -71,8 +71,7 @@ export default {
   'errors.backend_changed': 'Termote 已切换到另一个终端后端，请重试',
   'errors.finish_agent_elsewhere':
     '任务的智能体在 Termote 之前使用的终端后端中，这里看不到它。请先切换回该后端',
-  'errors.finish_agent_left':
-    '打开此页面后，智能体已退出。请重新查看任务，再重试',
+  'errors.finish_agent_left': '你查看后，智能体已退出。请重新查看任务，再重试',
   'errors.finish_agent_changed': '任务的窗格中现在运行的是另一个智能体',
   'errors.finish_agent_working': '智能体正在工作，请等它停下',
   'errors.finish_env_changed':
@@ -92,7 +91,7 @@ export default {
   'errors.finish_from_job_agent':
     'Termote 自动启动的任务，其智能体不能清理由定时任务或触发器创建的任务',
   'errors.finish_new_turn':
-    '打开此页面后，智能体又有了新的回答。请先阅读最新回答，再重试',
+    '你查看后，智能体又有了新的回答。请先阅读最新回答，再重试',
   'errors.finish_other_job':
     '另一个任务正在使用此任务的智能体，或者可能拥有它的 worktree',
   'errors.finish_user_pwa_only':
@@ -121,7 +120,7 @@ export default {
   'errors.grant_invalid': '不能授权此命令前缀',
   'errors.job_not_mine': '此任务不是由这个 Termote 创建或启动的',
   'errors.own_layout_unknown': 'Termote 保存的布局来自其他版本，无法在此更改',
-  'errors.review_nothing_new': '任务的拉取请求没有可发送的审查',
+  'errors.review_nothing_new': '任务的拉取请求没有可发送的审查意见',
   'errors.grant_not_found': '此授权已不存在',
   'errors.grant_outside_worktree':
     '任务的智能体不在任务的 worktree 中工作，无法授权编辑文件',
@@ -145,7 +144,7 @@ export default {
   'errors.input_has_draft': '终端的输入框中已有文本，请先在那里发送或清除',
   'errors.input_busy': '发往此窗格的上一条消息仍在发送，请重试',
   'errors.input_not_ready': '智能体目前无法接收输入',
-  'errors.interrupt_pending': '刚刚已停止智能体',
+  'errors.interrupt_pending': '刚刚已经停止过智能体',
   'errors.invalid_action': '无法识别此操作',
   'errors.invalid_after': '请求的位置无效',
   'errors.invalid_amount': '数值超出范围',
@@ -276,7 +275,7 @@ export default {
   'errors.recent_unavailable': '此服务器不支持最近使用列表',
   'errors.run_not_found': '此运行记录已不存在',
   'errors.runs_program': 'Windows 可能会把此文件作为程序运行，确认后才会运行',
-  'errors.sensitive': '此文件可能包含机密信息，请先选择显示其内容',
+  'errors.sensitive': '此文件可能包含密码、密钥等信息，请先选择显示其内容',
   'errors.session_changed': '窗格中现在运行的是另一个会话',
   'errors.resume_agent_kind':
     '此标签页中的智能体无法打开该会话，请在新标签页中恢复',
@@ -304,7 +303,7 @@ export default {
   'errors.start_pending': 'Herdr 仍在处理此窗格中的上一次启动',
   'errors.start_unknown': '启动没有及时响应',
   'errors.starting': '此窗格中已有智能体正在启动',
-  'errors.step_not_confirmed': '标签页没有切换',
+  'errors.step_not_confirmed': '对话框没有切换到该选项卡',
   'errors.storage_full': '主机的存储空间已满',
   'errors.symlink': '该路径或其中的某个文件夹是符号链接',
   'errors.tab_confirm_required':
@@ -367,7 +366,7 @@ export default {
   'errors.plan_limits_off': '“读取登录信息以获取套餐限制”未开启',
   'errors.plan_limits_throttled': '套餐限制在一分钟内刚刷新过',
   'errors.plan_limits_statusline_native_only':
-    '只有直接安装在主机上的服务器才能使用状态栏',
+    '只有直接安装在主机上的服务器才能接管状态栏',
   'errors.plan_limits_statusline_settings_unreadable':
     '无法读取 Claude Code 的 settings.json，请修复后重试',
   'errors.plan_limits_statusline_managed': '状态栏由管理员的策略设置',
@@ -391,7 +390,7 @@ export default {
   'errors.claude_hook_old_claude':
     '运行 Termote 的机器上必须安装 Claude Code 2.1.330 或更高版本（且在 Termote 的 PATH 中）',
   'errors.claude_hook_browser_only':
-    '只有在用密码登录的浏览器或已配对的设备上，才能开启接收 Claude Code 的问题',
+    '只有在用密码登录的浏览器或已配对的设备上，才能开启“在 Termote 中回答问题”',
   'errors.alerts_unavailable': '此服务器不支持向其他服务发送提醒',
   'errors.invalid_webhook': '目标地址不适用于此服务',
   'errors.webhook_not_configured': '还没有保存目标地址',
@@ -424,7 +423,7 @@ export default {
   'errors.run_no_repo': '只有在 git 仓库的工作区中，任务才能自动运行',
   'errors.run_bound': '只有在任务等待第一个智能体期间，才能更改它的运行配置',
   'errors.run_user_only':
-    '此操作只能由你完成，且浏览器须已登录打开此页面的 Termote',
+    '此操作只能由你完成，且浏览器须已登录提供此页面的 Termote',
   'errors.run_prompt':
     '自动运行的任务需要提示词：不能为空，也不能是 shell 命令',
   'errors.run_prompt_hidden': '提示词中有你看不见的字符，请去掉它们',
@@ -451,7 +450,7 @@ export default {
   'errors.pr_trigger_not_found': '此触发器已不存在',
   'errors.too_many_pr_triggers': '最多 20 个触发器，请先删除一个',
   'errors.pr_trigger_bypass':
-    '触发器的智能体不能以“绕过权限”模式运行，也不能以 OpenCode 的“自动”模式运行：它会读取别人写的内容',
+    '触发器的智能体不能以“绕过权限”模式运行，也不能以 OpenCode 的“自动批准”模式运行：它会读取别人写的内容',
   'errors.pr_trigger_changed': '你查看后，触发器有改动，请重新查看',
   'errors.pr_trigger_base_unknown':
     '仓库在 GitHub 上没有此分支，或 gh 无权查看该仓库',

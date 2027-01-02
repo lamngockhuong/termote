@@ -61,7 +61,7 @@ export default {
   'jobs.priority.normal': '普通优先级',
   'jobs.priority.low': '低优先级',
   'jobs.finishedKeep_other':
-    '已结束的任务如果 {count} 天没有改动，会在计划下一次变动时移除；改动任务可以继续保留。',
+    '已结束的任务如果 {count} 天没有改动，会在计划下一次变动时移除；改动过的任务会继续保留。',
   'jobs.finishedCap':
     '计划达到 {max} 个任务时，会先移除最早结束的任务来腾出位置。',
   'jobs.expiry.soon_other': '{count} 天后可能移除',
@@ -83,7 +83,7 @@ export default {
   'jobs.live.unread': '本轮已结束，结果未读',
   'jobs.live.gone': '智能体已不再运行',
   'jobs.live.unknown': '无法读取',
-  'jobs.card.openPane': '打开窗格 {ref}',
+  'jobs.card.openPane': '打开窗格{ref}',
   'jobs.card.commits_other': '{count} 个提交',
   'jobs.card.files_other': '{count} 个文件有更改',
   'jobs.card.filesShort_other': '{count} 个文件',
@@ -106,7 +106,7 @@ export default {
   'jobs.card.unlocks_other': '{count} 个任务在等它',
   'jobs.card.unlocksNames': '在等它的任务：{names}',
   'jobs.card.workspace': '所在工作区：{name}',
-  'jobs.card.assignedBy': '由 {ref} 分配',
+  'jobs.card.assignedBy': '由{ref}分配',
   'jobs.owner.chip': '编排器：{ref}',
   'jobs.owner.clear': '显示所有编排器的任务',
   'jobs.detail.close': '关闭详情',
@@ -143,7 +143,7 @@ export default {
   'jobs.event.read': '已读取本轮结果',
   'jobs.event.answered': '已回应请求',
   'jobs.event.delegated': '已按授权回应请求',
-  'jobs.event.reported': '已上报请求',
+  'jobs.event.reported': '已将请求告知编排器',
   'jobs.event.stopped': '已停止本轮',
   'jobs.event.diff': '已统计更改',
   'jobs.event.state': '状态已更改',
@@ -155,9 +155,9 @@ export default {
   'jobs.event.ci': '检查',
   'jobs.event.ci_sent': '已将未通过的检查发给智能体',
   'jobs.event.ci_failed_send': '未能发送未通过的检查',
-  'jobs.event.review': '有新的审查',
-  'jobs.event.review_sent': '已将审查发给智能体',
-  'jobs.event.review_failed_send': '未能发送审查',
+  'jobs.event.review': '有新的审查意见',
+  'jobs.event.review_sent': '已将审查意见发给智能体',
+  'jobs.event.review_failed_send': '未能发送审查意见',
   'jobs.event.priority': '优先级已更改',
   'jobs.event.after': '前置任务已更改',
   'jobs.event.workspace': '工作区已更改',
@@ -225,9 +225,9 @@ export default {
   'jobs.grant.none': '没有生效中的授权',
   'jobs.grant.runLabel': '运行：{prefix}',
   'jobs.grant.editLabel': '编辑 worktree 中的文件',
-  'jobs.grant.pinnedPane': '仅限窗格 {ref} 中的智能体',
+  'jobs.grant.pinnedPane': '仅限窗格{ref}中的智能体',
   'jobs.grant.pinnedDir': '文件夹：{dir}',
-  'jobs.grant.pinnedBoth': '仅限窗格 {ref} 中的智能体，文件夹 {dir}',
+  'jobs.grant.pinnedBoth': '仅限窗格{ref}中的智能体，文件夹 {dir}',
   'jobs.grant.leftMinutes': '{n} 分钟后结束',
   'jobs.grant.leftHours': '{n} 小时后结束',
   'jobs.grant.uses_other': '已使用 {count} 次',
@@ -245,13 +245,13 @@ export default {
   'jobs.cleanup.button': '结束并清理',
   'jobs.cleanup.running': '正在清理…',
   'jobs.cleanup.title': '结束并清理此任务？',
-  'jobs.cleanup.tab': '关闭 {workspace} 中的标签页 {tab}',
+  'jobs.cleanup.tab': '关闭“{workspace}”中的标签页“{tab}”',
   'jobs.cleanup.worktree':
     '永久删除 worktree {dir}，包括其中所有被 git 忽略的文件（构建产物、已安装的依赖包、本地设置）',
   'jobs.cleanup.branch':
-    '如果拉取请求已合并，则删除分支 {branch}；否则保留该分支',
+    '如果拉取请求已合并，则删除分支{branch}；否则保留该分支',
   'jobs.cleanup.worktreeLeft':
-    '保留 worktree {dir}（分支 {branch}）及其中的所有文件，因为它不是此任务创建的',
+    '保留 worktree {dir}（分支{branch}）及其中的所有文件，因为它不是此任务创建的',
   'jobs.cleanup.review': '将任务标记为已完成',
   'jobs.cleanup.unread':
     '编排器还没有读取智能体的最后一次回答（{ago}）。如果你也没看过，请先查看。',
@@ -303,7 +303,7 @@ export default {
   'jobs.grant.kindEdit': '编辑文件',
   'jobs.grant.prefix': '命令前缀',
   'jobs.grant.prefixHint':
-    '前缀由程序名和你允许的命令组成，写法与平时输入时相同：npm test、pnpm run lint、cargo build、go test -run、rg -n。智能体请求运行的命令与前缀完全相同，或者在前缀加空格之后只跟着不是选项的词（都不以 -、@、+ 或 /name: 开头）时，才会代答。需要的选项请写进前缀。rg、cat、grep 等工具只能读取任务的 worktree 中的文件；如果授权时智能体不在该 worktree 中工作，则只能读取它当时所在文件夹中的文件',
+    '前缀由程序名和你允许的命令组成，写法与平时输入时相同：npm test、pnpm run lint、cargo build、go test -run、rg -n。只有两种命令会被代答：与前缀完全相同的命令，以及在前缀和一个空格之后只跟着非选项词的命令（这些词都不以 -、@、+ 或 /name: 开头）。需要的选项请写进前缀。rg、cat、grep 等工具只能读取任务的 worktree 中的文件；如果授权时智能体不在该 worktree 中工作，则只能读取它当时所在文件夹中的文件',
   'jobs.grant.runsCode':
     '测试、构建或脚本命令会运行智能体可以修改的代码：pnpm test 会运行它的测试文件，以及 package.json 中 test 声明的任何内容；go test 会运行包中的测试。只有在你愿意让智能体运行这些代码时，才授权此类命令',
   'jobs.grant.problem.empty': '请输入命令前缀',
@@ -317,7 +317,7 @@ export default {
   'jobs.grant.problem.path':
     'rg、cat、grep 等工具只能读取授权所限文件夹中的文件（worktree，或智能体所在的文件夹）：路径不能以 / 或 C: 这样的盘符开头，也不能包含 ..',
   'jobs.grant.editHint':
-    '对任务的 worktree 中文件的编辑请求会被代答，但任何授权都不涵盖的文件除外',
+    '智能体请求编辑任务的 worktree 中的文件时，会被代答；下列始终不涵盖的文件除外',
   'jobs.grant.editOutsideWorktree':
     '任务的智能体现在不在任务的 worktree 中工作，而编辑文件的授权只涵盖 worktree',
   'jobs.grant.editNeedsWorktree': '此任务没有 worktree，无法授权编辑文件',
@@ -336,11 +336,11 @@ export default {
   'jobs.grant.ciHint':
     '任务的拉取请求有新提交且检查未通过时，服务器会在智能体空闲时告诉它拉取请求的编号，以及如何读取未通过的检查，最多 {count} 次。服务器不会发送检查的名称（可能是别人写的），也不会发送来自其他仓库的拉取请求。',
   'jobs.grant.rounds': '已发送 {used} 次，最多 {most} 次',
-  'jobs.grant.kindReview': '发送审查',
-  'jobs.grant.reviewLabel': '将新的审查发给智能体',
+  'jobs.grant.kindReview': '发送审查意见',
+  'jobs.grant.reviewLabel': '将新的审查意见发给智能体',
   'jobs.grant.reviewHint':
-    '任务的拉取请求在最新提交上收到新的审查，并且审查要求更改或留有评论时，服务器会在智能体空闲时告诉它拉取请求的编号、审查的数量和读取方法，最多 {count} 次。只计入对仓库有权限的人，以及在此选择的机器人所做的审查。服务器不会发送审查的内容和作者，但智能体随后会读取该拉取请求的所有评论，不论是谁写的。拉取请求的作者回复讨论，不算新的审查。',
-  'jobs.grant.bots': '计入哪些审查机器人的审查',
+    '任务的拉取请求在最新提交上收到新的审查意见（要求更改或留有评论）时，服务器会在智能体空闲时告诉它拉取请求的编号、审查意见的数量和读取方法，最多 {count} 次。只计入对仓库有权限的人，以及在此选择的机器人的审查意见。服务器不会发送审查意见的内容和作者，但智能体随后会读取该拉取请求的所有评论，不论是谁写的。拉取请求的作者回复讨论，不算新的审查意见。',
+  'jobs.grant.bots': '计入哪些审查机器人的意见',
   'jobs.grant.botsNone':
     '任务的拉取请求中还没有出现过审查机器人，可输入用户名来添加',
   'jobs.grant.botAdd': '审查机器人的 GitHub 用户名',
@@ -348,10 +348,10 @@ export default {
   'jobs.grant.botInvalid': '这不是有效的 GitHub 用户名',
   'jobs.grant.botTooMany': '最多 {count} 个机器人',
   'jobs.grant.botsOf': '机器人：{bots}',
-  'jobs.review.count_other': '{count} 条审查',
+  'jobs.review.count_other': '{count} 条审查意见',
   'jobs.review.notCounted_other': '{count} 条未计入',
-  'jobs.review.send': '将新的审查发给智能体',
-  'jobs.review.autoSent': '已自动发送审查：{prs}',
+  'jobs.review.send': '将新的审查意见发给智能体',
+  'jobs.review.autoSent': '已自动发送审查意见：{prs}',
   'jobs.ci.title': '拉取请求',
   'jobs.ci.none': '任务的分支还没有拉取请求',
   'jobs.ci.checked': '{ago}检查过',
@@ -392,17 +392,17 @@ export default {
     '所有拉取请求都已合并或关闭。确认结果没有问题后，请将任务设为已完成，再从工作区的 worktree 列表中移除它的 worktree。',
   'jobs.ci.setDone': '设为已完成',
   'jobs.asks.title': '等你回答',
-  'jobs.asks.from': '来自 {ref}',
+  'jobs.asks.from': '来自{ref}',
   'jobs.asks.outdated':
     '此机器上的 Termote 版本过旧，无法保存编排器的问题。更新后即可在此回答',
   'jobs.asks.about': '相关任务：',
-  'jobs.asks.aboutMachine': '相关任务：{machine} 上的 {job}',
+  'jobs.asks.aboutMachine': '相关任务：“{machine}”上的 {job}',
   'jobs.asks.choices': '{id} 的选项',
   'jobs.asks.answerLabel': '你对 {id} 的回答',
   'jobs.asks.send': '发送',
   'jobs.asks.sendFor': '发送对 {id} 的回答',
   'jobs.asks.sent': '已发送',
-  'jobs.asks.queued': '已发送，智能体准备好后会读取',
+  'jobs.asks.queued': '已发送，智能体就绪后会读取',
   'jobs.asks.recorded': '回答已保存，等智能体空闲后自动输入',
   'jobs.asks.failed': '无法发送回答',
   'jobs.asks.dismiss': '忽略',
@@ -438,8 +438,8 @@ export default {
   'jobs.asks.scrollMore': '滚动到下方的问题',
   'jobs.asks.hide': '暂时隐藏',
   'jobs.asks.show_other': '显示 {count} 个问题',
-  'jobs.setup.open': '如何填充计划',
-  'jobs.setup.title': '让智能体填充计划',
+  'jobs.setup.open': '计划中的任务从哪里来',
+  'jobs.setup.title': '让智能体规划任务',
   'jobs.setup.intro':
     '“新建任务”可以立即添加一个任务。安装编排器技能后，Claude Code 或 Codex 智能体会规划工作，并把任务分配给你的各个窗格。',
   'jobs.setup.fromTermote': '通过 Termote 安装',
@@ -486,13 +486,13 @@ export default {
   'jobs.check.error.other': '原因：{code}',
   'jobs.run.title': '自动运行',
   'jobs.run.summary': '{kind}，权限模式：{mode}',
-  'jobs.run.from': '基于 {base}',
+  'jobs.run.from': '基于{base}',
   'jobs.run.noSetup': '不运行 worktree 初始化',
   'jobs.run.starting': 'Termote 正在启动它的智能体',
   'jobs.run.dialogClosed':
     'Termote 已停止尝试：智能体的信任对话框被关闭。点击“重试”可再启动一次',
   'jobs.run.tabLeft':
-    'Termote 已停止尝试：启动失败后，它打开的标签页可能还在，但无法与其他标签页区分。请先查看你的标签页，再重试',
+    'Termote 已停止尝试：启动失败后，它打开的标签页可能还在，但 Termote 无法分辨是哪一个。请先查看你的标签页，再重试',
   'jobs.run.worktreeLeft':
     'Termote 已停止尝试：启动失败后，它创建的 worktree 无法移除，留给你处理。请先查看，再重试',
   'jobs.run.gaveUp_other':
@@ -502,16 +502,16 @@ export default {
   'jobs.run.unsupported':
     '此服务器无法自动启动该智能体（受终端后端或系统限制）',
   'jobs.run.approved':
-    '已批准。只要“自动化”已开启，机器空闲时 Termote 就会启动它',
+    '已批准。只要“自动化”已开启，机器有余力时 Termote 就会启动它',
   'jobs.run.used':
     '你的批准只能用于启动一次，现已使用。要再启动一次，请重新批准',
   'jobs.run.leftTab':
-    '它打开的标签页可能还在，但 Termote 无法与其他标签页区分：请先查看你的标签页',
+    '它打开的标签页可能还在，但 Termote 无法分辨是哪一个：请先查看你的标签页',
   'jobs.run.leftWorktree': '它创建的 worktree 无法移除，留给你处理：请先查看',
   'jobs.run.cliStart':
     '批准后，即使“自动化”已关闭，编排器也可以用 {command} 按此处显示的内容启动此任务。',
   'jobs.run.cliStartAfter':
-    '只有在前置任务允许后，它才会启动，并基于前置任务的成果继续。',
+    '要等前置任务通过检查或由你放行后，它才会启动，并基于前置任务的成果继续。',
   'jobs.run.once':
     '由于该模式会放宽权限，每次批准只能启动一次，不论由“自动化”还是编排器启动。',
   'jobs.run.changed': '批准后内容有变化，请重新批准',
@@ -538,7 +538,7 @@ export default {
   'jobs.run.error.tab_open_failed':
     '终端后端没有打开标签页。请确认后端正在运行，且工作区仍处于打开状态',
   'jobs.run.error.pane_other_folder':
-    '新终端打开的文件夹与任务的文件夹不同。请确认该文件夹仍然存在，且没有 shell 启动文件切换文件夹',
+    '新终端打开的文件夹与任务的文件夹不同。请确认该文件夹仍然存在，且 shell 的启动文件不会切换文件夹',
   'jobs.run.error.pane_not_shown':
     '新终端没有及时出现，可能是机器繁忙。请等机器空闲后重试',
   'jobs.run.error.tab':
@@ -553,7 +553,7 @@ export default {
   'jobs.run.error.worktree_left':
     '启动失败后，它创建的 worktree 无法移除。请先查看，再重试',
   'jobs.run.error.tab_left':
-    '它打开的标签页可能还在，但 Termote 无法与其他标签页区分。请先查看你的标签页，再重试',
+    '它打开的标签页可能还在，但 Termote 无法分辨是哪一个。请先查看你的标签页，再重试',
   'jobs.run.error.mode':
     '此服务器无法以该模式启动该智能体。请为这次运行选择其他模式',
   'jobs.run.error.start':
@@ -566,11 +566,11 @@ export default {
     '智能体启动期间，任务被结束。要启动任务，请将其状态改回“待办”',
   'jobs.run.error.unapproved':
     '启动期间批准失效，或工作区切换到了与批准时不同的文件夹。请将工作区切换回来，或重新批准（由定时任务或触发器创建的，则重新保存该定时任务或触发器）',
-  'jobs.run.error.abandoned': '启动中断，例如 Termote 重新启动。请重试',
+  'jobs.run.error.abandoned': '启动过程被中断，例如 Termote 重新启动了。请重试',
   'jobs.run.error.dialog_closed':
     '智能体的信任对话框或文件夹对话框被关闭。请在方便回应时重试',
   'jobs.run.error.chain_base_missing':
-    '仓库中已没有它要接着做的那个提交。请找回该提交，或更改它的前置任务',
+    '仓库中已没有此任务的起始提交。请找回该提交，或更改它的前置任务',
   'jobs.run.error.chain_branch_exists':
     '已存在同名分支。请移除或重命名该分支，或为任务换一个分支名',
   'jobs.run.error.chain_base_other':
@@ -626,8 +626,8 @@ export default {
     '提示词中有 {count} 个你看不见的字符，此处以字符代码标出',
   'jobs.run.bangLines_other':
     '有 {count} 行以“!”开头，智能体可能会将其作为 shell 命令运行',
-  'jobs.run.onMachine': '智能体将在 {machine} 上启动',
-  'jobs.run.signIn': '要批准在 {machine} 上运行，请登录打开此页面的 Termote',
+  'jobs.run.onMachine': '智能体将在“{machine}”上启动',
+  'jobs.run.signIn': '要批准在“{machine}”上运行，请先登录提供此页面的 Termote',
   'jobs.run.checkSwitch': '智能体完成后运行仓库的检查',
   'jobs.run.checkCommands':
     '智能体提交成果后，Termote 会在任务的 worktree 中运行以下命令，最长 {minutes} 分钟：',
@@ -658,7 +658,7 @@ export default {
   'jobs.schedules.readOnly':
     '这些定时任务由更新版本的 Termote 保存，请先更新 Termote 再更改',
   'jobs.schedules.userOnly':
-    '只有登录了打开此页面的 Termote 的浏览器，才能保存定时任务或补上错过的运行',
+    '浏览器要先登录提供此页面的 Termote，才能保存定时任务或补上错过的运行',
   'jobs.schedules.when': '{repo} · {cron} · {timezone}',
   'jobs.schedules.next': '下次运行：{time}',
   'jobs.schedules.off': '已关闭：不会添加任务',
@@ -671,7 +671,7 @@ export default {
   'jobs.schedules.unapproved': '当前内容尚未批准：打开并保存即可重新批准',
   'jobs.schedules.unsupported': '此服务器无法自动启动该智能体',
   'jobs.schedules.repoClosed':
-    '{repo} 没有在任何工作区中打开：打开之前，到时间也不会运行',
+    '{repo}没有在任何工作区中打开：打开之前，到时间也不会运行',
   'jobs.schedules.checkoutClosed':
     '它要在 {path} 中运行，但没有工作区打开此文件夹：打开之前，到时间也不会运行',
   'jobs.schedules.loosens': '它的模式会放宽智能体的权限',
@@ -708,13 +708,13 @@ export default {
   'jobs.schedules.form.proposalHint':
     '此定时任务由智能体建议。在你保存之前，不会运行任何内容。',
   'jobs.schedules.form.onMachine':
-    '此定时任务保存在 {machine} 上，智能体也在那里运行',
+    '此定时任务保存在“{machine}”上，智能体也在那里运行',
   'jobs.schedules.form.titleLabel': '标题',
   'jobs.schedules.form.workspaceLabel': '工作区',
   'jobs.schedules.form.workspacePick': '选择已打开的工作区',
-  'jobs.schedules.form.workspaceKeep': '保留 {repo}（当前未打开）',
+  'jobs.schedules.form.workspaceKeep': '保留{repo}（当前未打开）',
   'jobs.schedules.form.workspaceHint':
-    '需要是 git 仓库。定时任务记住的是仓库，到时会在当时已打开的该仓库工作区中运行；没有设置分支时，必须是打开主 worktree 的工作区。',
+    '需要是 git 仓库。定时任务记住的是仓库，到时会在打开该仓库的工作区中运行；没有设置分支时，该工作区打开的必须是主 worktree。',
   'jobs.schedules.form.cronLabel': '时间（cron）',
   'jobs.schedules.form.cronHint':
     '五个字段：分钟、小时、日、月、星期。0 9 * * 1-5 表示工作日 9:00。',
@@ -731,7 +731,7 @@ export default {
     '提示词中有 {count} 个在输入框中看不见的字符，智能体也会收到它们。位置如下：',
   'jobs.schedules.form.branchHint':
     '每次运行都会创建一个 worktree，名称为此分支名加上运行时间。留空则在仓库的主 worktree 中运行，不会使用其他 worktree。',
-  'jobs.schedules.form.baseLabel': '基于（可选）',
+  'jobs.schedules.form.baseLabel': '基准分支（可选）',
   'jobs.schedules.form.setupLabel': '运行 worktree 初始化',
   'jobs.schedules.form.keepLabel': '保留的任务数',
   'jobs.schedules.form.keepHint':
@@ -753,11 +753,11 @@ export default {
   'jobs.prTriggers.readOnly':
     '这些触发器由更新版本的 Termote 保存，在这里只能查看，不能更改',
   'jobs.prTriggers.userOnly':
-    '只有登录了打开此页面的 Termote 的浏览器，才能保存或开启触发器',
+    '浏览器要先登录提供此页面的 Termote，才能保存或开启触发器',
   'jobs.prTriggers.failed': '无法连接服务器',
   'jobs.prTriggers.authors': '作者：{logins}',
   'jobs.prTriggers.reviewers': '审查者：{logins}',
-  'jobs.prTriggers.base': '合并到 {base}',
+  'jobs.prTriggers.base': '合并到{base}',
   'jobs.prTriggers.switch': '为“{title}”的拉取请求添加任务',
   'jobs.prTriggers.editLabel': '编辑“{title}”',
   'jobs.prTriggers.deleteLabel': '删除“{title}”',
@@ -771,7 +771,7 @@ export default {
   'jobs.prTriggers.waiting': '任务在等待打开该仓库的工作区',
   'jobs.prTriggers.jobGone': '任务已移除',
   'jobs.prTriggers.repoClosed':
-    '{repo} 没有在任何工作区中打开：打开之前，它的任务会一直等待',
+    '{repo}没有在任何工作区中打开：打开之前，它的任务会一直等待',
   'jobs.prTriggers.checkoutClosed':
     '它的任务要在 {path} 中运行，但没有工作区打开此文件夹：打开之前，任务会一直等待',
   'jobs.prTriggers.unapproved': '当前内容尚未批准：重新保存即可批准',
@@ -785,9 +785,9 @@ export default {
     '此版本的 Termote 已移除旧的审查类触发器。请在此重新创建，并填写自己的提示词',
   'jobs.prTriggers.legacyDismiss': '关闭',
   'jobs.prTriggers.proposals': '触发器草稿',
-  'jobs.prTriggers.proposalsOn': '{machine} 上的触发器草稿',
+  'jobs.prTriggers.proposalsOn': '“{machine}”上的触发器草稿',
   'jobs.prTriggers.proposal.from': '来自另一个 Termote 的建议',
-  'jobs.prTriggers.proposal.pane': '来自窗格 {pane} 的建议',
+  'jobs.prTriggers.proposal.pane': '来自窗格{pane}的建议',
   'jobs.prTriggers.proposal.cli': '通过 termote 命令提出的建议',
   'jobs.prTriggers.proposal.expires': '{time} 过期',
   'jobs.prTriggers.proposal.open': '查看',
@@ -811,14 +811,14 @@ export default {
   'jobs.prTriggers.form.tooOld':
     '此 Termote 版本较旧，无法核对显示的账户。请更新后重新加载此页面。',
   'jobs.prTriggers.form.reviewersTooOld':
-    '此 Termote 版本较旧，不支持审查者：没有请求你指定的人审查的拉取请求，它也会添加任务。没有保存任何内容。请更新后重新加载此页面。',
+    '此 Termote 版本较旧，不支持审查者：即使拉取请求没有请求你指定的任何人审查，它也会添加任务。没有保存任何内容。请更新后重新加载此页面。',
   'jobs.prTriggers.form.proposalTitle': '触发器草稿',
   'jobs.prTriggers.form.turnOn':
     '此触发器的当前内容尚未批准。请检查：保存即表示批准，并会开启它。在此之前不会有任何变化。',
   'jobs.prTriggers.form.turnOff':
     '此触发器的当前内容尚未批准。请检查：保存即表示批准，并会关闭它。在此之前不会有任何变化。',
   'jobs.prTriggers.form.proposalHint':
-    '此触发器由智能体为 {repo} 建议。在你保存之前，不会运行任何内容。',
+    '此触发器由智能体为{repo}建议。在你保存之前，不会运行任何内容。',
   'jobs.prTriggers.form.accounts': 'GitHub 上的账户',
   'jobs.prTriggers.form.account': '@{login} 的账户 ID 为 {id}',
   'jobs.prTriggers.form.accountNone': '@{login}：GitHub 上没有此账户',
@@ -833,11 +833,11 @@ export default {
   'jobs.prTriggers.form.newTitle': '新建拉取请求触发器',
   'jobs.prTriggers.form.editTitle': '编辑“{title}”',
   'jobs.prTriggers.form.onMachine':
-    '此触发器保存在 {machine} 上，由它用自己的 gh 读取 GitHub 并运行智能体',
+    '此触发器保存在“{machine}”上，由它用自己的 gh 读取 GitHub 并运行智能体',
   'jobs.prTriggers.form.titleLabel': '标题',
   'jobs.prTriggers.form.workspaceLabel': '工作区',
   'jobs.prTriggers.form.workspacePick': '选择已打开的工作区',
-  'jobs.prTriggers.form.workspaceKeep': '保留 {repo}（当前未打开）',
+  'jobs.prTriggers.form.workspaceKeep': '保留{repo}（当前未打开）',
   'jobs.prTriggers.form.workspaceHint':
     '需要是 GitHub 上的 git 仓库。它的新拉取请求通过 gh 读取。',
   'jobs.prTriggers.form.authorsLabel': '作者',
@@ -845,18 +845,18 @@ export default {
     'GitHub 用户名，用英文逗号或空格分隔。每个用户名都按账户 ID 记录：日后即使被别人使用，也不会匹配。',
   'jobs.prTriggers.form.reviewersLabel': '审查者（可选）',
   'jobs.prTriggers.form.reviewersHint':
-    'GitHub 用户名。填写后，只有当前至少请求了其中一人审查的拉取请求，才会添加第一个任务。只计入直接请求的个人，不计入团队。之后的轮次不再核对：审查者提交审查后，GitHub 会将其从请求中移除。',
+    'GitHub 用户名。填写后，只有当拉取请求正在请求其中至少一人审查时，才会为它添加第一个任务。只计入直接请求的个人，不计入团队。之后的轮次不再核对：审查者提交审查后，GitHub 会将其从请求中移除。',
   'jobs.prTriggers.form.reviewersInvalid': '最多填写 50 个审查者',
   'jobs.prTriggers.form.baseLabel': '基准分支',
   'jobs.prTriggers.form.baseHint':
-    '只有要合并到此分支的拉取请求才会添加任务。使用 worktree 的任务会从 GitHub 获取此分支，并基于它创建 worktree。',
+    '只为要合并到此分支的拉取请求添加任务。使用 worktree 的任务会从 GitHub 获取此分支，并基于它创建 worktree。',
   'jobs.prTriggers.form.baseMissing': '请填写拉取请求要合并到的分支',
   'jobs.prTriggers.form.drafts': '也处理草稿状态的拉取请求',
   'jobs.prTriggers.form.rereview': '推送新提交后再次添加任务',
   'jobs.prTriggers.form.quietLabel': '静默时间（分钟）',
   'jobs.prTriggers.form.roundsLabel': '最多轮数',
   'jobs.prTriggers.form.roundsHint':
-    '在这么多分钟内（1 到 1440）没有新提交，且上一轮已结束时，开始新一轮，直到达到最多轮数（1 到 20）',
+    '静默时间（1 到 1440 分钟）内没有新提交，且上一轮已结束时，开始新一轮，直到达到最多轮数（1 到 20）',
   'jobs.prTriggers.form.promptLabel': '提示词',
   'jobs.prTriggers.form.promptHint':
     'Termote 会将下方的变量替换为拉取请求的对应内容。要输入花括号本身，请写 {{ 和 }}。',
@@ -872,17 +872,17 @@ export default {
   'jobs.prTriggers.form.var.url': 'GitHub 上的链接',
   'jobs.prTriggers.form.preview': '预览（以拉取请求 #42 为例）',
   'jobs.prTriggers.form.branchHint':
-    '每个任务都会基于 {base} 创建一个 worktree，名称为此分支名加上拉取请求、轮次和任务：{example}',
+    '每个任务都会基于{base}创建一个 worktree，名称为此分支名加上拉取请求、轮次和任务：{example}',
   'jobs.prTriggers.form.branchNone':
     '留空：每个任务都在仓库的主 worktree 中运行，不会使用其他 worktree',
   'jobs.prTriggers.form.setupRisk':
-    '初始化可能会把 .env 文件等机密信息复制到 worktree 中，而智能体会在那里读取别人写的内容',
+    '初始化可能会把 .env 等含有密码、密钥的文件复制到 worktree 中，而智能体会在那里读取别人写的内容',
   'jobs.prTriggers.form.riskReads':
     '智能体会读取拉取请求及其评论，而团队以外的人也可以写这些内容',
   'jobs.prTriggers.form.riskRuns':
     '如果智能体运行的内容会检出该拉取请求，或运行其中的测试或构建，就会运行作者的代码',
   'jobs.prTriggers.form.riskSecrets':
-    'worktree 初始化可能会把 .env 文件等机密信息复制到智能体读取这些内容的地方',
+    'worktree 初始化可能会把 .env 等含有密码、密钥的文件复制到智能体读取这些内容的地方',
   'jobs.prTriggers.form.riskAuthors': '请只填写你信任的作者',
   'jobs.prTriggers.form.approves':
     '保存即表示批准：“自动化”开启期间，这些作者每创建一个要合并到此分支的拉取请求，Termote 就会添加一个任务，并以此提示词和模式启动智能体。',
@@ -934,7 +934,7 @@ export default {
   'jobs.chain.tooMany': '一次最多批准 {most} 个任务',
   'jobs.chain.allApproved': '此处的任务都已批准或已启动',
   'jobs.chain.none': '此任务链中已没有待办的任务',
-  'jobs.chain.onMachine': '智能体将在 {machine} 上启动',
+  'jobs.chain.onMachine': '智能体将在“{machine}”上启动',
   'jobs.chain.startedFrom': '从“{title}”的成果 {sha} 开始',
   'jobs.chain.let': '让后续任务继续',
   'jobs.chain.letWhy_other':
@@ -957,7 +957,7 @@ export default {
     '“{title}”的检查未通过：请先查看它的成果，再让后续任务继续',
   'jobs.wait.user': '“{title}”没有经过检查：请自行让后续任务继续',
   'jobs.wait.merge':
-    '等你合并“{title}”：没有任何一个提交包含它要接着做的全部成果。如果使用了压缩合并，请关闭“前一个任务通过检查后立即运行”',
+    '等你合并“{title}”：没有任何一个提交包含此任务所需的全部成果。如果使用了压缩合并，请关闭“前一个任务通过检查后立即运行”',
   'jobs.wait.changed':
     '“{title}”通过检查后，成果又有更改：需要重新检查，或由你让后续任务基于当前状态继续',
   'jobs.wait.unread':
@@ -968,8 +968,7 @@ export default {
   'jobs.card.checkPassed': '检查已通过',
   'jobs.card.checkFailed': '检查未通过',
   'jobs.card.checkStopped': '检查已中止',
-  'jobs.run.baseMissing':
-    'Termote 已停止尝试：仓库中已没有它要接着做的那个提交',
+  'jobs.run.baseMissing': 'Termote 已停止尝试：仓库中已没有此任务的起始提交',
   'jobs.run.branchExists':
     'Termote 已停止尝试：已存在同名分支。请移除或重命名该分支，或为任务换一个分支名，再重试',
   'jobs.run.baseOther':
