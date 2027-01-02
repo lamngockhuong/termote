@@ -4,6 +4,7 @@ import {
   fetchClaudeHookState,
   setClaudeHook,
 } from '../hooks/use-mux-api'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import { planLimitsErrorText } from '../utils/plan-limits'
 import { visibleUnsafe } from '../utils/unsafe-chars'
@@ -19,7 +20,8 @@ import { Switch } from './ui/switch'
 // device changes it, and only a signed-in browser turns it on. machine: the
 // label of the machine open ('' or absent for this server).
 export function ClaudeHookSection({ machine }: { machine?: string } = {}) {
-  const { t } = useT()
+  const { t, locale } = useT()
+  const { listComma, sentenceGap } = LANGUAGES[locale]
   const [state, setState] = useState<ClaudeHookState | null>(null)
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -65,7 +67,7 @@ export function ClaudeHookSection({ machine }: { machine?: string } = {}) {
     ds
       .filter((d) => d.name)
       .map((d) => visibleUnsafe(d.name as string))
-      .join(', ')
+      .join(listComma)
   const on = state.enabled
   const dirs = named(state.dirs)
   return (
@@ -88,7 +90,7 @@ export function ClaudeHookSection({ machine }: { machine?: string } = {}) {
                     ),
                 ]
                   .filter(Boolean)
-                  .join(' ')}
+                  .join(sentenceGap)}
               </p>
             )}
             {on && dirs && (
@@ -155,7 +157,7 @@ export function ClaudeHookSection({ machine }: { machine?: string } = {}) {
               dirs: dirs || '~/.claude',
             })}
             {machineName &&
-              ` ${t('settings.claudeHookConfirm.machine', { machine: machineName })}`}
+              `${sentenceGap}${t('settings.claudeHookConfirm.machine', { machine: machineName })}`}
           </p>
           <p className="m-0">{t('settings.claudeHookConfirm.runs')}</p>
           <p className="m-0">{t('settings.claudeHookConfirm.undo')}</p>

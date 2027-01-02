@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import {
   type AppLogText,
@@ -17,7 +18,7 @@ type Notice = { tone: 'status' | 'alert'; text: string } | null
 // dialog, or its folder opened. Nothing of it leaves the computer but what
 // the user saves.
 export function DesktopAppLog() {
-  const { t } = useT()
+  const { t, locale } = useT()
   const titleId = useId()
   const [log, setLog] = useState<AppLogText | null>(null)
   const [error, setError] = useState(false)
@@ -167,7 +168,8 @@ export function DesktopAppLog() {
       </p>
       {log?.dir && (
         <p className="m-0 text-[12px] text-fg-muted">
-          {t('settings.desktopApp.log.folder')}{' '}
+          {t('settings.desktopApp.log.folder')}
+          {LANGUAGES[locale].sentenceGap}
           <code className="break-all font-term">{log.dir}</code>
         </p>
       )}

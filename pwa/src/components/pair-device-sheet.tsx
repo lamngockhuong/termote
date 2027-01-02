@@ -1,6 +1,7 @@
 import { Check, Copy } from 'lucide-react'
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
 import { type PairingCode, RequestError } from '../hooks/use-mux-api'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { Trans } from '../i18n/trans'
@@ -153,7 +154,7 @@ function OpenPairSheet({
   canPairFull = true,
   validityLeft,
 }: Omit<Props, 'isOpen'>) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const [role, setRole] = useState<Role>('view')
   const [validFor, setValidFor] = useState<number | null>(() =>
     defaultValidity(validityLeft),
@@ -332,7 +333,9 @@ function OpenPairSheet({
               </p>
             )}
             <p className="m-0 text-[12px] text-fg-muted">
-              {t('settings.pair.trust')} <SecurityModelLink />
+              {t('settings.pair.trust')}
+              {LANGUAGES[locale].sentenceGap}
+              <SecurityModelLink />
             </p>
           </div>
           <div className="flex flex-col gap-1.5">

@@ -1,6 +1,7 @@
 import { ArrowUpRight, Download, Trash2 } from 'lucide-react'
 import { type ChangeEvent, useId, useRef, useState } from 'react'
 import type { Settings } from '../hooks/use-settings'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import { customTheme, useCustomThemes } from '../themes/custom-themes'
 import { deleteTheme } from '../themes/manage-themes'
@@ -41,6 +42,7 @@ export function YourThemes({
   settings: Pick<Settings, 'lightTheme' | 'darkTheme'>
 }) {
   const { t, locale } = useT()
+  const [open, close] = LANGUAGES[locale].parens
   const themes = useCustomThemes()
   const pasteId = useId()
   const importRef = useRef<HTMLButtonElement>(null)
@@ -160,7 +162,7 @@ export function YourThemes({
                       {name}
                       {inUse(id) && (
                         <span className="text-[12px] text-fg-muted">
-                          {` (${t('settings.diff.themeInUse')})`}
+                          {open + t('settings.diff.themeInUse') + close}
                         </span>
                       )}
                     </span>

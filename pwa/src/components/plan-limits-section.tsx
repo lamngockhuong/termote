@@ -6,6 +6,7 @@ import {
   setPlanLimitsConsent,
   setPlanLimitsStatusline,
 } from '../hooks/use-mux-api'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import { formatAgo } from '../utils/format-ago'
 import { planLimitsDocsUrl, planLimitsErrorText } from '../utils/plan-limits'
@@ -28,6 +29,8 @@ const OS_NAME: Record<string, string> = {
 // plan limits these are ('' or absent for this server).
 export function PlanLimitsSection({ machine }: { machine?: string } = {}) {
   const { t, locale } = useT()
+  const { colon, listComma, sentenceGap, parens } = LANGUAGES[locale]
+  const [open, close] = parens
   const [status, setStatus] = useState<PlanLimitsStatus | null>(null)
   const [asking, setAsking] = useState<'consent' | 'statusline' | null>(null)
   const [busy, setBusy] = useState(false)
@@ -147,7 +150,7 @@ export function PlanLimitsSection({ machine }: { machine?: string } = {}) {
               }),
           ]
             .filter(Boolean)
-            .join(' ') || undefined
+            .join(sentenceGap) || undefined
         }
       >
         <Switch
@@ -204,8 +207,14 @@ export function PlanLimitsSection({ machine }: { machine?: string } = {}) {
           <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
             {(status.places ?? []).map((p) => (
               <li key={`${p.agent}-${p.where}`}>
-                {agentLabel(p.agent)}: <code>{visibleUnsafe(p.where)}</code>{' '}
-                <span className="text-fg-subtle">({p.fields})</span>
+                {agentLabel(p.agent)}
+                {colon}
+                <code>{visibleUnsafe(p.where)}</code>
+                <span className="text-fg-subtle">
+                  {open}
+                  {p.fields}
+                  {close}
+                </span>
               </li>
             ))}
           </ul>
@@ -240,10 +249,10 @@ export function PlanLimitsSection({ machine }: { machine?: string } = {}) {
         }}
       >
         {t('settings.planLimitsStatuslineConfirm.body', {
-          dirs: claudeDirs.map((d) => visibleUnsafe(d)).join(', '),
+          dirs: claudeDirs.map((d) => visibleUnsafe(d)).join(listComma),
         })}
         {machineName &&
-          ` ${t('settings.planLimitsStatuslineConfirm.machine', { machine: machineName })}`}
+          `${sentenceGap}${t('settings.planLimitsStatuslineConfirm.machine', { machine: machineName })}`}
       </ConfirmDialog>
     </div>
   )

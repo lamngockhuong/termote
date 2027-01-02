@@ -5,6 +5,7 @@ import common from './common'
 import desktop from './desktop'
 import dialogs from './dialogs'
 import help from './help'
+import settings from './settings'
 import shell from './shell'
 import tasks from './tasks'
 import tour from './tour'
@@ -17,6 +18,7 @@ export default {
   ...desktop,
   ...dialogs,
   ...help,
+  ...settings,
   ...shell,
   ...tasks,
   ...tour,
