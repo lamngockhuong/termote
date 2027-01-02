@@ -95,8 +95,7 @@ its own, fetched when it is wanted; no such language is offered today.
   key English lacks too shows the key itself, with a warning in development
   (`pwa/src/i18n/translate.ts#createT`, `pwa/src/i18n/catalogs.ts#tFor`).
 - `{name}` placeholders are replaced by the values given; a placeholder with no value stays as
-  written (`pwa/src/i18n/translate.ts#interpolate`). Files, Settings, the jobs of the
-  Plan and worktree setup still join some texts with the marks of English.
+  written (`pwa/src/i18n/translate.ts#interpolate`).
 - A `count` value picks the plural form through the language's plural rules, using the key with the
   language's plural suffix (`_one`, `_other` and so on), else `_other`, else the plain key
   (`pwa/src/i18n/translate.ts#lookup`). Vietnamese gives only `_other`
@@ -151,7 +150,8 @@ its own, fetched when it is wanted; no such language is offered today.
   listed by its own name (`pwa/src/i18n/languages.ts#LANGUAGES`).
 - Texts the code joins (a name and its description, a list, two sentences) take the marks of the
   language, and Simplified Chinese gets a space where a value meets the other script
-  (`pwa/src/i18n/languages.ts#LANGUAGES`, `pwa/src/i18n/translate.ts#interpolate`).
+  (`pwa/src/i18n/languages.ts#LANGUAGES`, `pwa/src/i18n/translate.ts#interpolate`). Files, Settings, the
+  jobs of the Plan and worktree setup still join some texts with the marks of English.
 - Labels: `settings.language`, `settings.languageDesc`, `settings.languageAuto`
   (`pwa/src/i18n/messages/en/settings.ts#settings.language`, `#settings.languageDesc`,
   `#settings.languageAuto`), `welcome.language`
