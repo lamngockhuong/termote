@@ -46,7 +46,7 @@ export default {
   'errors.ci_no_repo': '任务的分支不在 gh 已登录的 GitHub 仓库中',
   'errors.ci_nothing_failed': '任务的拉取请求没有未通过的检查',
   'errors.ci_unavailable': '此服务器不支持跟踪拉取请求',
-  'errors.cli_only': '只有该机器上的 Termote CLI 才能执行此操作',
+  'errors.cli_only': '只有在该机器的命令行中使用 termote 命令才能执行此操作',
   'errors.conflict': '内容已在别处更改',
   'errors.create_failed': 'Git 无法创建 worktree',
   'errors.creator_gone': '此配对码已失效',
@@ -59,7 +59,7 @@ export default {
     '已退出登录，但由该登录配对的设备仍处于配对状态',
   'errors.dirty': 'worktree 中有未提交的更改或未跟踪的文件',
   'errors.draft_changed': '终端输入框中的内容有变化，没有发送任何内容',
-  'errors.draft_cli_refused': 'CLI 不会发送用户的草稿',
+  'errors.draft_cli_refused': '从命令行不能发送用户的草稿',
   'errors.draft_not_submitted': '已按下 Enter，但草稿仍在输入框中，请查看终端',
   'errors.duplicate_name': '有两项的名称相同',
   'errors.empty_match': '该模式会匹配空文本',
@@ -79,7 +79,8 @@ export default {
     '需要确认的标签页、.env 文件或仓库有变化，请重新查看',
   'errors.finish_env_none':
     '已没有等待确认的清理。请重新开始清理，或让编排器再次发起',
-  'errors.finish_env_pwa_only': '只能由你在用密码登录的浏览器或配对设备上确认',
+  'errors.finish_env_pwa_only':
+    '只能由你在用密码登录的浏览器或已配对的设备上确认',
   'errors.finish_failed': '无法清理任务',
   'errors.finish_git_timeout': 'git 读取 worktree 的时间过长，请半分钟后重试',
   'errors.finish_job_active': '只有待审查或已结束的任务才能清理',
@@ -95,7 +96,7 @@ export default {
   'errors.finish_other_job':
     '另一个任务正在使用此任务的智能体，或者可能拥有它的 worktree',
   'errors.finish_user_pwa_only':
-    '只能由你在用密码登录的浏览器或配对设备上这样清理任务',
+    '只能由你在用密码登录的浏览器或已配对的设备上这样清理任务',
   'errors.finish_open_ask': '还有一个关于此任务的问题没有回答',
   'errors.finish_self': '执行清理的智能体就在此任务的标签页或 worktree 中',
   'errors.finish_self_unknown':
@@ -116,7 +117,7 @@ export default {
     'Git 无法读取 worktree 中的所有文件夹，因此没有关闭或删除任何内容。请修复无法打开的文件夹的权限，或自行删除该文件夹，再重试',
   'errors.folder_reaches':
     '该文件夹内或其旁边有某些条目，可能让 Windows 访问另一台电脑。请在 Windows 中打开',
-  'errors.full_needs_password': '只有用密码登录后或使用 CLI 才能执行此操作',
+  'errors.full_needs_password': '只有用密码登录后或使用命令行才能执行此操作',
   'errors.grant_invalid': '不能授权此命令前缀',
   'errors.job_not_mine': '此任务不是由这个 Termote 创建或启动的',
   'errors.own_layout_unknown': 'Termote 保存的布局来自其他版本，无法在此更改',
@@ -125,11 +126,11 @@ export default {
   'errors.grant_outside_worktree':
     '任务的智能体不在任务的 worktree 中工作，无法授权编辑文件',
   'errors.grant_pwa_only':
-    '只有用密码登录的浏览器，或有完整权限的配对设备，才能添加授权',
+    '只有用密码登录的浏览器，或拥有完整权限的已配对设备，才能添加授权',
   'errors.hardlink': '此文件有多个硬链接',
   'errors.has_worktrees': '此工作区有链接的 worktree',
   'errors.hc_config_browser_only':
-    '只有在用密码登录的浏览器或配对设备上，才能更改 herdr-core 的设置',
+    '只有在用密码登录的浏览器或已配对的设备上，才能更改 herdr-core 的设置',
   'errors.hc_config_changed':
     'herdr-core 的 config.toml 刚刚有变化，或者无法安全地修改其中的这一行。请自行编辑该文件',
   'errors.hc_config_unreadable':
@@ -251,8 +252,8 @@ export default {
   'errors.flags_unavailable': '此服务器无法保存额外参数',
   'errors.flags_save_failed': '无法在主机上保存参数',
   'errors.start_mode_unreadable':
-    '无法读取保存的模式，因此从 CLI 启动时会使用“先询问”模式。如果它由更新版本的 Termote 保存，请更新 Termote；否则请在主机上修复该文件。删除该文件后，从 CLI 启动时会重新使用“自动”模式',
-  'errors.start_mode_unavailable': '此服务器无法保存从 CLI 启动时的模式',
+    '无法读取保存的模式，因此从命令行启动时会使用“先询问”模式。如果它由更新版本的 Termote 保存，请更新 Termote；否则请在主机上修复该文件。删除该文件后，从命令行启动时会重新使用“自动”模式',
+  'errors.start_mode_unavailable': '此服务器无法保存从命令行启动时的模式',
   'errors.start_mode_save_failed': '无法在主机上保存模式',
   'errors.partial_paste': '输入框中已有此消息的一部分，请在终端中清除',
   'errors.paste_not_confirmed': '粘贴的内容没有出现在输入框中',
@@ -354,43 +355,43 @@ export default {
   'errors.worktree_occupied':
     '有终端正在此 worktree 中工作。请关闭该终端，或将它切换到其他文件夹，再重新移除',
   'errors.worktree_runs_termote':
-    'Termote 正从此 worktree 运行：请先在另一个检出目录或安装中运行 termote start',
+    'Termote 正从此 worktree 运行：请先从另一个源码目录或已安装的 Termote 中运行 termote start',
   'errors.worktree_setup_conflict': 'worktree 初始化已在别处更改，请重新查看',
   'errors.worktree_setup_none': '此仓库没有可运行的 worktree 初始化',
   'errors.worktree_setup_pwa_only':
-    '请在用密码登录的浏览器，或有完整权限的配对设备上更改 worktree 初始化',
+    '请在用密码登录的浏览器，或拥有完整权限的已配对设备上更改 worktree 初始化',
   'errors.worktree_setup_unavailable': '此服务器不支持保存 worktree 初始化',
   'errors.zellij_socket_dir': 'Zellij 的 socket 目录不是此用户专用的',
   'errors.zellij_version_mismatch':
-    '会话运行期间 Zellij 已升级，请重启这些会话或 Termote',
-  'errors.plan_limits_off': '为获取套餐限制而读取登录信息的功能未开启',
+    '会话运行期间 Zellij 已升级，请重新启动这些会话或 Termote',
+  'errors.plan_limits_off': '“读取登录信息以获取套餐限制”未开启',
   'errors.plan_limits_throttled': '套餐限制在一分钟内刚刷新过',
   'errors.plan_limits_statusline_native_only':
-    '只有以原生方式运行的服务器才能使用状态栏',
+    '只有直接安装在主机上的服务器才能使用状态栏',
   'errors.plan_limits_statusline_settings_unreadable':
     '无法读取 Claude Code 的 settings.json，请修复后重试',
   'errors.plan_limits_statusline_managed': '状态栏由管理员的策略设置',
   'errors.plan_limits_statusline_busy':
     'Termote 写入 settings.json 时，该文件不断变化，请重试',
   'errors.plan_limits_statusline_unstable_install':
-    '只有通过安装程序或 Homebrew 安装，或从源码检出目录运行的 Termote，才能用作状态栏',
+    '只有用安装程序或 Homebrew 安装的 Termote，或从源码目录运行的 Termote，才能用作状态栏',
   'errors.plan_limits_too_large': '请求过大',
   'errors.plan_limits_failed': '无法更改套餐限制设置',
   'errors.plan_limits_browser_only':
-    '只有在用密码登录的浏览器或配对设备上，才能开启套餐限制',
+    '只有在用密码登录的浏览器或已配对的设备上，才能开启套餐限制',
   'errors.claude_hook_native_only':
-    '只有以原生方式运行的服务器才能接收 Claude Code 的问题',
+    '只有直接安装在主机上的服务器才能接收 Claude Code 的问题',
   'errors.claude_hook_settings_unreadable':
     '无法读取 Claude Code 的 settings.json，请修复后重试',
   'errors.claude_hook_managed': 'Claude Code 的 hook 由管理员的策略设置',
   'errors.claude_hook_busy':
     'Termote 写入 settings.json 时，该文件不断变化，请重试',
   'errors.claude_hook_unstable_install':
-    '只有通过安装程序或 Homebrew 安装，或从源码检出目录运行的 Termote，才能接收 Claude Code 的问题',
+    '只有用安装程序或 Homebrew 安装的 Termote，或从源码目录运行的 Termote，才能接收 Claude Code 的问题',
   'errors.claude_hook_old_claude':
     '运行 Termote 的机器上必须安装 Claude Code 2.1.330 或更高版本（且在 Termote 的 PATH 中）',
   'errors.claude_hook_browser_only':
-    '只有在用密码登录的浏览器或配对设备上，才能开启接收 Claude Code 的问题',
+    '只有在用密码登录的浏览器或已配对的设备上，才能开启接收 Claude Code 的问题',
   'errors.alerts_unavailable': '此服务器不支持向其他服务发送提醒',
   'errors.invalid_webhook': '目标地址不适用于此服务',
   'errors.webhook_not_configured': '还没有保存目标地址',
@@ -433,7 +434,7 @@ export default {
   'errors.dispatch_changed':
     '设置刚刚有变化，现在显示的是最新设置：请查看后重新更改',
   'errors.dispatch_invalid':
-    '同时运行的智能体数须为 1 到 8，百分比须为 10 到 100',
+    '“任务智能体并行上限”须为 1 到 8，百分比须为 10 到 100',
   'errors.schedules_unavailable': '此服务器不支持定时任务',
   'errors.schedule_not_found': '此定时任务已不存在',
   'errors.too_many_schedules': '最多 50 个定时任务，请先删除一个',
@@ -472,7 +473,7 @@ export default {
   'errors.rate_limited': '请求过多，请稍后重试',
   'errors.bad_ui_debug': '服务器拒绝了一条 UI 调试测量数据',
   'errors.ui_debug_write_failed': '服务器无法写入 UI 调试日志',
-  'errors.lan_networks_full': '受信任的网络过多，请先移除一个',
+  'errors.lan_networks_full': '受信任的网络过多，请先取消信任其中一个',
   'errors.unknown_network': '此网络已不再受信任',
   'errors.network_changed': '机器现在连接的是另一个网络，或者此网络已受信任',
   'errors.gate_slots_invalid': '槽位数须为 1 到 16 的整数',
@@ -481,6 +482,6 @@ export default {
   'errors.network_unidentified':
     '无法识别此网络（它的路由器没有响应），因此不能信任它',
   'errors.network_local_only':
-    '未启用登录时，只有运行 Termote 的机器才能更改此项',
+    '未启用登录验证时，只有运行 Termote 的机器才能更改此项',
   'errors.network_save_failed': '服务器无法保存受信任的网络',
 } satisfies PartialTranslation<typeof en>

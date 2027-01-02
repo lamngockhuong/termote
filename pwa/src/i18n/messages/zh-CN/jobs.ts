@@ -220,7 +220,7 @@ export default {
   'jobs.grant.intro':
     '授权后，编排器可以代你回应此任务的智能体发出的某一类权限请求，直到授权结束',
   'jobs.grant.cannot':
-    '只有用密码登录的浏览器，或有完整权限的配对设备，才能添加或结束授权。此浏览器两者都不是（未登录，或使用的是 Basic 认证）',
+    '只有用密码登录的浏览器，或拥有完整权限的已配对设备，才能添加或结束授权。此浏览器两者都不是（未登录，或使用的是 Basic 认证）',
   'jobs.grant.active': '生效中',
   'jobs.grant.none': '没有生效中的授权',
   'jobs.grant.runLabel': '运行：{prefix}',
@@ -271,7 +271,7 @@ export default {
   'jobs.envConfirm.confirm': '删除并清理',
   'jobs.envConfirm.done': '任务已清理',
   'jobs.envConfirm.failed': '无法连接服务器',
-  'jobs.envConfirm.noGrant': '请在用密码登录的浏览器或配对设备上确认',
+  'jobs.envConfirm.noGrant': '请在用密码登录的浏览器或已配对的设备上确认',
   'jobs.envConfirm.tabsNote_other':
     '编排器要清理此任务，等你确认：移除 worktree 会关闭其工作区中的另外 {count} 个标签页，里面都是停在提示符处的 shell',
   'jobs.envConfirm.alsoFiles_other':
@@ -432,7 +432,7 @@ export default {
   'jobs.asks.delivery.dismissedPending': '已忽略，智能体空闲后会得知',
   'jobs.asks.delivery.failed':
     '已回答，但无法自动输入给智能体，请在它的终端中告诉它',
-  'jobs.asks.viewOnly_other': '有 {count} 个问题需要在有完整权限的设备上回答',
+  'jobs.asks.viewOnly_other': '有 {count} 个问题需要在拥有完整权限的设备上回答',
   'jobs.asks.more_other': '再显示 {count} 个问题',
   'jobs.asks.less': '只显示第一个',
   'jobs.asks.scrollMore': '滚动到下方的问题',
@@ -449,7 +449,7 @@ export default {
   'jobs.setup.oneWay': '两种方式只选一种：如果都安装，智能体会看到重复的技能。',
   'jobs.setup.where': '请在运行 Termote 的机器上执行这些命令。',
   'jobs.setup.native':
-    '编排器需要以原生方式运行 Termote（termote start）。容器中不支持 termote agents。',
+    '编排器需要直接安装在主机上的 Termote（用 termote start 启动）。容器中不支持 termote agents。',
   'jobs.setup.docs': '编排器指南',
   'jobs.setup.copy': '复制 {command}',
   'jobs.check.title': '检查',
@@ -566,7 +566,7 @@ export default {
     '智能体启动期间，任务被结束。要启动任务，请将其状态改回“待办”',
   'jobs.run.error.unapproved':
     '启动期间批准失效，或工作区切换到了与批准时不同的文件夹。请将工作区切换回来，或重新批准（由定时任务或触发器创建的，则重新保存该定时任务或触发器）',
-  'jobs.run.error.abandoned': '启动中断，例如 Termote 重启。请重试',
+  'jobs.run.error.abandoned': '启动中断，例如 Termote 重新启动。请重试',
   'jobs.run.error.dialog_closed':
     '智能体的信任对话框或文件夹对话框被关闭。请在方便回应时重试',
   'jobs.run.error.chain_base_missing':

@@ -173,7 +173,7 @@ Punctuation and spaces:
 - A name the user gave stands in “” (`关闭“{name}”`); an agent's or a model's name does not (`给 {agent} 发消息`).
 - Where the code joins texts, the marks between them come from `LANGUAGES` (`pwa/src/i18n/languages.ts`): `：`, `，`
   between facts, `、` between names, `；`, `。`, `（）`, and no space after them.
-  Files, jobs and worktree setup still join some texts with English marks; make them follow when you
+  Files and worktree setup still join some texts with English marks; make them follow when you
   translate those areas.
 - A label, a title, a button and a hint of one line have no full stop. The body of a dialog, a banner, a tour
   step or an empty view ends with 。
@@ -235,7 +235,6 @@ Chosen against the Chinese of other tools, read in January 2027:
 
 | English                                                       | Simplified Chinese                             |
 | ------------------------------------------------------------- | ---------------------------------------------- |
-| Automation (the switch that starts runs)                      | 自动化, quoted in a sentence                   |
 | prompt (what an agent is told)                                | 提示词; 提示符 stays a shell's                 |
 | grant; give, end one; in force                                | 授权; 添加授权, 结束授权; 生效中               |
 | delegated answer (given under a grant)                        | 按授权代答                                     |
@@ -259,8 +258,7 @@ Chosen against the Chinese of other tools, read in January 2027:
 | round (of a trigger); quiet minutes                           | 轮, 轮次; 静默时间                             |
 | dismiss (a question, a proposal); dismiss (a notice)          | 忽略; 关闭                                     |
 | git hook                                                      | git 钩子; hook stays Claude Code's and Codex's |
-| paired device with full access                                | 有完整权限的配对设备                           |
-| native (not in a container)                                   | 以原生方式运行                                 |
+| paired device with full access                                | 拥有完整权限的已配对设备                       |
 
 - 提示词, 错过: [Claude Code's docs](https://code.claude.com/docs/zh-CN/scheduled-tasks).
 - 议题: [GitHub's docs](https://docs.github.com/zh/issues/tracking-your-work-with-issues/learning-about-issues/about-issues).
