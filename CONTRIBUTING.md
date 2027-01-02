@@ -51,8 +51,8 @@ make llms                             # On the release pull request: regenerate 
 
 The site serves `llms-full.txt` and `llms-small.txt` from the files committed in the release tag. A docs pull
 request leaves them as they are; on release-please's pull request, run `make llms` and commit both files just
-before merging it (CI fails there while they differ from the build, and release-please rewrites its branch when
-`main` moves, so run it again after that).
+before merging it (CI fails there while they differ from the build, and release-please rewrites its branch
+whenever `main` moves, so run it again after that). The whole order: [Releasing](#releasing).
 
 ### Server Development
 
@@ -167,6 +167,25 @@ chore: update dependencies
 - [ ] TypeScript compiles without errors
 - [ ] Commit messages follow conventional format
 - [ ] Documentation updated if needed
+
+## Releasing
+
+For the maintainer, in this order; what happens after the merge is in
+[docs/release-guide.md](docs/release-guide.md).
+
+1. On `main`, run `make i18n-status`. Nothing but Vietnamese may be missing, outdated or unstamped in an offered
+   language, and nothing broken in any.
+2. Fill what is left in a pull request to `main` and merge it
+   ([docs/translation-glossary.md](docs/translation-glossary.md#fill-a-language)). Never on the release branch:
+   release-please rewrites it.
+3. Wait until release-please has refreshed its pull request (its commit is newer than that merge). It does so on
+   every push to `main`, so merge nothing else until the release is out.
+4. On the release branch, run `make llms` and commit `website/llms-full.txt` and `website/llms-small.txt`: the one
+   commit that goes there. A later push to `main` drops it.
+5. Approve the CI run of that commit if GitHub asks for it, and wait for `Check Website`. It fails on late
+   translations first, before it compares the llms files.
+6. Merge. `release.yml` checks the translations of the tagged commit again before it builds anything. If that
+   fails, nothing was published: fill on `main`, delete the draft release and release a new patch version.
 
 ## Project Structure
 

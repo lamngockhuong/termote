@@ -102,6 +102,7 @@ make start          # Start the server as a native service (through the dev shim
 make container-up   # Run the server in a container (podman/docker, through the dev shim)
 make health         # Check service health
 make brand-assets   # Regenerate icons/favicons/social images from assets/branding
+make i18n-status    # What is missing or outdated in each language (docs/translation-glossary.md)
 
 # Workspace commands (run from repo root)
 pnpm install                          # Install ALL packages (single lockfile)
@@ -425,6 +426,7 @@ make test-install     # Test install.sh (fake curl)
 make test-termote-plugins # Test the termote-plugins marketplace generator
 make test-entrypoints # Test Docker entrypoints
 make test-git-hooks   # Test the git hooks installer (prepare)
+make test-i18n-status # Test the translation status script, which holds a release for late translations
 make test-perf        # Test what make perf computes and the API names it shares with the request budget
 make test-desktop     # The desktop app's tests (not in make test: needs GTK 4 + WebKitGTK 6.0 on Linux,
                       # Xcode tools on macOS; TERMOTE_DESKTOP_TEST_BIN=<termote> adds a real-server test)

@@ -63,9 +63,10 @@ termote/
 │                               #   package-desktop.sh (the desktop app's release packages),
 │                               #   dev/ (Android phone testing, docs/android-device-testing.md)
 │                               #   perf/ (RAM and CPU before a release, docs/performance-measurement.md),
-│                               #   import-library-themes.mjs (the website's theme files, by hand)
+│                               #   import-library-themes.mjs (the website's theme files, by hand),
+│                               #   i18n-status.mjs (what is left to translate, docs/translation-glossary.md)
 ├── tests/                      # Shell/PowerShell tests (dev shim, installers, entrypoints, Herdr plugin),
-│                               #   test-perf-*.mjs, test-check-site-locales.mjs (node --test)
+│                               #   test-perf-*.mjs, test-check-site-locales.mjs, test-i18n-status.mjs (node --test)
 │   └── fixtures/               # Stand-in Claude Code and Codex for the Chat view E2E (Linux)
 ├── website/                    # Documentation site (Astro Starlight, EN + VI)
 ├── .github/workflows/          # CI, Release Please, release, website deploy (see CI/CD Workflows)

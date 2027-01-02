@@ -113,6 +113,11 @@ its own, fetched when it is wanted; no such language is offered today.
 - Any other catalog may lack keys, each then shown in English. The type check and the unit tests refuse
   a key English does not have, and other placeholders or tags
   (`pwa/src/i18n/messages/types.ts#PartialTranslation`, `pwa/src/i18n/messages.test.ts`).
+- A script says which texts of each language are missing, or were translated from an English text that has
+  changed since: the PWA's, the push words, the desktop app's and the website's. A release waits for them in an
+  offered language other than English and Vietnamese, and for a broken text in any
+  (`scripts/i18n-status.mjs#report`, `#release`, `scripts/i18n-rules.mjs#messageProblems`,
+  `.github/workflows/ci.yml`).
 
 ### `check-i18n`
 

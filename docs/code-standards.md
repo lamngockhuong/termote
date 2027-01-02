@@ -186,6 +186,9 @@ The PWA's words live in `pwa/src/i18n/messages/<locale>/<area>.ts`, one file per
 - Dates, times and numbers go through `src/i18n/format.ts` (`Intl` in the locale), never a fixed
   format.
 - Check a Vietnamese translation with `check_translation.py` of the `kai:translate` skill.
+- `make i18n-status` says what is missing or outdated in each language, by a hash of the English kept with each
+  translation. An ordinary change does not touch those hashes; filling a language does
+  ([translation-glossary.md](translation-glossary.md)).
 - `pwa/scripts/check-i18n.mjs` fails on any text written straight into a file (JSX text, literal
   `aria-label`, `title`, `placeholder`, `alt`, `label`, `desc`). `pnpm --filter termote lint` and the
   `pre-commit` hook run it. A line that is not interface text (a key name, the product's name, a
@@ -198,8 +201,9 @@ The PWA's words live in `pwa/src/i18n/messages/<locale>/<area>.ts`, one file per
 Excalidraw and the alert webhook call it) and `LOCALES`, the offered ones. Nothing else names a
 language: read the row instead of testing for `vi`. To add one:
 
-1. Write `src/i18n/messages/<locale>/index.ts`, its messages as the default export with
-   `satisfies PartialTranslation<Messages>`, and its row. It is now a chunk of its own
+1. Write its area files and `src/i18n/messages/<locale>/index.ts`, which imports and spreads them (as `vi`'s does)
+   in a default export with `satisfies PartialTranslation<Messages>`, and its row. Keep no text in `index.ts`
+   itself: `make i18n-status` reads the area files it puts together. It is now a chunk of its own
    (`assets/i18n/`), which nobody downloads before picking it.
 2. Try it with `VITE_I18N_PREVIEW=<locale>` on `pnpm dev` or `pnpm build`, which offers it in that
    build alone. CI refuses a release build made with the flag.
@@ -213,7 +217,9 @@ language: read the row instead of testing for `vi`. To add one:
    `desktop/internal/core/prefs.go`. The desktop tests (`metadata_languages_test.go`) then ask for its name on
    macOS and in NSIS, and for what the system shows of the app: `CFBundleLocalizations` in
    `desktop/build/darwin/Info.plist`, the setup's texts in `desktop/build/windows/installer.nsi`, `Comment[<locale>]`
-   in both `desktop/build/linux/*.desktop`, and the `entry.*` texts of the desktop file above.
+   in both `desktop/build/linux/*.desktop`, and the `entry.*` texts of the desktop file above. From then on a
+   release waits for its missing and outdated texts: fill and stamp them all first
+   ([translation-glossary.md](translation-glossary.md)).
 
 ### Website languages
 
@@ -226,7 +232,9 @@ words from `website/src/texts/` with `textsFor(table, lang)`, English where a la
    `src/texts/`, in the same change as its row in `locales.mjs`: a page in `src/pages` is live as soon as it is there.
 2. Its docs pages need no file: without one they show the English text, point search engines to the English page and
    stay out of the sitemap. Files added later are picked up by themselves.
-3. Build the site with the demo and run `node scripts/check-site-locales.mjs website/dist .`, as CI does.
+3. Stamp the words (`node scripts/i18n-status.mjs --stamp <lang> --all`): a row in `locales.mjs` offers the language, so a
+   release waits for its late words and pages.
+4. Build the site with the demo and run `node scripts/check-site-locales.mjs website/dist .`, as CI does.
 
 ### Dialogs
 

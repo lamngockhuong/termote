@@ -18,6 +18,8 @@ publishes the release.
 
 ## Before a Release
 
+- [ ] Follow the order of [Releasing](../CONTRIBUTING.md#releasing): translations on `main` first, then `make llms` on
+      the release pull request, then the merge.
 - [ ] Go through the [self-test checklist](self-test-checklist.md) for what the release changes.
 - [ ] Measure RAM and CPU: `make perf` from WSL on the Windows machine, and on a Mac or a Linux desktop when
       you have one ([performance-measurement.md](performance-measurement.md)), then commit its record in
@@ -80,7 +82,9 @@ chore: update deps             # No bump
 ### Release Please (Recommended)
 
 1. Push conventional commits to `main`
-2. `release-please.yml` opens or updates the `chore: release x.y.z` PR (CHANGELOG, version bump)
+2. `release-please.yml` opens or updates the `chore: release x.y.z` PR (CHANGELOG, version bump). With
+   `always-update` it rewrites that branch on every push to `main`, whether the notes change or not, so its checks
+   run on what `main` is now
 3. Merging the PR creates the tag; `release-please.yml` then starts `release.yml` on `main`
    with that version (`workflow_dispatch`, not `workflow_call`: a called workflow does not get the
    `release` environment's signing key, actions/runner#1490)
@@ -108,7 +112,8 @@ make release VERSION=1.0.0
 Tag on main, release.yml run on main for its version
     ↓
 ┌──────────────────────────────────────────────────────────────────────┐
-│ prepare: check the version, the tag's commit on main, image tags     │
+│ prepare: check the version, the tag's commit on main, image tags,    │
+│          the tagged commit's translations (i18n-status --release)    │
 ├──────────────────────────────────────────────────────────────────────┤
 │ build-pwa ──────┐                                                    │
 │ build (5 OS/arch) ──→ docker ──→ release ──→ docker-tags ──→ publish │
