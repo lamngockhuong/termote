@@ -4,11 +4,13 @@ import chat from './chat'
 import common from './common'
 import desktop from './desktop'
 import dialogs from './dialogs'
+import files from './files'
 import help from './help'
 import shell from './shell'
 import tasks from './tasks'
 import tour from './tour'
 import welcome from './welcome'
+import worktreeSetup from './worktree-setup'
 
 // The Simplified Chinese messages there are so far; any other shows in English
 export default {
@@ -16,9 +18,11 @@ export default {
   ...common,
   ...desktop,
   ...dialogs,
+  ...files,
   ...help,
   ...shell,
   ...tasks,
   ...tour,
   ...welcome,
+  ...worktreeSetup,
 } satisfies PartialTranslation<Messages>
