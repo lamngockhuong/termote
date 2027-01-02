@@ -9,6 +9,12 @@ import {
   setCurrentMachineForTest,
   switchMachine,
 } from './api-base'
+import {
+  answerLeave,
+  resetLeaveForTest,
+  setUnsavedDrafts,
+  subscribeLeave,
+} from './leave-guard'
 
 const ID = '0123456789abcdef'
 
@@ -55,5 +61,29 @@ describe('api-base', () => {
     expect(assign).toHaveBeenLastCalledWith(`/?machine=${ID}#/s/g/t`)
     switchMachine('')
     expect(assign).toHaveBeenLastCalledWith('/')
+  })
+
+  it('asks before another machine loses unsaved changes', async () => {
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    const unsubscribe = subscribeLeave(() => {})
+    setUnsavedDrafts({ dirty: true, lost: true })
+    try {
+      switchMachine(ID)
+      answerLeave(false)
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(assign).not.toHaveBeenCalled()
+      switchMachine(ID)
+      expect(assign).not.toHaveBeenCalled()
+      answerLeave(true)
+      await vi.waitFor(() =>
+        expect(assign).toHaveBeenCalledWith(`/?machine=${ID}`),
+      )
+      expect(assign).toHaveBeenCalledTimes(1)
+    } finally {
+      unsubscribe()
+      resetLeaveForTest()
+    }
   })
 })

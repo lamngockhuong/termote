@@ -106,6 +106,17 @@ describe('LeaveDialog', () => {
     expect(leavingLoses('clear')).toBe(true)
   })
 
+  it('stays open while another dialog can still answer', async () => {
+    render(<LeaveDialog />)
+    const other = render(<LeaveDialog />)
+    setUnsavedDrafts({ dirty: true, lost: true })
+    const q = ask()
+    other.unmount()
+    fireEvent.click(button('Continue anyway'))
+    await q.answered()
+    expect(q.got.yes).toBe(true)
+  })
+
   it('a dialog that goes away keeps the page', async () => {
     const { unmount } = render(<LeaveDialog />)
     setUnsavedDrafts({ dirty: true, lost: true })

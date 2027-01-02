@@ -54,6 +54,7 @@ import {
   reportLargePacketLoss,
 } from './utils/large-packet-loss'
 import { lazyRetry } from './utils/lazy-retry'
+import { resetLeaveForTest, setUnsavedDrafts } from './utils/leave-guard'
 import { POPUP_FEATURES } from './utils/open-window'
 import { setPaneKeys } from './utils/pane-remap'
 
@@ -2215,6 +2216,26 @@ describe('App', () => {
       expect(mockLogout).toHaveBeenCalledTimes(1)
       expect(localStorage.getItem('termote-file-drafts:i1:@1:a')).toBeNull()
       expect(localStorage.getItem('termote-sessions')).toBeNull()
+    })
+
+    it('asks before it loses unsaved changes; Cancel stays signed in', async () => {
+      withAuth()
+      mockLogout.mockClear()
+      render(<App />)
+      const logOut = await screen.findByRole('button', { name: 'LogOut' })
+      act(() => setUnsavedDrafts({ dirty: true, lost: true }))
+      try {
+        fireEvent.click(logOut)
+        expect(await screen.findByTestId('confirm-dialog')).toHaveTextContent(
+          'Lose unsaved changes?',
+        )
+        await act(async () => fireEvent.click(screen.getByText('ConfirmNo')))
+        expect(screen.queryByTestId('confirm-dialog')).toBeNull()
+        expect(mockLogout).not.toHaveBeenCalled()
+        expect(assign).not.toHaveBeenCalled()
+      } finally {
+        act(() => resetLeaveForTest())
+      }
     })
 
     it.each([
