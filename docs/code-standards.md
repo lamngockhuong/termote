@@ -203,8 +203,14 @@ language: read the row instead of testing for `vi`. To add one:
    (`assets/i18n/`), which nobody downloads before picking it.
 2. Try it with `VITE_I18N_PREVIEW=<locale>` on `pnpm dev` or `pnpm build`, which offers it in that
    build alone. CI refuses a release build made with the flag.
-3. Add it to `LOCALES` to offer it. The settings schema, the service worker and the desktop app keep
-   lists of their own.
+3. Add its words to `TEXT` in `public/notify-sw.js` (the worker words a push with no page open) and write
+   `desktop/internal/core/texts/<locale>.json`. Both may lack texts, which show in English, and may come before
+   the language is offered. In the desktop file a text may take its arguments in another order (`%[2]s`), and
+   holds the tags, `<code>` contents and addresses of its English and no others: `texts_test.go` checks it. A
+   development build of the desktop app takes any language that has a file.
+4. Add it to `LOCALES` to offer it, and to the lists the tests hold equal to it
+   (`src/i18n/language-lists.test.ts`): `language` in `server/pwa_settings_schema.json` and `locales` in
+   `desktop/internal/core/prefs.go`.
 
 ### Dialogs
 
