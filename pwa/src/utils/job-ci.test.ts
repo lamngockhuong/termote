@@ -76,8 +76,8 @@ describe('job-ci', () => {
       ),
     ).toBe('fail:12@a')
     expect(ciFailKey([pr({ checks: 'pass' })])).toBe('')
-    expect(ciSetNumbers('12@abc,15@def')).toBe('#12, #15')
-    expect(ciSetNumbers('fail:3@x')).toBe('#3')
+    expect(ciSetNumbers('12@abc,15@def', 'en')).toBe('#12, #15')
+    expect(ciSetNumbers('fail:3@x', 'en')).toBe('#3')
   })
 
   it('reads a typed pull request number', () => {

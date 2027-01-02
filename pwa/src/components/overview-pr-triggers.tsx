@@ -22,6 +22,7 @@ import {
   removePRTrigger,
   usePRTriggers,
 } from '../hooks/use-pr-triggers'
+import { LANGUAGES } from '../i18n'
 import { formatDateTime } from '../i18n/format'
 import { useT } from '../i18n/i18n-context'
 import type { SessionGroup } from '../types/session'
@@ -203,13 +204,13 @@ export function OverviewPRTriggers({
               {t('jobs.prTriggers.authors', {
                 logins: tr.authors
                   .map((a) => `@${visibleUnsafe(a.login)}`)
-                  .join(', '),
+                  .join(LANGUAGES[locale].listComma),
               })}
               {tr.reviewers.length > 0 &&
                 ` · ${t('jobs.prTriggers.reviewers', {
                   logins: tr.reviewers
                     .map((r) => `@${visibleUnsafe(r.login)}`)
-                    .join(', '),
+                    .join(LANGUAGES[locale].listComma),
                 })}`}
             </span>
             <span className="text-[12px] text-fg-muted">
@@ -369,11 +370,15 @@ export function OverviewPRTriggers({
         </span>
         <span className="break-words text-[12px] text-fg-muted">
           {t('jobs.prTriggers.authors', {
-            logins: p.authors.map((a) => `@${visibleUnsafe(a)}`).join(', '),
+            logins: p.authors
+              .map((a) => `@${visibleUnsafe(a)}`)
+              .join(LANGUAGES[locale].listComma),
           })}
           {p.reviewers.length > 0 &&
             ` · ${t('jobs.prTriggers.reviewers', {
-              logins: p.reviewers.map((r) => `@${visibleUnsafe(r)}`).join(', '),
+              logins: p.reviewers
+                .map((r) => `@${visibleUnsafe(r)}`)
+                .join(LANGUAGES[locale].listComma),
             })}`}
           {' · '}
           {t('jobs.prTriggers.base', { base: visibleUnsafe(p.base) })}

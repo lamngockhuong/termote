@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { LanChange, LanNetworkState } from '../hooks/use-lan-network'
 import { RequestError } from '../hooks/use-mux-api'
+import { LANGUAGES } from '../i18n'
 import { formatDate } from '../i18n/format'
 import { useT } from '../i18n/i18n-context'
 import {
@@ -114,7 +115,9 @@ export function LanNetworkSection({
           />
           {view.served.length > 0 && (
             <p role="note" className="m-0 w-full text-[12px] text-fg">
-              {t('settings.lan.served', { subnets: view.served.join(', ') })}
+              {t('settings.lan.served', {
+                subnets: view.served.join(LANGUAGES[locale].listComma),
+              })}
             </p>
           )}
           {noEffect && (

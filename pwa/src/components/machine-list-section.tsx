@@ -4,6 +4,7 @@ import {
   RequestError,
   retryMachine,
 } from '../hooks/use-mux-api'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import { machinesChanged } from '../utils/desktop-tools'
 import { visibleUnsafe } from '../utils/unsafe-chars'
@@ -22,7 +23,7 @@ interface Props {
 // app (machines-section.tsx) and the CLI, which the text names: the server
 // lets no browser change which machines it reaches.
 export function MachineListSection({ machines, readOnly }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
   // The machine being tried again
   const [retrying, setRetrying] = useState('')
   const [notice, setNotice] = useState<{
@@ -147,7 +148,8 @@ export function MachineListSection({ machines, readOnly }: Props) {
         </p>
       )}
       <p className="m-0 text-[12px] text-fg-muted">
-        {t('settings.machines.viewManage')}{' '}
+        {t('settings.machines.viewManage')}
+        {LANGUAGES[locale].sentenceGap}
         <code className="break-words font-mono text-fg">
           {'termote machine add <alias>'}
         </code>

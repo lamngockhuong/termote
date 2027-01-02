@@ -173,7 +173,7 @@ Punctuation and spaces:
 - A name the user gave stands in “” (`关闭“{name}”`); an agent's or a model's name does not (`给 {agent} 发消息`).
 - Where the code joins texts, the marks between them come from `LANGUAGES` (`pwa/src/i18n/languages.ts`): `：`, `，`
   between facts, `、` between names, `；`, `。`, `（）`, and no space after them.
-  Files, Settings, jobs and worktree setup still join some texts with English marks; make them follow when you
+  Files and worktree setup still join some texts with English marks; make them follow when you
   translate those areas.
 - A label, a title, a button and a hint of one line have no full stop. The body of a dialog, a banner, a tour
   step or an empty view ends with 。
@@ -206,18 +206,75 @@ Chosen against the Chinese of other tools, read in January 2027:
 - 双指张合: [Chrome's blog](https://developer.chrome.com/blog/300ms-tap-delay-gone-away?hl=zh-CN). 捏合 is only the
   closing half of the gesture.
 
-These names belong to screens not translated yet, and translated texts already use them. Give the screen the same:
+#### Settings
 
-| English (its key)                                  | Simplified Chinese |
-| -------------------------------------------------- | ------------------ |
-| Blocked sessions first (`settings.blockedFirst`)   | 等你处理的会话优先 |
-| Machines (`settings.group.machines`)               | 机器               |
-| About, Files (groups of Settings)                  | 关于，文件         |
-| Shortcuts (group of Settings)                      | 快捷键             |
-| Devices (Settings, as the command palette says it) | 设备               |
-| Show welcome screen                                | 显示欢迎页         |
-| Bypass permissions (a start mode in Settings)      | 绕过权限           |
-| Tasks (the switch that hides the view)             | 脚本               |
+| English                                              | Simplified Chinese       | Why                                                                                |
+| ---------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------------------- |
+| accent color                                         | 强调色                   | VS Code's Chinese; 主题色 would read as a color theme                              |
+| interface style                                      | 界面风格                 | Not 主题, which is the color theme                                                 |
+| Editorial, Tinted, Colorful, Plain (Markdown styles) | 杂志, 淡彩, 多彩, 简约   | Names of looks, not descriptions                                                   |
+| prompt template                                      | 提示词模板               | 提示词 as in the Claude Code docs                                                  |
+| Automation                                           | 自动化                   | The group and the switch's feature; a name, so in “” within a sentence             |
+| full, view-only (a paired device)                    | 完整权限, 仅查看         | The role is 权限                                                                   |
+| paired; revoke                                       | 已配对; 撤销配对         | Signing out is 退出登录, another act                                               |
+| trusted network, forget it                           | 受信任的网络, 取消信任   | What the act does; 忘记 is only the phone's word for Wi-Fi                         |
+| block (other machines)                               | 拒绝                     | The server answers and refuses; 屏蔽 would read as hiding                          |
+| native server                                        | 直接安装在主机上的服务器 | 原生服务器 says nothing to a reader; the contrast is with the container            |
+| move to, go back to (a terminal backend)             | 切换到, 切换回           | 迁移 would promise that programs go along                                          |
+| status line (Claude Code)                            | 状态栏                   | The Claude Code docs in Chinese                                                    |
+| sign-in, token (of an agent)                         | 登录信息, 登录 token     | token stays, as in usage                                                           |
+| host key, jump host                                  | 主机密钥, 跳板机         | The usual words of SSH                                                             |
+| waiting agents (the count, the next one)             | 在等你的智能体           | Also those with a finished turn nobody has seen; 等你处理 is only the blocked ones |
+| keep awake, sleep                                    | 保持唤醒, 睡眠           | Windows and macOS say 睡眠                                                         |
+| tray, Dock, Login Items                              | 托盘, 程序坞, 登录项     | The names macOS and Windows show                                                   |
+| right bar                                            | 右侧竖栏                 | 边栏 is the sidebar's                                                              |
+| word wrap, tab size                                  | 自动换行, 制表符大小     | VS Code's Chinese; 标签页 is the other tab                                         |
+| release notes, release page                          | 发行说明, 发布页面       | 发行说明 is VS Code's                                                              |
+| checkout                                             | 源码目录                 | 检出 names the act                                                                 |
+
+#### The Plan and the error messages
+
+| English                                                       | Simplified Chinese                             |
+| ------------------------------------------------------------- | ---------------------------------------------- |
+| prompt (what an agent is told)                                | 提示词; 提示符 stays a shell's                 |
+| grant; give, end one; in force                                | 授权; 添加授权, 结束授权; 生效中               |
+| delegated answer (given under a grant)                        | 按授权代答                                     |
+| loosens the agent's permissions                               | 放宽权限                                       |
+| run (a job started by Termote); check, check command          | 自动运行; 检查, 检查命令                       |
+| chain of jobs                                                 | 任务链                                         |
+| waits on, the jobs before; needed by, the next ones           | 前置任务; 后续任务                             |
+| a job's work, what the next one goes on from                  | 成果                                           |
+| job states: to do, active, in review, done, failed, abandoned | 待办, 进行中, 待审查, 已完成, 失败, 已放弃     |
+| finished (done, failed or abandoned); open                    | 已结束; 未完成                                 |
+| Done, not read                                                | 结果未读                                       |
+| columns, graph (the Plan's layouts)                           | 分栏, 关系图                                   |
+| note (of a job)                                               | 备注                                           |
+| issue (of GitHub)                                             | 议题                                           |
+| review, reviewer, review bot; request changes                 | 审查, 审查者, 审查机器人; 要求更改             |
+| review (what a reviewer wrote: sent, counted)                 | 审查意见                                       |
+| secrets (in a file, in what a setup copies)                   | 密码、密钥                                     |
+| login (of GitHub)                                             | GitHub 用户名                                  |
+| base branch                                                   | 基准分支                                       |
+| main checkout, main worktree; linked worktree                 | 主 worktree; 链接的 worktree                   |
+| missed run                                                    | 错过的运行                                     |
+| draft trigger (proposed by an agent)                          | 触发器草稿                                     |
+| round (of a trigger); quiet minutes                           | 轮, 轮次; 静默时间                             |
+| dismiss (a question, a proposal); dismiss (a notice)          | 忽略; 关闭                                     |
+| git hook                                                      | git 钩子; hook stays Claude Code's and Codex's |
+| paired device with full access                                | 拥有完整权限的已配对设备                       |
+
+- 提示词, 错过: [Claude Code's docs](https://code.claude.com/docs/zh-CN/scheduled-tasks).
+- 议题: [GitHub's docs](https://docs.github.com/zh/issues/tracking-your-work-with-issues/learning-about-issues/about-issues).
+- 审查: [GitHub's docs](https://docs.github.com/zh/pull-requests/reference/pull-request-reviews) use 审查, 评审 and 审阅 for
+  it, and 请求更改 for request changes. 请求 is an agent's request here, so a reviewer 要求更改.
+- 压缩合并 for a squash merge: [GitHub's docs](https://docs.github.com/zh/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/about-pull-request-merges).
+- A machine's name is the user's, so it stands in “” (`“{machine}”上的触发器草稿`). The name of a repository's folder, a branch
+  or a pane does not, and takes no space beside it in the text (`保留{repo}`).
+- 检查: [GitHub's docs](https://docs.github.com/zh/pull-requests/reference/status-checks), for its own checks; the
+  repository's check commands that Termote runs take the same word.
+- 基准分支: the dialogs said so first. GitHub's docs and VS Code say 基础分支.
+- 主 worktree: git's own name is "main worktree"; Claude Code's docs say 主检出 for the main checkout.
+- git 钩子: [Pro Git](https://git-scm.com/book/zh/v2/%E8%87%AA%E5%AE%9A%E4%B9%89-Git-Git-%E9%92%A9%E5%AD%90).
 
 #### Files, Changes and worktree setup
 

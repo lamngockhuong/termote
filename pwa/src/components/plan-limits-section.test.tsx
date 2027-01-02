@@ -1,4 +1,11 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PlanLimitsStatus } from '../hooks/use-mux-api'
 
@@ -15,6 +22,8 @@ vi.mock('../hooks/use-mux-api', async (orig) => ({
 }))
 
 import { PlanLimitsError } from '../hooks/use-mux-api'
+import { loadLocale } from '../i18n/catalogs'
+import { renderWithLocale } from '../i18n/test-utils'
 import { PlanLimitsSection } from './plan-limits-section'
 
 const status = (over: Partial<PlanLimitsStatus> = {}): PlanLimitsStatus => ({
@@ -74,6 +83,34 @@ async function clickSwitch(name: string) {
 }
 
 describe('PlanLimitsSection', () => {
+  it.each([
+    ['en', 'Codex: /h/auth.json (tokens.access_token)'],
+    ['zh-CN', 'Codex：/h/auth.json（tokens.access_token）'],
+  ] as const)(
+    'joins an agent, a file and its fields in %s',
+    async (locale, line) => {
+      await loadLocale('zh-CN')
+      mockFetch.mockResolvedValue(
+        status({
+          places: [
+            {
+              agent: 'codex',
+              where: '/h/auth.json',
+              fields: 'tokens.access_token',
+            },
+          ],
+        }),
+      )
+      renderWithLocale(<PlanLimitsSection />, locale)
+      const [read] = await screen.findAllByRole('switch')
+      await act(async () => fireEvent.click(read))
+      const [place] = within(
+        screen.getByTestId('plan-limits-consent'),
+      ).getAllByRole('listitem')
+      expect(place.textContent).toBe(line)
+    },
+  )
+
   it('asks before reading the sign-ins, naming every place and the risks', async () => {
     mockFetch.mockResolvedValue(status())
     mockConsent.mockResolvedValue(

@@ -45,6 +45,7 @@ export function formatSettingValue(
   row: SettingChange,
   v: unknown,
   t: Translate<MessageKey>,
+  locale: Locale,
   apple: boolean,
 ): string {
   if (v === undefined) {
@@ -87,7 +88,7 @@ export function formatSettingValue(
     return v.length
       ? v
           .map((x) => visibleUnsafe(typeof x === 'string' ? x : String(x)))
-          .join(', ')
+          .join(LANGUAGES[locale].listComma)
       : t('settings.diff.empty')
   if (row.command && isObject(v) && !row.skip) {
     const key =
@@ -123,14 +124,16 @@ export function settingName(
 // Under the name of a theme that applies: its colors, and on the new one
 // those hard to read
 function ThemeDetails({ theme, isNew }: { theme: CustomTheme; isNew?: true }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const faint = isNew && theme.dark ? faintColors(theme.dark) : []
   return (
     <>
       <ThemeSwatches theme={theme} />
       {faint.length > 0 && (
         <span className="block text-[12px] text-warning">
-          {t('settings.themes.faint', { colors: faint.join(', ') })}
+          {t('settings.themes.faint', {
+            colors: faint.join(LANGUAGES[locale].listComma),
+          })}
         </span>
       )}
     </>
@@ -169,6 +172,7 @@ export function SettingsDiffDialog({
   onCancel,
 }: Props) {
   const { t, locale } = useT()
+  const [open, close] = LANGUAGES[locale].parens
   const apple = isApplePlatform()
   const applicable = rows.filter((r) => !r.skip).length
   return (
@@ -226,8 +230,9 @@ export function SettingsDiffDialog({
                         {settingName(row, t)}
                       </th>
                       <td className="py-1.5 pr-2 wrap-anywhere text-fg-muted">
-                        {formatSettingValue(row, row.before, t, apple)}
-                        {row.inUse && ` (${t('settings.diff.themeInUse')})`}
+                        {formatSettingValue(row, row.before, t, locale, apple)}
+                        {row.inUse &&
+                          open + t('settings.diff.themeInUse') + close}
                         {row.themeId !== undefined &&
                           !themeProblem(row.before) && (
                             <ThemeDetails theme={row.before as CustomTheme} />
@@ -235,7 +240,7 @@ export function SettingsDiffDialog({
                       </td>
                       <td className="py-1.5 wrap-anywhere text-fg">
                         <span className={row.skip ? 'line-through' : ''}>
-                          {formatSettingValue(row, row.after, t, apple)}
+                          {formatSettingValue(row, row.after, t, locale, apple)}
                         </span>
                         {row.skip && (
                           <span className="block text-[12px] text-warning">

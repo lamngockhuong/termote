@@ -1,5 +1,6 @@
 import { GitPullRequest } from 'lucide-react'
 import type { JobCISummary } from '../hooks/use-mux-api'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import { CI_WORST_TONE, CI_WORST_WORDS } from '../utils/job-ci'
 
@@ -7,10 +8,12 @@ import { CI_WORST_TONE, CI_WORST_WORDS } from '../utils/job-ci'
 // ("#12") or how many there are ("2 PRs"). Every client sees it; none
 // shows a check's name.
 export function JobPRChip({ summary }: { summary?: JobCISummary }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const worst = summary?.worst
   if (!summary || !worst || summary.count === 0) return null
-  const numbers = (summary.numbers ?? []).map((n) => `#${n}`).join(', ')
+  const numbers = (summary.numbers ?? [])
+    .map((n) => `#${n}`)
+    .join(LANGUAGES[locale].listComma)
   const text =
     summary.count === 1 && summary.numbers?.length
       ? `#${summary.numbers[0]}`

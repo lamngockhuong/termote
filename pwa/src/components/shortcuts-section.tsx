@@ -5,6 +5,7 @@ import {
   setShortcut,
   useKeymap,
 } from '../hooks/use-shortcuts'
+import { LANGUAGES } from '../i18n'
 import { tFor, useT } from '../i18n/i18n-context'
 import type { AppCommand } from '../utils/app-commands'
 import { isApplePlatform } from '../utils/platform'
@@ -188,7 +189,7 @@ function ShortcutRow({
   replacedBy?: string
   onRecord: () => void
 }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const titleId = useId()
   const title = t(command.title)
   const key = resolved?.key
@@ -262,7 +263,7 @@ function ShortcutRow({
           className="basis-full text-[12px] text-warning"
           role={problem ? 'alert' : undefined}
         >
-          {notes.join('. ')}
+          {notes.join(LANGUAGES[locale].stop)}
         </span>
       )}
     </li>

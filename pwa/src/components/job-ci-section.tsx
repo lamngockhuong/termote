@@ -2,6 +2,7 @@ import { ExternalLink, RotateCw } from 'lucide-react'
 import { type FormEvent, useId, useState } from 'react'
 import { changeJob, pinJobPRs, runJobCI } from '../hooks/use-jobs'
 import { type Job, RequestError } from '../hooks/use-mux-api'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import { formatAgo } from '../utils/format-ago'
 import {
@@ -37,7 +38,7 @@ const FIELD =
 // merged or closed, a way to set the job done. Termote never opens or
 // merges a pull request.
 export function JobCISection({ job, now }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const ids = useId()
   const [busy, setBusy] = useState<
     'refresh' | 'send' | 'send_review' | 'pin' | 'done' | null
@@ -219,7 +220,9 @@ export function JobCISection({ job, now }: Props) {
                   </span>
                   {pr.failing && pr.failing.length > 0 && (
                     <span className="break-all font-term text-[11px] text-danger">
-                      {pr.failing.map((n) => visibleUnsafe(n)).join(', ')}
+                      {pr.failing
+                        .map((n) => visibleUnsafe(n))
+                        .join(LANGUAGES[locale].listComma)}
                     </span>
                   )}
                   {pr.foreign && (
@@ -239,7 +242,9 @@ export function JobCISection({ job, now }: Props) {
                         })}`}
                       {' · '}
                       <span className="break-all font-term">
-                        {authors.map((a) => visibleUnsafe(a)).join(', ')}
+                        {authors
+                          .map((a) => visibleUnsafe(a))
+                          .join(LANGUAGES[locale].listComma)}
                       </span>
                     </span>
                   )}

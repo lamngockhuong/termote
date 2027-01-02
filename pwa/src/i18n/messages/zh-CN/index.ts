@@ -4,8 +4,11 @@ import chat from './chat'
 import common from './common'
 import desktop from './desktop'
 import dialogs from './dialogs'
+import errors from './errors'
 import files from './files'
 import help from './help'
+import jobs from './jobs'
+import settings from './settings'
 import shell from './shell'
 import tasks from './tasks'
 import tour from './tour'
@@ -18,8 +21,11 @@ export default {
   ...common,
   ...desktop,
   ...dialogs,
+  ...errors,
   ...files,
   ...help,
+  ...jobs,
+  ...settings,
   ...shell,
   ...tasks,
   ...tour,

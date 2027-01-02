@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { useIsMobile } from '../hooks/use-media-query'
 import type { Job, JobState } from '../hooks/use-mux-api'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import { Trans } from '../i18n/trans'
 import type { SessionGroup } from '../types/session'
@@ -119,7 +120,7 @@ function GraphNode({
   selected: boolean
   onSelect?: (job: Job) => void
 }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const detailsId = useId()
   const box = 'w-full rounded-panel border p-2.5 text-left text-[12px]'
   const job = node.job
@@ -134,7 +135,9 @@ function GraphNode({
     )
   const title = visibleUnsafe(job.title)
   const names = (ids: string[]) =>
-    jobNames(ids, jobs, hidden, t('shell.hidden.label')).join(', ')
+    jobNames(ids, jobs, hidden, t('shell.hidden.label')).join(
+      LANGUAGES[locale].listComma,
+    )
   const waitsOn = block.edges.filter((e) => e.to === job.id).map((e) => e.from)
   const unlocks = block.edges.filter((e) => e.from === job.id).map((e) => e.to)
   const waits = jobWaits(job)

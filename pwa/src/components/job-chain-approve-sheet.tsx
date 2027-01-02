@@ -7,6 +7,7 @@ import {
   RequestError,
   RUNS_APPROVE_MOST,
 } from '../hooks/use-mux-api'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import { currentMachine } from '../utils/api-base'
 import {
@@ -78,7 +79,8 @@ interface Props {
 // while the sheet is open (a job an agent adds to the chain) is not approved
 // before the user says they read it.
 export function JobChainApproveSheet({ jobId, jobs, groups, onClose }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
+  const [openParen, closeParen] = LANGUAGES[locale].parens
   const switchId = useId()
   const machine = useOpenMachine()
   const [busy, setBusy] = useState(false)
@@ -197,7 +199,7 @@ export function JobChainApproveSheet({ jobId, jobs, groups, onClose }: Props) {
           ))}
         <ol className="m-0 flex list-none flex-col gap-3 p-0">
           {chain.map((j, i) => {
-            const { state, tone } = runState(j, t)
+            const { state, tone } = runState(j, t, locale)
             const open = runOpen(j)
             const refusal = problem?.refused.find((r) => r.id === j.id)
             return (
@@ -247,7 +249,11 @@ export function JobChainApproveSheet({ jobId, jobs, groups, onClose }: Props) {
                       j.run?.afterCheck
                         ? 'jobs.chain.afterCheck'
                         : 'jobs.chain.afterDone',
-                      { names: jobNames(j.after, jobs, NO_IDS, '').join(', ') },
+                      {
+                        names: jobNames(j.after, jobs, NO_IDS, '').join(
+                          LANGUAGES[locale].listComma,
+                        ),
+                      },
                     )}
                   </p>
                 )}
@@ -345,7 +351,8 @@ export function JobChainApproveSheet({ jobId, jobs, groups, onClose }: Props) {
         {todo.length > 0 && (
           <Button
             variant="primary"
-            className="h-auto min-h-touch flex-wrap py-2"
+            size="grow"
+            className="flex-wrap pointer-fine:min-h-touch"
             disabled={
               busy ||
               changed ||
@@ -357,7 +364,9 @@ export function JobChainApproveSheet({ jobId, jobs, groups, onClose }: Props) {
             <span>{t('jobs.chain.approve', { count: todo.length })}</span>
             {risky > 0 && (
               <span className="font-normal">
-                ({t('jobs.chain.risky', { count: risky })})
+                {openParen.trimStart()}
+                {t('jobs.chain.risky', { count: risky })}
+                {closeParen}
               </span>
             )}
           </Button>

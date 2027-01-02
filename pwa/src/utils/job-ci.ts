@@ -4,6 +4,7 @@ import type {
   JobPR,
   JobReview,
 } from '../hooks/use-mux-api'
+import { LANGUAGES, type Locale } from '../i18n'
 import type { MessageKey } from '../i18n/messages/en'
 
 // A job's pull requests as the PWA shows them. The server works out which
@@ -85,13 +86,13 @@ export function ciFailKey(prs: JobPR[], foreign = true): string {
 }
 
 // "#12, #15" from a failing set ("12@abc,15@def", a ci grant's use)
-export function ciSetNumbers(set: string): string {
+export function ciSetNumbers(set: string, locale: Locale): string {
   return set
     .replace(/^fail:/, '')
     .split(',')
     .filter(Boolean)
     .map((p) => `#${p.split('@')[0]}`)
-    .join(', ')
+    .join(LANGUAGES[locale].listComma)
 }
 
 // A pull request number typed by the user, or null

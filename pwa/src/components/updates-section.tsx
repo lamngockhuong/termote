@@ -6,6 +6,7 @@ import {
   isReleaseVersion,
   useUpdateCheck,
 } from '../hooks/use-update-check'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import { APP_INFO } from '../utils/app-info'
 import type { ServerInfo } from '../utils/app-update'
@@ -64,7 +65,7 @@ export function UpdatesSection({
   backend,
   machine,
 }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const { latest, checking, failed, tooOld, app, check } = useUpdateCheck()
   // The command last copied, for its button's check mark
   const [copied, setCopied] = useState<string | null>(null)
@@ -394,7 +395,9 @@ export function UpdatesSection({
               ) : (
                 <p className="m-0 text-[12px] text-fg-muted">
                   {t('settings.updates.appManual')}
-                  {desktopApp.reason ? ` ${desktopApp.reason}` : ''}
+                  {desktopApp.reason
+                    ? LANGUAGES[locale].sentenceGap + desktopApp.reason
+                    : ''}
                 </p>
               )}
               <a
