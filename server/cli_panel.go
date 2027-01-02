@@ -149,7 +149,7 @@ func (c *cli) drawPanel(info linkInfo, fromHerdr bool, msg string) {
 	if r.URLs.Cloudflare != "" {
 		line := "Cloudflare: " + r.URLs.Cloudflare
 		if r.CloudflareAccess != "" {
-			line += " (Access: " + r.CloudflareAccess + ")"
+			line += " (" + describeAccess(accessResult{State: accessState(r.CloudflareAccess)}) + ")"
 		}
 		fmt.Fprintf(c.out, "%s\n", line)
 		if r.CloudflareAccess == string(accessOff) {

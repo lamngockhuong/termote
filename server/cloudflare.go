@@ -210,10 +210,15 @@ func (c *cli) reportCloudflareAccess(host string) accessResult {
 // cloudflareAccessDocs is the guide to putting Access in front of the tunnel.
 const cloudflareAccessDocs = "https://termote.ohnice.app/installation/cloudflare/"
 
-// describeAccess is a probe's finding in a status line.
+// describeAccess is a probe's finding in a status line. Access answers at
+// Cloudflare's edge, before the tunnel, so "on" says nothing of the tunnel.
 func describeAccess(r accessResult) string {
-	if r.State == accessUnknown && r.Reason != "" {
-		return string(r.State) + ", " + r.Reason
+	s := "Access sign-in: " + string(r.State)
+	switch {
+	case r.State == accessOn:
+		s += "; tunnel not checked"
+	case r.State == accessUnknown && r.Reason != "":
+		s += ", " + r.Reason
 	}
-	return string(r.State)
+	return s
 }

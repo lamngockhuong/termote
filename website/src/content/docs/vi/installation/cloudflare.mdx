@@ -81,7 +81,8 @@ làm được.
   máy, không qua proxy, có giới hạn 30 lần riêng. Có Access đứng trước thì người lạ không tới được bước này.
 - Từ bên ngoài, kiểm tra xem Access có trả lời cho hostname không, lúc `start`, `container up`, `status` và khi
   mở `panel` (trường `cloudflareAccess` của `status --json`: `on`, `off` hoặc `unknown`). `unknown` thường có
-  nghĩa là `cloudflared` chưa chạy.
+  nghĩa là `cloudflared` chưa chạy. `on` không cho biết tunnel có chạy hay không: Access trả lời ngay tại
+  Cloudflare, trước khi tới tunnel, nên vẫn là `on` khi `cloudflared` đã dừng.
 
 Tùy chọn này được lưu lại; `--no-cloudflare` xóa nó. Không dùng được cùng `--no-auth`.
 

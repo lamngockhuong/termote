@@ -82,7 +82,8 @@ signed-in client can do.
   get that far.
 - Checks from outside, at `start`, `container up`, `status` and when `panel` opens, whether Access answers
   for the hostname (`cloudflareAccess` in `status --json`: `on`, `off` or `unknown`). `unknown` usually means
-  `cloudflared` is not running.
+  `cloudflared` is not running. `on` says nothing of the tunnel: Access answers at Cloudflare, before the
+  tunnel, so it stays `on` while `cloudflared` is stopped.
 
 The option is saved; `--no-cloudflare` forgets it. It is refused together with `--no-auth`.
 
