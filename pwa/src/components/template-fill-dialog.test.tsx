@@ -137,7 +137,7 @@ describe('TemplateFillDialog', () => {
     expect(screen.getByTestId('template-preview')).toHaveTextContent(
       'Review src/a.ts on main: be brief $&',
     )
-    expect(screen.getByText('1 KB of 16 KB')).toBeInTheDocument()
+    expect(screen.getByText('1 KiB of 16 KiB')).toBeInTheDocument()
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(screen.getByRole('dialog')).toBeVisible()
     fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true })
@@ -248,7 +248,7 @@ describe('TemplateFillDialog', () => {
     renderDialog()
     pick('file')
     expect(
-      screen.getByText(/17 KB of 16 KB: shorten it before sending/),
+      screen.getByText(/17 KiB of 16 KiB: shorten it before sending/),
     ).toHaveClass('text-danger')
   })
 

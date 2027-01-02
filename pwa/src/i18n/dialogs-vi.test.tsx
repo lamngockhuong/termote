@@ -139,7 +139,7 @@ describe('refusals in Vietnamese', () => {
   })
 
   it('an image that could not be attached', () => {
-    expect(uploadErrorMessage('too_large', tVi)).toBe('Ảnh lớn hơn 10 MB')
+    expect(uploadErrorMessage('too_large', tVi)).toBe('Ảnh lớn hơn 10 MiB')
     expect(uploadErrorMessage('busy', tVi)).toBe(
       'Một lượt tải lên khác đang chạy. Hãy thử lại sau giây lát',
     )

@@ -326,7 +326,7 @@ describe('file uploads', () => {
     start([file('a'), file('b'), file('c')], '.', { folders: 1 })
     await settle()
     expect(last()).toEqual([
-      "0 of 3 uploaded. a: File is larger than 100 MB (2 more not uploaded) Folders can't be uploaded.",
+      "0 of 3 uploaded. a: File is larger than 100 MiB (2 more not uploaded) Folders can't be uploaded.",
       { variant: 'danger' },
     ])
   })

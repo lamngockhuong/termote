@@ -1548,7 +1548,7 @@ shows how to see the bytes the pane gets): Samsung Keyboard, Gboard and SwiftKey
       holds a space) is typed into the pane with a trailing space, without Enter
 - [ ] Pasting an image-only clipboard (paste in the terminal, Paste key, long press) uploads it the
       same way; a clipboard holding text pastes the text
-- [ ] Over 10 MB: "Image is larger than 10 MB"; another type: "Only PNG, JPEG, GIF and WebP images
+- [ ] Over 10 MiB: "Image is larger than 10 MiB"; another type: "Only PNG, JPEG, GIF and WebP images
       can be attached"; HEIC: "HEIC images are not supported. Share the photo as JPEG"
 - [ ] A slow upload shows "Uploading image…"; switching pane before it ends shows "Image uploaded:
       <path>" with Insert

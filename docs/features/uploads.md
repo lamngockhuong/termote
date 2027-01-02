@@ -167,13 +167,10 @@ The browser maps each code to a message: `pwa/src/utils/upload-image.ts` for ima
 
 ## Open questions
 
-- The user doc (`website/src/content/docs/usage/files.mdx#uploading-files`) and the PWA message
-  (`pwa/src/i18n/messages/en/files.ts#files.uploadError.tooLarge`) say "100 MB" while the limit is
-  100 MiB (104,857,600 bytes, `server/files_download.go#maxDownloadSize`); the server's own text
-  already says MiB (`server/files_upload.go#errFileUploadTooLarge`). For images both the server text
-  (`server/uploads.go#errUploadTooLarge`) and the PWA
-  (`pwa/src/i18n/messages/en/dialogs.ts#dialogs.upload.tooLarge`) say "10 MB" for 10 MiB
-  (`server/uploads.go#uploadMaxFile`). Should the messages say MiB? (Lam Ngoc Khuong)
+- For images the server's text (`server/uploads.go#errUploadTooLarge`) says "10 MB" for 10 MiB
+  (`server/uploads.go#uploadMaxFile`); the PWA's message
+  (`pwa/src/i18n/messages/en/dialogs.ts#dialogs.upload.tooLarge`) says MiB. Should the server's too?
+  (Lam Ngoc Khuong)
 - A pasted image in Markdown takes one of the two save slots and answers `busy` with the save's
   message (`server/files_image.go#filesAPI.handleImage`). Is sharing that slot with text saves
   intended? (Lam Ngoc Khuong)

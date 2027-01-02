@@ -427,7 +427,7 @@ is and how many are left, with **Cancel**; Cancel turns off once a file is fully
 server then saves it anyway. Uploads carry on when you switch to the terminal or
 another view, each into the folder it was started for; the row shows again when you come back to
 Files. When they are done one notice says how it went, such as `Uploaded 3 files.` or
-`1 of 3 uploaded. big.zip: File is larger than 100 MB (1 more not uploaded)`.
+`1 of 3 uploaded. big.zip: File is larger than 100 MiB (1 more not uploaded)`.
 
 - At most **100 MiB** a file, the most a download takes.
 - An existing file is never replaced: a taken name gets a number, `report.pdf` becoming
@@ -449,7 +449,7 @@ Files. When they are done one notice says how it went, such as `Uploaded 3 files
 
 | Shown                                              | Why                                                                                       |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `File is larger than 100 MB`                       | The file is over the limit                                                                |
+| `File is larger than 100 MiB`                       | The file is over the limit                                                                |
 | `The folder is a link: not uploaded`               | A folder on the path is a symbolic link the tree had not shown as one: nothing is written through one |
 | `Files can't be uploaded to this folder`           | A path Termote never serves (see [Never Shown](/usage/security/#never-shown)), `.git`, or its own folders  |
 | `This file's name can't be used on the host`       | A name with `\`, a Windows device name (`NUL`, `CON.txt`, `COM1`), invisible or direction-changing characters, a control character, more than 255 bytes, one ending in a dot or a space, or on a Windows host one of `<>:"\|?*` |

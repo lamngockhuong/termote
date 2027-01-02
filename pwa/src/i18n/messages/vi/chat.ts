@@ -369,8 +369,8 @@ export default {
   'chat.fill.readingBranch': 'Đang đọc nhánh…',
   'chat.fill.nothing': 'Không tìm thấy; hãy tự nhập hoặc để trống',
   'chat.fill.preview': 'Xem trước',
-  'chat.fill.size': '{used} KB / {max} KB',
-  'chat.fill.sizeTooLong': '{used} KB / {max} KB: hãy rút ngắn trước khi gửi',
+  'chat.fill.size': '{used} KiB / {max} KiB',
+  'chat.fill.sizeTooLong': '{used} KiB / {max} KiB: hãy rút ngắn trước khi gửi',
   'chat.fill.note': 'Chỉ chèn vào ô soạn tin, chưa gửi đi.',
   'chat.fill.insert': 'Chèn',
 
@@ -388,7 +388,7 @@ export default {
     'Đã dán nội dung nhưng chưa gửi. Hãy kiểm tra terminal trước khi gửi lại.',
   'chat.composer.sessionChanged':
     'Cuộc trò chuyện đã đổi và được tải lại. Nếu vẫn muốn, hãy gửi lại.',
-  'chat.composer.tooLong': 'Quá dài: tối đa {size} KB.',
+  'chat.composer.tooLong': 'Quá dài: tối đa {size} KiB.',
   'chat.composer.shellConfirm':
     'Chạy nội dung này như lệnh shell trong {agent}?',
   'chat.composer.shellRun': 'Chạy',
@@ -420,7 +420,7 @@ export default {
   'chat.composer.exit': 'Thoát',
   'chat.composer.exitBody':
     'Agent trong pane này sẽ dừng; màn hình chuyển về terminal.',
-  'chat.composer.size': '{used} KB / {max} KB: hãy rút ngắn tin nhắn để gửi.',
+  'chat.composer.size': '{used} KiB / {max} KiB: hãy rút ngắn tin nhắn để gửi.',
   'chat.composer.hint': 'Ctrl+Enter để gửi',
   'chat.composer.useSuggestion': 'Dùng gợi ý',
   'chat.composer.hintSuggestion': 'Tab để dùng gợi ý',

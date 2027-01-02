@@ -43,7 +43,7 @@ export default {
   'dialogs.worktree.unsupported': '当前后端无法管理 worktree',
   'dialogs.worktree.inUse':
     '仍有程序打开着 worktree 中的文件。它的工作区已关闭，但没有删除任何内容；请关闭该程序后重新移除',
-  'dialogs.upload.tooLarge': '图片超过 10 MB',
+  'dialogs.upload.tooLarge': '图片超过 10 MiB',
   'dialogs.upload.heic': '不支持 HEIC 图片，请以 JPEG 格式分享照片',
   'dialogs.upload.storageFull': '主机的上传空间已满，请稍后重试',
   'dialogs.upload.unavailable': '此服务器无法接收上传的图片',

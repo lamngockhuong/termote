@@ -1,5 +1,6 @@
 import type { StartAgentKind } from '../hooks/use-mux-api'
 import type { MessageKey } from '../i18n/messages/en'
+import type { Translate } from '../i18n/translate'
 
 // The permission modes an agent starts or resumes in, as the server names
 // them (server/agent_start_mode.go, agentModeFlags): the client sends a
@@ -104,4 +105,20 @@ export function startModeOf(
 // A setting's resolver: a mode kind has, else default
 export function resolveAgentMode<K extends StartAgentKind>(kind: K) {
   return (value: unknown) => agentModeOf(kind, value)
+}
+
+// The name of the mode a run (a job's, a schedule's, a trigger's) starts its
+// agent in, as its form has it. A kind or a mode this version does not know
+// keeps the server's own id, through mark, which shows its hidden characters:
+// never another mode's name.
+export function runModeText(
+  run: { kind: string; mode?: string },
+  t: Translate<MessageKey>,
+  mark: (value: string) => string,
+): string {
+  const mode = run.mode || 'default'
+  const info = Object.hasOwn(AGENT_MODES, run.kind)
+    ? AGENT_MODES[run.kind as StartAgentKind].find((m) => m.mode === mode)
+    : undefined
+  return info ? t(info.label) : mark(mode)
 }

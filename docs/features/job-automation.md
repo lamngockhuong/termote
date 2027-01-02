@@ -52,7 +52,8 @@ the kind drops the mode (`server/cli_agents_job_run.go#runFlags.body`).
 The PWA shows what an approval covers: agent and mode, worktree, the start of the prompt (the
 issue's sentence first) with every line starting with `!` marked, those further down listed under it, and, for a mode that loosens the
 agent's permissions, a warning that a worktree is no boundary
-(`pwa/src/components/job-run-section.tsx`). It says that approving also lets an orchestrator start the
+(`pwa/src/components/job-run-section.tsx`). The mode has the name the forms give it; one this version does not know shows
+the server's id (`pwa/src/utils/agent-modes.ts#runModeText`). It says that approving also lets an orchestrator start the
 job with `start --job`, and that such a mode's approval is good for one start. Approve sends the digest the server gave
 (`server/job_run.go#runDigest`), which covers the repository, issue, prompt, kind, mode, worktree
 and setup; a change made meanwhile is refused with `run_changed`, and any later change leaves the

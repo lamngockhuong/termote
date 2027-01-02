@@ -455,7 +455,9 @@ describe('JobRunSection', () => {
         canApprove
       />,
     )
-    expect(screen.getByText(/Claude Code, mode bypass/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Claude Code, mode Bypass permissions/),
+    ).toBeInTheDocument()
     expect(screen.getByText('fix/login')).toBeInTheDocument()
     expect(screen.getByText(/from main/)).toBeInTheDocument()
     expect(screen.getByText(/without the worktree setup/)).toBeInTheDocument()
@@ -518,10 +520,22 @@ describe('JobRunSection', () => {
         canApprove={false}
       />,
     )
-    expect(screen.getByText('Codex, mode default')).toBeInTheDocument()
+    expect(screen.getByText('Codex, mode Default')).toBeInTheDocument()
     expect(screen.queryByText('line 7')).toBeNull()
     expect(screen.getByText('…')).toBeInTheDocument()
     expect(approve()).toBeNull()
+  })
+
+  it('shows a mode it does not know as it is, hidden characters marked', () => {
+    render(
+      <JobRunSection
+        job={job({ run: { kind: 'claude', mode: 'yo\u202elo' } })}
+        canApprove
+      />,
+    )
+    expect(
+      screen.getByText('Claude Code, mode yo⟨U+202E⟩lo'),
+    ).toBeInTheDocument()
   })
 
   it('names an agent it does not know by its kind', () => {

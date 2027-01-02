@@ -259,7 +259,7 @@ export default {
     '深色模式正在使用它，之后会恢复为界面风格自带的颜色。',
   'settings.themes.saveUse': '保存并使用',
   'settings.themes.replaceUse': '替换并使用',
-  'settings.themes.error.tooLarge': '内容超过 {size} KB',
+  'settings.themes.error.tooLarge': '内容超过 {size} KiB',
   'settings.themes.error.json': '内容不是 JSON',
   'settings.themes.error.format':
     '内容既不是 Termote 主题，也不是 Windows Terminal 配色方案',
@@ -668,7 +668,7 @@ export default {
     '“{name}”会在下次发出请求时退出登录，它打开的终端也会关闭。',
   'settings.devices.confirmPaired': '由它配对的设备也会一并撤销配对：{names}。',
   'settings.devices.confirmFull':
-    '拥有完整权限的设备可以在运行 Termote 的电脑上打开终端。要让它可能留下的登录全部失效，请再运行 <code>termote start --fresh</code>。',
+    '拥有完整权限的设备可能在运行 Termote 的电脑上打开过终端。请运行 <code>termote start --fresh</code> 设置新密码，并让所有设备和浏览器退出登录。此命令不会还原在终端中所做的更改（例如添加的 SSH 密钥），请自行检查。',
   'settings.signins.intro':
     '退出登录会使浏览器的 cookie 失效。如果密码可能已被他人知道，请运行 <code>termote start --fresh</code>。',
   'settings.signins.viaForm': '登录表单',
@@ -932,7 +932,7 @@ export default {
   'settings.templates.file': '要导入的模板文件',
   'settings.templates.deleteFailed': '无法删除模板',
   'settings.templates.exportFailed': '无法导出模板',
-  'settings.templates.fileTooLarge': '文件超过 {size} MB',
+  'settings.templates.fileTooLarge': '文件超过 {size} MiB',
   'settings.templates.readFileFailed': '无法读取文件',
   'settings.templates.imported': '已导入：新增 {added} 个，替换 {replaced} 个',
   'settings.templates.at': '第 {n} 个模板：{problem}',
@@ -944,7 +944,7 @@ export default {
   'settings.templates.noUndo': '导入后无法撤销。',
   'settings.templates.newTitle': '新建提示词模板',
   'settings.templates.text': '内容',
-  'settings.templates.size': '{used} KB，上限 {max} KB',
+  'settings.templates.size': '{used} KiB，上限 {max} KiB',
   'settings.templates.insertVariable': '插入变量',
   'settings.templates.insert': '插入 {token}：{hint}',
   'settings.templates.filledIn': '将模板插入“对话”时自动填写：{list}。',
@@ -954,7 +954,7 @@ export default {
   'settings.templates.varInput': '插入时输入的内容',
   'settings.templates.nameIt': '请输入模板名称',
   'settings.templates.empty': '模板没有内容',
-  'settings.templates.tooLarge': '模板超过 {max} KB',
+  'settings.templates.tooLarge': '模板超过 {max} KiB',
   'settings.templates.textHidden':
     '模板包含隐藏字符（第 {index} 个字符，{code}）',
   'settings.templates.notJson': '这不是 JSON 文件',
@@ -1070,7 +1070,7 @@ export default {
   'settings.transfer.error.format': '内容不是从 Termote 导出的设置',
   'settings.transfer.error.version':
     '这些设置来自较新版本的 Termote，请先更新当前的 Termote',
-  'settings.transfer.error.tooLarge': '内容超过 {size} KB',
+  'settings.transfer.error.tooLarge': '内容超过 {size} KiB',
   'settings.transfer.applied_other': '已应用 {count} 项更改',
   'settings.key.terminalFontSize': '终端字号',
   'settings.key.sidebarFilter': '侧边栏列出的会话',

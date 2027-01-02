@@ -274,7 +274,7 @@ export default {
   'errors.not_image': 'Không phải ảnh PNG, JPEG, GIF, WebP hay SVG',
   'errors.not_in_trash': 'Không còn trong thùng rác',
   'errors.not_mentioned': 'Agent chưa nhắc tới file này',
-  'errors.not_linked': 'Herdr không quản lý worktree này',
+  'errors.not_linked': 'Đây không phải là worktree liên kết',
   'errors.not_repo': 'Không nằm trong repository git',
   'errors.not_text': 'Chữ không phải UTF-8 hợp lệ',
   'errors.not_tracked': 'Chưa có trong commit gần nhất',
@@ -317,7 +317,7 @@ export default {
   'errors.recent_unavailable': 'Server này không có danh sách nhóm gần đây',
   'errors.run_not_found': 'Lần chạy này không còn nữa',
   'errors.runs_program':
-    'Windows có thể chạy file này như một chương trình. Hãy xác nhận để chạy',
+    'Hệ thống có thể chạy file này như một chương trình. Hãy xác nhận để chạy',
   'errors.sensitive':
     'File này có thể chứa thông tin nhạy cảm. Hãy bấm hiện nội dung trước',
   'errors.session_changed': 'Pane hiện đang chạy một phiên khác',
@@ -379,7 +379,8 @@ export default {
     'Kế hoạch đã có quá nhiều việc. Hãy xóa bớt một việc trước',
   'errors.too_many_pixels': 'Ảnh lớn hơn 40 triệu điểm ảnh',
   'errors.trash_unavailable': 'Server này không có thùng rác',
-  'errors.unavailable': 'herdr-core không chạy. Hãy thử lại sau giây lát',
+  'errors.unavailable':
+    'herdr-core chưa thực hiện được việc này. Hãy thử lại sau giây lát',
   'errors.unencodable': 'Bảng mã của file không lưu được nội dung này',
   'errors.unknown_device': 'Thiết bị này không còn được ghép',
   'errors.unknown_group': 'Nhóm không còn nữa',

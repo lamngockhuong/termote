@@ -170,7 +170,7 @@ tin bị từ chối và pane không nhận phím nào:
 | Chưa gửi: nội dung chưa hiện trong ô nhập                  | `paste_not_confirmed`     | Enter chưa được gửi; có thể chữ đã nằm trong ô nhập. Gửi lại đúng tin đó sẽ gửi nó đi |
 | Đã dán nội dung nhưng chưa gửi                             | `delivered_not_submitted` | Chữ đã vào ô nhập nhưng Enter chưa được gửi; hãy xem terminal trước khi gửi lại      |
 | Cuộc trò chuyện đã đổi và được tải lại                     | `session_changed`         | Pane giờ chạy phiên khác (`/clear`, resume); gửi lại nếu bạn vẫn muốn                |
-| Quá dài: tối đa 16 KB.                                     | `text_too_long`           | Tin dài quá 16 KB (UTF-8); hãy chia nhỏ                                              |
+| Quá dài: tối đa 16 KiB.                                    | `text_too_long`           | Tin dài quá 16 KiB (UTF-8); hãy chia nhỏ                                              |
 | Chưa gửi: ô nhập đang chứa một phần tin nhắn này           | `partial_paste`           | Ô nhập có thể đang giữ một phần ảnh hoặc chữ của tin này; hãy xem và xóa nó trong terminal |
 | Chưa gửi: một ảnh không còn trên máy host                  | `invalid_request`         | Máy host đã xóa ảnh tải lên (quá 7 ngày, hoặc hết chỗ); hãy bỏ ảnh đó rồi đính kèm lại |
 | Chưa gửi: Một tin nhắn trước đó tới pane này vẫn đang được gửi | `input_busy`          | Các tin trước tới cùng pane gửi quá lâu; chưa có gì được gõ, hãy gửi lại khi chúng đã vào xong |

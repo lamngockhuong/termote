@@ -129,14 +129,14 @@ describe('SettingsTransferSection', () => {
     )
     await pickFile('{}', IMPORT_MAX_BYTES + 1)
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'This is larger than 64 KB',
+      'This is larger than 64 KiB',
     )
     fireEvent.change(screen.getByLabelText('Or paste exported settings'), {
       target: { value: ' '.repeat(IMPORT_MAX_BYTES) + '{}' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Review' }))
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'This is larger than 64 KB',
+      'This is larger than 64 KiB',
     )
     const broken = new File(['x'], 's.json')
     broken.text = () => Promise.reject(new Error('gone'))

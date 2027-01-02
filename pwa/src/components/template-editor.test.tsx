@@ -54,7 +54,7 @@ describe('TemplateEditor', () => {
     expect(nameBox()).toHaveFocus()
     fireEvent.change(nameBox(), { target: { value: 'Deploy' } })
     fireEvent.change(textBox(), { target: { value: 'ship {{branch}}' } })
-    expect(screen.getByText('1 KB of 16 KB')).toBeInTheDocument()
+    expect(screen.getByText('1 KiB of 16 KiB')).toBeInTheDocument()
     await save()
     expect(store.create).toHaveBeenCalledWith({
       name: 'Deploy',
@@ -84,9 +84,9 @@ describe('TemplateEditor', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Name the template')
     fireEvent.change(nameBox(), { target: { value: 'n' } })
     fireEvent.change(textBox(), { target: { value: 'é'.repeat(9000) } })
-    expect(screen.getByText('18 KB of 16 KB')).toHaveClass('text-danger')
+    expect(screen.getByText('18 KiB of 16 KiB')).toHaveClass('text-danger')
     await save()
-    expect(screen.getByRole('alert')).toHaveTextContent('larger than 16 KB')
+    expect(screen.getByRole('alert')).toHaveTextContent('larger than 16 KiB')
     fireEvent.change(textBox(), { target: { value: 'a\u200bb' } })
     await save()
     expect(screen.getByRole('alert')).toHaveTextContent('U+200B at character 2')
@@ -137,7 +137,7 @@ describe('TemplateEditor', () => {
     expect(nameBox()).not.toHaveAttribute('aria-invalid')
     expect(textBox()).toHaveAttribute('aria-invalid', 'true')
     expect(textBox()).toHaveAccessibleDescription(
-      '1 KB of 16 KB Not saved: the text is empty',
+      '1 KiB of 16 KiB Not saved: the text is empty',
     )
   })
 

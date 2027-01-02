@@ -277,7 +277,7 @@ export default {
   'errors.not_image': 'Not a PNG, JPEG, GIF, WebP or SVG image',
   'errors.not_in_trash': 'It is no longer in the trash',
   'errors.not_mentioned': 'The agent has not named this file',
-  'errors.not_linked': 'Herdr does not manage this worktree',
+  'errors.not_linked': 'This is not a linked worktree',
   'errors.not_repo': 'Not in a git repository',
   'errors.not_text': 'The text is not valid UTF-8',
   'errors.not_tracked': 'Not in the last commit',
@@ -321,7 +321,7 @@ export default {
   'errors.recent_unavailable': 'Recent groups are not available on this server',
   'errors.run_not_found': 'This run no longer exists',
   'errors.runs_program':
-    'Windows may run this file as a program. Confirm to run it',
+    'The system may run this file as a program. Confirm to run it',
   'errors.sensitive': 'This file may hold secrets. Reveal it first',
   'errors.session_changed': 'The pane runs another session now',
   'errors.resume_agent_kind':
@@ -381,7 +381,8 @@ export default {
   'errors.too_many_jobs': 'The plan holds too many jobs. Remove one first',
   'errors.too_many_pixels': 'The image has more than 40 megapixels',
   'errors.trash_unavailable': 'The trash is not available on this server',
-  'errors.unavailable': 'herdr-core is not running. Try again in a moment',
+  'errors.unavailable':
+    'herdr-core cannot do this right now. Try again in a moment',
   'errors.unencodable': "The text cannot be saved in the file's encoding",
   'errors.unknown_device': 'This device is no longer paired',
   'errors.unknown_group': 'The group no longer exists',

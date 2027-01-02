@@ -366,10 +366,10 @@ describe('ChatComposer images', () => {
     render(<ChatComposer {...uploadsProps()} />)
     type('hi')
     await attach()
-    expect(screen.getAllByText('Image is larger than 10 MB.').length).toBe(2)
+    expect(screen.getAllByText('Image is larger than 10 MiB.').length).toBe(2)
     expect(
       screen.getByRole('img', {
-        name: 'Attachment 1, Image is larger than 10 MB',
+        name: 'Attachment 1, Image is larger than 10 MiB',
       }),
     ).toBeTruthy()
     expect(sendButton()).toBeDisabled()
@@ -921,13 +921,13 @@ describe('ChatComposer', () => {
     expect(mockSend).not.toHaveBeenCalled()
   })
 
-  it('counts bytes, not characters, and blocks past 16 KB', () => {
+  it('counts bytes, not characters, and blocks past 16 KiB', () => {
     expect(byteLength('tiếng')).toBe(7)
     render(<ChatComposer {...props()} />)
     type('ệ'.repeat(Math.floor(MAX_MESSAGE_BYTES / 3) + 1))
     expect(sendButton()).toBeDisabled()
     expect(
-      screen.getByText(/of 16 KB: shorten the message/),
+      screen.getByText(/of 16 KiB: shorten the message/),
     ).toBeInTheDocument()
   })
 
@@ -1044,7 +1044,7 @@ describe('ChatComposer', () => {
       'The text was pasted but not submitted. Check the terminal before sending again.',
       true,
     ],
-    ['text_too_long', 413, 'x', 'Too long: the limit is 16 KB.', false],
+    ['text_too_long', 413, 'x', 'Too long: the limit is 16 KiB.', false],
     [
       'target_changed',
       409,
@@ -1085,7 +1085,7 @@ describe('ChatComposer', () => {
     type('hello')
     await send()
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Too long: the limit is 16 KB.',
+      'Too long: the limit is 16 KiB.',
     )
   })
 

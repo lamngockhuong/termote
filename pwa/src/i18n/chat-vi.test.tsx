@@ -601,7 +601,7 @@ describe('templates in Vietnamese', () => {
     )
     expect(screen.getByRole('dialog', { name: 'Chèn Review' })).toBeVisible()
     expect(screen.getByText('Lấy từ file đang mở')).toBeInTheDocument()
-    expect(screen.getByText('1 KB / 16 KB')).toBeInTheDocument()
+    expect(screen.getByText('1 KiB / 16 KiB')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText(/Nội dung bạn nhập/), {
       target: { value: 'ngắn gọn' },
     })

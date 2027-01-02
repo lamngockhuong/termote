@@ -393,8 +393,8 @@ export default {
   'chat.fill.readingBranch': 'Reading the branch…',
   'chat.fill.nothing': 'Nothing found: type it or leave it empty',
   'chat.fill.preview': 'Preview',
-  'chat.fill.size': '{used} KB of {max} KB',
-  'chat.fill.sizeTooLong': '{used} KB of {max} KB: shorten it before sending',
+  'chat.fill.size': '{used} KiB of {max} KiB',
+  'chat.fill.sizeTooLong': '{used} KiB of {max} KiB: shorten it before sending',
   'chat.fill.note': 'Goes into the message box; nothing is sent.',
   'chat.fill.insert': 'Insert',
 
@@ -413,7 +413,7 @@ export default {
     'The text was pasted but not submitted. Check the terminal before sending again.',
   'chat.composer.sessionChanged':
     'The conversation changed; it has been reloaded. Send again if you still want to.',
-  'chat.composer.tooLong': 'Too long: the limit is {size} KB.',
+  'chat.composer.tooLong': 'Too long: the limit is {size} KiB.',
   'chat.composer.shellConfirm': 'Run this as a shell command in {agent}?',
   'chat.composer.shellRun': 'Run',
   'chat.composer.hasDraft':
@@ -445,7 +445,7 @@ export default {
   'chat.composer.exitBody':
     'This ends the agent in this pane; the app goes back to the terminal.',
   'chat.composer.size':
-    '{used} KB of {max} KB: shorten the message to send it.',
+    '{used} KiB of {max} KiB: shorten the message to send it.',
   'chat.composer.hint': 'Ctrl+Enter to send',
   'chat.composer.useSuggestion': 'Use the suggestion',
   'chat.composer.hintSuggestion': 'Tab to use the suggestion',

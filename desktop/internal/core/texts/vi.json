@@ -257,7 +257,7 @@
     "notify.reply.sessionChanged": "Agent đã sang phiên khác. Đã giữ lại tin nhắn của bạn",
     "notify.reply.shell": "Tin nhắn bắt đầu bằng \"!\" không gửi được từ thông báo. Đã giữ lại tin nhắn",
     "notify.reply.notReady": "Agent chưa nhận tin nhắn được lúc này. Đã giữ lại tin nhắn của bạn",
-    "notify.reply.tooLong": "Tin nhắn dài quá 16 KB. Đã giữ lại tin nhắn",
+    "notify.reply.tooLong": "Tin nhắn dài quá 16 KiB. Đã giữ lại tin nhắn",
     "notify.reply.stale": "Thông báo này đã cũ. Đã giữ lại tin nhắn của bạn",
     "notify.reply.failed": "Termote không gửi được tin nhắn. Đã giữ lại tin nhắn",
     "notify.reply.locked": "Mở khóa máy rồi gửi từ thông báo. Đã giữ lại tin nhắn của bạn",

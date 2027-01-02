@@ -26,6 +26,7 @@ import { LANGUAGES } from '../i18n'
 import { formatDateTime } from '../i18n/format'
 import { useT } from '../i18n/i18n-context'
 import type { SessionGroup } from '../types/session'
+import { runModeText } from '../utils/agent-modes'
 import { workspaceName } from '../utils/jobs'
 import { prTriggerErrorText } from '../utils/pr-trigger-error'
 import { errorKey } from '../utils/server-error'
@@ -187,7 +188,6 @@ export function OverviewPRTriggers({
   const row = (tr: PRTrigger) => {
     const title = visibleUnsafe(tr.title)
     const repo = visibleUnsafe(tr.repoLabel)
-    const mode = tr.run.mode || 'default'
     const lastPoll = Date.parse(tr.lastPoll ?? '')
     return (
       <li
@@ -218,7 +218,7 @@ export function OverviewPRTriggers({
               {' · '}
               {t('jobs.run.summary', {
                 kind: agentLabel(tr.run.kind),
-                mode: visibleUnsafe(mode),
+                mode: runModeText(tr.run, t, visibleUnsafe),
               })}
               {tr.run.branch && (
                 <>

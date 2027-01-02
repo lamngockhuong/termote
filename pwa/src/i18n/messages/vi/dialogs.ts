@@ -47,7 +47,7 @@ export default {
   'dialogs.worktree.unsupported': 'Backend này không quản lý được worktree',
   'dialogs.worktree.inUse':
     'Một chương trình vẫn đang mở file trong worktree. Các workspace của nó đã đóng và chưa có gì bị xóa; hãy đóng chương trình đó rồi xóa lại',
-  'dialogs.upload.tooLarge': 'Ảnh lớn hơn 10 MB',
+  'dialogs.upload.tooLarge': 'Ảnh lớn hơn 10 MiB',
   'dialogs.upload.heic':
     'Không hỗ trợ ảnh HEIC. Hãy chia sẻ ảnh dưới dạng JPEG',
   'dialogs.upload.storageFull':

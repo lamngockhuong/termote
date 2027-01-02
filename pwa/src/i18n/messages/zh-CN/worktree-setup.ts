@@ -113,8 +113,6 @@ export default {
   'worktree.proposal.applied': '已应用 worktree 初始化方案',
   'worktree.proposal.failed': '无法应用此方案',
   'worktree.proposal.dismissFailed': '无法忽略此方案',
-  'worktree.proposal.reading': '正在读取方案…',
-  'worktree.diff.field': '设置项',
   'worktree.diff.before': '当前',
   'worktree.diff.after': '方案',
   'worktree.diff.added': '新增',
@@ -144,7 +142,7 @@ export default {
   'worktree.run.started': '正在初始化 worktree“{name}”…',
   'worktree.run.ended': 'worktree“{name}”的{run}',
   'worktree.remove.teardown_other':
-    '移除前会先运行清理命令（最多 {count} 分钟）。移除开始后，可以关闭对话框，在列表中查看进度。',
+    '移除前会先运行清理命令（最多 {count} 分钟）。确认后对话框会关闭，可以在列表中查看移除进度。',
   'worktree.remove.running': '正在运行清理命令，完成后移除“{name}”…',
   'worktree.remove.done': '已移除 worktree“{name}”。{run}',
   'worktree.log.setup': '初始化日志',

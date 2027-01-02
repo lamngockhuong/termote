@@ -54,7 +54,7 @@ export default {
     'A program still has a file open in the worktree. Its workspaces were closed and nothing was deleted; close that program and remove again',
   // An image that could not be attached (utils/upload-image.ts), where
   // errors.* says it otherwise
-  'dialogs.upload.tooLarge': 'Image is larger than 10 MB',
+  'dialogs.upload.tooLarge': 'Image is larger than 10 MiB',
   'dialogs.upload.heic':
     'HEIC images are not supported. Share the photo as JPEG',
   'dialogs.upload.storageFull':
