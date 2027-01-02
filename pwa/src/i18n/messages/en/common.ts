@@ -17,8 +17,5 @@ export default {
   'common.overview': 'Agent overview',
   'common.settings': 'Settings',
   'common.commandPalette': 'Command palette',
-  // Each language by its own name, the same in every language
-  'common.english': 'English',
-  'common.vietnamese': 'Tiếng Việt',
   'common.panes': 'Panes',
 } as const

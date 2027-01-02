@@ -1,3 +1,4 @@
+import { LANGUAGES, type Locale } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
@@ -57,6 +58,12 @@ export function formatSettingValue(
       ? VALUE_LABEL[row.key][String(v)]
       : undefined
   if (word) return t(word)
+  if (
+    row.key === 'language' &&
+    typeof v === 'string' &&
+    Object.hasOwn(LANGUAGES, v)
+  )
+    return LANGUAGES[v as Locale].name
   if (row.themeId !== undefined) {
     // By its name, never as JSON; one without a name by its id
     const name = isObject(v) ? v.name : undefined

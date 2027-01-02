@@ -7,6 +7,7 @@ import type { Locale } from '../i18n'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
 import { errorKey } from './server-error'
+import { docsPageUrl } from './site-links'
 import { visibleUnsafe } from './unsafe-chars'
 import { USAGE_STALE_MS, windowLabel, windowRunning } from './usage-format'
 
@@ -124,14 +125,8 @@ export function resetIn(
 
 // The docs section on plan limits: what is read, where, and the risks. The
 // anchor is an explicit id in both pages (plan-limits.test.ts checks it).
-export const PLAN_LIMITS_DOCS_URL = {
-  en: 'https://termote.ohnice.app/usage/overview/#plan-limits',
-  vi: 'https://termote.ohnice.app/vi/usage/overview/#plan-limits',
-}
-
-// The docs section in the page's language
 export function planLimitsDocsUrl(locale: Locale): string {
-  return PLAN_LIMITS_DOCS_URL[locale === 'vi' ? 'vi' : 'en']
+  return docsPageUrl('/usage/overview/#plan-limits', locale)
 }
 
 // What a refused plan limits write tells the user: errors.<code>, the

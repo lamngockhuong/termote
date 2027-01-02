@@ -36,9 +36,4 @@ describe('Trans', () => {
     renderWithLocale(<Trans k="common.next" tags={{}} />, 'vi')
     expect(screen.getByText('Tiếp')).toBeInTheDocument()
   })
-
-  it('reads the message in the tour language with tour', () => {
-    render(<Trans k="common.back" tags={{}} tour />)
-    expect(screen.getByText('Back')).toBeInTheDocument()
-  })
 })

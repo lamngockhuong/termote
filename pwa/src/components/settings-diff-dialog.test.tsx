@@ -201,6 +201,11 @@ describe('settingName and value words', () => {
   it('words a choice and an interval', () => {
     const row = (key: string): SettingChange => ({ key, before: 1, after: 2 })
     expect(formatSettingValue(row('theme'), 'dark', t, false)).toBe('Dark')
+    expect(formatSettingValue(row('language'), 'auto', t, false)).toBe('Auto')
+    expect(formatSettingValue(row('language'), 'vi', t, false)).toBe(
+      'Tiếng Việt',
+    )
+    expect(formatSettingValue(row('language'), 'xx', t, false)).toBe('xx')
     expect(formatSettingValue(row('pasteSource'), 'tmux', t, false)).toBe(
       'Paste buffer',
     )

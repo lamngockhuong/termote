@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react'
-import { useT, useTourT } from './i18n-context'
+import { useT } from './i18n-context'
 import type { MessageKey } from './messages/en'
 import type { Vars } from './translate'
 
@@ -25,20 +25,15 @@ export function renderTags(text: string, tags: Tags): ReactNode[] {
 }
 
 // A message holding markup: <Trans k="welcome.keys" tags={{ kbd: (s) => <kbd>{s}</kbd> }} />
-// tour reads it in the welcome screen's and the tour's language.
 export function Trans({
   k,
   vars,
   tags,
-  tour = false,
 }: {
   k: MessageKey
   vars?: Vars
   tags: Tags
-  tour?: boolean
 }) {
-  const app = useT()
-  const welcome = useTourT()
-  const { t } = tour ? welcome : app
+  const { t } = useT()
   return <>{renderTags(t(k, vars), tags)}</>
 }

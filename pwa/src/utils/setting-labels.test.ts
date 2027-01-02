@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import schemaJson from '../../../server/pwa_settings_schema.json?raw'
+import { LOCALES } from '../i18n'
 import { COMMAND_LABEL, SETTING_LABEL, VALUE_LABEL } from './setting-labels'
 import { REGISTRY } from './settings-registry'
 import { COMMAND_IDS } from './shortcuts'
@@ -24,9 +25,12 @@ describe('setting labels', () => {
   it('word every value of a text choice', () => {
     for (const k of schema.keys) {
       if (k.type !== 'enum' || typeof k.values?.[0] !== 'string') continue
-      expect(Object.keys(VALUE_LABEL[k.key] ?? {}).sort(), k.key).toEqual(
-        [...(k.values as string[])].sort(),
-      )
+      // A language goes by its own name
+      const named = k.key === 'language' ? LOCALES : []
+      expect(
+        [...Object.keys(VALUE_LABEL[k.key] ?? {}), ...named].sort(),
+        k.key,
+      ).toEqual([...(k.values as string[])].sort())
     }
   })
 })

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ORCHESTRATOR_DOCS_URL,
+  ORCHESTRATOR_DOCS,
   PLUGIN_COMMANDS,
   SKILL_COMMANDS,
 } from './orchestrator-setup'
+import { docsPageUrl } from './site-links'
 
 // The orchestrator pages of the website, by their path under the docs
 const DOCS = import.meta.glob<string>(
@@ -25,13 +26,15 @@ describe('the orchestrator setup', () => {
     ...PLUGIN_COMMANDS.codex,
   ])('is in the guide: %s', (line) => {
     for (const locale of ['en', 'vi'] as const) {
-      const page = docsPage(new URL(ORCHESTRATOR_DOCS_URL[locale]).pathname)
+      const page = docsPage(
+        new URL(docsPageUrl(ORCHESTRATOR_DOCS, locale)).pathname,
+      )
       expect(page).toContain(line)
     }
   })
 
   it.each(['en', 'vi'] as const)('links a page of the guide in %s', (l) => {
-    const url = new URL(ORCHESTRATOR_DOCS_URL[l])
+    const url = new URL(docsPageUrl(ORCHESTRATOR_DOCS, l))
     expect(url.origin).toBe('https://termote.ohnice.app')
     expect(docsPage(url.pathname)).toContain('termote-orchestrator')
   })

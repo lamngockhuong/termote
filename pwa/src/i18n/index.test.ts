@@ -2,20 +2,56 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   browserLanguages,
   detectLocale,
+  LOCALES,
   resolveLanguage,
-  resolveLocales,
+  resolveLocale,
 } from '.'
+import { offeredLocales } from './languages'
 
 describe('detectLocale', () => {
-  it('is Vietnamese when the first language is', () => {
-    expect(detectLocale(['vi-VN', 'en'])).toBe('vi')
-    expect(detectLocale(['VI'])).toBe('vi')
+  // The languages a later version may offer
+  const offered = ['en', 'vi', 'zh-CN', 'ja']
+  const first = (tag: string) => detectLocale([tag], offered)
+
+  it.each(['zh', 'zh-CN', 'zh-SG', 'zh-Hans-HK', 'ZH-hans'])(
+    'reads %s as Simplified Chinese',
+    (tag) => expect(first(tag)).toBe('zh-CN'),
+  )
+
+  it.each(['zh-TW', 'zh-HK', 'zh-Hant', 'zh-Hant-CN'])(
+    'never reads %s as Simplified Chinese',
+    (tag) => expect(first(tag)).toBe('en'),
+  )
+
+  it('matches the language whatever its region', () => {
+    expect(first('ja-JP')).toBe('ja')
+    expect(first('vi-VN')).toBe('vi')
+    expect(first('VI')).toBe('vi')
+    expect(first('en-GB')).toBe('en')
   })
 
-  it('is English otherwise', () => {
+  it('is English for a tag that is not one, and for none', () => {
+    expect(first('vi_VN')).toBe('en')
+    expect(first('')).toBe('en')
+    expect(detectLocale([], offered)).toBe('en')
+  })
+
+  it('takes the first language alone, among those offered', () => {
     expect(detectLocale(['en-US', 'vi'])).toBe('en')
+    expect(detectLocale(['fr', 'vi'])).toBe('en')
+    expect(detectLocale(['vi-VN', 'en'])).toBe('vi')
     expect(detectLocale(['ja'])).toBe('en')
-    expect(detectLocale([])).toBe('en')
+  })
+})
+
+describe('offeredLocales', () => {
+  it('adds the language a build previews', () => {
+    expect(offeredLocales('vi', ['en'])).toEqual(['en', 'vi'])
+  })
+
+  it('is the list alone without one, and for one unknown or offered', () => {
+    for (const preview of [undefined, '', 'xx', 'toString', 'vi'])
+      expect(offeredLocales(preview, LOCALES)).toBe(LOCALES)
   })
 })
 
@@ -32,36 +68,15 @@ describe('resolveLanguage', () => {
   })
 })
 
-describe('resolveLocales', () => {
-  it('auto follows the browser, for the tour and the app alike', () => {
-    expect(
-      resolveLocales({ setting: 'auto', navigatorLanguages: ['vi-VN'] }),
-    ).toEqual({ tourLocale: 'vi', appLocale: 'vi' })
-    expect(
-      resolveLocales({ setting: 'auto', navigatorLanguages: ['en-US'] }),
-    ).toEqual({ tourLocale: 'en', appLocale: 'en' })
+describe('resolveLocale', () => {
+  it('auto follows the browser', () => {
+    expect(resolveLocale('auto', ['vi-VN'])).toBe('vi')
+    expect(resolveLocale('auto', ['en-US'])).toBe('en')
   })
 
   it('a picked language wins over the browser', () => {
-    expect(
-      resolveLocales({ setting: 'en', navigatorLanguages: ['vi-VN'] }),
-    ).toEqual({ tourLocale: 'en', appLocale: 'en' })
-  })
-
-  it('the app speaks a picked language: Vietnamese now', () => {
-    expect(
-      resolveLocales({ setting: 'vi', navigatorLanguages: ['en'] }),
-    ).toEqual({ tourLocale: 'vi', appLocale: 'vi' })
-  })
-
-  it('a language not yet an app locale reaches the tour alone', () => {
-    expect(
-      resolveLocales({
-        setting: 'vi',
-        navigatorLanguages: ['en'],
-        appLocales: ['en'],
-      }),
-    ).toEqual({ tourLocale: 'vi', appLocale: 'en' })
+    expect(resolveLocale('en', ['vi-VN'])).toBe('en')
+    expect(resolveLocale('vi', ['en'])).toBe('vi')
   })
 })
 

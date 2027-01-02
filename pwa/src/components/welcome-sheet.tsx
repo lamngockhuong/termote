@@ -17,8 +17,8 @@ import {
 import { useDialogModal } from '../hooks/use-dialog-modal'
 import { useExitTransition } from '../hooks/use-exit-transition'
 import { useRestoreFocus } from '../hooks/use-restore-focus'
-import { LOCALES, type Locale } from '../i18n'
-import { useTourT } from '../i18n/i18n-context'
+import { LANGUAGES, type Locale, OFFERED_LOCALES } from '../i18n'
+import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { Trans } from '../i18n/trans'
 import type { NextAction, NotifyState, WelcomeFacts } from '../utils/welcome'
@@ -66,8 +66,6 @@ const BACKEND_NAMES: Record<string, string> = {
   hc: 'herdr-core',
 }
 
-const LANGUAGE_NAMES: Record<Locale, string> = { en: 'EN', vi: 'VI' }
-
 // The first-run screen: what this install is, what to do next, and where
 // things are. It only shows what it is given; WelcomeHost gathers it.
 // Closing, it fades out as a Sheet does.
@@ -107,7 +105,7 @@ function OpenWelcome({
   dialogRef: RefObject<HTMLDialogElement | null>
   closing: boolean
 }) {
-  const { t, locale } = useTourT()
+  const { t, locale } = useT()
   const titleId = useId()
   const restoreFocus = useRestoreFocus()
   // A stable callback: the host passes a new function at each render, and
@@ -126,7 +124,6 @@ function OpenWelcome({
   const intro = (
     <p className="m-0 text-sm leading-relaxed text-fg-muted">
       <Trans
-        tour
         k="welcome.intro"
         vars={{ version, host, backend: backendName }}
         tags={{
@@ -284,11 +281,15 @@ function OpenWelcome({
       label={t('welcome.language')}
       value={locale}
       onChange={onLanguage}
-      options={LOCALES.map((l) => ({
+      options={OFFERED_LOCALES.map((l) => ({
         value: l,
-        content: <span className="font-mono text-xs">{LANGUAGE_NAMES[l]}</span>,
-        label: LANGUAGE_NAMES[l],
+        content: (
+          <span className="font-mono text-xs">{LANGUAGES[l].shortName}</span>
+        ),
+        label: LANGUAGES[l].name,
       }))}
+      // Several rows on a phone once the languages no longer fit one
+      className="flex-wrap"
     />
   )
 
@@ -419,7 +420,7 @@ function ActionCard({
   action: NextAction
   onAction: () => void
 }) {
-  const { t } = useTourT()
+  const { t } = useT()
   const Icon = ACTION_ICONS[action.kind]
   const text: Record<NextAction['kind'], [MessageKey, MessageKey, MessageKey]> =
     {

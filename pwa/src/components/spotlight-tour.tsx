@@ -8,7 +8,7 @@ import {
 } from 'react'
 import { measureAnchor, useAnchorRect } from '../hooks/use-anchor-rect'
 import { useRestoreFocus } from '../hooks/use-restore-focus'
-import { useTourT } from '../i18n/i18n-context'
+import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { Trans } from '../i18n/trans'
 import {
@@ -45,7 +45,7 @@ const TAGS = {
 // at a time. A tap on the dimmed area does nothing (easy to hit by mistake
 // on a phone): Skip, Esc or Done end it.
 export function SpotlightTour({ steps: all, onClose, keys }: Props) {
-  const { t } = useTourT()
+  const { t } = useT()
   // Decided once, when the tour starts
   const [steps, setSteps] = useState<TourStep[] | null>(null)
   const [index, setIndex] = useState(0)
@@ -209,7 +209,7 @@ export function SpotlightTour({ steps: all, onClose, keys }: Props) {
         </h2>
         {step.body && (
           <p className="m-0 mb-3 text-sm leading-relaxed text-fg-muted">
-            <Trans tour k={step.body} tags={TAGS} />
+            <Trans k={step.body} tags={TAGS} />
           </p>
         )}
         {step.extra && <Extra kind={step.extra} keys={keys} />}
@@ -282,7 +282,7 @@ function Extra({
   kind: NonNullable<TourStep['extra']>
   keys: Props['keys']
 }) {
-  const { t } = useTourT()
+  const { t } = useT()
   const rows = (items: [string, ReactNode][]) => (
     <dl className="m-0 flex flex-col gap-1.5 text-[13px]">
       {items.map(([name, what]) => (
@@ -318,7 +318,6 @@ function Extra({
           ])}
           <p className="m-0 mt-2 text-[13px] text-fg-muted">
             <Trans
-              tour
               k="tour.viewsPanel"
               vars={{ files: t('common.files'), changes: t('common.changes') }}
               tags={TAGS}

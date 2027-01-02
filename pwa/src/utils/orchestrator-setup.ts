@@ -3,10 +3,8 @@
 // flag against `termote help`, and orchestrator-setup.test.ts each line
 // against the orchestrator docs page they come from.
 
-export const ORCHESTRATOR_DOCS_URL = {
-  en: 'https://termote.ohnice.app/usage/orchestrator/',
-  vi: 'https://termote.ohnice.app/vi/usage/orchestrator/',
-}
+// The guide, for docsPageUrl
+export const ORCHESTRATOR_DOCS = '/usage/orchestrator/'
 
 // Installs the skill the Termote binary carries, then says whether it matches
 export const SKILL_COMMANDS = [

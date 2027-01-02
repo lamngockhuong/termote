@@ -1,52 +1,50 @@
-// The languages the PWA is written in, and which of them the whole app
-// speaks. A new language joins APP_LOCALES once every area is translated;
-// until then it covers only the welcome screen and the tour.
-export const LOCALES = ['en', 'vi'] as const
-export type Locale = (typeof LOCALES)[number]
+import { LANGUAGES, LOCALES, type Locale, offeredLocales } from './languages'
 
-export const APP_LOCALES: readonly Locale[] = ['en', 'vi']
+export { LANGUAGES, LOCALES, type Locale }
+
+// What this build offers. VITE_I18N_PREVIEW=<locale> is for development and
+// local E2E runs; CI refuses a release build made with it (the mark
+// vite.config.ts leaves in the page).
+export const OFFERED_LOCALES = offeredLocales(
+  import.meta.env.VITE_I18N_PREVIEW,
+  LOCALES,
+)
 
 // What Settings keeps: a language, or auto to follow the browser's
 export type LanguageSetting = 'auto' | Locale
-export const LANGUAGE_SETTINGS: readonly LanguageSetting[] = [
-  'auto',
-  ...LOCALES,
-]
 
-// A saved language, kept only when it is one this version knows
+// A saved language, kept only when it is one this version offers
 export function resolveLanguage(value: unknown): LanguageSetting {
-  return LANGUAGE_SETTINGS.includes(value as LanguageSetting)
-    ? (value as LanguageSetting)
-    : 'auto'
+  return OFFERED_LOCALES.includes(value as Locale) ? (value as Locale) : 'auto'
 }
 
-// The browser's first language, when it is Vietnamese; English otherwise
-export function detectLocale(languages: readonly string[]): Locale {
-  return languages[0]?.toLowerCase().startsWith('vi') ? 'vi' : 'en'
-}
-
-export interface Locales {
-  // The welcome screen and the tour: any language the user picked
-  tourLocale: Locale
-  // The rest of the app: the picked language once the app speaks it
-  appLocale: Locale
-}
-
-export function resolveLocales({
-  setting,
-  navigatorLanguages,
-  appLocales = APP_LOCALES,
-}: {
-  setting: LanguageSetting
-  navigatorLanguages: readonly string[]
-  appLocales?: readonly Locale[]
-}): Locales {
-  const tourLocale =
-    setting === 'auto' ? detectLocale(navigatorLanguages) : setting
-  return {
-    tourLocale,
-    appLocale: appLocales.includes(tourLocale) ? tourLocale : 'en',
+// The language and script of a tag, the script filled in when the tag leaves
+// it out (zh-TW is zh-Hant); undefined for a tag that is not one
+function written(tag: string): string | undefined {
+  try {
+    const { language, script } = new Intl.Locale(tag).maximize()
+    return `${language}-${script}`
+  } catch {
+    return undefined
   }
+}
+
+// The browser's first language, when one of the offered ones is the same
+// language in the same script; English otherwise
+export function detectLocale<L extends string = Locale>(
+  languages: readonly string[],
+  offered: readonly L[] = OFFERED_LOCALES as readonly string[] as readonly L[],
+): L | 'en' {
+  const first = written(languages[0] ?? '')
+  return (first && offered.find((l) => written(l) === first)) || 'en'
+}
+
+// The language a setting stands for
+export function resolveLocale(
+  setting: LanguageSetting,
+  navigatorLanguages: readonly string[],
+): Locale {
+  return setting === 'auto' ? detectLocale(navigatorLanguages) : setting
 }
 
 // The browser's languages; none where the browser does not say

@@ -3,7 +3,6 @@ import { type OverviewAccount, PlanLimitsError } from '../hooks/use-mux-api'
 import { tFor } from '../i18n/i18n-context'
 import {
   accountStale,
-  PLAN_LIMITS_DOCS_URL,
   pickWindow,
   planLimitsDocsUrl,
   planLimitsErrorText,
@@ -91,8 +90,12 @@ describe('plan limits', () => {
   })
 
   it('links the docs in the page language', () => {
-    expect(planLimitsDocsUrl('vi')).toBe(PLAN_LIMITS_DOCS_URL.vi)
-    expect(planLimitsDocsUrl('en')).toBe(PLAN_LIMITS_DOCS_URL.en)
+    expect(planLimitsDocsUrl('vi')).toBe(
+      'https://termote.ohnice.app/vi/usage/overview/#plan-limits',
+    )
+    expect(planLimitsDocsUrl('en')).toBe(
+      'https://termote.ohnice.app/usage/overview/#plan-limits',
+    )
   })
 
   it('tells a refusal by its code, and nothing for a refresh too soon', () => {
@@ -139,7 +142,7 @@ const DOCS = import.meta.glob<string>(
 
 describe('the plan limits docs link', () => {
   it.each(['en', 'vi'] as const)('opens a section that exists in %s', (l) => {
-    const url = new URL(PLAN_LIMITS_DOCS_URL[l])
+    const url = new URL(planLimitsDocsUrl(l))
     expect(url.origin).toBe('https://termote.ohnice.app')
     const page =
       DOCS[

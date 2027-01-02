@@ -180,7 +180,7 @@ describe('DrawingPreview', () => {
   it('follows the theme and the language', async () => {
     localStorage.setItem('termote-theme', 'dark')
     render(
-      <I18nContext.Provider value={{ tourLocale: 'vi', appLocale: 'vi' }}>
+      <I18nContext.Provider value="vi">
         <ThemeProvider>
           <DrawingPreview
             kind="scene"

@@ -19,6 +19,7 @@ import {
   useState,
 } from 'react'
 import { useTheme } from '../contexts/theme-context'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import { drawingLink } from '../utils/drawing-link'
 import type { DrawingKind } from '../utils/drawing-path'
@@ -292,7 +293,7 @@ export default function DrawingPreview({
           initialData={state.drawing.initial}
           viewModeEnabled={!editing}
           theme={resolvedTheme}
-          langCode={locale === 'vi' ? 'vi-VN' : 'en'}
+          langCode={LANGUAGES[locale].drawingCode}
           UIOptions={UI}
           onChange={onSceneChange}
           onLibraryChange={onLibraryChange}

@@ -85,7 +85,7 @@ describe('CliStartModeRow', () => {
       }),
     )
     const withLocale = (locale: Locale) => (
-      <I18nContext.Provider value={{ appLocale: locale, tourLocale: locale }}>
+      <I18nContext.Provider value={locale}>
         <CliStartModeRow modes="all" />
       </I18nContext.Provider>
     )

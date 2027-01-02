@@ -2,17 +2,13 @@ import { X } from 'lucide-react'
 import { type CSSProperties, type ReactNode, useState } from 'react'
 import { Banner } from '../components/ui/banner'
 import { useT } from '../i18n/i18n-context'
+import { docsPageUrl } from '../utils/site-links'
 
 // The strip above the demo saying what it is, with the way to the real
 // thing. Hidden for the rest of the visit when dismissed: a reload of the
 // tab keeps it hidden, a new visit shows it again.
 
 const HIDDEN_KEY = 'termote-demo-banner'
-
-const INSTALL_URL = {
-  en: 'https://termote.ohnice.app/getting-started/',
-  vi: 'https://termote.ohnice.app/vi/getting-started/',
-}
 
 function wasHidden(): boolean {
   try {
@@ -30,7 +26,7 @@ export function DemoBanner({ onDismiss }: { onDismiss: () => void }) {
       action={
         <>
           <a
-            href={INSTALL_URL[locale]}
+            href={docsPageUrl('/getting-started/', locale)}
             className="shrink-0 rounded-control px-2 py-1 font-medium text-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent"
           >
             {t('shell.demo.install')}
