@@ -81,49 +81,81 @@ they are in every language. A language's table comes with its translation.
 
 Not offered yet. Written as software made in mainland China is: short, with 你 or no pronoun, never 您.
 
-| English                                                                      | Simplified Chinese              |
-| ---------------------------------------------------------------------------- | ------------------------------- |
-| worktree, diff, token, Esc, Ctrl, Tab, Enter and the other key names         | kept in English                 |
-| gate (the command `termote gate`)                                            | kept in English                 |
-| Terminal (the view)                                                          | 终端                            |
-| Chat (the view), conversation, what an agent and the user wrote in a session | 对话; 对话记录 (the text of it) |
-| Files (the view)                                                             | 文件                            |
-| Changes (the view), changes                                                  | 更改                            |
-| Tasks (the view), task (a script of the project or a command the user saved) | 脚本                            |
-| Plan (the tab)                                                               | 计划                            |
-| Machines, machine                                                            | 机器                            |
-| Places, place (a folder offered in Files)                                    | 位置                            |
-| Settings                                                                     | 设置                            |
-| About (in Settings)                                                          | 关于                            |
-| Agent overview                                                               | 智能体概览                      |
-| Command palette                                                              | 命令面板                        |
-| Usage Guide                                                                  | 使用指南                        |
-| welcome screen                                                               | 欢迎页                          |
-| tour                                                                         | 导览                            |
-| sidebar (the sessions), side panel (Files and Changes beside the terminal)   | 侧边栏，右侧面板                |
-| toolbar, pane strip                                                          | 工具栏，窗格栏                  |
-| agent, subagent                                                              | 智能体，子智能体                |
-| backend                                                                      | 后端                            |
-| branch, commit, pull request                                                 | 分支，提交，拉取请求            |
-| device, this device                                                          | 设备，此设备                    |
-| gesture, swipe, pinch                                                        | 手势，滑动，双指张合            |
-| heavy command, slot (of `termote gate`)                                      | 高负载命令，槽位                |
-| job (of the plan)                                                            | 任务                            |
-| needs you, waiting for you                                                   | 等你处理；等你回答 (a question) |
-| notification                                                                 | 通知                            |
-| orchestrator, orchestrator agent                                             | 编排器                          |
-| pair a device, one-time code                                                 | 配对设备，一次性配对码          |
-| pane                                                                         | 窗格                            |
-| password, sign in, log out                                                   | 密码，登录，退出登录            |
-| schedule; a job it made                                                      | 定时任务；定时任务创建的任务    |
-| session (of the backend; of an agent, as what is resumed or counted)         | 会话; 智能体会话 (the agent's)  |
-| tab, window                                                                  | 标签页，窗口                    |
-| tap, click                                                                   | 点击                            |
-| template                                                                     | 模板                            |
-| trash                                                                        | 回收站                          |
-| trigger                                                                      | 触发器                          |
-| view only                                                                    | 仅查看                          |
-| workspace                                                                    | 工作区                          |
+| English                                                                                      | Simplified Chinese                                     |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| worktree, diff, token, Esc, Ctrl, Tab, Enter and the other key names                         | kept in English                                        |
+| gate (the command `termote gate`)                                                            | kept in English                                        |
+| Terminal (the view)                                                                          | 终端                                                   |
+| Chat (the view), conversation, what an agent and the user wrote in a session                 | 对话; 对话记录 (the text of it)                        |
+| Files (the view)                                                                             | 文件                                                   |
+| Changes (the view), changes                                                                  | 更改                                                   |
+| Tasks (the view), task (a script of the project or a command the user saved)                 | 脚本                                                   |
+| Plan (the tab)                                                                               | 计划                                                   |
+| Machines, machine                                                                            | 机器                                                   |
+| Places, place (a folder offered in Files)                                                    | 位置                                                   |
+| Settings                                                                                     | 设置                                                   |
+| About (in Settings)                                                                          | 关于                                                   |
+| Agent overview                                                                               | 智能体概览                                             |
+| Command palette                                                                              | 命令面板                                               |
+| Usage Guide                                                                                  | 使用指南                                               |
+| welcome screen                                                                               | 欢迎页                                                 |
+| tour                                                                                         | 导览                                                   |
+| sidebar (the sessions), side panel (Files and Changes beside the terminal)                   | 侧边栏，右侧面板                                       |
+| toolbar, pane strip                                                                          | 工具栏，窗格栏                                         |
+| agent, subagent                                                                              | 智能体，子智能体                                       |
+| backend                                                                                      | 后端                                                   |
+| branch, commit, pull request                                                                 | 分支，提交，拉取请求                                   |
+| device, this device                                                                          | 设备，此设备                                           |
+| gesture, swipe, pinch                                                                        | 手势，滑动，双指张合                                   |
+| heavy command, slot (of `termote gate`)                                                      | 高负载命令，槽位                                       |
+| job (of the plan)                                                                            | 任务                                                   |
+| needs you, waiting for you                                                                   | 等你处理；等你回答 (a question)                        |
+| notification                                                                                 | 通知                                                   |
+| orchestrator, orchestrator agent                                                             | 编排器                                                 |
+| pair a device, one-time code                                                                 | 配对设备，一次性配对码                                 |
+| pane                                                                                         | 窗格                                                   |
+| password, sign in, log out                                                                   | 密码，登录，退出登录                                   |
+| schedule; a job it made                                                                      | 定时任务；定时任务创建的任务                           |
+| session (of the backend; of an agent, as what is resumed or counted)                         | 会话; 智能体会话 (the agent's)                         |
+| tab, window                                                                                  | 标签页，窗口                                           |
+| tap, click                                                                                   | 点击                                                   |
+| template                                                                                     | 模板                                                   |
+| trash                                                                                        | 回收站                                                 |
+| trigger                                                                                      | 触发器                                                 |
+| view only                                                                                    | 仅查看                                                 |
+| workspace                                                                                    | 工作区                                                 |
+| account (of an agent's provider)                                                             | 账户                                                   |
+| approve, needs approval                                                                      | 批准，需要批准                                         |
+| collapse, expand                                                                             | 收起，展开                                             |
+| color mode: light, dark, system                                                              | 颜色模式：浅色、深色、跟随系统                         |
+| command history; session history (of an agent)                                               | 命令历史记录；会话历史记录                             |
+| compact (a conversation)                                                                     | 压缩                                                   |
+| context (of a model)                                                                         | 上下文                                                 |
+| desktop app                                                                                  | 桌面应用                                               |
+| directory; folder                                                                            | 目录；文件夹                                           |
+| discard (changes)                                                                            | 放弃                                                   |
+| dismiss (a notice, a proposal)                                                               | 忽略 (what was proposed), 关闭 (the notice itself)     |
+| effort (Claude Code); reasoning effort (Codex)                                               | effort 级别；推理强度                                  |
+| focus window (one pane or file in a window of its own)                                       | 独立窗口                                               |
+| fork (a conversation, a session)                                                             | 分叉                                                   |
+| go to (a line, a file, a tab)                                                                | 转到                                                   |
+| hook (of Claude Code, of Codex)                                                              | kept in English                                        |
+| host; server                                                                                 | 主机；服务器                                           |
+| LAN access; web access                                                                       | 局域网访问；网页访问                                   |
+| load average, swap                                                                           | 平均负载，交换空间                                     |
+| maximize, restore (a pane, a panel)                                                          | 最大化，还原                                           |
+| permission mode: default, ask first, plan, accept edits, auto, bypass permissions, read only | 默认、先询问、计划、自动接受编辑、自动、绕过权限、只读 |
+| plan limits; a limit of them                                                                 | 套餐限制；限制                                         |
+| queued                                                                                       | 已排队                                                 |
+| resume (a session)                                                                           | 恢复                                                   |
+| rewind                                                                                       | 回退                                                   |
+| sandbox                                                                                      | 沙箱                                                   |
+| skill                                                                                        | 技能                                                   |
+| split right, split down                                                                      | 向右拆分，向下拆分                                     |
+| status line (of Claude Code)                                                                 | 状态栏                                                 |
+| step, turn (of an agent)                                                                     | 步，轮                                                 |
+| tab group; group, ungroup                                                                    | 标签页分组；分组，取消分组                             |
+| worktree setup                                                                               | worktree 初始化                                        |
 
 Punctuation and spaces:
 
@@ -131,10 +163,12 @@ Punctuation and spaces:
   and key names (`Ctrl+C`, `Home/End`). An ellipsis is one `…`, as in English.
 - One space between Chinese and Latin letters, digits, a key name or a placeholder that stands for one
   (`打开 Termote`, `{count} 个会话`), and none beside Chinese punctuation. No space beside a placeholder or a tag
-  that holds Chinese (`<b>{files}</b>和<b>{changes}</b>`). Where a placeholder may hold either, put punctuation beside
-  it (`（主机：{host}，…）`).
-- Where the code joins two texts, the colon and the gap between them come from `LANGUAGES`
-  (`pwa/src/i18n/languages.ts`): `：` and none.
+  that holds Chinese (`<b>{files}</b>和<b>{changes}</b>`). Where a placeholder may hold either, write no space: the
+  code adds one when its value begins or ends with the other script (`新建{noun}` is 新建工作区 and 新建 tmux 会话). It
+  does so for placeholders only, not for tags.
+- A name the user gave stands in “” (`关闭“{name}”`); an agent's or a model's name does not (`给 {agent} 发消息`).
+- Where the code joins texts, the marks between them come from `LANGUAGES` (`pwa/src/i18n/languages.ts`): `：`, `，`
+  between facts, `、` between names, `；`, `。`, `（）`, and no space after them.
 - A label, a title, a button and a hint of one line have no full stop. The body of a dialog, a banner, a tour
   step or an empty view ends with 。
 - The name of a button or a screen in a sentence stands in “”, and a path through Settings is written
@@ -155,8 +189,27 @@ Chosen against the Chinese of other tools, read in January 2027:
 - 编排器: [NVIDIA's blog](https://developer.nvidia.cn/blog/train-small-orchestration-agents-to-solve-big-problems/), and
   README.zh-CN.md. 槽位: [Amazon Redshift's docs](https://docs.aws.amazon.com/zh_cn/redshift/latest/dg/r_wlm_query_slot_count.html).
 - 定时任务: [Claude Code's docs](https://code.claude.com/docs/zh-CN/scheduled-tasks). 计划任务 would read as the Plan's.
+- 标签页分组, 取消分组, 收起: [Chrome's help](https://support.google.com/chrome/answer/2391819?hl=zh-Hans).
+- 套餐限制, 状态栏, 沙箱, 技能, and hook left in English: Claude Code's docs, for
+  [commands](https://code.claude.com/docs/zh-CN/commands), the
+  [status line](https://code.claude.com/docs/zh-CN/statusline) and [hooks](https://code.claude.com/docs/zh-CN/hooks).
+  VS Code says 挂钩 for a hook.
+- 放弃更改, 转到, 向右拆分: VS Code's language pack.
 - 双指张合: [Chrome's blog](https://developer.chrome.com/blog/300ms-tap-delay-gone-away?hl=zh-CN). 捏合 is only the
   closing half of the gesture.
+
+These names belong to screens not translated yet, and translated texts already use them. Give the screen the same:
+
+| English (its key)                                  | Simplified Chinese |
+| -------------------------------------------------- | ------------------ |
+| Blocked sessions first (`settings.blockedFirst`)   | 等你处理的会话优先 |
+| Machines (`settings.group.machines`)               | 机器               |
+| About, Files (groups of Settings)                  | 关于，文件         |
+| Shortcuts (group of Settings)                      | 快捷键             |
+| Devices (Settings, as the command palette says it) | 设备               |
+| Show welcome screen                                | 显示欢迎页         |
+| Bypass permissions (a start mode in Settings)      | 绕过权限           |
+| Tasks (the switch that hides the view)             | 脚本               |
 
 [README.zh-CN.md](../README.zh-CN.md) differs in these, and was left as it is:
 
