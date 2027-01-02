@@ -202,6 +202,7 @@ describe('Files in Vietnamese', () => {
       describeOp(
         { kind: 'delete', row: 2 } as Parameters<typeof describeOp>[0],
         tVi,
+        'vi',
       ),
     ).toBe('Xóa hàng 3')
     expect(fileImageErrorMessage('too_many_pixels', tVi)).toBe(

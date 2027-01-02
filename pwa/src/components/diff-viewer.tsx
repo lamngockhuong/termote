@@ -32,6 +32,7 @@ import {
   RequestError,
 } from '../hooks/use-mux-api'
 import { useSettings } from '../hooks/use-settings'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { writeClipboard } from '../utils/copy-text'
@@ -606,7 +607,7 @@ export function DiffBody({
   line?: DiffLineAt
   onLineShown?: (jump: number) => void
 }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const hunks = diff.hunks ?? []
   const frame = useRef<HTMLDivElement>(null)
   // Picked by index in its hunk: a deleted line has no new number
@@ -709,7 +710,7 @@ export function DiffBody({
                         {l.text || ' '}
                         {l.noNewline && (
                           <span className="text-fg-muted">
-                            {' '}
+                            {LANGUAGES[locale].sentenceGap}
                             {t('files.diff.noNewline')}
                           </span>
                         )}

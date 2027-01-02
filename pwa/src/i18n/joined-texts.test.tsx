@@ -1,6 +1,9 @@
 import { render, screen } from '@testing-library/react'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { AgentFilterBar } from '../components/agent-filter-bar'
+import { ChangeRowButton } from '../components/change-status'
+import { FileTabBar } from '../components/file-tab-bar'
+import { describeOp } from '../components/file-viewer'
 import { JobOwnerChip, JobWaitsChip } from '../components/job-card'
 import { JobDetail } from '../components/job-detail'
 import { JobPRChip } from '../components/job-pr-chip'
@@ -159,6 +162,58 @@ describe('joined texts', () => {
       statusGuessed: true,
     } as unknown as Parameters<typeof subagentFacts>[0]
     expect(subagentFacts(node, 0, tFor(locale), locale)).toBe(text)
+  })
+
+  it.each<Row>([
+    ['en', 'Deleting column "qty"'],
+    ['vi', 'Xóa cột "qty"'],
+    ['zh-CN', '删除列“qty”'],
+  ])('puts a name in quotes in %s', (locale, text) => {
+    const op = { kind: 'delete-col', col: 1, name: 'qty' } as Parameters<
+      typeof describeOp
+    >[0]
+    expect(describeOp(op, tFor(locale), locale)).toBe(text)
+  })
+
+  it.each<Row>([
+    ['en', 'Modified: a.ts'],
+    ['vi', 'Đã sửa: a.ts'],
+    ['zh-CN', '已修改：a.ts'],
+  ])(
+    'says the status of a changed file before its name in %s',
+    (locale, text) => {
+      renderWithLocale(
+        <ChangeRowButton
+          code="M"
+          path="a.ts"
+          sensitive={false}
+          onOpen={vi.fn()}
+        />,
+        locale,
+      )
+      expect(screen.getByRole('button').textContent).toBe(`M${text}`)
+    },
+  )
+
+  it.each<Row>([
+    ['en', 'a.ts (preview) (unsaved changes)'],
+    ['vi', 'a.ts (xem trước) (có thay đổi chưa lưu)'],
+    ['zh-CN', 'a.ts（预览）（有未保存的更改）'],
+  ])('says the state of a file tab after its name in %s', (locale, text) => {
+    renderWithLocale(
+      <FileTabBar
+        tabs={[
+          { id: 'a', name: 'a.ts', title: 'a.ts', pinned: false, dirty: true },
+        ]}
+        activeId="a"
+        homeLabel="Files"
+        onActivate={vi.fn()}
+        onClose={vi.fn()}
+        onPin={vi.fn()}
+      />,
+      locale,
+    )
+    expect(screen.getByRole('tab', { name: /^a\.ts/ }).textContent).toBe(text)
   })
 
   it.each<Row>([

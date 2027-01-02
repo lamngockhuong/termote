@@ -27,6 +27,8 @@ interface Language {
   semicolon: '; ' | '；'
   // Around what follows a name: "name (x)"
   parens: readonly [' (', ')'] | readonly ['（', '）']
+  // Around a name the code puts in quotes
+  quotes: readonly ['"', '"'] | readonly ['“', '”']
   // Chinese characters and Latin letters or digits stand apart: a message's
   // {name} gets a space where its value meets the other script
   spacesLatin: boolean
@@ -50,6 +52,7 @@ export const LANGUAGES = {
     listComma: ', ',
     semicolon: '; ',
     parens: [' (', ')'],
+    quotes: ['"', '"'],
     spacesLatin: false,
     drawingCode: 'en',
     webhookLang: 'en',
@@ -66,6 +69,7 @@ export const LANGUAGES = {
     listComma: ', ',
     semicolon: '; ',
     parens: [' (', ')'],
+    quotes: ['"', '"'],
     spacesLatin: false,
     drawingCode: 'vi-VN',
     webhookLang: 'vi',
@@ -83,6 +87,7 @@ export const LANGUAGES = {
     listComma: '、',
     semicolon: '；',
     parens: ['（', '）'],
+    quotes: ['“', '”'],
     spacesLatin: true,
     drawingCode: 'zh-CN',
     webhookLang: 'en',

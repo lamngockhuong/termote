@@ -88,12 +88,16 @@ export function FileEncodingMenu({
         }}
         onCancel={() => setConfirming(false)}
       >
-        {t(
-          bom
-            ? 'files.encoding.saveUtf8BodyBom'
-            : 'files.encoding.saveUtf8Body',
-          { name: name ?? '' },
-        )}
+        {/* The header line this sits in keeps to one line, and a dialog
+            inherits that */}
+        <span className="whitespace-normal">
+          {t(
+            bom
+              ? 'files.encoding.saveUtf8BodyBom'
+              : 'files.encoding.saveUtf8Body',
+            { name: name ?? '' },
+          )}
+        </span>
       </ConfirmDialog>
     </>
   )

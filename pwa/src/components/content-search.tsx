@@ -24,6 +24,7 @@ import {
   searchFiles,
 } from '../hooks/use-mux-api'
 import { useSettings } from '../hooks/use-settings'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { splitPath } from '../utils/files-format'
@@ -126,7 +127,7 @@ export function ContentSearch({
   onPick,
   onRootChanged,
 }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const { settings, updateSetting } = useSettings()
   const [pending, setPending] = useState<Pending>({ status: 'none' })
   const [retry, setRetry] = useState(0)
@@ -270,7 +271,8 @@ export function ContentSearch({
   } else if (pending.status === 'busy') {
     body = (
       <Note>
-        {t('files.search.busy')}{' '}
+        {t('files.search.busy')}
+        {LANGUAGES[locale].sentenceGap}
         <button
           type="button"
           onClick={() => setRetry((n) => n + 1)}
@@ -450,11 +452,13 @@ function GlobField({
   value: string
   onChange: (v: string) => void
 }) {
+  const { locale } = useT()
+  const [open, close] = LANGUAGES[locale].parens
   return (
     <input
       type="text"
       aria-label={label}
-      placeholder={`${label} (${placeholder})`}
+      placeholder={`${label}${open}${placeholder}${close}`}
       value={value}
       spellCheck={false}
       autoCapitalize="off"

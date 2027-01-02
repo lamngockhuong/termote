@@ -1,5 +1,6 @@
 import { Copy } from 'lucide-react'
 import { useState } from 'react'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import { writeClipboard } from '../utils/copy-text'
 import { visibleUnsafe } from '../utils/unsafe-chars'
@@ -61,7 +62,7 @@ function CellForm({
   onClose,
   notify,
 }: Omit<Props, 'cell'> & { value: string }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const [input, setInput] = useState(initial)
   // A value can hold characters that make it read as something else: they
   // are shown, since the textarea draws them as nothing (or reorders text)
@@ -94,7 +95,8 @@ function CellForm({
       </div>
       {shown !== input.replace(/\r\n/g, '\n') && (
         <p className="m-0 text-[12px] text-fg-muted">
-          {t('files.cell.hidden')}{' '}
+          {t('files.cell.hidden')}
+          {LANGUAGES[locale].sentenceGap}
           <bdi className="whitespace-pre-wrap break-all font-term">{shown}</bdi>
         </p>
       )}

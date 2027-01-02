@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { imageErrorCode, useImageBlob } from '../hooks/use-image-blob'
 import type { ChangeEntry } from '../hooks/use-mux-api'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import { ImagePreview } from './image-preview'
 import { Banner } from './ui/banner'
@@ -133,6 +134,8 @@ function Side({
   onRootChanged: (root: string) => void
   onSensitive: () => void
 }) {
+  const { locale } = useT()
+  const [open, close] = LANGUAGES[locale].parens
   const [retry, setRetry] = useState(0)
   const image = useImageBlob(
     paneId,
@@ -148,7 +151,7 @@ function Side({
     <div className="flex min-w-0 flex-col bg-bg">
       <ImagePreview
         state={image}
-        alt={`${query.path} (${label})`}
+        alt={`${query.path}${open}${label}${close}`}
         label={from ? `${label} · ${from}` : label}
         missing={missing}
         onRetry={() => setRetry((n) => n + 1)}

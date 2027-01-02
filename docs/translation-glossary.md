@@ -173,8 +173,8 @@ Punctuation and spaces:
 - A name the user gave stands in “” (`关闭“{name}”`); an agent's or a model's name does not (`给 {agent} 发消息`).
 - Where the code joins texts, the marks between them come from `LANGUAGES` (`pwa/src/i18n/languages.ts`): `：`, `，`
   between facts, `、` between names, `；`, `。`, `（）`, and no space after them.
-  Files and worktree setup still join some texts with English marks; make them follow when you
-  translate those areas.
+  Every area does so. English marks stay in the review sent to an agent, which is in English
+  (`pwa/src/utils/review-message.ts`), and `·` is the same in every language.
 - A label, a title, a button and a hint of one line have no full stop. The body of a dialog, a banner, a tour
   step or an empty view ends with 。
 - The name of a button or a screen in a sentence stands in “”, and a path through Settings is written
@@ -275,6 +275,49 @@ Chosen against the Chinese of other tools, read in January 2027:
 - 基准分支: the dialogs said so first. GitHub's docs and VS Code say 基础分支.
 - 主 worktree: git's own name is "main worktree"; Claude Code's docs say 主检出 for the main checkout.
 - git 钩子: [Pro Git](https://git-scm.com/book/zh/v2/%E8%87%AA%E5%AE%9A%E4%B9%89-Git-Git-%E9%92%A9%E5%AD%90).
+
+#### Files, Changes and worktree setup
+
+| English                                                    | Simplified Chinese                     |
+| ---------------------------------------------------------- | -------------------------------------- |
+| stage, unstage; staged, not staged, untracked              | 暂存，取消暂存；已暂存、未暂存、未跟踪 |
+| index (of git)                                             | 暂存区                                 |
+| working tree, working copy                                 | 工作树                                 |
+| a change of a file's diff (a hunk)                         | 第 {n} 处更改                          |
+| blame                                                      | Blame (the button); blame 信息         |
+| last commit                                                | 最近一次提交                           |
+| check out (a branch)                                       | 检出                                   |
+| base (of a new branch)                                     | 基准分支                               |
+| ignored (by git)                                           | 被忽略                                 |
+| review; comment (on lines)                                 | 审查；评论                             |
+| sensitive file; may contain secrets                        | 敏感文件；可能包含密码、密钥等信息     |
+| delete permanently; restore (from the trash)               | 永久删除；恢复                         |
+| the pane's folder, the pane's directory                    | 窗格所在的文件夹                       |
+| source, preview, outline (of a file)                       | 源码，预览，大纲                       |
+| keep open (a tab shown as a preview)                       | 保持打开                               |
+| wrap lines                                                 | 自动换行                               |
+| match case, whole word, regular expression                 | 区分大小写，全字匹配，正则表达式       |
+| find (in what is open); search (in files)                  | 查找；搜索                             |
+| encoding, delimiter                                        | 编码，分隔符                           |
+| row, column, header row, record (of a table); pin a column | 行，列，标题行，记录；固定列           |
+| sheet (of a spreadsheet)                                   | 工作表                                 |
+| library (of Excalidraw)                                    | 素材库                                 |
+| symlink                                                    | 符号链接                               |
+| setup, teardown, check (commands of a worktree)            | 初始化，清理，检查                     |
+| proposal (of a worktree setup)                             | 方案                                   |
+| Finder; Explorer (of Windows)                              | 访达；文件资源管理器                   |
+
+- 暂存, 放弃更改, 全字匹配, 大纲, 访达 and 文件资源管理器:
+  [VS Code's language pack](https://github.com/microsoft/vscode-loc/tree/main/i18n/vscode-language-pack-zh-hans).
+- Blame stays in English: VS Code's language pack (`Git Blame`) and
+  [GitHub's docs](https://docs.github.com/zh/repositories/working-with-files/using-files/viewing-and-understanding-files)
+  (单击“Blame”) both show it so on the control, and say 追溯 only where they describe it. 追溯 alone on a button does not
+  say what it shows.
+- The main checkout is 主 worktree, as in the Plan: 检出 is only the act, and the screens say worktree for the rest. VS
+  Code says 工作树 for a worktree; here that is only git's working tree, as worktree stays in English.
+- 素材库: [Excalidraw's own Chinese](https://github.com/excalidraw/excalidraw/blob/master/packages/excalidraw/locales/zh-CN.json).
+- 条目 for an entry of a worktree setup's lists, not 项目, which is read as a project there.
+- 恢复 for what comes back from the trash, 还原 only for the size of a pane.
 
 [README.zh-CN.md](../README.zh-CN.md) differs in these, and was left as it is:
 

@@ -3024,7 +3024,7 @@ describe('FilesView upload', () => {
       startUploads(
         [pdf('far.pdf')],
         { target: { paneId: '%1' }, root: '/elsewhere', dir: '.' },
-        { notify: vi.fn(), t: tFor('en') },
+        { notify: vi.fn(), t: tFor('en'), locale: 'en' },
       )
     })
     expect(item('src')).toHaveAttribute('tabindex', '0')

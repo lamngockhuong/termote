@@ -12,6 +12,7 @@ import {
   type WorktreeSetupView,
 } from '../hooks/use-mux-api'
 import { useWorktreeSetupInfo } from '../hooks/use-worktree-setup'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import { Trans } from '../i18n/trans'
 import { copyText } from '../utils/copy-text'
@@ -157,7 +158,8 @@ interface FormProps {
 }
 
 function SetupForm({ groupId, info, notice, onSaved, onClose }: FormProps) {
-  const { t } = useT()
+  const { t, locale } = useT()
+  const { listComma, sentenceGap } = LANGUAGES[locale]
   const editable = info.canGrant && !info.readOnly
   const entry = info.entry
   const base = entry ?? emptySetup(info.defaults)
@@ -295,7 +297,7 @@ function SetupForm({ groupId, info, notice, onSaved, onClose }: FormProps) {
         <Banner variant="warning">
           {t('worktree.sheet.herdrPlugin')}
           {info.herdrPlugin.repoConfig &&
-            ` ${t('worktree.sheet.herdrRepoConfig')}`}
+            `${sentenceGap}${t('worktree.sheet.herdrRepoConfig')}`}
         </Banner>
       )}
       {conflict && (
@@ -371,7 +373,7 @@ function SetupForm({ groupId, info, notice, onSaved, onClose }: FormProps) {
         {installedLinks.length > 0 && (
           <p className="m-0 text-[12px] text-warning">
             {t('worktree.field.symlinkInstalled', {
-              items: installedLinks.join(', '),
+              items: installedLinks.join(listComma),
             })}
           </p>
         )}

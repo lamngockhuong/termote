@@ -12,6 +12,7 @@ import { flushSync } from 'react-dom'
 import { useLongPress } from '../hooks/use-long-press'
 import { useScrollArrows } from '../hooks/use-scroll-arrows'
 import { useWheelScrollX } from '../hooks/use-wheel-scroll-x'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
@@ -103,7 +104,8 @@ export function FileTabBar({
 }) {
   const tabIds = (id: string | null) =>
     panelId ? { id: tabElementId(panelId, id), 'aria-controls': panelId } : {}
-  const { t } = useT()
+  const { t, locale } = useT()
+  const { sentenceGap } = LANGUAGES[locale]
   const items = useRef(new Map<string | null, HTMLElement>())
   const barRef = useRef<HTMLDivElement>(null)
   useWheelScrollX(barRef)
@@ -388,10 +390,16 @@ export function FileTabBar({
                     {tab.name}
                   </span>
                   {!tab.pinned && (
-                    <span className="sr-only"> {t('files.tabs.preview')}</span>
+                    <span className="sr-only">
+                      {sentenceGap}
+                      {t('files.tabs.preview')}
+                    </span>
                   )}
                   {tab.missing && (
-                    <span className="sr-only"> {t('files.tabs.notFound')}</span>
+                    <span className="sr-only">
+                      {sentenceGap}
+                      {t('files.tabs.notFound')}
+                    </span>
                   )}
                   {tab.dirty && (
                     <>
@@ -400,7 +408,7 @@ export function FileTabBar({
                         className="size-1.5 shrink-0 rounded-full bg-accent"
                       />
                       <span className="sr-only">
-                        {' '}
+                        {sentenceGap}
                         {t('files.tabs.unsaved')}
                       </span>
                     </>

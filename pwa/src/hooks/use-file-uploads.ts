@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { NotifyOptions } from '../app-views'
+import { LANGUAGES, type Locale } from '../i18n'
 import { tFor } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
@@ -107,6 +108,7 @@ let answer: ((yes: boolean) => void) | undefined
 let notify!: Notify
 // The words of the run's notices: the app's language when it was queued
 let translate: Translate<MessageKey> = tFor('en')
+let language: Locale = 'en'
 // Folders a drop held, told with the run's result
 let foldersSkipped = 0
 // Files queued since the run began: its total, those a Cancel or a moved
@@ -258,34 +260,41 @@ async function one(
 function summary(
   tally: Tally,
   t: Translate<MessageKey>,
+  locale: Locale,
 ): {
   text: string
   variant?: NotifyOptions['variant']
 } {
-  const folders = tally.folders ? ` ${t('files.upload.folders')}.` : ''
+  const { colon, sentenceGap, stop } = LANGUAGES[locale]
+  const end = stop.trimEnd()
+  const folders = tally.folders ? `${t('files.upload.folders')}${end}` : ''
+  // After a sentence that has its stop
+  const then = folders && `${sentenceGap}${folders}`
   const ok = tally.saved.length
   if (tally.canceled) {
     return {
-      text: `${ok ? t('files.uploaded.canceledAfter', { ok, total: tally.total }) : t('files.uploaded.canceled')}.${folders}`,
+      text: `${ok ? t('files.uploaded.canceledAfter', { ok, total: tally.total }) : t('files.uploaded.canceled')}${end}${then}`,
     }
   }
   if (tally.failed.length) {
     const [first] = tally.failed
     const of =
       tally.total > 1
-        ? `${t('files.uploaded.of', { ok, total: tally.total })} `
+        ? `${t('files.uploaded.of', { ok, total: tally.total })}${sentenceGap}`
         : ''
     const more =
       tally.failed.length > 1
-        ? ` ${t('files.uploaded.more', { count: tally.failed.length - 1 })}`
+        ? `${sentenceGap}${t('files.uploaded.more', { count: tally.failed.length - 1 })}`
         : ''
+    // The reason has no stop: a gap parts the two where there is one
+    const last = folders && `${sentenceGap || stop}${folders}`
     return {
-      text: `${of}${visibleUnsafe(first.name)}: ${fileUploadErrorMessage(first.reason, t)}${more}${folders}`,
+      text: `${of}${visibleUnsafe(first.name)}${colon}${fileUploadErrorMessage(first.reason, t)}${more}${last}`,
       variant: 'danger',
     }
   }
   // Every file skipped at the ask: only the folders, if any, to tell
-  if (ok === 0) return { text: folders.trim(), variant: 'warning' }
+  if (ok === 0) return { text: folders, variant: 'warning' }
   const [s] = tally.saved
   const dir = dirOf(s.path)
   if (ok > 1)
@@ -296,7 +305,7 @@ function summary(
           : dir
             ? t('files.uploaded.manyTo', { count: ok, dir: visibleUnsafe(dir) })
             : t('files.uploaded.manyToTop', { count: ok })
-      }.${folders}`,
+      }${end}${then}`,
       variant: 'success',
     }
   const text = s.announce
@@ -304,7 +313,7 @@ function summary(
     : baseName(s.path) !== s.name
       ? t('files.uploaded.savedAs', { name: visibleUnsafe(baseName(s.path)) })
       : t('files.uploaded.one', { name: visibleUnsafe(s.name) })
-  return { text: folders ? `${text}.${folders}` : text, variant: 'success' }
+  return { text: folders ? `${text}${end}${then}` : text, variant: 'success' }
 }
 
 async function run() {
@@ -406,7 +415,7 @@ async function runQueue(gen: number) {
   // Files queued after a Cancel are the next run's
   tally.total = queued - queue.length
   queued = queue.length
-  const { text, variant } = summary(tally, translate)
+  const { text, variant } = summary(tally, translate, language)
   if (!tally.silent && text) notify(text, variant && { variant })
 }
 
@@ -419,12 +428,14 @@ export function startUploads(
   opts: {
     notify: Notify
     t: Translate<MessageKey>
+    locale: Locale
     announce?: boolean
     folders?: number
   },
 ) {
   notify = opts.notify
   translate = opts.t
+  language = opts.locale
   if (files.length === 0) return
   foldersSkipped += opts.folders ?? 0
   const batch: Batch = {

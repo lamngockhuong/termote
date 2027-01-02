@@ -3904,7 +3904,9 @@ export default function App({
           <Trans
             k="shell.close.groupBody"
             vars={{ noun: groupNoun, count: pendingGroupTabs }}
-            tags={{ name: boldName(pendingGroupClose?.name, true) }}
+            tags={{
+              name: boldName(pendingGroupClose?.name, LANGUAGES[locale].quotes),
+            }}
           />
           {pendingGroupClose && isZellij && (
             <>
@@ -4315,13 +4317,13 @@ function ViewSlot({
   )
 }
 
-// A name in a close confirmation, in bold (quoted: a group's), drawn for
-// the <name></name> of its message
+// A name in a close confirmation, in bold (between quotes: a group's),
+// drawn for the <name></name> of its message
 const boldName =
-  (name = '', quoted = false) =>
+  (name = '', [open, close]: readonly [string, string] = ['', '']) =>
   () => (
     <span className="font-medium text-fg">
-      {quoted ? `"${visibleUnsafe(name)}"` : visibleUnsafe(name)}
+      {`${open}${visibleUnsafe(name)}${close}`}
     </span>
   )
 
