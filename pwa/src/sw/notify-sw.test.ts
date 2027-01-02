@@ -18,9 +18,13 @@ import autoNameCases from '../utils/tab-auto-name-cases.json'
 
 type Listener = (event: unknown) => void
 
-// Runs public/notify-sw.js against a fake service worker scope and returns
-// its listeners.
-function loadWorker(windows: unknown[] = [], navigator?: unknown) {
+// Runs public/notify-sw.js (or script, a changed copy) against a fake service
+// worker scope and returns its listeners.
+function loadWorker(
+  windows: unknown[] = [],
+  navigator?: unknown,
+  script = source,
+) {
   const listeners = new Map<string, Listener>()
   const clients = {
     matchAll: vi.fn().mockResolvedValue(windows),
@@ -48,7 +52,7 @@ function loadWorker(windows: unknown[] = [], navigator?: unknown) {
     navigator,
     addEventListener: (type: string, fn: Listener) => listeners.set(type, fn),
   }
-  new Function('self', source)(self)
+  new Function('self', script)(self)
   const dispatch = async (type: string, event: object) => {
     let done: Promise<unknown> = Promise.resolve()
     listeners.get(type)?.({
@@ -801,7 +805,7 @@ describe('notify-sw.js', () => {
       }
       // What the worker shows for an event with names, for one without, and
       // for a malformed push
-      const shown = async () => {
+      const shown = async (script = source) => {
         const words = []
         for (const [routes, data] of [
           [{ '/api/mux/snapshot?peek=1': { body: SNAPSHOT } }, EVENT],
@@ -812,7 +816,7 @@ describe('notify-sw.js', () => {
           [{}, 'not json'],
         ] as const) {
           stubFetch(routes)
-          const { registration, dispatch } = loadWorker()
+          const { registration, dispatch } = loadWorker([], undefined, script)
           await dispatch('push', pushData(data))
           const [title, options] = registration.showNotification.mock.calls[0]
           words.push([title, options.body])
@@ -843,6 +847,33 @@ describe('notify-sw.js', () => {
         expect(match).toHaveBeenCalledWith('/__locale', {
           cacheName: 'termote-prefs',
         })
+      })
+
+      it('has words for every offered language', () => {
+        // It may have more: one that is not offered yet
+        const table = source.match(/\n {2}const TEXT = (\{[\s\S]*?\n {2}\})\n/)
+        const text = new Function(`return ${table?.[1]}`)()
+        expect(Object.keys(text)).toEqual(expect.arrayContaining([...LOCALES]))
+        expect(Object.keys(text.vi).sort()).toEqual(Object.keys(text.en).sort())
+        for (const words of Object.values<Record<string, string>>(text))
+          for (const [key, word] of Object.entries(words)) {
+            expect(Object.keys(text.en)).toContain(key)
+            expect(word.trim(), key).not.toBe('')
+          }
+      })
+
+      it('shows English for a word its language lacks or has empty', async () => {
+        const script = source.replace(
+          '\n    vi: {\n',
+          "\n    xx: { blocked: 'XX blocked', done: ' ' },\n    vi: {\n",
+        )
+        expect(script).not.toBe(source)
+        keep('xx')
+        expect(await shown(script)).toEqual([
+          ['XX blocked', 'claude · work / build'],
+          ['Agent finished', 'Agent'],
+          ['Termote', 'An agent may need you'],
+        ])
       })
 
       it('speaks English when no language was kept, or it cannot be read', async () => {

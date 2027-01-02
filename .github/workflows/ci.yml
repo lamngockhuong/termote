@@ -56,6 +56,10 @@ jobs:
               # Agent transition cases and shell names, also read by the PWA tests
               - 'server/testdata/agent-transitions.json'
               - 'server/testdata/known-shells.json'
+              # The settings schema and the desktop app's languages, which PWA
+              # tests hold equal to the page's
+              - 'server/pwa_settings_schema.json'
+              - 'desktop/internal/core/prefs.go'
               # Claude Code screens the demo's terminal replays (pwa/src/demo/screens.ts)
               - 'server/testdata/claude/screens/**'
               # The website's theme library, which PWA tests read with the app's parser

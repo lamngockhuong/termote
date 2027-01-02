@@ -139,7 +139,10 @@
   // src/utils/agent-notify.ts does (the tests hold both to one vector).
   const KINDS = ['blocked', 'done']
   // The words, in each language the app speaks: equal to dialogs.notify.* in
-  // src/i18n/messages (notify-sw.test.ts holds them to one table).
+  // src/i18n/messages (notify-sw.test.ts holds them to one table). Every
+  // language is in this file, as a push is worded with no page open. English
+  // and Vietnamese have every word; another may lack some, which show in
+  // English (readText), and may come before the app offers it.
   const TEXT = {
     en: {
       blocked: 'Agent needs you',
@@ -195,13 +198,23 @@
     /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u115f\u1160\u180e\u200b\u200e\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\u3164\ufeff\uffa0\ufff9-\ufffb\u{e0000}-\u{e007f}]/gu
   const SNAPSHOT_TIMEOUT_MS = 3000
 
+  // The words of a language, English for each it lacks or has empty, so no
+  // notification is without a title.
+  function wordsOf(locale) {
+    const own = Object.hasOwn(TEXT, locale) ? TEXT[locale] : {}
+    const text = { ...TEXT.en }
+    for (const [key, word] of Object.entries(own)) {
+      if (word.trim()) text[key] = word
+    }
+    return text
+  }
+
   // The words in the app's language; English when none was kept or it
   // cannot be read.
   async function readText() {
     try {
       const res = await caches.match(LOCALE_URL, { cacheName: LOCALE_CACHE })
-      const locale = res ? await res.text() : ''
-      return Object.hasOwn(TEXT, locale) ? TEXT[locale] : TEXT.en
+      return wordsOf(res ? await res.text() : '')
     } catch {
       return TEXT.en
     }
