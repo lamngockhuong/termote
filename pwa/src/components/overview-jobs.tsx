@@ -24,6 +24,7 @@ import { useMachineSupport } from '../contexts/open-machine-context'
 import { useJobs } from '../hooks/use-jobs'
 import type { Job } from '../hooks/use-mux-api'
 import { useNow } from '../hooks/use-now'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { Trans } from '../i18n/trans'
@@ -224,7 +225,7 @@ export function OverviewJobs({
   onClearOwner,
   onFilterOwner,
 }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const store = useJobs()
   // Their panes named as the tabs show them, not by the backend's own names
   const allJobs = useMemo(
@@ -967,7 +968,7 @@ export function OverviewJobs({
               <p className="m-0 text-[12px] text-fg-subtle">
                 {t('jobs.finishedKeep', { count: keepDays })}
                 {store.jobsMax !== null &&
-                  ` ${t('jobs.finishedCap', { max: store.jobsMax })}`}
+                  `${LANGUAGES[locale].sentenceGap}${t('jobs.finishedCap', { max: store.jobsMax })}`}
               </p>
             )}
             {finishedOpen && (

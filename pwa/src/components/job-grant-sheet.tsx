@@ -7,6 +7,7 @@ import {
   type JobGrant,
   RequestError,
 } from '../hooks/use-mux-api'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Session, SessionGroup } from '../types/session'
@@ -84,7 +85,7 @@ export function JobGrantSheet({
   groups = [],
   onClose,
 }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
   // The store's job has the server's names: its panes are named after it
   const [job] = jobsWithShownPanes([useCurrentJob(given)], sessions, groups)
   const ids = useId()
@@ -239,7 +240,7 @@ export function JobGrantSheet({
                           {t('jobs.grant.botsOf', {
                             bots: g.bots
                               .map((b) => visibleUnsafe(b))
-                              .join(', '),
+                              .join(LANGUAGES[locale].listComma),
                           })}
                         </p>
                       )}

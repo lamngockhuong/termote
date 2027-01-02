@@ -4,7 +4,9 @@ import chat from './chat'
 import common from './common'
 import desktop from './desktop'
 import dialogs from './dialogs'
+import errors from './errors'
 import help from './help'
+import jobs from './jobs'
 import settings from './settings'
 import shell from './shell'
 import tasks from './tasks'
@@ -17,7 +19,9 @@ export default {
   ...common,
   ...desktop,
   ...dialogs,
+  ...errors,
   ...help,
+  ...jobs,
   ...settings,
   ...shell,
   ...tasks,

@@ -14,6 +14,7 @@ import {
 } from '../hooks/use-mux-api'
 import { usePRTriggerAccounts } from '../hooks/use-pr-trigger-accounts'
 import { prTriggerById, savePRTrigger } from '../hooks/use-pr-triggers'
+import { LANGUAGES, type Locale } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { SessionGroup } from '../types/session'
@@ -132,8 +133,10 @@ function count(text: string, most: number): number | undefined {
   return Number.isInteger(n) && n >= 1 && n <= most ? n : undefined
 }
 
-const names = (list: readonly PRTriggerAuthor[]) =>
-  list.map((a) => `@${visibleUnsafe(a.login)}`).join(', ')
+const names = (list: readonly PRTriggerAuthor[], locale: Locale) =>
+  list
+    .map((a) => `@${visibleUnsafe(a.login)}`)
+    .join(LANGUAGES[locale].listComma)
 
 // Adds a pull request trigger or changes one: its title, the workspace of
 // the repository whose pull requests it reads, the authors it takes (GitHub
@@ -159,7 +162,7 @@ export function PRTriggerEditSheet({
   checkouts,
   onClose,
 }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const ids = useId()
   const titleRef = useRef<HTMLInputElement>(null)
   const promptRef = useRef<HTMLTextAreaElement>(null)
@@ -833,9 +836,9 @@ export function PRTriggerEditSheet({
             <p className="m-0 break-all font-term text-[11px] text-fg-muted">
               {visibleUnsafe(changed.title)}
               {' · '}
-              {names(changed.authors)}
+              {names(changed.authors, locale)}
               {changed.reviewers.length > 0 &&
-                ` · ${t('jobs.prTriggers.reviewers', { logins: names(changed.reviewers) })}`}
+                ` · ${t('jobs.prTriggers.reviewers', { logins: names(changed.reviewers, locale) })}`}
               {' · '}
               {t(
                 changed.enabled

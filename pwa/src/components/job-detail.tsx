@@ -8,6 +8,7 @@ import {
   type JobState,
   RequestError,
 } from '../hooks/use-mux-api'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
@@ -144,7 +145,7 @@ export function JobDetail({
   onApproveChain,
   finishedKeepMs = null,
 }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
   // The grant whose end waits for a yes, and how the last end went
   const [ending, setEnding] = useState<JobGrant | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -253,7 +254,7 @@ export function JobDetail({
           const title = jobs.find((j) => j.id === w.slice(1))?.title
           return title ? `${w[0]}${visibleUnsafe(title)}` : visibleUnsafe(w)
         })
-        .join(', ')
+        .join(LANGUAGES[locale].listComma)
     return visibleUnsafe(text)
   }
   const ago = (at: string) => {
@@ -585,11 +586,11 @@ export function JobDetail({
                 <span className="min-w-0 break-all font-term">
                   {u.kind === 'ci'
                     ? t('jobs.ci.autoSent', {
-                        prs: ciSetNumbers(u.command ?? ''),
+                        prs: ciSetNumbers(u.command ?? '', locale),
                       })
                     : u.kind === 'review'
                       ? t('jobs.review.autoSent', {
-                          prs: ciSetNumbers(u.command ?? ''),
+                          prs: ciSetNumbers(u.command ?? '', locale),
                         })
                       : visibleUnsafe(u.command ?? u.path ?? '')}
                 </span>
@@ -618,7 +619,7 @@ export function JobDetail({
                     : visibleUnsafe(e.kind)}
                   {e.text && (
                     <span className="text-fg-muted">
-                      {': '}
+                      {LANGUAGES[locale].colon}
                       {eventText(e.kind, e.text)}
                     </span>
                   )}
@@ -639,7 +640,7 @@ export function JobDetail({
 // machine's ledger comes through Machines as it wrote it), its title as
 // plain text, and how the job's pull requests stand with it
 function IssueRow({ job }: { job: Job }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const issue = job.issue as NonNullable<Job['issue']>
   const short = visibleUnsafe(issueRef(issue))
   const url = safeIssueUrl(issue)
@@ -669,7 +670,7 @@ function IssueRow({ job }: { job: Job }) {
       {closing.length > 0 && (
         <span className="text-fg-muted">
           {t('jobs.issue.closes', {
-            prs: closing.map((n) => `#${n}`).join(', '),
+            prs: closing.map((n) => `#${n}`).join(LANGUAGES[locale].listComma),
           })}
         </span>
       )}

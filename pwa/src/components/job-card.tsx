@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { useId, useRef } from 'react'
 import type { Job, JobLiveStatus, JobState } from '../hooks/use-mux-api'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
@@ -114,7 +115,7 @@ export function JobWaitsChip({
   jobs?: readonly Job[]
   hidden?: ReadonlySet<string>
 }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const waits = job.waitsOn ?? []
   const count = waits.length
   if (count === 0) return null
@@ -126,7 +127,9 @@ export function JobWaitsChip({
       ? 'border-danger/50 text-danger'
       : 'border-border-strong text-fg'
   const names = t('jobs.card.waitsOnNames', {
-    names: jobNames(waits, jobs, hidden, t('shell.hidden.label')).join(', '),
+    names: jobNames(waits, jobs, hidden, t('shell.hidden.label')).join(
+      LANGUAGES[locale].listComma,
+    ),
   })
   return (
     <span
@@ -174,7 +177,7 @@ export function JobUnlocksChip({
   jobs: readonly Job[]
   hidden?: ReadonlySet<string>
 }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   if (job.state === 'done') return null
   const unlocks = jobUnlocks(job, jobs)
   if (unlocks.length === 0) return null
@@ -184,7 +187,7 @@ export function JobUnlocksChip({
       jobs,
       hidden,
       t('shell.hidden.label'),
-    ).join(', '),
+    ).join(LANGUAGES[locale].listComma),
   })
   return (
     <span
@@ -232,7 +235,7 @@ export function JobOwnerChip({
   job: Job
   onFilter?: (paneId: string) => void
 }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const by = jobAssignedBy(job)
   if (by?.kind !== 'pane' || !by.ref) return null
   const assigned = t('jobs.card.assignedBy', { ref: by.ref })
@@ -241,7 +244,11 @@ export function JobOwnerChip({
   return (
     <OrchestratorChip
       testId="job-owner-chip"
-      label={open ? `${assigned}. ${t('shell.orchestrator.open')}` : assigned}
+      label={
+        open
+          ? `${assigned}${LANGUAGES[locale].stop}${t('shell.orchestrator.open')}`
+          : assigned
+      }
       onOpen={open}
     >
       <span className="truncate font-term">{by.ref}</span>

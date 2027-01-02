@@ -15,6 +15,7 @@ import {
 import { openLink } from '../hooks/use-agent-notifications'
 import { answerQuestion, dismissQuestion } from '../hooks/use-jobs'
 import { type Ask, RequestError } from '../hooks/use-mux-api'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import { OVERVIEW_PLAN_HASH } from '../utils/deep-link'
 import { serverErrorText } from '../utils/server-error'
@@ -289,7 +290,7 @@ function AskCard({
   onOpenPane,
   onDone,
 }: CardProps) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const ids = useId()
   const [text, setText] = useState('')
   // A review's note, sent with Approve or Request changes
@@ -349,7 +350,9 @@ function AskCard({
         const files = (err.files ?? []).map((f) => visibleUnsafe(f))
         setProblem(
           files.length > 0
-            ? t('jobs.asks.review.changed', { files: files.join(', ') })
+            ? t('jobs.asks.review.changed', {
+                files: files.join(LANGUAGES[locale].listComma),
+              })
             : serverErrorText(err, t),
         )
         return
@@ -427,7 +430,8 @@ function AskCard({
         )}
         {jobId && !ask.machine && jobTitle && (
           <span className="min-w-0 break-words">
-            {t('jobs.asks.about')}{' '}
+            {t('jobs.asks.about')}
+            {LANGUAGES[locale].sentenceGap}
             {onOpenJob ? (
               <button
                 type="button"
