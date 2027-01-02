@@ -13,6 +13,8 @@ vi.mock('../hooks/use-mux-api', async (orig) => ({
 }))
 
 import { PlanLimitsError } from '../hooks/use-mux-api'
+import { loadLocale } from '../i18n/catalogs'
+import { renderWithLocale } from '../i18n/test-utils'
 import { ClaudeHookSection } from './claude-hook-section'
 
 const state = (over: Partial<ClaudeHookState> = {}): ClaudeHookState => ({
@@ -47,6 +49,35 @@ async function flip() {
 }
 
 describe('ClaudeHookSection', () => {
+  it.each([
+    [
+      'en',
+      'On in /a/.claude, /b/.claude',
+      'Claude Code questions Only a full device',
+    ],
+    ['zh-CN', '已在 /a/.claude、/b/.claude 中开启', '的问题。只有拥有'],
+  ] as const)(
+    'joins folders and sentences in %s',
+    async (locale, dirs, gap) => {
+      await loadLocale('zh-CN')
+      mockFetch.mockResolvedValue(
+        state({
+          available: false,
+          reason: 'native_only',
+          full: false,
+          enabled: true,
+          dirs: [
+            { key: 'a', agent: 'claude', name: '/a/.claude' },
+            { key: 'b', agent: 'claude', name: '/b/.claude' },
+          ],
+        }),
+      )
+      renderWithLocale(<ClaudeHookSection />, locale)
+      expect(await screen.findByText(dirs)).toBeInTheDocument()
+      expect(document.body.textContent).toContain(gap)
+    },
+  )
+
   it('asks before writing settings.json, naming the file', async () => {
     mockFetch.mockResolvedValue(state())
     const on = state({ enabled: true })

@@ -1,5 +1,6 @@
 import { type RefObject, useMemo, useState } from 'react'
 import { readSettings, type Settings, useSettings } from '../hooks/use-settings'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import {
   CUSTOM_THEMES_MAX,
@@ -27,7 +28,7 @@ import { Sheet } from './ui/sheet'
 // One side of the theme: the app and the terminal in the colors it would
 // give them, and what to know about those colors
 function SidePreview({ side, mode }: { side: ThemeSide; mode: ThemeMode }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   // An accent the user picked stays over the theme's, and draws the cursor
   // and the selection, once it is saved
   const { uiAccent } = useSettings().settings
@@ -84,12 +85,16 @@ function SidePreview({ side, mode }: { side: ThemeSide; mode: ThemeMode }) {
       </div>
       {fitted.length > 0 && (
         <p className="m-0 text-[12px] break-words text-fg-muted">
-          {t('settings.themes.fitted', { colors: fitted.join(', ') })}
+          {t('settings.themes.fitted', {
+            colors: fitted.join(LANGUAGES[locale].listComma),
+          })}
         </p>
       )}
       {faint.length > 0 && (
         <p className="m-0 text-[12px] break-words text-warning">
-          {t('settings.themes.faint', { colors: faint.join(', ') })}
+          {t('settings.themes.faint', {
+            colors: faint.join(LANGUAGES[locale].listComma),
+          })}
         </p>
       )}
     </section>
@@ -151,7 +156,7 @@ function ImportPreview({
   onClose: () => void
   onSaved: (theme: CustomTheme) => void
 }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const themes = useCustomThemes()
   const { settings } = useSettings()
   const [failed, setFailed] = useState<'failed' | 'partial' | null>(null)
@@ -200,7 +205,7 @@ function ImportPreview({
             })}
           {lost.map(
             (mode) =>
-              ` ${t(mode === 'light' ? 'settings.themes.losesLight' : 'settings.themes.losesDark')}`,
+              `${LANGUAGES[locale].sentenceGap}${t(mode === 'light' ? 'settings.themes.losesLight' : 'settings.themes.losesDark')}`,
           )}
         </p>
       )}

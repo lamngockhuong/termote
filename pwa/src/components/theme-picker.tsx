@@ -3,6 +3,7 @@ import { useId, useState } from 'react'
 import { useTheme } from '../contexts/theme-context'
 import { RowHintId } from '../hooks/use-row-hint'
 import type { Settings } from '../hooks/use-settings'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import { useCustomThemes } from '../themes/custom-themes'
 import type { ThemeMode, ThemePreview } from '../themes/derive-theme'
@@ -76,7 +77,7 @@ function ThemeRow({
   // Starts as one line, its theme named, with a button that opens it
   folds: boolean
 }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const { resolvedTheme } = useTheme()
   const noteId = useId()
   const { setting, title, when } = ROW[mode]
@@ -107,7 +108,7 @@ function ThemeRow({
           aria-expanded={open}
           aria-controls={contentId}
           // Says which of the two themes it opens, read on its own
-          aria-label={`${t(title)}: ${themeLabel}`}
+          aria-label={`${t(title)}${LANGUAGES[locale].colon}${themeLabel}`}
           onClick={() => setOpened(!open)}
           className={`flex min-h-touch items-center gap-2 rounded-control text-[13px] text-fg-muted hover:text-fg ${FOCUS_RING}`}
         >

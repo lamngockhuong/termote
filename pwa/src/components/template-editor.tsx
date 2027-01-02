@@ -4,6 +4,7 @@ import {
   createPromptTemplate,
   updatePromptTemplate,
 } from '../hooks/use-prompt-templates'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import {
@@ -45,7 +46,7 @@ const FIELD =
 // Makes or changes a prompt template. The limits and hidden characters are
 // checked here first; the server's answer is final.
 export function TemplateEditor({ template, onClose }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const [base, setBase] = useState(template)
   const [name, setName] = useState(template?.name ?? '')
   const [text, setText] = useState(template?.text ?? '')
@@ -194,7 +195,9 @@ export function TemplateEditor({ template, onClose }: Props) {
           </div>
           <p className="m-0 text-[12px] text-fg-muted">
             {t('settings.templates.filledIn', {
-              list: VARIABLES.map((v) => `{{${v}}} ${t(HINT[v])}`).join(', '),
+              list: VARIABLES.map((v) => `{{${v}}} ${t(HINT[v])}`).join(
+                LANGUAGES[locale].listComma,
+              ),
             })}
           </p>
         </div>

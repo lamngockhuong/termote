@@ -1,6 +1,7 @@
 import { Check, Copy } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SwitchTarget } from '../hooks/use-mux-api'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import { currentMachine } from '../utils/api-base'
 import {
@@ -36,7 +37,9 @@ function Why({ from, to }: { from: string; to: string }) {
 
 // What became of the agents the user took along to the backend called to
 function Agents({ to, list }: { to: string; list: SwitchedAgent[] }) {
-  const { t } = useT()
+  const { t, locale } = useT()
+  const { colon, parens } = LANGUAGES[locale]
+  const [open, close] = parens
   const moved = list.filter((a) => a.state === 'moved').length
   const part = (state: SwitchedAgent['state'], title: string) => {
     const some = list.filter((a) => a.state === state)
@@ -48,9 +51,11 @@ function Agents({ to, list }: { to: string; list: SwitchedAgent[] }) {
           {some.map((a, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: never reordered
             <li key={i} className="text-[12px] text-fg-muted">
-              {`${a.workspace}${a.tab && ` / ${a.tab}`}: ${a.name}`}
+              {`${a.workspace}${a.tab && ` / ${a.tab}`}${colon}${a.name}`}
               {a.reason &&
-                ` (${t(`settings.backendSwitch.agent.${a.reason}`, { to })})`}
+                open +
+                  t(`settings.backendSwitch.agent.${a.reason}`, { to }) +
+                  close}
               {a.command && (
                 <>
                   <br />
@@ -93,7 +98,7 @@ export function BackendSwitchCard({
   // A move ended, or failed on its way: Termote may have restarted
   onMoved?: () => void
 }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const [offer, setOffer] = useState<BackendOffer | null>(null)
   const [working, setWorking] = useState(false)
   const [notice, setNotice] = useState<{ alert: boolean; text: string }>()
@@ -138,7 +143,7 @@ export function BackendSwitchCard({
         setNotice({
           alert: true,
           text: res.message
-            ? `${said} ${t('settings.backendSwitch.cause', { cause: res.message })}`
+            ? `${said}${LANGUAGES[locale].sentenceGap}${t('settings.backendSwitch.cause', { cause: res.message })}`
             : said,
         })
         break
