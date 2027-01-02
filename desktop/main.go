@@ -350,7 +350,10 @@ type desktop struct {
 	webReadShown uint64
 	webReadErr   error
 	// The View menu and its items (zoom.go); nil with a tray.
-	viewItem       *application.MenuItem
+	viewItem *application.MenuItem
+	// macItems are the items of macOS's App, Edit and Window menus
+	// (mac_menus.go).
+	macItems       []macItem
 	zoomResetItem  *application.MenuItem
 	zoomInItem     *application.MenuItem
 	zoomOutItem    *application.MenuItem
@@ -2356,6 +2359,7 @@ func (d *desktop) menu(tray bool) *application.Menu {
 	}
 	if runtime.GOOS == "darwin" {
 		m.AddRole(application.WindowMenu)
+		d.nameMacMenus(m)
 	}
 	return m
 }
@@ -2451,6 +2455,9 @@ func (d *desktop) relabelMenu() {
 		{d.zoomInItem, d.tr("menu.zoomIn")},
 		{d.zoomOutItem, d.tr("menu.zoomOut")},
 		{d.fullscreenItem, d.tr("menu.fullscreen")},
+	}
+	for _, r := range d.macItems {
+		labels = append(labels, itemLabel{r.item, d.tr(r.key)})
 	}
 	for _, it := range d.menus() {
 		labels = append(labels, []itemLabel{
