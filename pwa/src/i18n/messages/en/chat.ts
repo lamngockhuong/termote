@@ -415,6 +415,7 @@ export default {
     'The conversation changed; it has been reloaded. Send again if you still want to.',
   'chat.composer.tooLong': 'Too long: the limit is {size} KB.',
   'chat.composer.shellConfirm': 'Run this as a shell command in {agent}?',
+  'chat.composer.shellRun': 'Run',
   'chat.composer.hasDraft':
     'Not sent: the input box in the terminal already holds “{draft}”. Send or clear it there.',
   'chat.composer.sendDraft': 'Send it',

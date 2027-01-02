@@ -358,22 +358,29 @@ describe('StartComposer', () => {
   })
 
   it('asks before a message that runs a shell command in the agent', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false)
+    HTMLDialogElement.prototype.showModal = vi.fn(function (
+      this: HTMLDialogElement,
+    ) {
+      this.setAttribute('open', '')
+    })
+    HTMLDialogElement.prototype.close = vi.fn()
+    const question = /Run this as a shell command/
     show()
     type('!ls')
     await act(async () => {
       fireEvent.click(sendButton())
     })
-    expect(confirm).toHaveBeenCalledWith(
-      expect.stringContaining('shell command'),
-    )
+    expect(screen.getByText(question)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByText(question)).toBeNull()
     expect(onStart).not.toHaveBeenCalled()
-    confirm.mockReturnValueOnce(true)
     await act(async () => {
       fireEvent.click(sendButton())
     })
-    expect(onStart).toHaveBeenCalled()
-    confirm.mockRestore()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Run' }))
+    })
+    expect(onStart).toHaveBeenCalledTimes(1)
   })
 })
 

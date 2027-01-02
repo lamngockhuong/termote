@@ -54,6 +54,7 @@ import { AgentLogo } from './agent-logo'
 import { AgentModeChip } from './agent-mode-chip'
 import { ChatAttachments } from './chat-attachments'
 import { byteLength, MAX_MESSAGE_BYTES } from './chat-composer'
+import { ShellSendConfirm } from './shell-send-confirm'
 import { Banner } from './ui/banner'
 import { IconButton } from './ui/button'
 import { Menu, MenuItemRadio } from './ui/menu'
@@ -226,6 +227,8 @@ export function StartComposer({
   const [text, setText] = useState(() => draftOf(kind))
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // A "!" message waits for the user to confirm it
+  const [confirmingShell, setConfirmingShell] = useState(false)
   const boxRef = useRef<HTMLTextAreaElement>(null)
   const limitId = useId()
   const showError = useCallback((m: string) => setError(m), [])
@@ -283,7 +286,7 @@ export function StartComposer({
     // Images only go with an agent that takes them
     (!hasImages || imagesOn)
 
-  const send = async () => {
+  const send = async (confirmed = false) => {
     if (!canSend) return
     if (shell) {
       // Terminal is a choice only with onRunCommand
@@ -306,10 +309,8 @@ export function StartComposer({
     // "!" runs the rest as a shell command in the agent when the message
     // reaches its input box (sent after the start): asked as the Chat's
     // composer asks
-    if (
-      text.trimStart().startsWith('!') &&
-      !window.confirm(t('chat.composer.shellConfirm', { agent }))
-    ) {
+    if (!confirmed && text.trimStart().startsWith('!')) {
+      setConfirmingShell(true)
       return
     }
     const m = messageWithImages(text, images.ready)
@@ -524,6 +525,15 @@ export function StartComposer({
       {shell && shellNote && (
         <p className="px-3 pt-1.5 text-[12px] text-fg-subtle">{shellNote}</p>
       )}
+      <ShellSendConfirm
+        message={confirmingShell ? text : null}
+        agent={agent}
+        onCancel={() => setConfirmingShell(false)}
+        onConfirm={() => {
+          setConfirmingShell(false)
+          void send(true)
+        }}
+      />
     </div>
   )
 }

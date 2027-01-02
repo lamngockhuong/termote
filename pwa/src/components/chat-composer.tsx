@@ -122,6 +122,7 @@ import { ChatRunningChip } from './chat-running'
 import { OpenTerminalButton } from './open-terminal-button'
 import { mayBePartial, PromptCard, WaitingCard } from './prompt-card'
 import { promptSig } from './prompt-draft'
+import { ShellSendConfirm } from './shell-send-confirm'
 import { SlashCommandList, slashOptionId } from './slash-command-list'
 import { TemplatePicker } from './template-picker'
 import { Banner, type BannerVariant } from './ui/banner'
@@ -310,6 +311,12 @@ export function ChatComposer({
     message: string
     files: ChatFile[]
   } | null>(null)
+  // A "!" message waiting for the same, with what its send was asked with
+  const [confirmingShell, setConfirmingShell] = useState<{
+    message: string
+    replaceDraft: boolean
+    files: ChatFile[]
+  } | null>(null)
   const limitId = useId()
   const listId = useId()
   const hintId = useId()
@@ -447,6 +454,7 @@ export function ChatComposer({
     setCaret(draft.length)
     setNotice(null)
     setConfirming(null)
+    setConfirmingShell(null)
   }, [paneId])
 
   // The pane now: an image picked while the pane moved goes to its draft
@@ -507,11 +515,8 @@ export function ChatComposer({
       return
     }
     // "!" runs the rest as a shell command in the agent.
-    if (
-      !plain &&
-      message.trimStart().startsWith('!') &&
-      !window.confirm(translate('chat.composer.shellConfirm', { agent }))
-    ) {
+    if (!plain && !confirmed && message.trimStart().startsWith('!')) {
+      setConfirmingShell({ message, replaceDraft, files: sentFiles })
       return
     }
     setSending(true)
@@ -1316,6 +1321,17 @@ export function ChatComposer({
         >
           {translate('chat.composer.exitBody')}
         </ConfirmDialog>
+        <ShellSendConfirm
+          message={confirmingShell?.message ?? null}
+          agent={agent}
+          onCancel={() => setConfirmingShell(null)}
+          onConfirm={() => {
+            setConfirmingShell(null)
+            // Only open while a message waits
+            const c = confirmingShell as NonNullable<typeof confirmingShell>
+            submit(c.message, true, [], [], c.replaceDraft, c.files)
+          }}
+        />
         {listShown && (
           <SlashCommandList
             id={listId}

@@ -189,6 +189,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/utils/chat-image-tokens.ts`              | `[Image #n]` tokens that place a message's images in its text       |
 | `pwa/src/chat-agents.ts`                          | Agents with a Chat view (claude, codex, opencode), with input       |
 | `pwa/src/components/start-composer.tsx`           | Idle pane's Chat composer: the first message starts the agent       |
+| `pwa/src/components/shell-send-confirm.tsx`       | Asks before a `!` message, which the agent runs as a shell command  |
 | `pwa/src/components/agent-mode-chip.tsx`          | The composer's mode chip (modes: `pwa/src/utils/agent-modes.ts`)    |
 | `pwa/src/components/agent-start-flags-*.tsx`      | Settings → Starting agents: the extra flags each agent starts with  |
 | `pwa/src/components/cli-start-mode-row.tsx`       | Settings → Permissions: the mode of Claude Code's CLI starts        |

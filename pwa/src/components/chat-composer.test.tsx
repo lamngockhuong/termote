@@ -246,6 +246,23 @@ const pasteImage = async (types = ['Files']) => {
   })
 }
 
+const SHELL_QUESTION = 'Run this as a shell command in Claude Code?'
+
+// jsdom has no modal dialogs
+const stubDialog = () => {
+  HTMLDialogElement.prototype.showModal = vi.fn(function (
+    this: HTMLDialogElement,
+  ) {
+    this.setAttribute('open', '')
+  })
+  HTMLDialogElement.prototype.close = vi.fn()
+}
+
+const runShell = () =>
+  act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }))
+  })
+
 describe('ChatComposer images', () => {
   it('no attach button without uploads on the server, or view only', () => {
     const { unmount } = render(<ChatComposer {...props()} />)
@@ -446,12 +463,11 @@ describe('ChatComposer images', () => {
   })
 
   it('with images, "!" and "/" are text: no shell question, no terminal', async () => {
-    const confirm = vi.spyOn(window, 'confirm')
     render(<ChatComposer {...uploadsProps()} />)
     type('!ls')
     await attach()
     await send()
-    expect(confirm).not.toHaveBeenCalled()
+    expect(screen.queryByText(SHELL_QUESTION)).toBeNull()
     expect(mockSend).toHaveBeenLastCalledWith(
       '%3',
       '!ls ',
@@ -475,7 +491,6 @@ describe('ChatComposer images', () => {
       false,
     )
     expect(showView).not.toHaveBeenCalled()
-    confirm.mockRestore()
   })
 
   it('a token left in the draft keeps its number: a new image gets the next', async () => {
@@ -926,13 +941,12 @@ describe('ChatComposer', () => {
   })
 
   it('a leading space does not hide a shell command', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    stubDialog()
     render(<ChatComposer {...props()} />)
     type('  !ls')
     await send()
-    expect(confirm).toHaveBeenCalled()
+    expect(screen.getByText(SHELL_QUESTION)).toBeTruthy()
     expect(mockSend).not.toHaveBeenCalled()
-    confirm.mockRestore()
   })
 
   it('a refusal is announced through a live region; the limit is described', async () => {
@@ -968,16 +982,20 @@ describe('ChatComposer', () => {
   })
 
   it('asks before sending a shell command', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    stubDialog()
+    // The desktop app's web view on macOS answers it "no" without a dialog
+    const native = vi.spyOn(window, 'confirm').mockReturnValue(false)
     render(<ChatComposer {...props()} />)
     type('!rm -rf build')
     await send()
-    expect(confirm).toHaveBeenCalledWith(
-      'Run this as a shell command in Claude Code?',
-    )
+    expect(screen.getByText(SHELL_QUESTION)).toBeTruthy()
+    expect(screen.getByText('!rm -rf build', { selector: 'pre' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByText(SHELL_QUESTION)).toBeNull()
     expect(mockSend).not.toHaveBeenCalled()
-    confirm.mockReturnValue(true)
+    expect(box()).toHaveValue('!rm -rf build')
     await send()
+    await runShell()
     expect(mockSend).toHaveBeenCalledWith(
       '%3',
       '!rm -rf build',
@@ -986,7 +1004,8 @@ describe('ChatComposer', () => {
       [],
       false,
     )
-    confirm.mockRestore()
+    expect(native).not.toHaveBeenCalled()
+    native.mockRestore()
   })
 
   it.each([
@@ -2166,8 +2185,9 @@ describe('ChatComposer: a message shown before it is sent', () => {
     cleanup()
     render(<ChatComposer {...props()} />)
     type('!ls')
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    stubDialog()
     await send()
+    await runShell()
     expect(box()).toHaveValue('!ls')
     cleanup()
     render(<ChatComposer {...props()} />)

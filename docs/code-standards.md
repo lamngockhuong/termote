@@ -206,6 +206,13 @@ language: read the row instead of testing for `vi`. To add one:
 3. Add it to `LOCALES` to offer it. The settings schema, the service worker and the desktop app keep
    lists of their own.
 
+### Dialogs
+
+Ask with `ConfirmDialog` (`pwa/src/components/ui/confirm-dialog.tsx`), never `window.confirm`, `alert` or
+`prompt`: the desktop app's web view on macOS shows none of them and answers `confirm` "no" at once.
+Biome's `noAlert` fails on them. What the desktop app asks before it acts on the computer stays a native
+dialog, which a page cannot click ([`security-invariants/desktop.md`](security-invariants/desktop.md)).
+
 ## Git Hooks
 
 `pnpm install` at the repo root installs [lefthook](https://github.com/evilmartians/lefthook) hooks

@@ -391,6 +391,7 @@ export default {
   'chat.composer.tooLong': 'Quá dài: tối đa {size} KB.',
   'chat.composer.shellConfirm':
     'Chạy nội dung này như lệnh shell trong {agent}?',
+  'chat.composer.shellRun': 'Chạy',
   'chat.composer.hasDraft':
     'Chưa gửi: ô nhập trong terminal đang có “{draft}”. Hãy gửi hoặc xóa nó trong terminal.',
   'chat.composer.sendDraft': 'Gửi luôn',

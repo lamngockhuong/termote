@@ -22,6 +22,7 @@
         "useExhaustiveDependencies": "warn"
       },
       "suspicious": {
+        "noAlert": "error",
         "noExplicitAny": "off"
       },
       "style": {
