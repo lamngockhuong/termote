@@ -156,7 +156,7 @@ describe('JobChainApproveSheet', () => {
       items().map((i) => within(i).getByRole('heading').textContent),
     ).toEqual(['1. job a', '2. job b', '3. job c'])
     const [a, b] = items()
-    expect(a).toHaveTextContent('Claude Code, mode bypass')
+    expect(a).toHaveTextContent('Claude Code, mode Bypass permissions')
     expect(a).toHaveTextContent('A worktree is no boundary')
     // The same words as on its own card: who may start it, and how often
     expect(a).toHaveTextContent(

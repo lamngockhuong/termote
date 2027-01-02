@@ -95,7 +95,7 @@ test.describe("a job's run, answered here", () => {
     await ledger.install()
     await openPlan(page)
     const run = (await details(page)).getByRole('region', { name: 'Run on its own' })
-    await expect(run).toContainText('Claude Code, mode bypass')
+    await expect(run).toContainText('Claude Code, mode Bypass permissions')
     await expect(run).toContainText('fix-docs')
     await expect(run.getByRole('status')).toHaveText('Waits for your approval')
     // The bypass warning and the line an agent may run as a shell command

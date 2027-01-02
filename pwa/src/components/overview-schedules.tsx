@@ -17,6 +17,7 @@ import {
 } from '../hooks/use-schedules'
 import { useT } from '../i18n/i18n-context'
 import type { SessionGroup } from '../types/session'
+import { runModeText } from '../utils/agent-modes'
 import { workspaceName } from '../utils/jobs'
 import { scheduleTime } from '../utils/schedules'
 import { visibleUnsafe } from '../utils/unsafe-chars'
@@ -131,7 +132,6 @@ export function OverviewSchedules({
     const open = !!s.workspace
     const latest = s.jobs[0]
     const stale = s.stale ?? []
-    const mode = s.run.mode || 'default'
     return (
       <li
         key={s.id}
@@ -150,7 +150,7 @@ export function OverviewSchedules({
             <span className="text-[12px] text-fg-muted">
               {t('jobs.run.summary', {
                 kind: agentLabel(s.run.kind),
-                mode: visibleUnsafe(mode),
+                mode: runModeText(s.run, t, visibleUnsafe),
               })}
             </span>
           </div>

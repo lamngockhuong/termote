@@ -168,7 +168,7 @@ describe('OverviewPRTriggers', () => {
     expect(row).toHaveTextContent('Authors: @alice, @dependabot')
     expect(row).not.toHaveTextContent('Reviewers:')
     expect(row).toHaveTextContent(
-      'Into release/2 · Codex, mode read-only · review',
+      'Into release/2 · Codex, mode Read only · review',
     )
     expect(row).toHaveTextContent(
       t('jobs.prTriggers.lastPoll', {
@@ -222,8 +222,8 @@ describe('OverviewPRTriggers', () => {
     expect(row).toHaveTextContent(t('jobs.prTriggers.off'))
     expect(row).not.toHaveTextContent('github.com')
     // In a tab: no branch named
-    expect(row).toHaveTextContent('Into main · Claude Code, mode auto')
-    expect(row).not.toHaveTextContent('mode auto ·')
+    expect(row).toHaveTextContent('Into main · Claude Code, mode Auto')
+    expect(row).not.toHaveTextContent('mode Auto ·')
     expect(row).toHaveTextContent(
       t('jobs.prTriggers.repoClosed', { repo: 'acme-api' }),
     )

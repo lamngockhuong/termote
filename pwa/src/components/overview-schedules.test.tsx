@@ -178,7 +178,7 @@ describe('OverviewSchedules', () => {
     ).toBeInTheDocument()
     const row = item('Nightly')
     expect(row).toHaveTextContent('acme-api · 0 2 * * * · UTC')
-    expect(row).toHaveTextContent('Codex, mode read-only')
+    expect(row).toHaveTextContent('Codex, mode Read only')
     expect(row).toHaveTextContent(
       `Next run: ${scheduleTime('2026-12-20T02:00:00Z', 'UTC', 'en')} · Last run: ${scheduleTime('2026-12-19T02:00:00Z', 'UTC', 'en')}`,
     )
@@ -225,8 +225,16 @@ describe('OverviewSchedules', () => {
     expect(row).toHaveTextContent(t('jobs.schedules.unapproved'))
     expect(row).toHaveTextContent(t('jobs.schedules.unsupported'))
     expect(row).toHaveTextContent(t('jobs.schedules.loosens'))
+    expect(row).toHaveTextContent('Claude Code, mode Bypass permissions')
     // Its repository not open: still turned on and off, the server keeps it
     expect(within(row).getByRole('switch')).toBeEnabled()
+  })
+
+  it('shows a mode it does not know as it is, hidden characters marked', () => {
+    show({
+      schedules: [schedule({ run: { kind: 'claude', mode: 'yo\u202elo' } })],
+    })
+    expect(item('Nightly')).toHaveTextContent('Claude Code, mode yo⟨U+202E⟩lo')
   })
 
   it('turns a schedule on and off, and says why it could not', async () => {

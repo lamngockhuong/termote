@@ -2254,7 +2254,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     does, the warning of a mode that loosens, the start by an orchestrator and its one start included, with the whole prompt and
     the repository; and that the order of a job without `afterCheck` is no part of its approval. The answer (409 `runs_refused`) gives the id and code of each refused job only
     (`TestRunsApproveChain`, `TestRunsApproveRefusals`, `TestMachineRunsApproveSeveral`).
-  - **The approval card** (`pwa/src/components/job-run-section.tsx`) shows the agent, mode, worktree or the folder it starts in (and the one approved, when that is another),
+  - **The approval card** (`pwa/src/components/job-run-section.tsx`) shows the agent, mode (by the name the forms give it; one unknown for that agent by the server's id, marked, never by
+    another mode's name: `runModeText` in `pwa/src/utils/agent-modes.ts`), worktree or the folder it starts in (and the one approved, when that is another),
     the start of the prompt with every line starting with `!` marked, those further down listed under it
     whole, and for a mode that loosens the
     agent's permissions (`modeLoosens`) the warning that a worktree is no boundary: the agent can write

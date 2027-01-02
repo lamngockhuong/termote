@@ -11,6 +11,7 @@ import { LANGUAGES, type Locale } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
+import { runModeText } from '../utils/agent-modes'
 import { currentMachine } from '../utils/api-base'
 import { failureText, leftCause, waitText } from '../utils/job-failure'
 import { runApprovable, runOpen } from '../utils/jobs'
@@ -150,7 +151,7 @@ export function RunSummary({ run }: { run: Run }) {
     <p className="m-0">
       {t('jobs.run.summary', {
         kind: kind === 'agent' ? markHiddenLine(run.kind) : kind,
-        mode: markHiddenLine(run.mode || 'default'),
+        mode: runModeText(run, t, markHiddenLine),
       })}
       {run.worktree && (
         <>

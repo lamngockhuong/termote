@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { tFor } from '../i18n/i18n-context'
 import {
   AGENT_MODES,
   agentModeInfo,
@@ -6,8 +7,35 @@ import {
   agentModesOf,
   offeredModes,
   resolveAgentMode,
+  runModeText,
   startModeOf,
 } from './agent-modes'
+import { visibleUnsafe } from './unsafe-chars'
+
+describe("a run's mode", () => {
+  const t = tFor('en')
+  const text = (kind: string, mode?: string) =>
+    runModeText({ kind, mode }, t, visibleUnsafe)
+
+  it('has the name its form gives it, one for each mode', () => {
+    for (const [kind, modes] of Object.entries(AGENT_MODES)) {
+      const names = modes.map((m) => text(kind, m.mode))
+      expect(names).toEqual(modes.map((m) => t(m.label)))
+      expect(new Set(names).size).toBe(modes.length)
+    }
+    expect(text('claude')).toBe('Ask first')
+    expect(text('codex', '')).toBe('Default')
+  })
+
+  it('shows a mode or a kind it does not know as the server names it, marked', () => {
+    expect(text('claude', 'yolo')).toBe('yolo')
+    // Another kind's mode is not this one's
+    expect(text('codex', 'plan')).toBe('plan')
+    expect(text('claude', 'by\u202epass')).toBe('by⟨U+202E⟩pass')
+    expect(text('aider')).toBe('default')
+    expect(text('constructor', 'bypass')).toBe('bypass')
+  })
+})
 
 describe('agent modes', () => {
   // The server's table (server/agent_start_mode.go): the same names, and
