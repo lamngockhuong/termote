@@ -1,7 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '../contexts/theme-context'
 import { resetFilesPersist } from '../utils/files-persist'
+import { resetLeaveForTest, setUnsavedDrafts } from '../utils/leave-guard'
+import { LeaveDialog } from './leave-dialog'
 import { SettingsMenu } from './settings-menu'
 
 const mockLogout = vi.fn(async () => true)
@@ -22,6 +24,16 @@ function renderWithTheme(props = {}) {
     ),
     props: defaultProps,
   }
+}
+
+// jsdom has no modal dialogs
+const stubDialog = () => {
+  HTMLDialogElement.prototype.showModal = vi.fn(function (
+    this: HTMLDialogElement,
+  ) {
+    this.setAttribute('open', '')
+  })
+  HTMLDialogElement.prototype.close = vi.fn()
 }
 
 describe('SettingsMenu', () => {
@@ -239,6 +251,30 @@ describe('SettingsMenu', () => {
     await waitFor(() => {
       expect(window.location.reload).toHaveBeenCalled()
     })
+  })
+
+  it('clear cache asks before unsaved changes go, and clears nothing after Cancel', async () => {
+    stubDialog()
+    localStorage.setItem('termote-sessions', '{}')
+    render(<LeaveDialog />)
+    setUnsavedDrafts({ dirty: true, lost: false })
+    renderWithTheme()
+    open()
+    fireEvent.click(item('Clear cache & reload'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+    await act(async () => {})
+    expect(localStorage.getItem('termote-sessions')).toBe('{}')
+    expect(mockLogout).not.toHaveBeenCalled()
+    expect(window.location.reload).not.toHaveBeenCalled()
+    open()
+    fireEvent.click(item('Clear cache & reload'))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Continue anyway' }),
+    )
+    await waitFor(() => expect(window.location.reload).toHaveBeenCalled())
+    expect(localStorage.getItem('termote-sessions')).toBeNull()
+    resetLeaveForTest()
+    resetFilesPersist()
   })
 
   it('clear cache ends the session on the server before reloading', async () => {

@@ -621,7 +621,9 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   directories. A draft is written at once (never delayed) while it differs from
   the text read, removed at once on Save, Discard or back to that text; at most 1,000,000
   characters each and 1,500,000 for all, measured as stored JSON; too big, no room or a
-  sensitive file's → in memory only, and `beforeunload` asks, or the desktop app (Desktop unsaved changes) (it asks only for such drafts, for
+  sensitive file's → in memory only, and `beforeunload` asks, the desktop app (Desktop unsaved changes), or the page's own dialog before the
+  app itself leaves it: a new version's reload, another machine, signing out (`pwa/src/utils/leave-guard.ts`; Clear cache & reload and Log out and
+  clear this device ask about every draft with changes, before they remove any) (it asks only for such drafts, for
   one another tab of the browser wrote or removed since, and for every one once this tab signed
   out).
   Drafts are written and read back only for a client that may write: a snapshot with

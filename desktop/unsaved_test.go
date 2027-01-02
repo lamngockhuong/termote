@@ -424,6 +424,22 @@ func TestLinkToOtherTargetTellsOfUnsaved(t *testing.T) {
 	if q := recv(t, h.asked, "second question"); q.title != "Switch without saving?" {
 		t.Fatalf("asked %+v", q)
 	}
+	// A newer link that comes now has its own turn, and the old answer is
+	// dropped.
+	h.d.receiveLink(core.DeepLink{Group: "new", Tab: "1"}, false)
+	none(t, h.opened, "opened during the question")
+	h.answer <- 0
+	if got := recv(t, h.opened, "the newer link"); !strings.HasPrefix(got, "assign /#/s/new/1") {
+		t.Fatal(got)
+	}
+	none(t, h.switched, "switched for the older link")
+
+	h = newLinkHarness(t)
+	h.d.receiveLink(link, false)
+	recv(t, h.asked, "question")
+	_ = h.d.setUnsaved(1, true)
+	h.answer <- 0
+	recv(t, h.asked, "second question")
 	h.answer <- 1
 	none(t, h.switched, "switched after Cancel")
 	none(t, h.opened, "opened after Cancel")

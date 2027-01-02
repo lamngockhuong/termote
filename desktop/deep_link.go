@@ -138,19 +138,20 @@ func (d *desktop) deliverLink(reloaded bool) {
 			body += "\n\n" + d.tr("unsaved.message")
 		}
 		yes := d.ask(context.Background(), d.tr("link.switchTitle"), body, d.tr("link.switch"))
+		other := func() bool { b := d.current(); return b == nil || b.Target.ID != t.ID }
+		// Changes made while the dialog was open were not told.
+		if yes && !told && other() {
+			yes = d.allowLosing("switch")
+		}
 		if d.links.done(seq) {
-			// A newer link came while the dialog was open: its own turn.
+			// A newer link came while a dialog was open: its own turn.
 			d.deliverLink(false)
 			return
 		}
 		if !yes {
 			return
 		}
-		if b := d.current(); b == nil || b.Target.ID != t.ID {
-			// Changes made while the dialog was open were not told.
-			if !told && !d.allowLosing("switch") {
-				return
-			}
+		if other() {
 			switchTarget(d, t)
 		}
 		navigateMain(d, t.ID, l.AppLink())

@@ -16,6 +16,7 @@ import { useState } from 'react'
 import { logout } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import { signedOut } from '../utils/files-persist'
+import { confirmLeave, leavingLoses } from '../utils/leave-guard'
 import type { OpenWindowEvent } from '../utils/open-window'
 import { Menu, MenuGroup, MenuItem, MenuSeparator } from './ui/menu'
 
@@ -112,6 +113,8 @@ export function SettingsMenu({
   const [clearing, setClearing] = useState(false)
 
   const handleClearCache = async () => {
+    // Before anything goes: the drafts kept on this device go too
+    if (leavingLoses('clear') && !(await confirmLeave('clear'))) return
     setClearing(true)
     await clearCacheAndReload()
   }

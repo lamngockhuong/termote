@@ -49,6 +49,7 @@ import { KeyboardToolbar } from './components/keyboard-toolbar'
 import { LanNetworkBanner } from './components/lan-network-banner'
 import { LanguageNotice } from './components/language-notice'
 import { LazyBoundary, LoadFailed } from './components/lazy-boundary'
+import { LeaveDialog } from './components/leave-dialog'
 import { LocalhostNotice } from './components/localhost-notice'
 import { OverviewScreen } from './components/overview-screen'
 import {
@@ -228,6 +229,7 @@ import {
   zoomedPane,
 } from './utils/layout-view'
 import { lazyRetry } from './utils/lazy-retry'
+import { confirmLeave, stayedOnPage } from './utils/leave-guard'
 import type { PaneTarget } from './utils/next-waiting'
 import {
   type OpenWindowEvent,
@@ -692,6 +694,7 @@ export default function App({
   const disablePush = push.disable
   const endSession = useCallback(
     async (clear: boolean) => {
+      if (!(await confirmLeave(clear ? 'clear' : 'keep'))) return
       await disablePush()
       try {
         if (await logout()) {
@@ -701,6 +704,7 @@ export default function App({
       } catch {
         // Shown below, like a refusal.
       }
+      stayedOnPage()
       showToast(t('shell.logoutFailed'), 'danger')
     },
     [showToast, disablePush, t],
@@ -3867,6 +3871,7 @@ export default function App({
       )}
 
       {/* Modals */}
+      <LeaveDialog />
       <ConfirmDialog
         isOpen={!!pendingRemove}
         title={t('shell.close.sessionTitle')}

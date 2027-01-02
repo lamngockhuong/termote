@@ -16,6 +16,13 @@ import {
   useAppUpdate,
   VERSION_RELOAD_KEY,
 } from './app-update'
+import {
+  answerLeave,
+  isAskingLeave,
+  resetLeaveForTest,
+  setUnsavedDrafts,
+  subscribeLeave,
+} from './leave-guard'
 
 const mockFetchHealth = vi.fn()
 const mockReload = vi.fn()
@@ -244,6 +251,29 @@ describe('app-update', () => {
     it('reloads at once without a service worker', async () => {
       await reloadToNewVersion(mockReload)
       expect(mockReload).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not reload when the user keeps unsaved changes', async () => {
+      const off = subscribeLeave(() => {})
+      setUnsavedDrafts({ dirty: true, lost: true })
+      const { result } = renderHook(() => useAppUpdate())
+      for (const yes of [false, true]) {
+        let done: Promise<void> = Promise.resolve()
+        act(() => {
+          done = reloadToNewVersion(mockReload)
+        })
+        await vi.waitFor(() => expect(isAskingLeave()).toBe(true))
+        expect(mockReload).not.toHaveBeenCalled()
+        await act(async () => {
+          answerLeave(yes)
+          await done
+        })
+        expect(mockReload).toHaveBeenCalledTimes(yes ? 1 : 0)
+        expect(result.current.reloading).toBe(yes)
+      }
+      act(() => vi.advanceTimersByTime(RELOAD_SETTLE_MS))
+      off()
+      resetLeaveForTest()
     })
 
     it('reports reloading while it waits, and ignores a second click', async () => {

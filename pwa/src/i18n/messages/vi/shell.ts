@@ -385,6 +385,10 @@ export default {
   'shell.menu.logoutClearHint':
     'Dành cho máy dùng chung: xóa luôn các tab, bản nháp, workspace đã ẩn và lịch sử lệnh mà trình duyệt này đang lưu',
   'shell.menu.clearing': 'Đang xóa...',
+  'shell.leave.title': 'Bỏ thay đổi chưa lưu?',
+  'shell.leave.body':
+    'Có file bạn đang sửa chưa được lưu. Các thay đổi đó sẽ mất.',
+  'shell.leave.confirm': 'Vẫn tiếp tục',
   'shell.menu.clearCache': 'Xóa cache và tải lại',
 
   'shell.move.busy': 'Đang có một thao tác di chuyển khác; hãy thử lại',
