@@ -351,7 +351,8 @@ export function JobChainApproveSheet({ jobId, jobs, groups, onClose }: Props) {
         {todo.length > 0 && (
           <Button
             variant="primary"
-            className="h-auto min-h-touch flex-wrap py-2"
+            size="grow"
+            className="flex-wrap pointer-fine:min-h-touch"
             disabled={
               busy ||
               changed ||
