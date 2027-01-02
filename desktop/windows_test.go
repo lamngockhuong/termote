@@ -355,8 +355,14 @@ func TestComposeTitle(t *testing.T) {
 		{strings.Repeat("a", 300), "", strings.Repeat("a", maxPageTitle) + " — Termote"},
 		{long, "", string([]rune(long)[:maxPageTitle]) + " — Termote"},
 	} {
-		if got := composeTitle(c.page, c.label); got != c.want {
+		if got := composeTitle("en", c.page, c.label); got != c.want {
 			t.Errorf("composeTitle(%q, %q) = %q, want %q", c.page, c.label, got, c.want)
+		}
+	}
+	// The parentheses follow the language.
+	for lang, want := range map[string]string{"vi": "main — Termote (WSL: Ubuntu)", "zh-CN": "main — Termote（WSL: Ubuntu）"} {
+		if got := composeTitle(lang, "main · Termote", "WSL: Ubuntu"); got != want {
+			t.Errorf("composeTitle(%q) = %q, want %q", lang, got, want)
 		}
 	}
 }

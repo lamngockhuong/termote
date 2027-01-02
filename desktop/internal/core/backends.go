@@ -168,7 +168,7 @@ func BackendConfirmText(lang string, t Target, b BackendState) string {
 	} else if b.Install != nil {
 		note = NativeText(lang, "backend.note.command", b.Install.Command)
 		if goos == "windows" {
-			note += " " + NativeText(lang, "backend.note.winget")
+			note = joinSentences(lang, note, NativeText(lang, "backend.note.winget"))
 		}
 	}
 	return NativeText(lang, "backend.confirm", name, t.Label, note)
@@ -254,6 +254,7 @@ func offlineByHand(lang string, info OfflineInfo) []string {
 	if !offlineNotRunning(info) || info.Backends == nil {
 		return nil
 	}
+	marks := marksOf(lang)
 	var lines []string
 	for _, b := range info.Backends.Backends {
 		if b.Usable || b.CanInstall() {
@@ -262,11 +263,11 @@ func offlineByHand(lang string, info OfflineInfo) []string {
 		name := BackendName(info.GOOS, b.ID)
 		switch w := b.Install; {
 		case w != nil && w.Action == "command" && w.Command != "":
-			lines = append(lines, NativeText(lang, "offline.byHand", name)+` <code>`+html.EscapeString(w.Command)+`</code>`)
+			lines = append(lines, NativeText(lang, "offline.byHand", name)+marks.sentenceGap+`<code>`+html.EscapeString(w.Command)+`</code>`)
 		case b.Problem != "":
-			lines = append(lines, name+`: `+html.EscapeString(b.Problem))
+			lines = append(lines, name+marks.colon+html.EscapeString(b.Problem))
 		case w != nil && w.Reason != "":
-			lines = append(lines, strings.TrimSpace(name+`: `+html.EscapeString(w.Reason)+` `+codeText(w.URL)))
+			lines = append(lines, strings.TrimSpace(name+marks.colon+html.EscapeString(w.Reason)+` `+codeText(w.URL)))
 		}
 	}
 	return lines
@@ -292,7 +293,7 @@ func (p *Proxy) offlineChoices(info OfflineInfo, tried *OfflineChoice) string {
 	if tried != nil {
 		if i := slices.IndexFunc(offers, func(o offlineOffer) bool { return o.choice.Mux == tried.Mux }); i >= 0 {
 			again := offers[i]
-			again.label = tr("page.retry") + ": " + again.label
+			again.label = tr("page.retry") + marksOf(lang).colon + again.label
 			offers = append([]offlineOffer{again}, slices.Delete(offers, i, i+1)...)
 		}
 	}
@@ -315,7 +316,7 @@ func (p *Proxy) offlineChoices(info OfflineInfo, tried *OfflineChoice) string {
 		b.WriteString(`<p>` + tr("offline.noBackend") + `</p>`)
 	}
 	if len(offers) > 0 {
-		b.WriteString(`<p>` + link(offers[0], ` class="button"`) + ` ` + tr("page.asksFirst") + `</p>`)
+		b.WriteString(`<p>` + link(offers[0], ` class="button"`) + marksOf(lang).sentenceGap + tr("page.asksFirst") + `</p>`)
 		offers = offers[1:]
 	}
 	if len(offers)+len(byHand) > 0 {

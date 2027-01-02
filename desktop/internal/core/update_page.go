@@ -477,7 +477,7 @@ func updatePage(lang string, st UpdateStatus, old bool) string {
 	}
 	if st.State == UpdateFailed {
 		if st.Retry && old {
-			b.WriteString(`<p><a class="button" href="/desktop/update?start=1">` + tr("page.retry") + `</a> ` + tr("page.asksFirst") + `</p>`)
+			b.WriteString(`<p><a class="button" href="/desktop/update?start=1">` + tr("page.retry") + `</a>` + marksOf(lang).sentenceGap + tr("page.asksFirst") + `</p>`)
 		}
 		b.WriteString(`<p><a href="/">` + tr("page.backToTermote") + `</a></p>`)
 	}
@@ -517,7 +517,7 @@ func appOldPage(lang, target string, termoteOlder, store bool, key string) strin
 		b.WriteString(`<p>` + tr("appold.appOlderBody", html.EscapeString(releasesURL)) + `</p>`)
 		if key != "" {
 			b.WriteString(`<p><a class="button" href="/desktop/app-old?start=app&amp;key=` + html.EscapeString(key) + `">` +
-				tr("appold.updateButton") + `</a> ` + tr("page.asksFirst") + `</p>`)
+				tr("appold.updateButton") + `</a>` + marksOf(lang).sentenceGap + tr("page.asksFirst") + `</p>`)
 		}
 	}
 	b.WriteString(`<p><a href="/">` + tr("page.retry") + `</a></p>`)
@@ -627,14 +627,14 @@ func SelfConfirmText(lang, target, app, from string, o SelfOptions) string {
 		q = NativeText(lang, "update.selfBoth", target, fromText(lang, from), app)
 		switch {
 		case o.AppOnly && o.AppAhead:
-			q += " " + NativeText(lang, "update.selfAlsoPast", NativeText(lang, "update.yesAppOnly"), o.AppTo, target)
+			q = joinSentences(lang, q, NativeText(lang, "update.selfAlsoPast", NativeText(lang, "update.yesAppOnly"), o.AppTo, target))
 		case o.AppOnly:
-			q += " " + NativeText(lang, "update.selfAlso", NativeText(lang, "update.yesAppOnly"), o.AppTo)
+			q = joinSentences(lang, q, NativeText(lang, "update.selfAlso", NativeText(lang, "update.yesAppOnly"), o.AppTo))
 		}
 	case o.AppAhead:
-		q = NativeText(lang, "update.selfAppNew", app, o.AppTo) + " " + NativeText(lang, "update.selfAhead", target)
+		q = joinSentences(lang, NativeText(lang, "update.selfAppNew", app, o.AppTo), NativeText(lang, "update.selfAhead", target))
 	default:
 		q = NativeText(lang, "update.selfApp", app, o.AppTo, target)
 	}
-	return q + " " + NativeText(lang, "update.selfAfter")
+	return joinSentences(lang, q, NativeText(lang, "update.selfAfter"))
 }

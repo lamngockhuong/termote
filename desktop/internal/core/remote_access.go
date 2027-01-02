@@ -143,7 +143,7 @@ func remoteAccessLines(lang string, r RemoteAccess, urls ServerURLs) string {
 	add := func(key string, addrs ...string) {
 		line := "• " + NativeText(lang, key)
 		if addrs = slices.DeleteFunc(slices.Clone(addrs), func(a string) bool { return a == "" }); len(addrs) > 0 {
-			line += ": " + strings.Join(addrs, ", ")
+			line += marksOf(lang).colon + strings.Join(addrs, marksOf(lang).listComma)
 		}
 		open = append(open, line)
 	}

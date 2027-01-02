@@ -405,7 +405,7 @@ func MuxChoiceText(lang, target, goos string, choices []string) string {
 		if m == "tmux" && goos == "windows" {
 			key = "psmux"
 		}
-		lines[i] = "• " + MuxLabel(goos, m) + ": " + NativeText(lang, "mux."+key)
+		lines[i] = "• " + MuxLabel(goos, m) + marksOf(lang).colon + NativeText(lang, "mux."+key)
 	}
 	return NativeText(lang, "server.confirm.mux", target, strings.Join(lines, "\n"))
 }

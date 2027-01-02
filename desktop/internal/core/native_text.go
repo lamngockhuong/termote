@@ -1,7 +1,5 @@
 package core
 
-import "fmt"
-
 // The app's native dialogs and menu speak the language the page chose
 // (Prefs.Locale), as its notifications do (texts/<locale>.json, read by texts.go). What a CLI
 // or a server answers (an error, a question of machine add) stays as it was
@@ -12,8 +10,9 @@ import "fmt"
 const localLabel = "This computer"
 
 // NativeText is the text key of the native dialogs and menu in lang
-// (lookupText: English when lang has none), formatted with a when given. An argument
-// that is this computer's label takes lang's words for it inside a sentence.
+// (lookupText: English when lang has none), formatted with a when given
+// (formatText). An argument that is this computer's label takes lang's words
+// for it inside a sentence.
 func NativeText(lang, key string, a ...any) string {
 	s := lookupText(nativeTexts, lang, key)
 	if len(a) == 0 {
@@ -24,7 +23,7 @@ func NativeText(lang, key string, a ...any) string {
 			a[i] = NativeText(lang, "target.localInText")
 		}
 	}
-	return fmt.Sprintf(s, a...)
+	return formatText(lang, s, a...)
 }
 
 // TargetName is a target's label in lang standing alone (a menu item, a
