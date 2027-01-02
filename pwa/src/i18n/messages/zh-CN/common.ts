@@ -12,7 +12,7 @@ export default {
   'common.terminal': '终端',
   'common.chat': '对话',
   'common.files': '文件',
-  'common.changes': '变更',
+  'common.changes': '更改',
   'common.tasks': '脚本',
   'common.asksWaiting_other': '{count} 个问题等你回答',
   'common.overview': '智能体概览',
