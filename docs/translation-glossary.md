@@ -169,6 +169,8 @@ Punctuation and spaces:
 - A name the user gave stands in “” (`关闭“{name}”`); an agent's or a model's name does not (`给 {agent} 发消息`).
 - Where the code joins texts, the marks between them come from `LANGUAGES` (`pwa/src/i18n/languages.ts`): `：`, `，`
   between facts, `、` between names, `；`, `。`, `（）`, and no space after them.
+  Files, Settings, jobs and worktree setup still join some texts with English marks; make them follow when you
+  translate those areas.
 - A label, a title, a button and a hint of one line have no full stop. The body of a dialog, a banner, a tour
   step or an empty view ends with 。
 - The name of a button or a screen in a sentence stands in “”, and a path through Settings is written

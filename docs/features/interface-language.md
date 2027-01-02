@@ -95,7 +95,8 @@ its own, fetched when it is wanted; no such language is offered today.
   key English lacks too shows the key itself, with a warning in development
   (`pwa/src/i18n/translate.ts#createT`, `pwa/src/i18n/catalogs.ts#tFor`).
 - `{name}` placeholders are replaced by the values given; a placeholder with no value stays as
-  written (`pwa/src/i18n/translate.ts#interpolate`).
+  written (`pwa/src/i18n/translate.ts#interpolate`). Files, Settings, the jobs of the
+  Plan and worktree setup still join some texts with the marks of English.
 - A `count` value picks the plural form through the language's plural rules, using the key with the
   language's plural suffix (`_one`, `_other` and so on), else `_other`, else the plain key
   (`pwa/src/i18n/translate.ts#lookup`). Vietnamese gives only `_other`
