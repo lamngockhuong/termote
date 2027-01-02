@@ -191,11 +191,19 @@ func TestStartFailureTexts(t *testing.T) {
 	}
 }
 
-// The PWA has a sentence in both languages for each code the CLI has one for,
-// and no other: of a start that failed and of one that waits.
+// The PWA has a sentence in English and in Vietnamese for each code the CLI
+// has one for, and no other: of a start that failed and of one that waits. Any
+// other language may lack some until its next release, never have one more.
 func TestStartTextsInPWA(t *testing.T) {
-	for _, lang := range []string{"en", "vi"} {
-		src, err := os.ReadFile("../pwa/src/i18n/messages/" + lang + "/jobs.ts")
+	files, err := filepath.Glob("../pwa/src/i18n/messages/*/jobs.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var langs []string
+	for _, file := range files {
+		lang := filepath.Base(filepath.Dir(file))
+		langs = append(langs, lang)
+		src, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -207,9 +215,23 @@ func TestStartTextsInPWA(t *testing.T) {
 				}
 			}
 			slices.Sort(got)
-			if want := slices.Sorted(maps.Keys(texts)); !slices.Equal(got, want) {
-				t.Errorf("%s %s has %q, want %q", lang, key, got, want)
+			want := slices.Sorted(maps.Keys(texts))
+			if lang == "en" || lang == "vi" {
+				if !slices.Equal(got, want) {
+					t.Errorf("%s %s has %q, want %q", lang, key, got, want)
+				}
+				continue
 			}
+			for _, code := range got {
+				if !slices.Contains(want, code) {
+					t.Errorf("%s %s has %q, which the CLI has not", lang, key, code)
+				}
+			}
+		}
+	}
+	for _, lang := range []string{"en", "vi"} {
+		if !slices.Contains(langs, lang) {
+			t.Errorf("no jobs messages in %s", lang)
 		}
 	}
 }

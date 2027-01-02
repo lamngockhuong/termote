@@ -159,11 +159,8 @@ export const VALUE_LABEL: Record<string, Record<string, MessageKey>> = {
     full: 'settings.chatWidth.full',
   },
   newTabView: { chat: 'common.chat', terminal: 'common.terminal' },
-  language: {
-    auto: 'settings.languageAuto',
-    en: 'common.english',
-    vi: 'common.vietnamese',
-  },
+  // The languages themselves go by their own names (settings-diff-dialog.tsx)
+  language: { auto: 'settings.languageAuto' },
   planLimitsMode: {
     off: 'settings.planLimits.off',
     used: 'settings.planLimits.used',

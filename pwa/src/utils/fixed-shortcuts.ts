@@ -6,6 +6,7 @@
 
 import type { Locale } from '../i18n'
 import type { MessageKey } from '../i18n/messages/en'
+import { docsPageUrl } from './site-links'
 
 // A key as typed: a chord of utils/shortcuts.ts (Mod+F, Alt+ArrowLeft, F3,
 // Enter), a character (?, >); or a mouse action, with its modifiers
@@ -175,9 +176,7 @@ export const FIXED_SHORTCUTS: FixedGroup[] = [
   },
 ]
 
-const SITE = 'https://termote.ohnice.app'
-
 // The section's address on the website, in the page's language
 export function docsUrl(docs: DocsSection, locale: Locale): string {
-  return `${SITE}${locale === 'vi' ? '/vi' : ''}${docs.page}#${docs.id}`
+  return `${docsPageUrl(docs.page, locale)}#${docs.id}`
 }

@@ -178,7 +178,7 @@ test.describe('Language', () => {
     expect(await englishLeft(page)).toContain(en['settings.language'])
     await settings
       .getByRole('radiogroup', { name: en['settings.language'] })
-      .getByRole('radio', { name: V['common.vietnamese'] })
+      .getByRole('radio', { name: 'Tiếng Việt' })
       .click()
     await expect(page.locator('html')).toHaveAttribute('lang', 'vi')
     await expect(page.getByRole('dialog', { name: V['common.settings'] })).toBeVisible()

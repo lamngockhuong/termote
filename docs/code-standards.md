@@ -171,16 +171,17 @@ import type { Session } from "./types/session";
 ## Interface Text (i18n)
 
 The PWA's words live in `pwa/src/i18n/messages/<locale>/<area>.ts`, one file per area (`common`,
-`welcome`, `tour`, `shell`, `settings`, `files`, `chat`, `tasks`, `dialogs`, `errors`, `help`), so
-two changes to different areas never edit the same file. No i18n library: `src/i18n` keeps the
+`welcome`, `tour`, `shell`, `settings`, `files`, `chat`, `tasks`, `jobs`, `dialogs`, `errors`, `help`,
+`desktop`, `worktree-setup`), so two changes to different areas never edit the same file. No i18n library: `src/i18n` keeps the
 `i18next` shape (`t(key, vars)`, `{name}` placeholders, plural keys `_one`/`_other`).
 
-- New interface text goes through `t()`: `useT()` for the app, `useTourT()` for the welcome screen
-  and the tour. Text with markup (`<b>`, `<kbd>`, a link) uses `<Trans k=… tags={…} />`, never
+- New interface text goes through `t()`, from `useT()`. Text with markup (`<b>`, `<kbd>`, a link) uses `<Trans k=… tags={…} />`, never
   `dangerouslySetInnerHTML`.
-- Add the English key and the Vietnamese one in the same change. `vi` is typed against `en`: a key
+- English and Vietnamese are complete in every change; any other language may show English until the
+  next release. So add the English key and the Vietnamese one in the same change, and no other. `vi` is typed against `en`: a key
   missing or extra fails `tsc`; `src/i18n/messages.test.ts` checks the placeholders and tags match.
-  Vietnamese has one plural form, so it gives only `_other`.
+  Vietnamese has one plural form, so it gives only `_other`. Any other language is typed with
+  `PartialTranslation`: a missing key passes, an unknown one does not.
 - The names of the app's parts (Terminal, Chat, Files, Changes, Tasks, Panes) come from `common`.
 - Dates, times and numbers go through `src/i18n/format.ts` (`Intl` in the locale), never a fixed
   format.
@@ -193,10 +194,17 @@ two changes to different areas never edit the same file. No i18n library: `src/i
   `locale: 'en-US'`); `renderWithLocale(ui, 'vi')` from `src/i18n/test-utils.tsx` renders in
   Vietnamese.
 
-`APP_LOCALES` (`src/i18n/index.ts`) holds the languages the whole app speaks, `en` and `vi`; the
-Language setting picks one for every screen. A new language goes into `LOCALES` first, for the
-welcome screen and the tour alone, and into `APP_LOCALES` once every area is translated, so the app
-never shows two languages at once.
+`src/i18n/languages.ts` has a row per language (its name, the prefix of its website pages and docs, what
+Excalidraw and the alert webhook call it) and `LOCALES`, the offered ones. Nothing else names a
+language: read the row instead of testing for `vi`. To add one:
+
+1. Write `src/i18n/messages/<locale>/index.ts`, its messages as the default export with
+   `satisfies PartialTranslation<Messages>`, and its row. It is now a chunk of its own
+   (`assets/i18n/`), which nobody downloads before picking it.
+2. Try it with `VITE_I18N_PREVIEW=<locale>` on `pnpm dev` or `pnpm build`, which offers it in that
+   build alone. CI refuses a release build made with the flag.
+3. Add it to `LOCALES` to offer it. The settings schema, the service worker and the desktop app keep
+   lists of their own.
 
 ## Git Hooks
 

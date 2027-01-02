@@ -80,7 +80,7 @@ describe('DispatchSettingsSection', () => {
         ),
     )
     const ui = (locale: 'en' | 'vi') => (
-      <I18nContext value={{ appLocale: locale, tourLocale: locale }}>
+      <I18nContext value={locale}>
         <DispatchSettingsSection />
       </I18nContext>
     )

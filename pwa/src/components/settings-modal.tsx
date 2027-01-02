@@ -77,6 +77,7 @@ import {
   type Settings,
   TASK_HISTORY_LINE_CHOICES,
 } from '../hooks/use-settings'
+import { LANGUAGES, OFFERED_LOCALES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
@@ -1143,12 +1144,6 @@ interface GroupDef {
   summary?: string
 }
 
-const LANGUAGE_LABEL: Record<Settings['language'], MessageKey> = {
-  auto: 'settings.languageAuto',
-  en: 'common.english',
-  vi: 'common.vietnamese',
-}
-
 export function SettingsModal({
   isOpen,
   onClose,
@@ -1520,7 +1515,9 @@ export function SettingsModal({
       shownTheme,
       settings.uiAccent !== 'auto' && t(ACCENT_LABEL[settings.uiAccent]),
       themeLabel && t(themeLabel),
-      t(LANGUAGE_LABEL[settings.language]),
+      settings.language === 'auto'
+        ? t('settings.languageAuto')
+        : LANGUAGES[settings.language].name,
     ]
       .filter(Boolean)
       .join(' · '),
@@ -1591,12 +1588,14 @@ export function SettingsModal({
             label={t('settings.language')}
             options={[
               { value: 'auto', content: t('settings.languageAuto') },
-              { value: 'en', content: t('common.english') },
-              { value: 'vi', content: t('common.vietnamese') },
+              ...OFFERED_LOCALES.map((l) => ({
+                value: l,
+                content: LANGUAGES[l].name,
+              })),
             ]}
             value={settings.language}
             onChange={(v) => onUpdateSetting('language', v)}
-            className="self-start"
+            className="flex-wrap self-start"
           />
         </SettingsRow>
       </>

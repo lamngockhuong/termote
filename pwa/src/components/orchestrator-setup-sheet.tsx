@@ -1,9 +1,10 @@
 import { useT } from '../i18n/i18n-context'
 import {
-  ORCHESTRATOR_DOCS_URL,
+  ORCHESTRATOR_DOCS,
   PLUGIN_COMMANDS,
   SKILL_COMMANDS,
 } from '../utils/orchestrator-setup'
+import { docsPageUrl } from '../utils/site-links'
 import { CopyButton } from './chat-copy-button'
 import { FOCUS_RING } from './ui/button'
 import { Sheet } from './ui/sheet'
@@ -74,7 +75,7 @@ export function OrchestratorSetupSheet({
           <li>{t('jobs.setup.native')}</li>
         </ul>
         <a
-          href={ORCHESTRATOR_DOCS_URL[locale]}
+          href={docsPageUrl(ORCHESTRATOR_DOCS, locale)}
           target="_blank"
           rel="noopener noreferrer"
           className={`self-start text-accent hover:underline ${FOCUS_RING}`}

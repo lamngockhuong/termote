@@ -241,7 +241,7 @@ describe('WelcomeSheet', () => {
     const onTour = vi.fn()
     const p = props({ onTour })
     render(<WelcomeSheet {...p} />)
-    fireEvent.click(screen.getByRole('radio', { name: 'VI' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Tiếng Việt' }))
     expect(p.onLanguage).toHaveBeenCalledWith('vi')
     fireEvent.click(
       screen.getByRole('button', { name: 'Take the 1-minute tour' }),
@@ -278,7 +278,7 @@ describe('WelcomeSheet', () => {
     ).toBeInTheDocument()
     expect(value('Phiên')).toBe('2 phiên · 4 pane')
     expect(screen.getByText('Tạo phiên đầu tiên')).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: 'VI' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Tiếng Việt' })).toBeChecked()
     expect(screen.getByRole('button', { name: 'Bỏ qua' })).toBeInTheDocument()
   })
 })

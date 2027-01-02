@@ -18,7 +18,5 @@ export default {
   'common.overview': 'Tổng quan agent',
   'common.settings': 'Cài đặt',
   'common.commandPalette': 'Bảng lệnh',
-  'common.english': 'English',
-  'common.vietnamese': 'Tiếng Việt',
   'common.panes': 'Pane',
 } satisfies Translation<typeof en>

@@ -14,6 +14,7 @@ import {
 import { SAMPLE_THEME } from '../themes/sample-theme'
 import { customChoice } from '../themes/theme-choice'
 import { saveMadeFile } from '../utils/download-file'
+import { docsPageUrl, sitePageUrl } from '../utils/site-links'
 import { fold } from '../utils/text-fold'
 import { themeProblemText } from '../utils/theme-problem-text'
 import { visibleUnsafe } from '../utils/unsafe-chars'
@@ -22,17 +23,6 @@ import { ThemeImportDialog } from './theme-import-dialog'
 import { ThemeSwatches } from './theme-swatches'
 import { Button, FOCUS_RING, IconButton } from './ui/button'
 import { ConfirmDialog } from './ui/confirm-dialog'
-
-export const THEMES_DOCS_URL = {
-  en: 'https://termote.ohnice.app/usage/themes/',
-  vi: 'https://termote.ohnice.app/vi/usage/themes/',
-}
-
-// The website's theme library. Only a link: the app loads nothing from it.
-export const THEME_LIBRARY_URL = {
-  en: 'https://termote.ohnice.app/themes/',
-  vi: 'https://termote.ohnice.app/vi/themes/',
-}
 
 // "Hổ phách" is saved as termote-theme-ho-phach.json
 export function themeFileName(name: string): string {
@@ -237,15 +227,16 @@ export function YourThemes({
           </Button>
         </div>
         <div className="flex flex-wrap gap-x-4">
+          {/* Only links: the app loads nothing from the theme library */}
           {(
             [
-              ['settings.themes.more', THEME_LIBRARY_URL],
-              ['settings.themes.format', THEMES_DOCS_URL],
+              ['settings.themes.more', sitePageUrl('/themes/', locale)],
+              ['settings.themes.format', docsPageUrl('/usage/themes/', locale)],
             ] as const
           ).map(([label, url]) => (
             <a
               key={label}
-              href={url[locale === 'vi' ? 'vi' : 'en']}
+              href={url}
               target="_blank"
               rel="noopener noreferrer"
               className={`inline-flex min-h-6 items-center gap-1 rounded-control text-[12px] text-fg-muted hover:text-fg pointer-coarse:min-h-touch ${FOCUS_RING}`}

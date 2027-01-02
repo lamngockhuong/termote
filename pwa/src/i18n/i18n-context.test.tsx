@@ -2,14 +2,13 @@ import { act, render, renderHook, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useSettings } from '../hooks/use-settings'
-import { I18nProvider, tFor, useT, useTourT } from './i18n-context'
+import { I18nProvider, tFor, useT, wantedLocale } from './i18n-context'
 
 function Show() {
-  const app = useT()
-  const tour = useTourT()
+  const { t, locale } = useT()
   return (
     <p>
-      {app.locale}:{app.t('common.next')} {tour.locale}:{tour.t('common.next')}
+      {locale}:{t('common.next')}
     </p>
   )
 }
@@ -27,13 +26,20 @@ describe('I18nProvider', () => {
 
   it('is English without a provider', () => {
     render(<Show />)
-    expect(screen.getByText('en:Next en:Next')).toBeInTheDocument()
+    expect(screen.getByText('en:Next')).toBeInTheDocument()
   })
 
-  it('auto: the app and the tour follow a Vietnamese browser', () => {
+  it('auto: the app follows a Vietnamese browser, from its first render', () => {
     vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['vi-VN'])
-    render(<Show />, { wrapper })
-    expect(screen.getByText('vi:Tiếp vi:Tiếp')).toBeInTheDocument()
+    const shown: string[] = []
+    const First = () => {
+      shown.push(useT().locale)
+      return <Show />
+    }
+    render(<First />, { wrapper })
+    expect(shown[0]).toBe('vi')
+    expect(wantedLocale()).toBe('vi')
+    expect(screen.getByText('vi:Tiếp')).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('vi')
   })
 
@@ -49,16 +55,12 @@ describe('I18nProvider', () => {
     vi.unstubAllGlobals()
   })
 
-  it('follows the language picked in Settings at once, the app with the tour', () => {
-    const { result } = renderHook(
-      () => ({ s: useSettings(), t: useTourT(), app: useT() }),
-      { wrapper },
-    )
-    expect(result.current.t.locale).toBe('en')
+  it('follows the language picked in Settings at once', () => {
+    const { result } = renderHook(() => ({ s: useSettings(), app: useT() }), {
+      wrapper,
+    })
     expect(result.current.app.locale).toBe('en')
     act(() => result.current.s.updateSetting('language', 'vi'))
-    expect(result.current.t.locale).toBe('vi')
-    expect(result.current.t.t('common.skip')).toBe('Bỏ qua')
     expect(result.current.app.locale).toBe('vi')
     expect(result.current.app.t('common.skip')).toBe('Bỏ qua')
     expect(document.documentElement.lang).toBe('vi')

@@ -201,7 +201,7 @@ describe('WelcomeHost', () => {
   it('switches the language and starts the tour', () => {
     const onTour = vi.fn()
     render(<WelcomeHost {...props({ onTour })} />)
-    fireEvent.click(screen.getByRole('radio', { name: 'VI' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Tiếng Việt' }))
     expect(saved().language).toBe('vi')
     fireEvent.click(
       screen.getByRole('button', { name: 'Take the 1-minute tour' }),

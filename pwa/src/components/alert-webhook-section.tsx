@@ -6,6 +6,7 @@ import type {
   AlertWebhookPreset,
   AlertWebhookView,
 } from '../hooks/use-mux-api'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { formatAgo } from '../utils/format-ago'
@@ -68,7 +69,7 @@ export function AlertWebhookSection() {
   const [confirmOff, setConfirmOff] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const ids = { url: useId(), token: useId(), chat: useId(), warn: useId() }
-  const lang = locale === 'vi' ? 'vi' : 'en'
+  const lang = LANGUAGES[locale].webhookLang
 
   // The saved destination's kind, once read.
   const saved = view?.configured ? view.preset : undefined

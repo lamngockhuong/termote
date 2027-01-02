@@ -6,9 +6,10 @@ import { flushSync } from 'react-dom'
 import ReactDOM from 'react-dom/client'
 import App from './App'
 import { ThemeProvider } from './contexts/theme-context'
-import { I18nProvider } from './i18n/i18n-context'
+import { renderWhenReady } from './i18n/catalogs'
+import { I18nProvider, wantedLocale } from './i18n/i18n-context'
 import { APP_INFO } from './utils/app-info'
-import { markStale, onChunkLoadError } from './utils/app-update'
+import { markStale, onChunkLoadError, onPreloadError } from './utils/app-update'
 import { markClassicScrollbars } from './utils/classic-scrollbars'
 import { guardContextMenu } from './utils/context-menu-guard'
 import { isSignInPage } from './utils/desktop-signin'
@@ -18,7 +19,7 @@ import './index.css'
 import { watchIPadWindow } from './utils/ipad-window'
 import { recordVersion } from './utils/star-prompt'
 
-window.addEventListener('vite:preloadError', onChunkLoadError)
+window.addEventListener('vite:preloadError', onPreloadError)
 
 // Neither an iPad's window nor an install offer in the desktop app
 if (import.meta.env.MODE !== 'desktop') {
@@ -32,15 +33,19 @@ guardContextMenu()
 // Before the first render, so Settings knows the page was just updated
 recordVersion(APP_INFO.version)
 
+// At once in a language that comes with the app, so the first frame has it;
+// any other waits a moment for its catalog, on the page's own background
 function render(app: ReactNode) {
-  const root = ReactDOM.createRoot(document.getElementById('root')!)
-  flushSync(() =>
-    root.render(
-      <ThemeProvider>
-        <I18nProvider>{app}</I18nProvider>
-      </ThemeProvider>,
-    ),
-  )
+  renderWhenReady(wantedLocale(), () => {
+    const root = ReactDOM.createRoot(document.getElementById('root')!)
+    flushSync(() =>
+      root.render(
+        <ThemeProvider>
+          <I18nProvider>{app}</I18nProvider>
+        </ThemeProvider>,
+      ),
+    )
+  })
 }
 
 // The demo build (--mode demo) answers the app's requests in the browser and

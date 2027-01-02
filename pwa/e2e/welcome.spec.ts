@@ -43,7 +43,7 @@ test.describe('welcome screen', () => {
   test('EN | VI switches in place and is kept', async ({ page }) => {
     await page.goto('/')
     await expect(welcome(page)).toBeVisible({ timeout: 10000 })
-    await welcome(page).getByRole('radio', { name: 'VI' }).click()
+    await welcome(page).getByRole('radio', { name: 'Tiếng Việt' }).click()
     await expect(page.getByRole('dialog', { name: 'Terminal của bạn, trên mọi trình duyệt.' })).toBeVisible()
     await expect(welcome(page)).toContainText('Thiết lập hiện tại')
     // The whole app with it
@@ -52,7 +52,7 @@ test.describe('welcome screen', () => {
     expect(saved.language).toBe('vi')
     // Picked now: no banner telling the device the app speaks it
     expect(saved.languageNoticeSeen).toBe(true)
-    await welcome(page).getByRole('radio', { name: 'EN' }).click()
+    await welcome(page).getByRole('radio', { name: 'English' }).click()
     await expect(page.getByRole('dialog', { name: 'Your terminal, in any browser.' })).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   })
@@ -66,7 +66,7 @@ test.describe('welcome screen in a Vietnamese browser', () => {
     await expect(page.getByRole('dialog', { name: 'Terminal của bạn, trên mọi trình duyệt.' })).toBeVisible({
       timeout: 10000,
     })
-    await expect(welcome(page).getByRole('radio', { name: 'VI' })).toHaveAttribute('aria-checked', 'true')
+    await expect(welcome(page).getByRole('radio', { name: 'Tiếng Việt' })).toHaveAttribute('aria-checked', 'true')
   })
 })
 
