@@ -60,6 +60,7 @@ import {
 import { usePromptTemplates } from '../hooks/use-prompt-templates'
 import { useSettings } from '../hooks/use-settings'
 import type { FirstMessage } from '../hooks/use-start-agent'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
@@ -260,7 +261,8 @@ export function ChatComposer({
   const paneId = session.paneId ?? ''
   const agent = agentLabel(session.agentName)
   const t = useAgentTranscript(session.paneId)
-  const { t: translate } = useT()
+  const { t: translate, locale } = useT()
+  const { sentenceGap } = LANGUAGES[locale]
   const column = useChatColumn()
   const { chatSendKey, chatRunningChip } = useSettings().settings
   const enterSends = chatSendKey === 'enter'
@@ -1052,13 +1054,15 @@ export function ChatComposer({
   const live = (
     <p aria-live="polite" className="sr-only">
       <span key={p.prompt ? promptSig(p.prompt) : 'none'}>
-        <span>{asks}</span>{' '}
+        <span>{asks}</span>
+        {sentenceGap}
         <span>
           {p.prompt &&
             mayBePartial(p.prompt) &&
             translate('chat.prompt.partial')}
         </span>
-      </span>{' '}
+      </span>
+      {sentenceGap}
       <span key={`notice${lastNotice.current.n}`}>{notice?.text}</span>
     </p>
   )

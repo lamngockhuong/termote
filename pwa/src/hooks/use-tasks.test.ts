@@ -105,7 +105,7 @@ describe('taskItems', () => {
       ],
       makeTargets: [{ name: 'all' }],
     })
-    expect(taskItems(t)).toEqual({
+    expect(taskItems(t, 'en')).toEqual({
       scripts: [
         {
           key: 'script:pack',
@@ -170,6 +170,7 @@ describe('taskItems', () => {
           },
         ],
       }),
+      'en',
     )
     expect(tools).toEqual([
       {
@@ -217,6 +218,7 @@ describe('taskItems', () => {
     expect(
       taskItems(
         paneTasks({ scripts: [], makeTargets: [], userTasks: [], runs: {} }),
+        'en',
       ),
     ).toEqual({ scripts: [], make: [], tools: [], user: [] })
   })

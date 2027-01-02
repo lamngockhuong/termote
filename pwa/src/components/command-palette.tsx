@@ -24,6 +24,7 @@ import {
 import { usePromptTemplates } from '../hooks/use-prompt-templates'
 import { useSettings } from '../hooks/use-settings'
 import { useKeymap } from '../hooks/use-shortcuts'
+import { LANGUAGES } from '../i18n'
 import { tFor, useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Session, SessionGroup } from '../types/session'
@@ -684,7 +685,10 @@ export function CommandPalette({
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-fg">
                   {item.group && (
-                    <span className="text-fg-muted">{item.group}: </span>
+                    <span className="text-fg-muted">
+                      {item.group}
+                      {LANGUAGES[locale].colon}
+                    </span>
                   )}
                   {visibleUnsafe(item.label)}
                 </span>

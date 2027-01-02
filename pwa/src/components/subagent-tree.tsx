@@ -1,5 +1,6 @@
 import { CircleAlert, CircleCheck, CircleDot, CircleStop } from 'lucide-react'
 import type { SubagentNode, Subagents } from '../hooks/use-mux-api'
+import { LANGUAGES, type Locale } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
@@ -113,13 +114,16 @@ export function subagentFacts(
   n: SubagentNode,
   now: number,
   t: Translate<MessageKey>,
+  locale: Locale,
 ): string {
   const { word } = SUBAGENT_STATUS[n.status]
   const took = subagentDuration(n, now, t)
   const tokens =
     n.tokens && t('chat.activity.tokens', { tokens: formatTokens(n.tokens) })
   return [
-    n.statusGuessed ? `${t(word)} ${t('chat.subagent.guessed')}` : t(word),
+    n.statusGuessed
+      ? `${t(word)}${LANGUAGES[locale].sentenceGap}${t('chat.subagent.guessed')}`
+      : t(word),
     took,
     tokens,
   ]
@@ -146,7 +150,7 @@ interface Props {
 
 // The subagents of a Claude session, indented by depth.
 export function SubagentTree({ tree, error, now, onOpen }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
   if (!tree) {
     return error ? (
       <p className="text-[12px] text-fg-muted">
@@ -177,7 +181,7 @@ export function SubagentTree({ tree, error, now, onOpen }: Props) {
                     {visibleUnsafe(n.type)}
                   </span>
                   <span className="shrink-0 text-fg-muted">
-                    · {subagentFacts(n, now, t)}
+                    · {subagentFacts(n, now, t, locale)}
                   </span>
                 </span>
                 {n.description && (

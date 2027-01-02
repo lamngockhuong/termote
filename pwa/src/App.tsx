@@ -173,6 +173,7 @@ import {
   dismissSetupProposal,
   useWorktreeSetupProposal,
 } from './hooks/use-worktree-setup-proposal'
+import { LANGUAGES } from './i18n'
 import { useT } from './i18n/i18n-context'
 import type { MessageKey } from './i18n/messages/en'
 import { Trans } from './i18n/trans'
@@ -378,7 +379,7 @@ export default function App({
   views = APP_VIEWS,
   readOnly: readOnlyProp = false,
 }: AppProps = {}) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const terminalRef = useRef<TerminalHandle>(null)
   // Stable, so the handlers that depend on it are not rebuilt every render;
   // it reads the ref at call time.
@@ -3905,10 +3906,15 @@ export default function App({
             vars={{ noun: groupNoun, count: pendingGroupTabs }}
             tags={{ name: boldName(pendingGroupClose?.name, true) }}
           />
-          {pendingGroupClose && isZellij && <> {t('shell.close.zellij')}</>}
+          {pendingGroupClose && isZellij && (
+            <>
+              {LANGUAGES[locale].sentenceGap}
+              {t('shell.close.zellij')}
+            </>
+          )}
           {pendingGroupClose && isDefaultGroup(pendingGroupClose.id) && (
             <>
-              {' '}
+              {LANGUAGES[locale].sentenceGap}
               {t('shell.close.defaultGroup', {
                 name: visibleUnsafe(pendingGroupClose.name),
               })}
@@ -4321,7 +4327,7 @@ const boldName =
 
 // What a close confirmation will stop, as the last snapshot named it.
 function RunningLine({ names }: { names: string[] }) {
-  const { t } = useT()
-  const text = formatRunning(names, t)
+  const { t, locale } = useT()
+  const text = formatRunning(names, t, locale)
   return text ? <p className="m-0 mt-2">{text}</p> : null
 }

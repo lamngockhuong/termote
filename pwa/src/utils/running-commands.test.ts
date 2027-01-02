@@ -19,17 +19,19 @@ describe('uniqueNames', () => {
 
 describe('formatRunning', () => {
   it('names one or several commands', () => {
-    expect(formatRunning(['vim'], tFor('en'))).toBe('Running: vim.')
-    expect(formatRunning(['vim', 'npm'], tFor('en'))).toBe('Running: vim, npm.')
+    expect(formatRunning(['vim'], tFor('en'), 'en')).toBe('Running: vim.')
+    expect(formatRunning(['vim', 'npm'], tFor('en'), 'en')).toBe(
+      'Running: vim, npm.',
+    )
   })
 
   it('shows the hidden characters of a command name', () => {
-    expect(formatRunning(['vi\u202em', 'npm'], tFor('en'))).toBe(
+    expect(formatRunning(['vi\u202em', 'npm'], tFor('en'), 'en')).toBe(
       'Running: vi⟨U+202E⟩m, npm.',
     )
   })
 
   it('says nothing without commands', () => {
-    expect(formatRunning([], tFor('en'))).toBe('')
+    expect(formatRunning([], tFor('en'), 'en')).toBe('')
   })
 })

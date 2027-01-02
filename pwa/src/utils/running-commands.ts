@@ -1,3 +1,4 @@
+import { LANGUAGES, type Locale } from '../i18n'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
 import { visibleUnsafe } from './unsafe-chars'
@@ -13,10 +14,13 @@ export function uniqueNames(names: (string | undefined)[]): string[] {
 export function formatRunning(
   names: string[],
   t: Translate<MessageKey>,
+  locale: Locale,
 ): string {
   return names.length
     ? t('shell.close.running', {
-        names: names.map((n) => visibleUnsafe(n)).join(', '),
+        names: names
+          .map((n) => visibleUnsafe(n))
+          .join(LANGUAGES[locale].listComma),
       })
     : ''
 }

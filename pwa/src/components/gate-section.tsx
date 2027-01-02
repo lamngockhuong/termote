@@ -11,6 +11,7 @@ import { agentLabel } from '../chat-agents'
 import { useGateSlots } from '../hooks/use-gate-slots'
 import { type GateState, LOST, useGateStatus } from '../hooks/use-gate-status'
 import { useMachines } from '../hooks/use-machines'
+import { LANGUAGES, type Locale } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
@@ -247,7 +248,7 @@ function GateBody({ state }: { state: GateState }) {
 }
 
 function GateDetails({ gate }: { gate: GateStatus }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const { verdict, measuring, commands, running, waiting } = gate
   // One that would read 0 MB/s is not worth a line
   const programs = gate.programs?.filter(
@@ -284,12 +285,13 @@ function GateDetails({ gate }: { gate: GateStatus }) {
       <GateNumbers gate={gate} />
       {gate.missing.length > 0 && (
         <p className="m-0 text-xs text-warning">
-          {t('shell.gate.missing', { what: missingText(gate, t) })}
+          {t('shell.gate.missing', { what: missingText(gate, t, locale) })}
         </p>
       )}
       {idle ? (
         <p className="m-0 text-xs text-fg-muted">
-          {t('shell.gate.empty')}{' '}
+          {t('shell.gate.empty')}
+          {LANGUAGES[locale].sentenceGap}
           <code className="font-mono text-fg">{GATE_COMMAND}</code>
         </p>
       ) : (
@@ -452,10 +454,15 @@ function stateText(c: GateCommand, t: T): string {
 }
 
 // What is not known, with why
-const missingText = (gate: GateStatus, t: T) =>
-  gate.missing
+const missingText = (gate: GateStatus, t: T, locale: Locale) => {
+  const {
+    parens: [open, close],
+    listComma,
+  } = LANGUAGES[locale]
+  return gate.missing
     .map(
       ({ what, why }) =>
-        `${t(`shell.gate.missing.${what}`)} (${t(`shell.gate.why.${why}`)})`,
+        `${t(`shell.gate.missing.${what}`)}${open}${t(`shell.gate.why.${why}`)}${close}`,
     )
-    .join(', ')
+    .join(listComma)
+}

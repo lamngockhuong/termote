@@ -20,6 +20,7 @@ import {
   type LatestRelease,
   useUpdateCheck,
 } from '../hooks/use-update-check'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { OpenWindowEvent } from '../utils/open-window'
@@ -112,7 +113,8 @@ export function SidebarMachines({
   onOpenUpdates,
   onRetry,
 }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
+  const { stop } = LANGUAGES[locale]
   const { latest } = useUpdateCheck()
   const [collapsed, setCollapsed] = useState(false)
   // The machines being tried again (their button disabled meanwhile)
@@ -300,14 +302,17 @@ export function SidebarMachines({
                 </div>
                 {status === 'disabled' && (
                   <p className="m-0 pb-1 pl-8 pr-1 text-[12px] text-fg-muted">
-                    {t(STATUS_LABEL[status])}.{' '}
+                    {t(STATUS_LABEL[status])}
+                    {stop}
                     {t('shell.machines.disabledHint')}
                   </p>
                 )}
                 {failed && (
                   <div className="flex min-w-0 items-start gap-1 pb-1 pl-8 pr-1">
                     <p className="m-0 min-w-0 flex-1 text-[12px] text-fg-muted">
-                      {t(STATUS_LABEL[status])}. {t('shell.machines.hint')}
+                      {t(STATUS_LABEL[status])}
+                      {stop}
+                      {t('shell.machines.hint')}
                     </p>
                     {onRetry && (
                       <button

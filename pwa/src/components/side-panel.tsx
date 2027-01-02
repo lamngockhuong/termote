@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import {
   clampPanelWidth,
@@ -147,11 +148,12 @@ export function SidePanel({
 // panel.
 export function PanelMaximizeButton() {
   const panel = useContext(SidePanelContext)
-  const { t } = useT()
+  const { t, locale } = useT()
   if (!panel) return null
   const label = panel.maximized
     ? t('shell.panel.restore')
     : t('shell.panel.maximize')
+  const [open, close] = LANGUAGES[locale].parens
   const Icon = panel.maximized ? Minimize2 : Maximize2
   return (
     <IconButton
@@ -159,7 +161,7 @@ export function PanelMaximizeButton() {
       variant="ghost"
       onClick={panel.toggleMaximized}
       aria-label={label}
-      title={panel.maximized ? `${label} (Esc)` : label}
+      title={panel.maximized ? `${label}${open}Esc${close}` : label}
     >
       <Icon size={15} aria-hidden="true" />
     </IconButton>

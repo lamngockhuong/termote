@@ -13,6 +13,7 @@ import {
   swipeStyle,
   useSwipeDismiss,
 } from '../hooks/use-swipe-dismiss'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import { type AgentBannerNotice, onAgentBanner } from '../utils/agent-banner'
 import { AgentLogo, hasAgentLogo } from './agent-logo'
@@ -88,7 +89,8 @@ export function AgentBanner({
 }: {
   onOpen: (notice: AgentBannerNotice) => void
 }) {
-  const { t } = useT()
+  const { t, locale } = useT()
+  const { colon, comma } = LANGUAGES[locale]
   const [shown, setShownState] = useState<Shown | null>(null)
   const shownRef = useRef<Shown | null>(null)
   const setShown = useCallback((next: Shown | null) => {
@@ -300,7 +302,7 @@ export function AgentBanner({
         >
           <button
             type="button"
-            aria-label={`${t('dialogs.agentBanner.open')}: ${notice.title}, ${sub}`}
+            aria-label={`${t('dialogs.agentBanner.open')}${colon}${notice.title}${comma}${sub}`}
             data-kind={notice.kind}
             {...handlers}
             onClick={() => {

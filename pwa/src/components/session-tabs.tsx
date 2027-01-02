@@ -16,6 +16,7 @@ import { ARROW_PX, useScrollArrows } from '../hooks/use-scroll-arrows'
 import { readScrollEdges } from '../hooks/use-scroll-edges'
 import { useTabMoveSteps } from '../hooks/use-tab-move-steps'
 import { useWheelScrollX } from '../hooks/use-wheel-scroll-x'
+import { LANGUAGES, type Locale } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { Session } from '../types/session'
 import { imeComposing } from '../utils/ime-composing'
@@ -116,7 +117,7 @@ const menuKey = (e: KeyboardEvent) =>
 // What a tab's hover shows: its name and description, the backend's name
 // under an agent's title, a one-pane tab's pane name and metadata, and what
 // runs in it
-function tabTitle(session: Session): string {
+function tabTitle(session: Session, locale: Locale): string {
   const name = visibleUnsafe(tabName(session))
   const pane = onlyPaneOf(session)
   return [
@@ -131,7 +132,8 @@ function tabTitle(session: Session): string {
       ]
         .filter(Boolean)
         .join(' · '),
-    session.commands && visibleUnsafe(session.commands.join(', ')),
+    session.commands &&
+      visibleUnsafe(session.commands.join(LANGUAGES[locale].listComma)),
   ]
     .filter(Boolean)
     .join('\n')
@@ -190,7 +192,7 @@ export function SessionTabs({
   sortGroups = false,
   hiddenGroupIds = NO_IDS,
 }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
   // A tab whose panes orchestrate shows the branch mark beside its status
   const orchestrators = useOrchestrators(hiddenGroupIds)
   const orchestrationOf = (session: Session) =>
@@ -1244,7 +1246,7 @@ export function SessionTabs({
                     tabIndex={active ? 0 : -1}
                     onClick={() => onSelect(session.id)}
                     aria-keyshortcuts={keys.join(' ') || undefined}
-                    title={tabTitle(session)}
+                    title={tabTitle(session, locale)}
                     className="flex h-full min-w-0 flex-1 select-none items-center gap-2 whitespace-nowrap rounded-control pl-3 pr-1 outline-none"
                   >
                     <span className="text-base leading-none">

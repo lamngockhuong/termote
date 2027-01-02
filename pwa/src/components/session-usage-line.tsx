@@ -1,4 +1,5 @@
 import { useSettings } from '../hooks/use-settings'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import {
@@ -61,7 +62,9 @@ export function SessionUsageLine({
         partial &&
           (unpricedModels?.length
             ? t('usage.unpriced', {
-                models: unpricedModels.map((m) => visibleUnsafe(m)).join(', '),
+                models: unpricedModels
+                  .map((m) => visibleUnsafe(m))
+                  .join(LANGUAGES[locale].listComma),
               })
             : t('usage.unpricedSome')),
       ]
@@ -76,7 +79,10 @@ export function SessionUsageLine({
       data-testid="session-usage"
     >
       <span className="truncate">
-        <span className="sr-only">{t('tasks.card.usageLabel')}: </span>
+        <span className="sr-only">
+          {t('tasks.card.usageLabel')}
+          {LANGUAGES[locale].colon}
+        </span>
         {value(tokens, costUsd, partial)}
       </span>
       {subTokens !== undefined && subTokens > 0 && (

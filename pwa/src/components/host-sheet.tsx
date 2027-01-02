@@ -5,6 +5,7 @@ import type {
   HostScope,
   HostStats,
 } from '../hooks/use-mux-api'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import {
   batteryLevel,
@@ -177,7 +178,7 @@ function Trend({
 }
 
 function MemoryMeter({ title, m }: { title: string; m: HostMemory }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const value = t('shell.host.used', {
     used: formatBytes(m.used),
     total: formatBytes(m.total),
@@ -195,7 +196,7 @@ function MemoryMeter({ title, m }: { title: string; m: HostMemory }) {
       <UsageMeter
         percent={m.percent}
         label={title}
-        valueText={`${hostPercent(m.percent, m.approx)}, ${value}`}
+        valueText={`${hostPercent(m.percent, m.approx)}${LANGUAGES[locale].comma}${value}`}
         level={hostLevel(m.percent)}
       />
       <p className="m-0 text-xs tabular-nums text-fg-muted">{value}</p>
@@ -204,7 +205,7 @@ function MemoryMeter({ title, m }: { title: string; m: HostMemory }) {
 }
 
 function DiskMeter({ disk, scope }: { disk: HostDisk; scope: HostScope }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const title =
     disk.label === 'windows'
       ? t('shell.host.diskWindows')
@@ -220,7 +221,7 @@ function DiskMeter({ disk, scope }: { disk: HostDisk; scope: HostScope }) {
       <UsageMeter
         percent={disk.percent}
         label={title}
-        valueText={`${hostPercent(disk.percent)}, ${value}`}
+        valueText={`${hostPercent(disk.percent)}${LANGUAGES[locale].comma}${value}`}
         level={hostLevel(disk.percent)}
       />
       <p className="m-0 text-xs tabular-nums text-fg-muted">{value}</p>
@@ -229,7 +230,7 @@ function DiskMeter({ disk, scope }: { disk: HostDisk; scope: HostScope }) {
 }
 
 function BatteryMeter({ b }: { b: HostBattery }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const state = b.charging
     ? t('shell.host.charging')
     : b.plugged
@@ -248,7 +249,7 @@ function BatteryMeter({ b }: { b: HostBattery }) {
       <UsageMeter
         percent={b.percent}
         label={title}
-        valueText={`${hostPercent(b.percent)}, ${value}`}
+        valueText={`${hostPercent(b.percent)}${LANGUAGES[locale].comma}${value}`}
         level={batteryLevel(b)}
       />
       <p className="m-0 text-xs text-fg-muted">{value}</p>

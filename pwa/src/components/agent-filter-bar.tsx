@@ -1,4 +1,5 @@
 import { Bot, CircleAlert, LoaderCircle } from 'lucide-react'
+import { LANGUAGES, type Locale } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { SessionSummary, SidebarFilter } from '../utils/session-filter'
@@ -34,6 +35,7 @@ const WORDS = {
 } as const satisfies Record<string, Record<string, MessageKey>>
 
 function segment(
+  locale: Locale,
   value: SidebarFilter,
   name: string,
   Icon: Icon,
@@ -44,7 +46,7 @@ function segment(
   dot?: string,
   motion?: IconMotionKind,
 ): SegmentOption<SidebarFilter> {
-  const label = `${name}, ${count}`
+  const label = `${name}${LANGUAGES[locale].comma}${count}`
   return {
     value,
     label,
@@ -100,7 +102,7 @@ export function AgentFilterBar({
   unit = 'session',
   labelled = false,
 }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const words = WORDS[unit]
   const count = (n: number) => t(words.count, { count: n })
   const shown = (name: string, n: number) =>
@@ -117,6 +119,7 @@ export function AgentFilterBar({
       label: t(words.all),
     },
     segment(
+      locale,
       'needs-you',
       t('tasks.filter.needsYou'),
       CircleAlert,
@@ -127,6 +130,7 @@ export function AgentFilterBar({
       'bg-danger',
     ),
     segment(
+      locale,
       'working',
       t('tasks.filter.working'),
       LoaderCircle,
@@ -141,6 +145,7 @@ export function AgentFilterBar({
   if (unit === 'session') {
     options.push(
       segment(
+        locale,
         'agents',
         t('tasks.filter.agentsSegment'),
         Bot,

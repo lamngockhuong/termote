@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { RequestError, trustLanNetwork } from '../hooks/use-mux-api'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { isDesktop } from '../utils/desktop'
@@ -50,7 +51,8 @@ function bannerOf(n: LanNetworkRef): { variant: BannerVariant; k: MessageKey } {
 // what to do about it: trust the network, turn LAN access off, or put the
 // banner off for this tab.
 export function LanNetworkBanner({ lan, machine, onRefresh, onNotice }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
+  const { listComma, sentenceGap } = LANGUAGES[locale]
   const [later, setLater] = useState(readLanLater)
   const [busy, setBusy] = useState(false)
   const [offOpen, setOffOpen] = useState(false)
@@ -63,7 +65,7 @@ export function LanNetworkBanner({ lan, machine, onRefresh, onNotice }: Props) {
       // still refused, and is told nothing
       if (served.length > 0)
         onNotice(
-          t('shell.lan.trusted', { subnets: served.join(', ') }),
+          t('shell.lan.trusted', { subnets: served.join(listComma) }),
           'success',
         )
     } catch (err) {
@@ -143,8 +145,9 @@ export function LanNetworkBanner({ lan, machine, onRefresh, onNotice }: Props) {
           }
         >
           {t(look.k)}
-          {shown.trust === 'local_only' && ` ${t('shell.lan.localOnly')}`}
-          {machine && ` ${t('shell.lan.notMachine', { machine })}`}
+          {shown.trust === 'local_only' &&
+            `${sentenceGap}${t('shell.lan.localOnly')}`}
+          {machine && `${sentenceGap}${t('shell.lan.notMachine', { machine })}`}
         </Banner>
       )}
       <Sheet

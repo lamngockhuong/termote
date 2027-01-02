@@ -1,5 +1,6 @@
 import { GitFork } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { LANGUAGES, type Locale } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
@@ -11,13 +12,14 @@ import { FOCUS_RING } from './ui/button'
 export function orchestratorSummary(
   o: Orchestration,
   t: Translate<MessageKey>,
+  locale: Locale,
 ): string {
   const parts = [
     o.jobs.length > 0 && t('shell.orchestrator.jobs', { count: o.jobs.length }),
     o.asks.length > 0 && t('shell.orchestrator.asks', { count: o.asks.length }),
     o.remote > 0 && t('shell.orchestrator.remote', { count: o.remote }),
   ].filter(Boolean)
-  return `${t('shell.orchestrator.label')}: ${parts.join(' · ')}`
+  return `${t('shell.orchestrator.label')}${LANGUAGES[locale].colon}${parts.join(' · ')}`
 }
 
 interface Props {
@@ -31,14 +33,14 @@ interface Props {
 // button of its own, never inside another one, that opens the Plan
 // filtered to it.
 export function OrchestratorIcon({ orchestration, onOpen, className }: Props) {
-  const { t } = useT()
-  const summary = orchestratorSummary(orchestration, t)
+  const { t, locale } = useT()
+  const summary = orchestratorSummary(orchestration, t, locale)
   return (
     <button
       type="button"
       onClick={onOpen}
       title={summary}
-      aria-label={`${summary}. ${t('shell.orchestrator.open')}`}
+      aria-label={`${summary}${LANGUAGES[locale].stop}${t('shell.orchestrator.open')}`}
       data-testid="orchestrator-icon"
       className={`flex size-4 shrink-0 items-center justify-center rounded-[calc(var(--radius-control)-2px)] text-accent-text hover:bg-surface-raised ${FOCUS_RING} ${className ?? ''}`}
     >
@@ -136,8 +138,8 @@ export function OrchestratorTabMark({
 }: {
   orchestration: Orchestration
 }) {
-  const { t } = useT()
-  const summary = orchestratorSummary(orchestration, t)
+  const { t, locale } = useT()
+  const summary = orchestratorSummary(orchestration, t, locale)
   return (
     <span
       role="img"

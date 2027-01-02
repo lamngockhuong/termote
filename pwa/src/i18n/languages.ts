@@ -17,6 +17,19 @@ interface Language {
   colon: ': ' | '：'
   // Between two sentences the code joins: none after a full-width 。
   sentenceGap: ' ' | ''
+  // Ends a sentence the code goes on after
+  stop: '. ' | '。'
+  // Between the facts of a line
+  comma: ', ' | '，'
+  // Between the names of a list
+  listComma: ', ' | '、'
+  // Between parts that hold commas themselves
+  semicolon: '; ' | '；'
+  // Around what follows a name: "name (x)"
+  parens: readonly [' (', ')'] | readonly ['（', '）']
+  // Chinese characters and Latin letters or digits stand apart: a message's
+  // {name} gets a space where its value meets the other script
+  spacesLatin: boolean
   // What the Excalidraw editor calls it
   drawingCode: string
   // What the server words an alert webhook in, which knows only these two
@@ -32,6 +45,12 @@ export const LANGUAGES = {
     docsPrefix: '',
     colon: ': ',
     sentenceGap: ' ',
+    stop: '. ',
+    comma: ', ',
+    listComma: ', ',
+    semicolon: '; ',
+    parens: [' (', ')'],
+    spacesLatin: false,
     drawingCode: 'en',
     webhookLang: 'en',
   },
@@ -42,6 +61,12 @@ export const LANGUAGES = {
     docsPrefix: '/vi',
     colon: ': ',
     sentenceGap: ' ',
+    stop: '. ',
+    comma: ', ',
+    listComma: ', ',
+    semicolon: '; ',
+    parens: [' (', ')'],
+    spacesLatin: false,
     drawingCode: 'vi-VN',
     webhookLang: 'vi',
   },
@@ -53,6 +78,12 @@ export const LANGUAGES = {
     docsPrefix: '',
     colon: '：',
     sentenceGap: '',
+    stop: '。',
+    comma: '，',
+    listComma: '、',
+    semicolon: '；',
+    parens: ['（', '）'],
+    spacesLatin: true,
     drawingCode: 'zh-CN',
     webhookLang: 'en',
   },

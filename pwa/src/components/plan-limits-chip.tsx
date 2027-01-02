@@ -21,6 +21,7 @@ import {
   setPlanLimitsConsent,
 } from '../hooks/use-mux-api'
 import { useSettings } from '../hooks/use-settings'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import {
   accountStale,
@@ -99,7 +100,7 @@ export function PlanLimitsChip(props: Props) {
 }
 
 function ShownPlanLimitsChip({ variant, pollInterval }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const { settings } = useSettings()
   const { accounts, accountsLoading } = useOverviewAccounts(pollInterval)
   const mode = settings.planLimitsMode
@@ -133,7 +134,7 @@ function ShownPlanLimitsChip({ variant, pollInterval }: Props) {
           },
         ),
       )
-      .join(', ') ||
+      .join(LANGUAGES[locale].comma) ||
     t(busy ? 'shell.planLimits.chipLoading' : 'shell.planLimits.chipNone')
   const label = t('shell.planLimits.chipLabel', { summary })
   // One row per agent in the full chip: its account, else a loading frame

@@ -36,6 +36,7 @@ import { RequestError } from '../hooks/use-mux-api'
 import { ENTER_FROM, useNewKeys } from '../hooks/use-new-keys'
 import { LEAVE_TO, usePresenceList } from '../hooks/use-presence-list'
 import { useSidebarWidth } from '../hooks/use-sidebar-width'
+import { LANGUAGES, type Locale } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
@@ -216,6 +217,7 @@ export function moveProblem(err: unknown, t: Translate<MessageKey>): string {
 // What to undo so tabs and groups can be moved again
 export function reorderPausedHint(
   t: Translate<MessageKey>,
+  locale: Locale,
   filtering: boolean,
   sortBlockedFirst: boolean,
   searching = false,
@@ -235,7 +237,7 @@ export function reorderPausedHint(
     steps:
       steps.length > 1
         ? t('shell.reorder.and', {
-            first: steps.slice(0, -1).join(', '),
+            first: steps.slice(0, -1).join(LANGUAGES[locale].listComma),
             last: steps[steps.length - 1],
           })
         : steps.join(''),
@@ -345,7 +347,7 @@ export function SessionSidebar({
   clockOffset = 0,
   hideActions,
 }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const coarsePointer = useMediaQuery('(pointer: coarse)')
   const resize = useSidebarWidth({
     active: !isMobile && !isCollapsed,
@@ -482,7 +484,13 @@ export function SessionSidebar({
     !!groupActions?.removingIds?.has(group.id)
   const canMoveGroup = (group: SessionGroup) =>
     canReorder && groupMovable(group) && !removing(group)
-  const pausedHint = reorderPausedHint(t, filtering, sortsBlocked, searching)
+  const pausedHint = reorderPausedHint(
+    t,
+    locale,
+    filtering,
+    sortsBlocked,
+    searching,
+  )
 
   // Move a tab one place up or down in its group; nothing at an end.
   const stepTab = (session: Session, delta: -1 | 1) => {
@@ -752,7 +760,9 @@ export function SessionSidebar({
             <OnlyPaneLine pane={onlyPane} />
             {session.commands && (
               <span className="block truncate text-[11px] font-normal text-fg-subtle">
-                {visibleUnsafe(session.commands.join(', '))}
+                {visibleUnsafe(
+                  session.commands.join(LANGUAGES[locale].listComma),
+                )}
               </span>
             )}
           </span>

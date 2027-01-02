@@ -1,6 +1,7 @@
 import type { OverviewAccount, OverviewPane } from '../hooks/use-mux-api'
 import { usePaneOverview } from '../hooks/use-pane-overview'
 import { useSettings } from '../hooks/use-settings'
+import { LANGUAGES, type Locale } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import {
   accountStale,
@@ -88,7 +89,7 @@ type T = ReturnType<typeof useT>['t']
 
 // What the chip says about its parts: the level of the fuller one, the
 // text it shows ("ctx 72% · 7d 95%") and the text read aloud.
-export function usageSummary(parts: Part[], t: T) {
+export function usageSummary(parts: Part[], t: T, locale: Locale) {
   const level = usageLevel(Math.max(...parts.map((p) => p.used)))
   const shown = (p: Part) =>
     p.left
@@ -102,7 +103,7 @@ export function usageSummary(parts: Part[], t: T) {
         percent: shown(p),
       }),
     )
-    .join(', ')
+    .join(LANGUAGES[locale].comma)
   return { level, text, spoken }
 }
 
@@ -118,13 +119,14 @@ interface Props {
 // A small chip of how full the open pane's agent is: "ctx 72% · 7d 95%",
 // coloured by the fuller part. Nothing until the overview has read it.
 export function UsageChip({ pane, accounts, isMobile, onOpen }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const { settings } = useSettings()
   const all = usageParts(pane, accounts, Date.now(), settings.planLimitsMode)
   if (all.length === 0) return null
   const { level, text, spoken } = usageSummary(
     isMobile ? [all.reduce((a, b) => (b.used > a.used ? b : a))] : all,
     t,
+    locale,
   )
   // The frame and size of the view switcher beside it, so both line up
   const frame = `flex shrink-0 rounded-control border bg-surface p-0.5 ui-native:rounded-full ui-native:border-0 ${LEVEL_CHIP[level]}`

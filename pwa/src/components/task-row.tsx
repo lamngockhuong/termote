@@ -17,6 +17,7 @@ import {
 } from 'react'
 import { useLongPress } from '../hooks/use-long-press'
 import type { TaskItem, TaskRunView } from '../hooks/use-tasks'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
@@ -97,7 +98,7 @@ export function TaskRow({
   onEdit,
   onDelete,
 }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const [menu, setMenu] = useState<{
     point: Point | null
     byKey: boolean
@@ -196,7 +197,9 @@ export function TaskRow({
         </span>
         {item.hooks && item.hooks.length > 0 && (
           <span className="truncate text-[11px] text-fg-muted">
-            {t('tasks.alsoRuns', { hooks: item.hooks.join(', ') })}
+            {t('tasks.alsoRuns', {
+              hooks: item.hooks.join(LANGUAGES[locale].listComma),
+            })}
           </span>
         )}
       </div>

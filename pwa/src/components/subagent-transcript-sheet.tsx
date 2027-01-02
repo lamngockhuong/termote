@@ -34,7 +34,7 @@ export function SubagentTranscriptSheet({
   notify,
   clockOffset = 0,
 }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
   // The whole tree, not a filtered list: the subagent's status as it is now
   const { tree } = useSubagents(target?.paneId ?? '', !!target)
   const last = useRef<SubagentNode | undefined>(undefined)
@@ -71,7 +71,7 @@ export function SubagentTranscriptSheet({
                 className="text-fg-muted"
                 data-status={live ? 'running' : node.status}
               >
-                {subagentFacts(live ? node : notRunning(node), now, t)}
+                {subagentFacts(live ? node : notRunning(node), now, t, locale)}
               </p>
             </div>
             <span ref={setFindSlot} className="shrink-0" />

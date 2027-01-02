@@ -6,6 +6,7 @@ import {
   type HistoryHit,
   RequestError,
 } from '../hooks/use-mux-api'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import { olderMachine } from '../utils/machine-version'
 import { AgentHistoryRow } from './agent-history-row'
@@ -25,7 +26,7 @@ export function HistorySearchResults({
   // hit: the message to open the session at; key: the button pressed
   onOpen: (s: HistoryFound, key: string, hit?: HistoryHit) => void
 }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const { sessions, searched, searching, hasMore, error } = search
   // The button pressed to search, stop or go on is gone: focus stays here,
   // where the arrow keys go to the results
@@ -89,7 +90,7 @@ export function HistorySearchResults({
                           {hit.role === 'user'
                             ? t('chat.history.find.you')
                             : agentLabel(s.agent)}
-                          {': '}
+                          {LANGUAGES[locale].colon}
                         </span>
                         <MarkedText text={hit.text} ranges={hit.ranges} />
                       </span>

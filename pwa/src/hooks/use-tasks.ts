@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { LANGUAGES, type Locale } from '../i18n'
 import {
   fetchTaskRun,
   fetchTasks,
@@ -55,12 +56,16 @@ export const taskTabName = (item: TaskItem) =>
 
 // The tasks of a listing, in groups: scripts, make targets, each other
 // tool's, the user's
-export function taskItems(t: PaneTasks): {
+export function taskItems(
+  t: PaneTasks,
+  locale: Locale,
+): {
   scripts: TaskItem[]
   make: TaskItem[]
   tools: ToolItems[]
   user: TaskItem[]
 } {
+  const [open, close] = LANGUAGES[locale].parens
   return {
     scripts: t.scripts.map((s) => ({
       key: `script:${s.name}`,
@@ -80,7 +85,7 @@ export function taskItems(t: PaneTasks): {
     })),
     tools: t.toolGroups.map((g) => ({
       id: g.tool,
-      title: `${g.label} (${g.file})`,
+      title: `${g.label}${open}${g.file}${close}`,
       items: g.tasks.map((task) => ({
         key: `${g.tool}:${task.name}`,
         kind: g.tool,

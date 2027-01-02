@@ -39,6 +39,7 @@ import { useNewKeys } from '../hooks/use-new-keys'
 import { useResumeSession } from '../hooks/use-resume-session'
 import { useSettings } from '../hooks/use-settings'
 import { startUnderWay } from '../hooks/use-start-agent'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import { toAgentStatus } from '../types/session'
 import { agentModesOf } from '../utils/agent-modes'
@@ -1195,15 +1196,19 @@ function ChatOrchestratorChip({
   hidden?: ReadonlySet<string>
   onOpen?: (paneId: string) => void
 }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const o = useOrchestrators(hidden).get(paneId)
   if (!o) return null
-  const summary = orchestratorSummary(o, t)
+  const summary = orchestratorSummary(o, t, locale)
   const jobs = o.jobs.length + o.remote
   return (
     <OrchestratorChip
       testId="chat-orchestrator-chip"
-      label={onOpen ? `${summary}. ${t('shell.orchestrator.open')}` : summary}
+      label={
+        onOpen
+          ? `${summary}${LANGUAGES[locale].stop}${t('shell.orchestrator.open')}`
+          : summary
+      }
       onOpen={onOpen ? () => onOpen(paneId) : undefined}
       className="shrink-0"
     >

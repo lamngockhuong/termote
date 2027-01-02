@@ -12,6 +12,7 @@ import {
   MAX_FREE_TEXT_BYTES,
   type PromptField,
 } from '../hooks/use-mux-api'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import { imeComposing } from '../utils/ime-composing'
 import { visibleUnsafe } from '../utils/unsafe-chars'
@@ -211,7 +212,7 @@ export function PromptForm({
   onShown,
   onSend,
 }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const id = useId()
   const formId = `${id}-form`
   // Kept in the card's draft: shown again, the form is as it was left
@@ -301,7 +302,7 @@ export function PromptForm({
       .map((x) =>
         visibleUnsafe(f.options?.find((o) => o.value === x)?.label || x),
       )
-      .join(', ')
+      .join(LANGUAGES[locale].listComma)
 
   const send = () => {
     setTried(true)

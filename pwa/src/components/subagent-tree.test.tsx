@@ -212,10 +212,10 @@ describe('SubagentTree rows that open', () => {
   })
 
   it('says what a subagent did after its type', () => {
-    expect(subagentFacts(TREE.nodes[0], NOW, en)).toBe(
+    expect(subagentFacts(TREE.nodes[0], NOW, en, 'en')).toBe(
       'done · 3 min · ↓ 30k tokens',
     )
-    expect(subagentFacts(TREE.nodes[2], NOW, en)).toBe('done (guessed)')
+    expect(subagentFacts(TREE.nodes[2], NOW, en, 'en')).toBe('done (guessed)')
   })
 })
 

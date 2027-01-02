@@ -6,6 +6,7 @@ import {
   useState,
 } from 'react'
 import type { TranscriptEntry, TranscriptPart } from '../hooks/use-mux-api'
+import { LANGUAGES, type Locale } from '../i18n'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
 import { isSkillCall } from '../utils/tool-part'
@@ -85,13 +86,17 @@ const NOUNS: [StepKind, MessageKey][] = [
 ]
 
 // "3 commands, 2 reads"
-export function runSummary(tools: TranscriptPart[], t: Translate<MessageKey>) {
+export function runSummary(
+  tools: TranscriptPart[],
+  t: Translate<MessageKey>,
+  locale: Locale,
+) {
   return NOUNS.map(([kind, key]) => {
     const n = tools.filter((p) => stepKind(p) === kind).length
     return n ? t(key, { count: n }) : ''
   })
     .filter(Boolean)
-    .join(', ')
+    .join(LANGUAGES[locale].comma)
 }
 
 // Seconds from start to end, both entry times; undefined when either is
@@ -276,6 +281,7 @@ export function toolRunRows(
   live: boolean,
   state: RunState,
   t: Translate<MessageKey>,
+  locale: Locale,
   at: RunAt = {},
 ): ReactElement[] {
   const runKey = at.key ?? entries[0].id
@@ -307,7 +313,7 @@ export function toolRunRows(
     state.tails.delete(runKey)
   }
   const failed = tools.filter((p) => p.isError).length
-  const summary = runSummary(tools, t)
+  const summary = runSummary(tools, t, locale)
   const dot = runDot(tools)
   const setMode = (mode: RunMode) => state.setMode(ids, mode)
   const tail =
