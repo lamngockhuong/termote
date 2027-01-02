@@ -18,7 +18,10 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/components/welcome-sheet.tsx`            | Welcome screen: setup, next actions, areas, EN/VI switch            |
 | `pwa/src/components/spotlight-tour.tsx`           | Tour: dims the app, lights one part (`data-tour`) per step          |
 | `pwa/src/utils/tour-steps.ts`                     | Tour steps (phone, desktop), which show, where the bubble goes      |
-| `pwa/src/i18n/`                                   | `t()`, `<Trans>`, locales, messages per area (EN, VI)               |
+| `pwa/src/i18n/`                                   | `t()`, `<Trans>`, messages per area (EN, VI)                        |
+| `pwa/src/i18n/languages.ts`                       | One row per language, and the offered ones (`LOCALES`)              |
+| `pwa/src/i18n/catalogs.ts`                        | The catalogs: two with the app, any other fetched when wanted       |
+| `pwa/src/utils/site-links.ts`                     | Links to the website's pages and docs in the app's language         |
 | `pwa/src/components/language-notice.tsx`          | Once, to a device that picked VI before: the app speaks it now      |
 | `pwa/src/components/session-tabs.tsx`             | Header tab bar, tab groups; menus: rename, icon, group, move        |
 | `pwa/src/components/new-tab-form.tsx`             | A new tab's name and icon, under the header's tab bar               |

@@ -87,7 +87,7 @@ Related: [settings.md](settings.md), [interface-language.md](interface-language.
 - Export writes one theme as a file; a sample with every field can be downloaded
   (`pwa/src/themes/parse-theme.ts#themeFile`, `pwa/src/themes/sample-theme.ts#SAMPLE_THEME`).
 - **More themes** opens the website's theme library in a new tab, in the language of the app; the app
-  itself loads nothing from it (`pwa/src/components/your-themes.tsx#THEME_LIBRARY_URL`).
+  itself loads nothing from it (`pwa/src/components/your-themes.tsx#YourThemes`, `pwa/src/utils/site-links.ts#sitePageUrl`).
 - Where another tab changed what would be replaced or deleted since the question was drawn, nothing is
   written: the preview shows the new state, the delete question closes.
 - Delete asks first, and puts the modes that used the theme back to "Follow style"

@@ -55,8 +55,8 @@ screen never opens and both About buttons and the tour are absent (`pwa/src/App.
 ### What the welcome screen shows
 
 - Layout: a bottom sheet on a phone, a two-column dialog on desktop
-  (`pwa/src/components/welcome-sheet.tsx#layout`, `#OpenWelcome`). Its language is the welcome and
-  tour language (`pwa/src/components/welcome-sheet.tsx#t`).
+  (`pwa/src/components/welcome-sheet.tsx#layout`, `#OpenWelcome`). It is in the app's language
+  (`pwa/src/components/welcome-sheet.tsx#t`).
 - Intro: version, host (or "this computer" in the desktop app) and backend name
   (`pwa/src/components/welcome-sheet.tsx#intro`,
   `pwa/src/components/welcome-host.tsx#OpenWelcomeHost`).
@@ -136,7 +136,7 @@ screen never opens and both About buttons and the tour are absent (`pwa/src/App.
 - A saved welcome version that is not a whole number from 0 reads as 0
   (`pwa/src/hooks/use-settings.ts#resolveSeenVersion`).
 - Texts: `welcome.*` and `tour.*` in `pwa/src/i18n/messages/en/welcome.ts` and `tour.ts`, read in
-  the welcome and tour language; `settings.showWelcome`, `settings.takeTour`.
+  the app's language; `settings.showWelcome`, `settings.takeTour`.
 
 ## Data touched
 
