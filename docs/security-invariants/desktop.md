@@ -183,7 +183,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   (`sessionEnding`), or for windows Go closes itself. The state is dropped as a new page loads and as its
   window closes, and does not count under the offline and startup pages. When a connection ends without
   reaching the target (`unreached`), a window whose state is set keeps its page (`leaveUnreached`): the main one
-  is not sent to the offline page, one Go opened is not closed; the menu, the badge and the other windows
+  is not sent to the offline page, one Go opened is not closed. A kept main page also keeps its badge count and
+  its word on the hidden workspaces, which it posts only when they change; the menu and the other windows
   change as always. Once its changes are gone, or the event feed is back, the target is tried again, and the
   offline page shows if it still is not reached. So a page can only put off the offline page, which grants it
   nothing: the proxy reaches no server meanwhile. A target change and Reload still replace the page without

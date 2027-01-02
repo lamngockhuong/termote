@@ -3,6 +3,9 @@ package main
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -179,6 +182,9 @@ func TestSetUnsavedOfNoWindow(t *testing.T) {
 	}
 }
 
+// shownBadge is the count keptHarness's badge shows.
+var shownBadge atomic.Int64
+
 // keptHarness is a main window (1) and two Go opened (2, 3) on a target
 // that is not reached until up.
 func keptHarness(t *testing.T) (h *connectHarness, two, three *fakeWindow, up *atomic.Bool) {
@@ -190,7 +196,7 @@ func keptHarness(t *testing.T) (h *connectHarness, two, three *fakeWindow, up *a
 		}
 		return "", &core.LinkError{NotRunning: true}
 	})
-	h.badge = core.NewBadge(func(int) error { return nil })
+	h.badge = core.NewBadge(func(n int) error { shownBadge.Store(int64(n)); return nil })
 	h.backend = newReachableBackend(t, core.NativeTarget(""))
 	h.wins.setMain(&fakeWindow{id: 1})
 	two, three = &fakeWindow{id: 2}, &fakeWindow{id: 3}
@@ -265,5 +271,46 @@ func TestKeptPageGoesOnOnceReached(t *testing.T) {
 	h.bg.Wait()
 	if len(h.sent()) != 0 || h.wins.isOffline() {
 		t.Fatalf("sent %q", h.sent())
+	}
+}
+
+// A kept page posts its badge count and hidden workspaces only when they
+// change, so both stay; the offline page has neither.
+func TestUnreachedKeepsWhatTheKeptPageTold(t *testing.T) {
+	for _, kept := range []bool{true, false} {
+		h, _, _, _ := keptHarness(t)
+		r := httptest.NewRequest(http.MethodPost, "/desktop/prefs", strings.NewReader(`{"hidden":[]}`))
+		r.Header.Set(core.TokenHeader, h.proxy.Token())
+		h.proxy.Middleware(http.NotFoundHandler()).ServeHTTP(httptest.NewRecorder(), r)
+		_ = h.badge.Set(3)
+		_ = h.setUnsaved(1, kept)
+		h.bg.Wait()
+		h.refreshNow()
+		want := int64(0)
+		if kept {
+			want = 3
+			// The count is cleared in the background.
+			time.Sleep(50 * time.Millisecond)
+		}
+		for i := 0; i < 200 && shownBadge.Load() != want; i++ {
+			time.Sleep(5 * time.Millisecond)
+		}
+		if shownBadge.Load() != want || h.proxy.Prefs.HiddenKnown() != kept {
+			t.Fatalf("kept %v: badge %d, hidden known %v", kept, shownBadge.Load(), h.proxy.Prefs.HiddenKnown())
+		}
+	}
+}
+
+// The main window leaves the offline page when the changes of the window
+// kept beside it are gone and the target is back.
+func TestOfflineMainLeavesAsKeptWindowIsDone(t *testing.T) {
+	h, _, _, up := keptHarness(t)
+	_ = h.setUnsaved(2, true)
+	h.refreshNow()
+	up.Store(true)
+	_ = h.setUnsaved(2, false)
+	h.bg.Wait()
+	if urls := h.sent(); len(urls) != 2 || urls[1] != "/" || h.wins.isOffline() {
+		t.Fatalf("sent %q, offline %v", urls, h.wins.isOffline())
 	}
 }

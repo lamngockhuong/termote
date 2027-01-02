@@ -81,7 +81,7 @@ func (d *desktop) setUnsaved(id uint, unsaved bool) error {
 		return err
 	}
 	if !unsaved && d.wins.takeKept() {
-		d.refreshAsync()
+		d.tryKeptAgain()
 	}
 	return nil
 }
@@ -92,8 +92,19 @@ func (d *desktop) pageReplaced(id uint) {
 	was := d.wins.isUnsaved(id)
 	d.wins.dropUnsaved(id)
 	if was && d.wins.takeKept() {
-		d.refreshAsync()
+		d.tryKeptAgain()
 	}
+}
+
+// tryKeptAgain tries the target again; the main window leaves the offline
+// page too, where it is when only a window Go opened was kept.
+func (d *desktop) tryKeptAgain() {
+	b, seq := d.beginConnect()
+	d.bg.Add(1)
+	go func() {
+		defer d.bg.Done()
+		d.refreshLeaving(b, seq, leaveOfflinePage)
+	}()
 }
 
 // leaveUnreached is what the windows do once the target was not reached: the

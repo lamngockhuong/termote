@@ -1095,18 +1095,23 @@ func (d *desktop) unreached(b *core.Backend, seq uint64) {
 	if !d.currentConnection(b, seq) {
 		return
 	}
-	// No page counts there: the count shown would be stale.
-	go d.badge.Set(0)
-	// Nor do its agents keep this computer awake, or wait in the menu.
-	if d.awake != nil {
-		d.awake.Reset()
-	}
-	d.forgetWaiting()
-	// Nor are its web addresses offered.
-	d.setWebLinks(b, "", "")
 	// The windows Go opened show what cannot be reached now.
 	offline, others := d.wins.leaveUnreached()
 	d.closeAll(others)
+	if offline {
+		// No page counts there: the count shown would be stale.
+		go d.badge.Set(0)
+		// Nor does one tell its hidden workspaces. A page that stays tells
+		// neither again unless it changes.
+		d.forgetHidden()
+	}
+	// Its agents neither keep this computer awake nor wait in the menu.
+	if d.awake != nil {
+		d.awake.Reset()
+	}
+	d.resetWaiting()
+	// Nor are its web addresses offered.
+	d.setWebLinks(b, "", "")
 	// A deep link held by the startup page waits for the target to come
 	// back (backOnline).
 	d.startArm = 0
