@@ -551,6 +551,10 @@ export default {
   'shell.update.reloading': 'Đang tải lại…',
   'shell.update.ready': 'Đã có phiên bản mới',
   'shell.update.readyVersion': 'Termote v{version} đã sẵn sàng',
+  'shell.catalog.missing':
+    'Không tải được {language} nên Termote tạm hiển thị tiếng Anh. Hãy kiểm tra kết nối rồi thử lại.',
+  'shell.catalog.retry': 'Thử lại',
+  'shell.catalog.retrying': 'Đang thử lại…',
   'shell.close.sessionTitle': 'Đóng phiên?',
   'shell.close.session': 'Đóng phiên',
   'shell.close.sessionBody':

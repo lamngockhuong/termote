@@ -616,6 +616,12 @@ export default {
   'shell.update.reloading': 'Reloading…',
   'shell.update.ready': 'A new version is ready',
   'shell.update.readyVersion': 'Termote v{version} is ready',
+  // The banner while the language picked could not be loaded
+  // (components/catalog-notice.tsx); {language} is its own name
+  'shell.catalog.missing':
+    '{language} could not be loaded, so Termote is in English for now. Check your connection, then try again.',
+  'shell.catalog.retry': 'Try again',
+  'shell.catalog.retrying': 'Trying…',
   'shell.close.sessionTitle': 'Close session?',
   'shell.close.session': 'Close session',
   'shell.close.sessionBody':
