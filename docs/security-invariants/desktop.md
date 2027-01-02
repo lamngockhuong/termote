@@ -1375,7 +1375,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   macOS), and the one fixed flag `--autostart`; a path that is relative or holds a control character (or a `"`
   on Windows) is never written. Each format is escaped by its own rules: the Run value's path quoted; the
   `.desktop`'s `Exec` one quoted argument (`"`, `` ` ``, `$`, `\` escaped, then `\` again for the string type,
-  `%` doubled) with `TryExec` the same path, `Hidden` and `NoDisplay` never written; the plist built with
+  `%` doubled) with `TryExec` the same path, `Hidden` and `NoDisplay` never written, its `Comment` and each
+  `Comment[<locale>]` the app's own constant texts (`desktopComments`), which nothing reads back: a file is known by
+  its name and what its `Exec` runs, so one an older version wrote is still read, repaired and removed; the plist built with
   `encoding/xml`, with `RunAtLoad` and no `KeepAlive`. Never registered: a build from source (`dev`), a copy in a
   disk image (`/Volumes/`) or run by App Translocation, an AppImage extracted or not mounted, a copy under the
   temporary folder (resolved, short names and links followed). The Microsoft Store copy (package identity) never
@@ -1435,8 +1437,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `app.ohnice.termote.link`, the Store package's `windows.protocol`) or by the user's button in Settings >
   Desktop app (`POST linkHandler`, with every check of that route) for a zip copy or an AppImage: the four
   values of `HKCU\Software\Classes\termote` (command `"<exe>" "%1"`), or
-  `termote-desktop-appimage.desktop` (`NoDisplay`, `Exec="<AppImage>" %u`, written as the launch-at-login file
-  is) in `$XDG_DATA_HOME/applications` plus `xdg-mime default` for `x-scheme-handler/termote` (argv only, 5 s).
+  `termote-desktop-appimage.desktop` (`NoDisplay`, `Exec="<AppImage>" %u`, its comments constants too, written as the
+  launch-at-login file is) in `$XDG_DATA_HOME/applications` plus `xdg-mime default` for `x-scheme-handler/termote` (argv only, 5 s).
   The path is the one launch at login registers, never from the page; a build from source, a copy in the
   temporary folder or an extracted AppImage cannot register, and an installer's copy has nothing to change.
   Removing deletes the key or the file only when it runs this copy, and from `mimeapps.list` only the

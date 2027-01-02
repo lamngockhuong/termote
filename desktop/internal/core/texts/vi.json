@@ -72,6 +72,8 @@
     "link.switchTitle": "Mở pane của một Termote khác?",
     "link.switchBody": "Link này mở một pane của %s. Chuyển sang đó?",
     "link.switch": "Chuyển",
+    "entry.autostart": "Mở ẩn Termote khi bạn đăng nhập",
+    "entry.link": "Mở link termote:// trong Termote",
     "pick.title": "Chọn Termote",
     "pick.message": "Ứng dụng nên mở Termote nào? Lựa chọn này được lưu lại; muốn đổi thì vào menu Termote (biểu tượng ở khay hệ thống trên Windows và Linux).",
     "server.title.start": "Khởi động Termote",

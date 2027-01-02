@@ -9,7 +9,8 @@ import (
 // The app's own words, a file per language (texts/<locale>.json) that holds
 // its texts by key, in two sections:
 //
-//   - native: the native dialogs and menu (native_text.go), the pages the app
+//   - native: the native dialogs and menu (native_text.go), the comments of
+//     the .desktop files it writes (desktopComments), the pages the app
 //     makes itself (offline, install, server action, update, app too old, the
 //     app's own update) and the status messages they show. A page's text is
 //     written into its HTML as it is, so it may hold markup: what fills it is

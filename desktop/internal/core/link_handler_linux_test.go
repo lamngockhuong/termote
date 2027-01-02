@@ -202,3 +202,48 @@ func TestDropMimeDefaultSymlink(t *testing.T) {
 		t.Fatalf("%s", got)
 	}
 }
+
+// An entry an older version wrote, its comment in English only, is still this
+// copy's: it opens the links, using the button again rewrites it with every
+// language's comment, and it is removed.
+func TestLinuxLinkHandlerOldEntry(t *testing.T) {
+	l, env, appimage, def := linuxLinkHarness(t)
+	h := &LinkHandler{version: "1.2.3", plat: l}
+	file := filepath.Join(env["XDG_DATA_HOME"], "applications", linkEntryName)
+	old := "[Desktop Entry]\nType=Application\nName=Termote\nComment=Open termote:// links in Termote\n" +
+		"Exec=\"" + appimage + "\" %u\nTryExec=" + appimage + "\nIcon=termote-desktop\nTerminal=false\nNoDisplay=true\n" +
+		"MimeType=x-scheme-handler/termote;\n"
+	put := func() {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(old), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		*def = linkEntryName
+	}
+	put()
+	if s := h.State(); s.State != LinkHandlerThis {
+		t.Fatalf("state: %+v", s)
+	}
+	if err := h.Set(false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(file); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("not removed")
+	}
+	put()
+	if err := h.Set(true); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(file)
+	// Only the comments differ from the old entry.
+	comments := desktopComments("entry.link")
+	if want := strings.Replace(old, "Comment=Open termote:// links in Termote\n", comments, 1); string(data) != want {
+		t.Fatalf("rewritten:\n%s\nwant:\n%s", data, want)
+	}
+	if h.State().State != LinkHandlerThis {
+		t.Fatalf("after: %+v", h.State())
+	}
+}

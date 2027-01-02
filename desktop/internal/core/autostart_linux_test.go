@@ -188,3 +188,48 @@ func TestLinuxAutostartRepair(t *testing.T) {
 		t.Fatal("a build from source is offered")
 	}
 }
+
+// A file an older version wrote, its comment in English only, is still this
+// app's: on, left as it is while the file it runs is there, written again once
+// that file is gone, and removed.
+func TestLinuxAutostartOldFile(t *testing.T) {
+	l, _, appimage, file := linuxAutostartHarness(t)
+	a := &Autostart{plat: l}
+	old := func(path string) string {
+		return "[Desktop Entry]\nType=Application\nName=Termote\nComment=Open Termote hidden when you log in\n" +
+			"Exec=\"" + path + "\" --autostart\nTryExec=" + path + "\nTerminal=false\nX-GNOME-Autostart-enabled=true\n"
+	}
+	put := func(data string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(old(appimage))
+	if s := a.State(); s.State != AutostartOn {
+		t.Fatalf("state: %+v", s)
+	}
+	if a.Repair() || a.Set(true) != nil {
+		t.Fatal("a registration that works was changed or refused")
+	}
+	if data, _ := os.ReadFile(file); string(data) != old(appimage) {
+		t.Fatalf("written again:\n%s", data)
+	}
+	if err := a.Set(false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(file); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("not removed")
+	}
+	put(old(filepath.Join(filepath.Dir(appimage), "Gone.AppImage")))
+	if !a.Repair() {
+		t.Fatal("left a registration of a file gone")
+	}
+	want := must(desktopEntry(appimage))
+	if data, _ := os.ReadFile(file); string(data) != string(want) {
+		t.Fatalf("repaired:\n%s", data)
+	}
+}

@@ -299,7 +299,7 @@ func TestDesktopEntry(t *testing.T) {
 				t.Errorf("%q: no %q in\n%s", p, want, s)
 			}
 		}
-		if strings.Contains(s, "NoDisplay") || strings.Count(s, "\n") != 8 {
+		if strings.Contains(s, "NoDisplay") || strings.Count(s, "\n") != 7+len(locales) {
 			t.Errorf("%q: unexpected lines\n%s", p, s)
 		}
 	}

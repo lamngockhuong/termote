@@ -170,7 +170,7 @@ func linkDesktopEntry(path string) ([]byte, error) {
 	b.WriteString("[Desktop Entry]\n")
 	b.WriteString("Type=Application\n")
 	b.WriteString("Name=Termote\n")
-	b.WriteString("Comment=Open termote:// links in Termote\n")
+	b.WriteString(desktopComments("entry.link"))
 	b.WriteString("Exec=" + desktopExecArg(path) + " %u\n")
 	b.WriteString("TryExec=" + desktopString(path) + "\n")
 	b.WriteString("Icon=termote-desktop\n")
