@@ -32,13 +32,13 @@ export default {
   'desktop.signIn.auto.error.auto_refused':
     '{target} 上的 Termote 无法生成配对码：{message}',
   'desktop.signIn.auto.error.auto_container':
-    '{target} 上的 Termote 会与它的容器配对，而不是此应用连接的服务器。请在下方登录。',
+    '{target} 上的 Termote 只会与它的容器配对，不会与此应用连接的服务器配对。请在下方登录。',
   'desktop.signIn.auto.error.auto_wait':
     '刚刚尝试过配对，请稍后重试，或在下方登录。',
   'desktop.signIn.auto.error.auto_limit':
     '此应用本次运行期间的自动配对次数已用完。请重新启动应用后重试，或在下方登录。',
   'desktop.signIn.auto.error.auto_too_many_devices':
-    '{target} 上的 Termote 已配对的设备太多。请撤销一台（termote devices），然后重试。',
+    '{target} 上的 Termote 已配对的设备太多。请撤销其中一台的配对（termote devices），然后重试。',
   'desktop.signIn.auto.error.auto_too_many_codes':
     '{target} 上等待使用的配对码太多。请等待 5 分钟，或在下方登录。',
   'desktop.update.server': '正在更新服务器',
@@ -46,7 +46,7 @@ export default {
   'desktop.update.cancelling': '正在取消…',
   'desktop.update.ready': 'v{version} 已就绪',
   'desktop.update.restart': '重新启动',
-  'desktop.update.onQuit': '也可以在退出 Termote 时安装',
+  'desktop.update.onQuit': '或在退出 Termote 时自动安装',
   'desktop.update.restarting': '正在重新启动…',
   'desktop.update.failed': '更新未完成',
   'desktop.update.details': '详细信息',

@@ -84,7 +84,7 @@ export default {
   'dialogs.notify.done': '智能体已完成',
   'dialogs.notify.agent': '智能体',
   'dialogs.agentBanner.open': '打开窗格',
-  'dialogs.agentBanner.dismiss': '忽略',
+  'dialogs.agentBanner.dismiss': '关闭',
   'dialogs.notify.fallback': '可能有智能体等你处理',
   'dialogs.notify.settings': '智能体建议更改设置',
   'dialogs.notify.worktreeSetup': '智能体提出了 worktree 初始化方案',

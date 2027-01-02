@@ -124,7 +124,7 @@ export default {
   'shell.search.close': '关闭搜索',
   'shell.search.open': '搜索{noun}',
   'shell.session.edit': '编辑“{name}”',
-  'shell.session.remove': '移除“{name}”',
+  'shell.session.remove': '关闭“{name}”',
   'shell.history.placeholder': '搜索历史记录…（↑↓ 移动，Enter 选择）',
   'shell.history.search': '搜索命令历史记录',
   'shell.history.close': '关闭历史记录',
@@ -135,7 +135,7 @@ export default {
   'shell.loading': '正在加载…',
   'shell.selectText.title': '选择文本',
   'shell.selectText.bufferOnly':
-    '这里只有此页面的终端中现有的内容，历史输出保留在服务器上。',
+    '这里只显示此页面终端中已有的内容，历史输出保留在服务器上。',
   'shell.selectText.truncated': '最早的几行已省略。',
   'shell.selectText.loadMore': '加载更多',
   'shell.selectText.copyAll': '全部复制',
@@ -180,7 +180,7 @@ export default {
   'shell.host.scope.container': '容器',
   'shell.host.wslNote': '内存和 Linux 磁盘属于 WSL 虚拟机，C: 盘属于 Windows。',
   'shell.host.containerNote':
-    'CPU、负载和磁盘是运行容器的内核的数据（这台机器或容器虚拟机）。容器设了内存上限时，内存按上限计算。不读取电池信息。',
+    'CPU、负载和磁盘数据来自运行容器的内核（这台机器或容器虚拟机）。容器设了内存上限时，内存按上限计算。不读取电池信息。',
   'shell.host.unavailable': '无法获取主机状态',
   'shell.host.cpuTitle': 'CPU',
   'shell.host.cores': '{count} 核',
@@ -221,9 +221,9 @@ export default {
   'shell.gate.set.cli': '要更改槽位数量，请在那台机器上运行：',
   'shell.gate.set.fill_other': '选择 {count} 个',
   'shell.gate.advice.raise_other':
-    '建议设为 {count} 个槽位：{percent}% 的命令需要等待，而多数时候机器还有余力',
+    '建议设为 {count} 个槽位：{percent}% 的命令曾需要等待，而当时机器大多还有余力',
   'shell.gate.advice.lower_other':
-    '建议设为 {count} 个槽位：槽位全部占用时，内存曾经不足',
+    '建议设为 {count} 个槽位：槽位全部占用时，出现过内存不足',
   'shell.gate.advice.keep_other':
     '从最近 {count} 条命令来看，这台机器不需要调整槽位数量。',
   'shell.gate.advice.notEnough':
@@ -275,7 +275,7 @@ export default {
   'shell.gate.waiting_other': '{count} 个等待中',
   'shell.gate.state.running': '已运行 {time}',
   'shell.gate.state.paused': '运行 {time}后暂停，等机器空闲再继续',
-  'shell.gate.state.over': '已超出槽位运行 {time}',
+  'shell.gate.state.over': '超出槽位上限，已运行 {time}',
   'shell.gate.state.slot': '已等待空闲槽位 {time}',
   'shell.gate.state.load': '已等待 {time}：机器过载',
   'shell.gate.state.loadFor': '已等待 {time}：{reason}',
@@ -284,7 +284,7 @@ export default {
   'shell.gate.more_other': '还有 {count} 个',
   'shell.gate.empty':
     '当前没有命令在运行或等待。在构建等高负载命令前加上这段，它就会等机器空闲时再运行：',
-  'shell.gate.viewOnly': '只有具有完整权限的设备才能看到具体是哪些命令。',
+  'shell.gate.viewOnly': '只有拥有完整权限的设备才能看到具体是哪些命令。',
   'shell.gate.programs': '磁盘读写最多的程序',
   'shell.gate.read': '读取',
   'shell.gate.write': '写入',
@@ -396,7 +396,7 @@ export default {
   'shell.sidebar.save': '保存',
   'shell.sidebar.add': '添加',
   'shell.sidebar.editSession': '编辑会话',
-  'shell.sidebar.removeSession': '移除会话',
+  'shell.sidebar.removeSession': '关闭会话',
   'shell.sidebar.rename': '重命名',
   'shell.sidebar.moveUp': '上移',
   'shell.sidebar.moveDown': '下移',
@@ -406,7 +406,7 @@ export default {
   'shell.sidebar.removingWorktree': '正在移除…',
   'shell.sidebar.actions': '“{name}”的操作',
   'shell.sidebar.edit': '编辑',
-  'shell.sidebar.delete': '删除',
+  'shell.sidebar.delete': '关闭',
   'shell.sidebar.tabCount_other': '{count} 个标签页',
   'shell.sidebar.worktreesOf': '“{name}”的 worktree',
   'shell.machines.title': '机器',
@@ -528,10 +528,10 @@ export default {
   'shell.close.groupTitle': '关闭{noun}？',
   'shell.close.group': '关闭{noun}',
   'shell.close.groupBody_other':
-    '关闭{noun}“<name></name>”？其中的 {count} 个标签页和正在运行的所有程序都会结束。',
+    '关闭{noun}<name></name>？其中的 {count} 个标签页和正在运行的所有程序都会结束。',
   'shell.close.zellij': '会话会被删除，Zellij 无法再恢复它。',
   'shell.close.defaultGroup':
-    'Termote 会立即启动一个新的空“{name}”，正在查看它的设备都会断开连接。',
+    'Termote 会立即新建一个空的“{name}”，所有正在查看原会话的设备都会断开连接。',
   'shell.close.paneTitle': '关闭窗格？',
   'shell.close.pane': '关闭窗格',
   'shell.close.paneBody':
@@ -551,8 +551,8 @@ export default {
   'shell.statusMenu.pane': '此窗格',
   'shell.planLimits.title': '套餐限制',
   'shell.planLimits.chipLabel': '套餐限制：{summary}',
-  'shell.planLimits.chipPartUsed': '{agent} {window}已用 {percent}',
-  'shell.planLimits.chipPartLeft': '{agent} {window}剩余 {percent}',
+  'shell.planLimits.chipPartUsed': '{agent} {window}限制已用 {percent}',
+  'shell.planLimits.chipPartLeft': '{agent} {window}限制剩余 {percent}',
   'shell.planLimits.chipNone': '暂无数据',
   'shell.planLimits.chipLoading': '正在加载',
   'shell.planLimits.loading': '正在加载套餐限制',
@@ -577,7 +577,7 @@ export default {
   'shell.planLimits.confirm': '确认',
   'shell.planLimits.confirmDir.title': '读取 {name} 中的登录信息？',
   'shell.planLimits.confirmDir.body':
-    '有窗格中的智能体使用此目录运行，而窗格中的任何程序都可以指定目录。请只确认你认识的目录：确认后，Termote 会像读取默认目录那样读取其中的登录信息。',
+    '某个窗格中的智能体使用了此目录，而窗格中的任何程序都可以指定这样的目录。请只确认你认识的目录：确认后，Termote 会像读取默认目录那样读取其中的登录信息。',
   'shell.planLimits.confirmDir.confirm': '读取此目录',
   'shell.uiDebug.badge': 'DBG {time}',
   'shell.uiDebug.mark': 'UI 调试模式已开启，剩余 {time}',

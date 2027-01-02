@@ -257,7 +257,7 @@ export default {
   'tasks.commandOff.noFiles': '此窗格不支持',
   'tasks.commandOff.inFocus': '独立窗口中不可用',
   'tasks.commandOff.noLayout': '当前后端不支持',
-  'tasks.commandOff.desktopOnly': '只会改变桌面端的 Herdr',
+  'tasks.commandOff.desktopOnly': '只对桌面端的 Herdr 有效',
   'tasks.commandOff.hasAgent': '此窗格中已有智能体在运行',
   'tasks.commandOff.cannotStart': '此窗格无法启动智能体',
   'tasks.commandOff.noChat': '此窗格中没有智能体对话',
