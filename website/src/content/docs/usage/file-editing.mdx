@@ -59,8 +59,10 @@ Changes opens it at the first change of the diff.
   again. Each file keeps its own unsaved changes, so several files can be edited at once; a file
   edited from Changes shares its text with the same file in Files. This
   device keeps them for 14 days, so they are still there after you close or reload the app. Changes to a
-  sensitive file, or ones too large to keep, stay only in the page's memory: the browser, or the desktop app
-  as it quits, asks before they are lost (a phone may close an app left in the background without asking).
+  sensitive file, ones too large to keep, ones made in a window opened with **Open in new window**, and any
+  while the device's storage is full or off stay only in the page's memory: the browser, or the desktop app
+  as it quits, asks before they are lost. The desktop app's **Reload** does not ask, and a phone may close an
+  app left in the background without asking.
 - In **Changes**, the diff of a file the working tree still has as text has the same Edit button
   (**Edit working copy** on the staged side: the working tree's file is what is saved). After
   saving, the diff of what is not staged shows, read again; when the file then matches the

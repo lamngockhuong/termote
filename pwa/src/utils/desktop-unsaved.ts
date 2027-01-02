@@ -10,8 +10,9 @@ export const DESKTOP_UNSAVED_PATH = '/desktop/unsaved'
 const RETRY_MS = 1000
 
 let wanted = false
-// What the app was last told; a page starts as one without changes
-let told = false
+// What the app was last told, undefined when a request failed: it may have
+// reached the app all the same. A page starts as one without changes
+let told: boolean | undefined = false
 let sending = false
 let retry: ReturnType<typeof setTimeout> | undefined
 let listening = false
@@ -54,7 +55,10 @@ async function send() {
   if (ok) {
     told = unsaved
     void send()
-  } else retry = setTimeout(() => void send(), RETRY_MS)
+  } else {
+    told = undefined
+    retry = setTimeout(() => void send(), RETRY_MS)
+  }
 }
 
 export function resetUnsavedForTest() {

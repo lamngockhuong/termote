@@ -67,6 +67,18 @@ describe('reportUnsaved', () => {
     expect(sent()).toEqual([true, true, true])
   })
 
+  it('sends the state again when a failed request may have changed it', async () => {
+    reportUnsaved(true)
+    await settle()
+    let fail = (_: unknown) => {}
+    mockFetch.mockReturnValueOnce(new Promise((_, r) => (fail = r)))
+    reportUnsaved(false)
+    reportUnsaved(true)
+    fail(new Error('gone'))
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(sent()).toEqual([true, false, true])
+  })
+
   it('tells again once the app gave the token again', async () => {
     reportUnsaved(true)
     await settle()
