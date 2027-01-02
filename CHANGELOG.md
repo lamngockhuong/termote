@@ -1,5 +1,45 @@
 # Changelog
 
+## [2.55.0](https://github.com/lamngockhuong/termote/compare/v2.54.0...v2.55.0) (2027-01-02)
+
+
+### Features
+
+* **cli:** prefer herdr-core and Herdr on a first start, and start them ([#1672](https://github.com/lamngockhuong/termote/issues/1672)) ([2693e67](https://github.com/lamngockhuong/termote/commit/2693e67b8e081e03ad685cc210569ab9b1ec7d29))
+* **desktop:** prepare the desktop app and push for more languages ([#1694](https://github.com/lamngockhuong/termote/issues/1694)) ([dea35d1](https://github.com/lamngockhuong/termote/commit/dea35d1e684b7dac06384a716225e73dd6b7f649))
+* **desktop:** prepare the system's own texts for more languages ([#1698](https://github.com/lamngockhuong/termote/issues/1698)) ([080acb7](https://github.com/lamngockhuong/termote/commit/080acb722679dbabf7a410baa994dfcb4d84397b))
+* install a terminal backend from the desktop app and the CLI ([#1675](https://github.com/lamngockhuong/termote/issues/1675)) ([5228db9](https://github.com/lamngockhuong/termote/commit/5228db932b082a14228cc101dca2d9c47e6576ce))
+* move to herdr-core or Herdr and back with the same workspaces ([#1677](https://github.com/lamngockhuong/termote/issues/1677)) ([4b69b47](https://github.com/lamngockhuong/termote/commit/4b69b474e4479bc929f6bb37dfd6a3020d43ba3a))
+* **pwa:** prepare the app for more languages ([#1691](https://github.com/lamngockhuong/termote/issues/1691)) ([4ba853d](https://github.com/lamngockhuong/termote/commit/4ba853d44b6d75a74c58e207b271c63d7a4e9381))
+* **pwa:** translate Files, Changes and worktree setup into Simplified Chinese ([#1706](https://github.com/lamngockhuong/termote/issues/1706)) ([8c800e6](https://github.com/lamngockhuong/termote/commit/8c800e6273d227d168d043af9d2b12a8efa5fec8))
+* **pwa:** translate Settings into Simplified Chinese ([#1704](https://github.com/lamngockhuong/termote/issues/1704)) ([210d879](https://github.com/lamngockhuong/termote/commit/210d87988fa1e5d2de270037a30f280231853aed))
+* **pwa:** translate the Plan and the error messages into Simplified Chinese ([#1705](https://github.com/lamngockhuong/termote/issues/1705)) ([3ea39cf](https://github.com/lamngockhuong/termote/commit/3ea39cf23f571191717370434f86ec05a9b70950))
+* **pwa:** translate the shell, Chat, Tasks, help and dialogs into Simplified Chinese ([#1703](https://github.com/lamngockhuong/termote/issues/1703)) ([c4cc72a](https://github.com/lamngockhuong/termote/commit/c4cc72af116058df978c90031c71bde39e209924))
+* take idle agents along with a backend switch ([#1679](https://github.com/lamngockhuong/termote/issues/1679)) ([c1aa46e](https://github.com/lamngockhuong/termote/commit/c1aa46e5865de66bbac3f881d08f539d92f807c4))
+* **website:** prepare the site for more languages ([#1699](https://github.com/lamngockhuong/termote/issues/1699)) ([096398c](https://github.com/lamngockhuong/termote/commit/096398c132dea79503c1b3a679b905d6bf858c5b))
+
+
+### Bug Fixes
+
+* correct app texts that were wrong or unclear ([#1710](https://github.com/lamngockhuong/termote/issues/1710)) ([66cc3f7](https://github.com/lamngockhuong/termote/commit/66cc3f7e1f2d0e3534813d4c188ad08d5df180c2))
+* **desktop:** ask before a quit loses a file's unsaved changes ([#1693](https://github.com/lamngockhuong/termote/issues/1693)) ([f3a90e3](https://github.com/lamngockhuong/termote/commit/f3a90e360537e9dcdcb0306907b5c373f1bd8f4d))
+* **desktop:** ask before a reload, another target or the page itself loses a file's unsaved changes ([#1697](https://github.com/lamngockhuong/termote/issues/1697)) ([e055d29](https://github.com/lamngockhuong/termote/commit/e055d291c4534d019d9cf0dc2583175e1ae6d8d3))
+* **desktop:** end a cancelled app update once its copy is removed, and fix two flaky tests ([#1682](https://github.com/lamngockhuong/termote/issues/1682)) ([89d04a7](https://github.com/lamngockhuong/termote/commit/89d04a746930fd15b3e1954c785651bcf158252e))
+* **desktop:** end the wait for another link start at the caller's deadline ([#1708](https://github.com/lamngockhuong/termote/issues/1708)) ([233faf8](https://github.com/lamngockhuong/termote/commit/233faf828c573cb418a17baaf10a1f774fe69460))
+* **desktop:** keep a link that reaches the app while it closes for an update ([#1687](https://github.com/lamngockhuong/termote/issues/1687)) ([010f2b8](https://github.com/lamngockhuong/termote/commit/010f2b815676e9fd9b5c695352c963dedb3ce653))
+* **desktop:** keep a page with unsaved changes when the server cannot be reached ([#1696](https://github.com/lamngockhuong/termote/issues/1696)) ([ede5108](https://github.com/lamngockhuong/termote/commit/ede5108ee6c1a995fc06a301e3a8ff7ccc13a5d1))
+* **desktop:** keep macOS's Services and Edit items when the menu changes ([#1709](https://github.com/lamngockhuong/termote/issues/1709)) ([f940b7d](https://github.com/lamngockhuong/termote/commit/f940b7dfd9b9ee20eed5a8c4de164b0fd4f22809))
+* give the pages that go on by themselves the look of the pages around them ([#1683](https://github.com/lamngockhuong/termote/issues/1683)) ([8551a96](https://github.com/lamngockhuong/termote/commit/8551a96fb556a178d62dce028254bcd5b5d2e0b5))
+* make the newer Vietnamese strings and pages read naturally ([#1686](https://github.com/lamngockhuong/termote/issues/1686)) ([7cb74c0](https://github.com/lamngockhuong/termote/commit/7cb74c004664b489963276265fa081ec7ed9e807))
+* **pwa:** ask before a shell line in Chat with the app's own dialog ([#1692](https://github.com/lamngockhuong/termote/issues/1692)) ([5b2a90f](https://github.com/lamngockhuong/termote/commit/5b2a90fd3033d7a39f4103c4f7632bca700684cf))
+* **pwa:** correct the Simplified Chinese of Settings ([#1707](https://github.com/lamngockhuong/termote/issues/1707)) ([cb4be3c](https://github.com/lamngockhuong/termote/commit/cb4be3c541d493b596036a967d7a428c3da103be))
+* **pwa:** give a new workspace's terminal the keys on a desktop ([#1676](https://github.com/lamngockhuong/termote/issues/1676)) ([fe348ff](https://github.com/lamngockhuong/termote/commit/fe348ffa6eeb9ab6398e2420c82969dd56c923ac))
+* **pwa:** keep an input method's confirming Enter in Safari from sending ([#1689](https://github.com/lamngockhuong/termote/issues/1689)) ([966ec5d](https://github.com/lamngockhuong/termote/commit/966ec5d6827aed5c88074b1090d83f5eb5d53a31))
+* **pwa:** load a language that failed at first, and start Simplified Chinese ([#1702](https://github.com/lamngockhuong/termote/issues/1702)) ([2f43440](https://github.com/lamngockhuong/termote/commit/2f434405a66b51739eec35f584f17f1dc5c829a7))
+* **server:** say that the Cloudflare Access check is not one of the tunnel ([#1690](https://github.com/lamngockhuong/termote/issues/1690)) ([a183a40](https://github.com/lamngockhuong/termote/commit/a183a40178af2461cdc48a7822126c53b6cbc960))
+* **server:** serve the app's icons without sign-in ([#1678](https://github.com/lamngockhuong/termote/issues/1678)) ([33eddcd](https://github.com/lamngockhuong/termote/commit/33eddcd408ec4bf74af56bbf4f6f22c7d44f729d))
+* **server:** tell a tmux pane's folder on macOS when its job's first process has ended ([#1685](https://github.com/lamngockhuong/termote/issues/1685)) ([7aa7133](https://github.com/lamngockhuong/termote/commit/7aa71338144183aff3ba0d0ad2f529d1e8b8000d))
+
 ## [2.54.0](https://github.com/lamngockhuong/termote/compare/v2.53.0...v2.54.0) (2026-12-31)
 
 
