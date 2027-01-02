@@ -250,6 +250,8 @@ Chosen against the Chinese of other tools, read in January 2027:
 | note (of a job)                                               | 备注                                           |
 | issue (of GitHub)                                             | 议题                                           |
 | review, reviewer, review bot; request changes                 | 审查, 审查者, 审查机器人; 要求更改             |
+| review (what a reviewer wrote: sent, counted)                 | 审查意见                                       |
+| secrets (in a file, in what a setup copies)                   | 密码、密钥                                     |
 | login (of GitHub)                                             | GitHub 用户名                                  |
 | base branch                                                   | 基准分支                                       |
 | main checkout, main worktree; linked worktree                 | 主 worktree; 链接的 worktree                   |
@@ -264,6 +266,9 @@ Chosen against the Chinese of other tools, read in January 2027:
 - 议题: [GitHub's docs](https://docs.github.com/zh/issues/tracking-your-work-with-issues/learning-about-issues/about-issues).
 - 审查: [GitHub's docs](https://docs.github.com/zh/pull-requests/reference/pull-request-reviews) use 审查, 评审 and 审阅 for
   it, and 请求更改 for request changes. 请求 is an agent's request here, so a reviewer 要求更改.
+- 压缩合并 for a squash merge: [GitHub's docs](https://docs.github.com/zh/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/about-pull-request-merges).
+- A machine's name is the user's, so it stands in “” (`“{machine}”上的触发器草稿`). The name of a repository's folder, a branch
+  or a pane does not, and takes no space beside it in the text (`保留{repo}`).
 - 检查: [GitHub's docs](https://docs.github.com/zh/pull-requests/reference/status-checks), for its own checks; the
   repository's check commands that Termote runs take the same word.
 - 基准分支: the dialogs said so first. GitHub's docs and VS Code say 基础分支.
