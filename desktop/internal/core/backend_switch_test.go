@@ -148,7 +148,7 @@ func TestSwitchAgents(t *testing.T) {
 	if err != nil || p.Movable() != 1 {
 		t.Fatalf("%+v %v", p, err)
 	}
-	for lang, want := range map[string]string{"en": "can come along", "vi": "có thể đi cùng"} {
+	for lang, want := range map[string]string{"en": "can come along", "vi": "có thể chuyển theo"} {
 		got := SwitchConfirmText(lang, wsl, p)
 		if !strings.Contains(got, want) || strings.Count(got, "• api / tests: claude") != 1 || strings.Count(got, "• api / tab 2: claude") != 1 || strings.Contains(got, "codex") || strings.Contains(got, "%!") {
 			t.Errorf("%s:\n%s", lang, got)

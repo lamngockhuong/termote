@@ -241,7 +241,7 @@ var pageTexts = map[string]map[string]string{
 		"offline.installWith":  "Cài Termote cùng %s",
 		"offline.startWith":    "Khởi động với %s",
 		"offline.others":       "Lựa chọn khác:",
-		"offline.byHand":       "%s: hãy cài trong một terminal trên máy đó, rồi thử lại:",
+		"offline.byHand":       "%s: hãy cài bằng lệnh này trong terminal trên máy đó, rồi thử lại:",
 
 		"install.page.confirming": "Cài Termote trên %s?",
 		"install.page.running":    "Đang cài Termote trên %s…",
@@ -257,7 +257,7 @@ var pageTexts = map[string]map[string]string{
 		"install.page.confirmingBackend": "Cài %s trên %s?",
 		"install.page.runningBackend":    "Đang cài %s trên %s…",
 		"install.page.backendNote": "Trình cài đặt tải bản phát hành mới nhất rồi kiểm tra. " +
-			"Nếu nó bị treo, Termote sẽ dừng nó sau một lúc và bạn có thể thử lại.",
+			"Nếu trình cài đặt bị treo, Termote sẽ dừng nó sau một lúc để bạn thử lại.",
 		"install.page.failedBackend":  "%s chưa được cài trên %s.",
 		"install.msg.backendStopped":  "%s chưa được cài và chưa có gì được khởi động. Trình cài đặt báo:",
 		"install.msg.backendDownload": "Không tải được %s. Hãy kiểm tra kết nối mạng rồi thử lại. Trình cài đặt báo:",

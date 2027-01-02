@@ -417,7 +417,7 @@ func TestBackendQuestions(t *testing.T) {
 		}
 	}
 	for _, lang := range []string{"en", "vi"} {
-		linger, early := "systemd linger", map[string]string{"en": "early version", "vi": "phiên bản sớm"}[lang]
+		linger, early := "systemd linger", map[string]string{"en": "early version", "vi": "giai đoạn đầu phát triển"}[lang]
 		unsigned := map[string]string{"en": "not signed", "vi": "không có chữ ký"}[lang]
 		wsl := installConfirmText(lang, WSLTarget("U"), "windows", "arm64", "")
 		has(wsl, "install.sh", "herdr-core", early, unsigned, linger, "~/.local/bin")

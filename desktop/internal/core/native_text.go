@@ -406,45 +406,45 @@ var nativeTexts = map[string]map[string]string{
 			"https://termote.ohnice.app/%s đi kèm ứng dụng): trình cài đặt tải bản phát hành mới nhất từ GitHub, kiểm tra checksum và " +
 			"chữ ký, rồi đặt vào %s mà không cần quyền quản trị. Sau đó ứng dụng khởi động Termote làm dịch vụ của " +
 			"tài khoản bạn và không mở cổng web; từ đó mỗi lần bạn đăng nhập máy, Termote sẽ tự chạy.",
-		"install.confirm.withNone": "Termote còn cần một chương trình giữ các terminal của bạn luôn mở. Nếu máy chưa có, ứng dụng cài thêm %s. %s",
-		"install.confirm.with":     "Ứng dụng cài thêm %s nếu máy chưa có, và Termote sẽ dùng nó. %s",
+		"install.confirm.withNone": "Termote còn cần một chương trình để giữ các terminal của bạn luôn mở. Nếu máy chưa có, ứng dụng sẽ cài thêm %s. %s",
+		"install.confirm.with":     "Ứng dụng sẽ cài thêm %s nếu máy chưa có, và Termote sẽ dùng backend này. %s",
 		"switch.title":             "Backend terminal",
 		"switch.yes":               "Chuyển sang %s",
 		"switch.yes.back":          "Quay lại %s",
 		"switch.ask.move":          "Chuyển từ %s sang %s trên %s?",
-		"switch.ask.back":          "Quay lại từ %s về %s trên %s?",
-		"switch.ask.resume":        "Chuyển tiếp phần còn lại sang %s trên %s?",
-		"switch.makes":             "Sẽ tạo ở đó: %d workspace, %d tab, %d pane, giữ tên, thư mục và cách chia pane gần như cũ.",
-		"switch.kept":              "Số workspace lần chuyển trước đã tạo, sẽ không tạo lại nếu vẫn còn: %d.",
-		"switch.back":              "Các workspace của bạn trong %s vẫn còn nguyên. Termote không tạo lại gì.",
-		"switch.stay":              "Số workspace chỉ có trong %s: %d. Bạn sẽ thấy lại chúng khi chuyển về đó.",
-		"switch.asTabs":            "Backend này không chia pane được ở đó. Số pane sẽ thành tab trong cùng workspace: %d.",
+		"switch.ask.back":          "Chuyển từ %s về lại %s trên %s?",
+		"switch.ask.resume":        "Chuyển nốt sang %s trên %s?",
+		"switch.makes":             "Termote sẽ tạo ở đó %d workspace, %d tab và %d pane: giữ nguyên tên và thư mục, cách chia pane gần như cũ.",
+		"switch.kept":              "Số workspace đã tạo ở lần chuyển trước, nếu vẫn còn thì không tạo lại: %d.",
+		"switch.back":              "Các workspace của bạn trong %s vẫn còn nguyên, Termote không phải tạo lại gì.",
+		"switch.stay":              "Số workspace chỉ có trong %s: %d. Khi chuyển về đó, bạn sẽ thấy lại chúng.",
+		"switch.asTabs":            "Ở đó, backend này không chia được pane. Số pane sẽ chuyển thành tab trong cùng workspace: %d.",
 		"switch.skipped":           "Bỏ qua vì thư mục không còn hoặc không mở được:",
-		"switch.stays":             "Chương trình đang chạy, nội dung đã in ra và hội thoại của các agent ở lại trong %s; backend này không bị dừng hay thay đổi. Việc và câu hỏi của các agent đó chờ tới khi bạn quay lại.",
-		"switch.stays.some":        "Chương trình đang chạy, nội dung đã in ra và các agent không đi cùng ở lại trong %s; backend này không bị dừng. Việc và câu hỏi của các agent đó chờ tới khi bạn quay lại.",
-		"switch.running":           "Vẫn chạy ở đó, và Termote không hiển thị cho tới khi bạn quay lại:",
+		"switch.stays":             "Chương trình đang chạy, nội dung đã in ra và hội thoại của các agent sẽ ở lại trong %s; backend này không bị dừng hay thay đổi. Việc và câu hỏi của các agent đó sẽ chờ đến khi bạn quay lại.",
+		"switch.stays.some":        "Chương trình đang chạy, nội dung đã in ra và các agent không chuyển theo sẽ ở lại trong %s; backend này không bị dừng. Việc và câu hỏi của các agent đó sẽ chờ đến khi bạn quay lại.",
+		"switch.running":           "Vẫn chạy ở đó, nhưng không hiện trong Termote cho đến khi bạn quay lại:",
 		"switch.more":              "và %d mục khác",
-		"switch.install":           "%s chưa có ở đó nên sẽ được cài trước. %s",
-		"switch.drop":              "Termote khởi động lại: mọi thiết bị đang kết nối sẽ mất kết nối trong giây lát.",
+		"switch.install":           "Ở đó chưa có %s nên Termote sẽ cài trước. %s",
+		"switch.drop":              "Termote sẽ khởi động lại: mọi thiết bị đang kết nối sẽ mất kết nối trong giây lát.",
 		"switch.yes.agents":        "%s cùng %d agent",
-		"switch.agents":            "Số agent đang rảnh có thể đi cùng nếu bạn chọn, không thì ở lại: %d. Mỗi agent được kết thúc trong %s và hội thoại của nó tiếp tục trong %s:",
-		"switch.agents.mode":       "Các agent này chạy lại ở chế độ quyền mặc định, có thể khác với chế độ trước đó.",
-		"switch.agents.stay":       "Số agent chưa đi cùng được lúc này: %d. Chúng ở lại trong %s.",
-		"switch.agents.windows":    "Trên Windows, agent không đi cùng được vì không có cách kết thúc an toàn. Chúng ở lại nơi đang chạy.",
-		"switch.agents.ask":        "Đưa cả các agent đang rảnh đi cùng?",
+		"switch.agents":            "Số agent đang rảnh có thể chuyển theo nếu bạn chọn, không thì ở lại: %d. Mỗi agent sẽ được tắt trong %s rồi tiếp tục hội thoại của mình trong %s:",
+		"switch.agents.mode":       "Các agent này sẽ chạy lại ở chế độ quyền mặc định, có thể khác với chế độ trước đó.",
+		"switch.agents.stay":       "Số agent hiện chưa chuyển theo được: %d. Các agent này ở lại trong %s.",
+		"switch.agents.windows":    "Trên Windows, agent không chuyển theo được vì không có cách tắt an toàn. Các agent vẫn ở lại chỗ cũ.",
+		"switch.agents.ask":        "Chuyển luôn cả các agent đang rảnh?",
 		"backend.confirm": "Cài %s trên %s rồi khởi động Termote?\n\n%s\n\nLần khởi động đầu tiên đăng ký Termote làm dịch vụ của tài khoản bạn " +
 			"và không mở cổng web; từ đó mỗi lần bạn đăng nhập máy, Termote sẽ tự chạy.",
-		"backend.note.hc": "Termote chạy bản sao trình cài đặt của herdr-core đi kèm Termote: trình này tải bản phát hành từ releases.herdr.dev, " +
-			"kiểm tra SHA-256 rồi đặt vào %s, chỉ cho tài khoản của bạn. herdr-core còn là phiên bản sớm.",
-		"backend.note.hc.linux": "Termote chạy bản sao trình cài đặt của herdr-core đi kèm Termote: trình này tải bản phát hành từ releases.herdr.dev, " +
-			"kiểm tra SHA-256 rồi đặt vào %s, chỉ cho tài khoản của bạn. herdr-core còn là phiên bản sớm và các file của nó không có chữ ký. " +
-			"Khi khởi động, nó bật systemd linger cho tài khoản của bạn: các dịch vụ của bạn vẫn chạy sau khi bạn đăng xuất.",
-		"backend.note.hc.windows": "Termote chạy bản sao trình cài đặt của herdr-core đi kèm Termote: trình này tải bản phát hành từ releases.herdr.dev, " +
-			"kiểm tra SHA-256 rồi đặt vào %s, chỉ cho tài khoản của bạn. herdr-core còn là phiên bản sớm và các file của nó không có chữ ký.",
-		"backend.note.herdr": "Termote chạy bản sao trình cài đặt của Herdr đi kèm Termote: trình này tải bản phát hành mà herdr.dev công bố, " +
-			"kiểm tra SHA-256 rồi đặt vào %s, chỉ cho tài khoản của bạn.",
+		"backend.note.hc": "Termote chạy trình cài đặt của herdr-core (bản sao đi kèm Termote): trình cài đặt tải bản phát hành từ releases.herdr.dev, " +
+			"kiểm tra SHA-256 rồi đặt vào %s, chỉ dành cho tài khoản của bạn. herdr-core còn ở giai đoạn đầu phát triển.",
+		"backend.note.hc.linux": "Termote chạy trình cài đặt của herdr-core (bản sao đi kèm Termote): trình cài đặt tải bản phát hành từ releases.herdr.dev, " +
+			"kiểm tra SHA-256 rồi đặt vào %s, chỉ dành cho tài khoản của bạn. herdr-core còn ở giai đoạn đầu phát triển và các file của nó không có chữ ký. " +
+			"Khi khởi động, herdr-core bật systemd linger cho tài khoản của bạn, nên các dịch vụ của bạn vẫn chạy sau khi bạn đăng xuất.",
+		"backend.note.hc.windows": "Termote chạy trình cài đặt của herdr-core (bản sao đi kèm Termote): trình cài đặt tải bản phát hành từ releases.herdr.dev, " +
+			"kiểm tra SHA-256 rồi đặt vào %s, chỉ dành cho tài khoản của bạn. herdr-core còn ở giai đoạn đầu phát triển và các file của nó không có chữ ký.",
+		"backend.note.herdr": "Termote chạy trình cài đặt của Herdr (bản sao đi kèm Termote): trình cài đặt tải bản phát hành mà herdr.dev công bố, " +
+			"kiểm tra SHA-256 rồi đặt vào %s, chỉ dành cho tài khoản của bạn.",
 		"backend.note.command": "Termote chạy: %s",
-		"backend.note.winget":  "Khi đó bạn đồng ý với các điều khoản của nguồn winget và của gói này.",
+		"backend.note.winget":  "Cài đặt nghĩa là bạn đồng ý với điều khoản của nguồn winget và của gói này.",
 
 		"web.title":      "Truy cập web",
 		"web.notRunning": "Server Termote chưa chạy.",
