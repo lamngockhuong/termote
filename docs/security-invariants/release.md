@@ -189,7 +189,12 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   byte order mark or a NUL byte is refused. Else the deploy fails. CI runs the same check on every
   website build, in a job of its own (`check-website`) that runs no dependency code, on the built
   site downloaded as an artifact by id (the demo included, as deploy builds it), and compares the six
-  files deploy takes from the tag with the ones the build copied from the checkout. Prose is not held to the tag: a line
+  files deploy takes from the tag with the ones the build copied from the checkout. `Check Website` is the
+  only status check main's ruleset requires, and GitHub counts a skipped required check as passed, so the
+  job has `if: always()` and needs both `changes` and `build-website`: its first step, which reads their
+  results through env, fails unless both succeeded, or `changes` succeeded and `build-website` was skipped
+  on a head branch that does not start with `release-please--` (no site to check, the other steps are
+  skipped). Keep the job's name, and never give it a condition that can skip it. Prose is not held to the tag: a line
   outside code that pipes a download into a shell or an interpreter (`curl … | sh`, `| /bin/sh`,
   `| doas sh`, `irm … | iex`, `iex (…)`, `$(curl …)`, `<(curl …)`, a backtick around one), or runs it as a
   file after it (`&& sh /tmp/i`, `; chmod +x i`, `&& ./i`, `; . ~/i`, `exec(`, `Start-Process`), with a

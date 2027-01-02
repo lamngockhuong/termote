@@ -1704,9 +1704,9 @@ jobs:
     name: Build Website
     runs-on: ubuntu-latest
     needs: changes
-    # Always on release-please's pull request: Check Website, which needs
-    # this job, compares llms-full.txt and llms-small.txt there, and a
-    # skipped required check counts as passed.
+    # Always on release-please's pull request: Check Website compares
+    # llms-full.txt and llms-small.txt there, and fails when this job is
+    # skipped on that branch.
     if: needs.changes.outputs.website == 'true' || startsWith(github.head_ref, 'release-please--')
     outputs:
       site: ${{ steps.site.outputs.artifact-id }}
@@ -1757,12 +1757,38 @@ jobs:
   # or its sources in its own job. And the llms.txt deploy serves from the
   # tag must be what the build makes of astro.config.mjs (llms-full.txt and
   # llms-small.txt too, on the release pull request).
+  #
+  # The only check main's ruleset requires, by this name. GitHub counts a
+  # skipped required check as passed, and skips a job whose needs failed, so
+  # this one always runs and its first step judges their results. always(),
+  # not !cancelled(): in a cancelled run it then still ends with a verdict of
+  # its own, never skipped. Keep both jobs in needs, and no other condition
+  # on the job.
   check-website:
     name: Check Website
     runs-on: ubuntu-latest
-    needs: build-website
+    needs: [changes, build-website]
+    if: always()
     steps:
+      # Passes a site that was built, and one that did not have to be (no
+      # website change, and not release-please's pull request): the steps
+      # below are then skipped. Anything else fails.
+      - name: Check the results of the jobs before
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          BUILD: ${{ needs.build-website.result }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          echo "Detect Changes: $CHANGES, Build Website: $BUILD"
+          case "$CHANGES/$BUILD/$HEAD_REF" in
+            success/success/*) ;;
+            success/skipped/release-please--*) echo "::error::the release pull request needs a site build"; exit 1 ;;
+            success/skipped/*) echo "No site to check" ;;
+            *) echo "::error::Detect Changes or Build Website did not succeed"; exit 1 ;;
+          esac
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.build-website.result == 'success'
         with:
           persist-credentials: false
 
@@ -1770,12 +1796,14 @@ jobs:
       # the same name by another job's process has another id. An empty id
       # would download every artifact of the run.
       - name: Check the artifact id
+        if: needs.build-website.result == 'success'
         env:
           SITE_ID: ${{ needs.build-website.outputs.site }}
         run: |
           case "$SITE_ID" in '' | *[!0-9]*) echo "::error::no artifact id for the built site"; exit 1 ;; esac
 
       - name: Download the built site
+        if: needs.build-website.result == 'success'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.build-website.outputs.site }}
@@ -1784,6 +1812,7 @@ jobs:
       # The files deploy takes from the tag must be what the build made of
       # the checkout, and the check reads every other one.
       - name: Check the site's install commands and the files from the tag
+        if: needs.build-website.result == 'success'
         run: |
           node scripts/check-site-installs.mjs site .
           for pair in scripts/install.sh:install.sh scripts/install.ps1:install.ps1 server/agent-guide.md:agents.md website/llms.txt:llms.txt; do
@@ -1796,7 +1825,8 @@ jobs:
       # commit: compared on release-please's pull request only, and a docs
       # change elsewhere leaves them stale. Not on a push to main either: main
       # lags between releases by design, and the release pull request's check
-      # and deploy-website.yml's check of the tag guard what is served.
+      # and deploy-website.yml's check of the tag guard what is served. The
+      # first step fails on that pull request when no site was built.
       - name: Check llms-full.txt and llms-small.txt (release pull request)
         if: startsWith(github.head_ref, 'release-please--')
         run: |
