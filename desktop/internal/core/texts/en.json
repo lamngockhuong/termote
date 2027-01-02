@@ -72,6 +72,8 @@
     "link.switchTitle": "Open a pane of another target?",
     "link.switchBody": "This link opens a pane of %s. Switch to it?",
     "link.switch": "Switch",
+    "entry.autostart": "Open Termote hidden when you log in",
+    "entry.link": "Open termote:// links in Termote",
     "pick.title": "Choose a Termote",
     "pick.message": "Which Termote should the app open? The choice is kept; change it later in the Termote menu (the tray icon on Windows and Linux).",
     "server.title.start": "Start Termote",

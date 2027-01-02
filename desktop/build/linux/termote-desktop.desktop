@@ -2,6 +2,7 @@
 Type=Application
 Name=Termote
 Comment=Your terminals and coding agents, without a web port
+Comment[vi]=Terminal và agent lập trình của bạn, không cần cổng web
 Exec=termote-desktop
 Icon=termote-desktop
 Terminal=false

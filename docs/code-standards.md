@@ -210,7 +210,10 @@ language: read the row instead of testing for `vi`. To add one:
    development build of the desktop app takes any language that has a file.
 4. Add it to `LOCALES` to offer it, and to the lists the tests hold equal to it
    (`src/i18n/language-lists.test.ts`): `language` in `server/pwa_settings_schema.json` and `locales` in
-   `desktop/internal/core/prefs.go`.
+   `desktop/internal/core/prefs.go`. The desktop tests (`metadata_languages_test.go`) then ask for its name on
+   macOS and in NSIS, and for what the system shows of the app: `CFBundleLocalizations` in
+   `desktop/build/darwin/Info.plist`, the setup's texts in `desktop/build/windows/installer.nsi`, `Comment[<locale>]`
+   in both `desktop/build/linux/*.desktop`, and the `entry.*` texts of the desktop file above.
 
 ### Dialogs
 

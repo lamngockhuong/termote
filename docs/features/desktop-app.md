@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-27
+updated: 2027-01-02
 ---
 
 # Desktop app
@@ -286,6 +286,11 @@ N/A as identifiers: the app's messages are its own strings in
 `desktop/internal/core/texts/`, a file per language, in English and Vietnamese
 (`desktop/internal/core/texts.go#loadTexts`). A text another language lacks shows in English
 (`desktop/internal/core/texts.go#lookupText`), so no title or button is ever empty.
+
+What the system shows of the app follows the system's language, not the page's: the macOS Save dialog and
+the menu items macOS adds (`desktop/build/darwin/Info.plist`), the Windows setup
+(`desktop/build/windows/installer.nsi`) and the comments of the Linux entries, the ones the app writes included
+(`desktop/internal/core/autostart.go#desktopComments`). Each has every language the app offers.
 
 ## Data touched
 

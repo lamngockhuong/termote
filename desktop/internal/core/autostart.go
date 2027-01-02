@@ -352,6 +352,27 @@ func desktopExecArg(path string) string {
 // desktopString is s as a value of the string type: \ escaped.
 func desktopString(s string) string { return strings.ReplaceAll(s, `\`, `\\`) }
 
+// desktopComments is the Comment key of an entry the app writes, one line per
+// offered language: the text key in English, then each translation under its
+// own locale (Comment[vi]; the specification writes zh-CN as zh_CN). The
+// desktop picks by the session's language, not by the page's. Nothing reads a
+// comment back: a file is known by its name and by what its Exec runs.
+func desktopComments(key string) string {
+	var b strings.Builder
+	for _, lang := range locales {
+		s := nativeTexts[lang][key]
+		if s == "" {
+			continue // the desktop shows the English one
+		}
+		name := "Comment"
+		if lang != "en" {
+			name += "[" + strings.ReplaceAll(lang, "-", "_") + "]"
+		}
+		b.WriteString(name + "=" + desktopString(s) + "\n")
+	}
+	return b.String()
+}
+
 // unixAbs reports whether p is an absolute path as Linux and macOS read it,
 // on every OS the tests run on: the formats that name it are theirs.
 func unixAbs(p string) bool { return strings.HasPrefix(p, "/") }
@@ -366,7 +387,7 @@ func desktopEntry(path string) ([]byte, error) {
 	b.WriteString("[Desktop Entry]\n")
 	b.WriteString("Type=Application\n")
 	b.WriteString("Name=Termote\n")
-	b.WriteString("Comment=Open Termote hidden when you log in\n")
+	b.WriteString(desktopComments("entry.autostart"))
 	b.WriteString("Exec=" + desktopExecArg(path) + " " + AutostartFlag + "\n")
 	b.WriteString("TryExec=" + desktopString(path) + "\n")
 	b.WriteString("Terminal=false\n")

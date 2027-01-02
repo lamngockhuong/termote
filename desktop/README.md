@@ -459,6 +459,16 @@ and the icon, and depend on GTK 4 and WebKitGTK 6.0. CI uploads them as a second
 (`termote-desktop-installers-<os>-<arch>`), installs the Windows setup and the Linux packages on a pull request,
 and the release ships them only when every leg made them, beside the packages above.
 
+### Languages of the system's own words
+
+The language chosen in the page does not reach these: each follows the system's language. macOS words the Save
+dialog and the menu items it adds by the languages `CFBundleLocalizations` names in
+[`build/darwin/Info.plist`](build/darwin/Info.plist), which goes into the bundle before it is signed
+(`make desktop-dev-app` copies the list into Termote Dev). The Windows setup has its texts in `installer.nsi`, whose
+"Quit Termote" is the app's menu item, and Linux desktops show `Comment[<locale>]` of the two `.desktop` files and of
+the entries the app writes itself (`desktopComments` in `internal/core/autostart.go`, texts `entry.*`).
+`internal/core/metadata_languages_test.go` reads the files and fails when one lacks a language the app offers.
+
 ### Microsoft Store bundle
 
 `scripts/package-desktop-msix.ps1` (Windows, the Windows SDK's `makeappx`) builds
