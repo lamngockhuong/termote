@@ -215,6 +215,19 @@ language: read the row instead of testing for `vi`. To add one:
    `desktop/build/darwin/Info.plist`, the setup's texts in `desktop/build/windows/installer.nsi`, `Comment[<locale>]`
    in both `desktop/build/linux/*.desktop`, and the `entry.*` texts of the desktop file above.
 
+### Website languages
+
+`website/src/locales.mjs` lists the website's languages; read it instead of testing for `vi`. A component takes its
+words from `website/src/texts/` with `textsFor(table, lang)`, English where a language has none: strings only, with
+`{name}` where a value (`fill`) or an element (`parts`) goes, never HTML and never through `set:html`. To add a language:
+
+1. Write its home, download and theme library pages (`src/content/docs/<prefix>/index.mdx`, `src/pages/<prefix>/`),
+   each with a `translation-source:` comment naming the English file and its SHA-256 (`shasum -a 256`), and its words in
+   `src/texts/`, in the same change as its row in `locales.mjs`: a page in `src/pages` is live as soon as it is there.
+2. Its docs pages need no file: without one they show the English text, point search engines to the English page and
+   stay out of the sitemap. Files added later are picked up by themselves.
+3. Build the site with the demo and run `node scripts/check-site-locales.mjs website/dist .`, as CI does.
+
 ### Dialogs
 
 Ask with `ConfirmDialog` (`pwa/src/components/ui/confirm-dialog.tsx`), never `window.confirm`, `alert` or

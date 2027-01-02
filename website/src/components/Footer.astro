@@ -1,9 +1,13 @@
 ---
 import Default from '@astrojs/starlight/components/Footer.astro';
+import { pathPrefix } from '../locales.mjs';
+import { FOOTER } from '../texts/footer.mjs';
+import { parts, textsFor } from '../texts/texts.mjs';
 
 // The license, releases and analytics notes, and the Privacy Policy link, in
 // the page's language
-const vi = Astro.url.pathname.startsWith('/vi/');
+const { lang } = Astro.locals.starlightRoute;
+const S = textsFor(FOOTER, lang);
 ---
 
 <Default {...Astro.props}><slot /></Default>
@@ -120,15 +124,21 @@ const vi = Astro.url.pathname.startsWith('/vi/');
 
 <footer class="custom-footer">
   <div class="footer-row">
-    Made with <span class="heart">♥</span> by <a href="https://khuong.dev" target="_blank" rel="noopener">Khuong Dev</a>
+    {
+      parts(S.madeBy).map((p) =>
+        p.slot === "heart" ? <span class="heart">♥</span>
+        : p.slot === "author" ? <a href="https://khuong.dev" target="_blank" rel="noopener">Khuong Dev</a>
+        : p.text
+      )
+    }
   </div>
   <div class="footer-row license-row">
-    <a href="https://github.com/lamngockhuong/termote/blob/main/LICENSE" target="_blank" rel="noopener">{vi ? 'Giấy phép MIT' : 'MIT License'}</a>
+    <a href="https://github.com/lamngockhuong/termote/blob/main/LICENSE" target="_blank" rel="noopener">{S.license}</a>
     <span class="dot-separator">·</span>
-    <a href="https://github.com/lamngockhuong/termote/releases" target="_blank" rel="noopener">{vi ? 'Các bản phát hành' : 'Releases'}</a>
+    <a href="https://github.com/lamngockhuong/termote/releases" target="_blank" rel="noopener">{S.releases}</a>
   </div>
   <div class="footer-row sponsor-row">
-    <span class="sponsor-label">☕ Support:</span>
+    <span class="sponsor-label">{S.support}</span>
     <a href="https://me.momo.vn/khuong" target="_blank" rel="noopener" title="MoMo" class="sponsor-momo">
       <svg viewBox="550 580 900 820" width="14" height="14" fill="currentColor"><path d="M1233.5,970c98,0,175-77,175-175s-77-175-175-175s-175,77-175,175S1135.5,970,1233.5,970z M1233.5,716c44,0,75,35,75,79s-31,79-75,79s-75-35-75-79S1189.5,716,1233.5,716z"/><path d="M874.5,620c-28.29,0-57.1,10.53-78.81,26.23C775.57,630.53,749.07,620,721.5,620c-73,0-130,46-130,135v210h100V746c0-17,12-29,28-29s28,12,28,29v219h100V746c0-17,12-29,28-29s28,12,28,29v219h100V755C1003.5,666,945.5,620,874.5,620z"/><path d="M1233.5,1030c-98,0-175,77-175,175s77,175,175,175s175-77,175-175S1331.5,1030,1233.5,1030z M1233.5,1284c-44,0-75-35-75-79s31-79,75-79s75,35,75,79S1277.5,1284,1233.5,1284z"/><path d="M874.5,1030c-28.29,0-57.1,10.53-78.81,26.23c-20.12-15.7-46.62-26.23-74.19-26.23c-73,0-130,46-130,135v210h100v-219c0-17,12-29,28-29s28,12,28,29v219h100v-219c0-17,12-29,28-29s28,12,28,29v219h100v-210C1003.5,1076,945.5,1030,874.5,1030z"/></svg>
       MoMo
@@ -136,7 +146,7 @@ const vi = Astro.url.pathname.startsWith('/vi/');
     <span class="dot-separator">·</span>
     <a href="https://github.com/sponsors/lamngockhuong" target="_blank" rel="noopener" title="GitHub Sponsors" class="sponsor-github">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
-      Sponsor
+      {S.sponsor}
     </a>
     <span class="dot-separator">·</span>
     <a href="https://buymeacoffee.com/lamngockhuong" target="_blank" rel="noopener" title="Buy Me a Coffee" class="sponsor-coffee">
@@ -145,7 +155,7 @@ const vi = Astro.url.pathname.startsWith('/vi/');
     </a>
   </div>
   <div class="footer-row projects-row">
-    <span class="projects-label">More:</span>
+    <span class="projects-label">{S.more}</span>
     <a href="https://atk.khuong.dev/" target="_blank" rel="noopener" class="project-link">AI Team Kit</a>
     <span class="dot-separator">·</span>
     <a href="https://github-flex.ohnice.app/" target="_blank" rel="noopener" class="project-link">GitHub Flex</a>
@@ -155,10 +165,12 @@ const vi = Astro.url.pathname.startsWith('/vi/');
     <a href="https://tabrest.ohnice.app/" target="_blank" rel="noopener" class="project-link">TabRest</a>
   </div>
   <div class="footer-row privacy-row">
-    {vi ? (
-      <>Lượt xem được đếm bằng <a href="https://www.goatcounter.com/" target="_blank" rel="noopener">GoatCounter</a>, không dùng cookie. <span class="dot-separator">·</span> <a href="/vi/privacy/">Quyền riêng tư</a></>
-    ) : (
-      <>Visits are counted with <a href="https://www.goatcounter.com/" target="_blank" rel="noopener">GoatCounter</a>, without cookies. <span class="dot-separator">·</span> <a href="/privacy/">Privacy</a></>
-    )}
+    {
+      parts(S.visits).map((p) =>
+        p.slot === "goatcounter"
+          ? <a href="https://www.goatcounter.com/" target="_blank" rel="noopener">GoatCounter</a>
+          : p.text
+      )
+    } <span class="dot-separator">·</span> <a href={`${pathPrefix(lang)}/privacy/`}>{S.privacy}</a>
   </div>
 </footer>

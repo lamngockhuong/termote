@@ -1,0 +1,48 @@
+// The theme library's words (src/components/ThemeLibrary.astro, ThemeCard.astro)
+export const THEMES = {
+  en: {
+    termote: "Made for Termote",
+    termoteDesc: "Designed by Termote. Each one has a dark and a light side.",
+    darkThemes: "Dark themes",
+    lightThemes: "Light themes",
+    copied: "Copied",
+    copiedName: "Copied the JSON of {name}",
+    card: {
+      dark: "Dark theme",
+      light: "Light theme",
+      both: "Dark and light theme",
+      by: "{mode} by {author}",
+      // A theme someone ported to iTerm2
+      byPorted: "{mode} by {author}, for iTerm2 by {porter}",
+      license: "{name} license",
+      source: "Source",
+      basedOn: "Based on the work of {author}",
+      copy: "Copy JSON",
+      download: "Download file",
+      refused: "The browser did not allow copying. Download the file instead.",
+      preview: { text: "Text", muted: "Muted text", button: "Button" },
+    },
+  },
+  vi: {
+    termote: "Của Termote",
+    termoteDesc: "Do Termote tự thiết kế, theme nào cũng có cả bản tối và bản sáng.",
+    darkThemes: "Theme tối",
+    lightThemes: "Theme sáng",
+    copied: "Đã sao chép",
+    copiedName: "Đã sao chép JSON của {name}",
+    card: {
+      dark: "Theme tối",
+      light: "Theme sáng",
+      both: "Theme tối và sáng",
+      by: "{mode} của {author}",
+      byPorted: "{mode} của {author}, bản cho iTerm2 của {porter}",
+      license: "Giấy phép {name}",
+      source: "Nguồn",
+      basedOn: "Dựa trên theme của {author}",
+      copy: "Sao chép JSON",
+      download: "Tải file",
+      refused: "Trình duyệt không cho sao chép. Bạn hãy tải file về.",
+      preview: { text: "Chữ chính", muted: "Chữ phụ", button: "Nút" },
+    },
+  },
+};

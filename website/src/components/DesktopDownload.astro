@@ -5,8 +5,13 @@
 // src/desktop-release.mjs). The HTML lists every option, so the page works
 // without JavaScript; the script below only marks the visitor's system
 // (src/detect-platform.mjs) as the first choice and picks its architecture.
+import { pathPrefix } from "../locales.mjs";
+import { DOWNLOAD } from "../texts/download.mjs";
+import { fill, parts, textsFor } from "../texts/texts.mjs";
+
 interface Props {
-  lang: "en" | "vi";
+  // A language tag of src/locales.mjs
+  lang: string;
 }
 
 type File = { version: string; name: string; url: string } | null;
@@ -20,99 +25,9 @@ declare const __TERMOTE_DESKTOP__: { version: string; notes: string; targets: Ta
 
 const { lang } = Astro.props;
 const { version, notes, targets } = __TERMOTE_DESKTOP__;
-const base = lang === "vi" ? "/vi" : "";
+const base = pathPrefix(lang);
 
-const S = {
-  en: {
-    version: "Version",
-    download: "Download",
-    notes: "release notes",
-    from: (v: string) => `from version ${v}`,
-    none: "Not in a release yet: see the Desktop App page",
-    target: {
-      "darwin-arm64": "macOS, Apple silicon",
-      "darwin-amd64": "macOS, Intel",
-      "windows-amd64": "Windows x64",
-      "windows-arm64": "Windows on Arm",
-      "linux-amd64": "Linux x64",
-      "linux-arm64": "Linux arm64",
-    },
-    button: {
-      "darwin-arm64": "Download for Mac (Apple silicon)",
-      "darwin-amd64": "Download for Mac (Intel)",
-      "windows-amd64": "Download for Windows",
-      "windows-arm64": "Download for Windows on Arm",
-    },
-    other: {
-      "darwin-arm64": "Apple silicon",
-      "darwin-amd64": "Intel Mac",
-      "windows-amd64": "Windows x64",
-      "windows-arm64": "Windows on Arm",
-      "linux-amd64": "Linux x64",
-      "linux-arm64": "Linux arm64",
-    },
-    deb: "Ubuntu, Debian, Linux Mint, Pop!_OS",
-    rpm: "Fedora, RHEL, openSUSE",
-    portable: "Portable",
-    appimage: "AppImage, any distro",
-    native: "Works with Termote's native server (the app installs it if it is missing); not with container mode.",
-    mobile:
-      "The desktop app is for computers. On a phone or a tablet, open Termote in the browser and add it to the home screen:",
-    mobileLink: "Getting Started",
-    notYours: "Not your system? See all downloads",
-    all: "All downloads",
-    system: "System",
-    installer: "Installer",
-    portableColumn: "Portable",
-    tableNote:
-      "The portable file is also the one the app updates itself from. Each file has its sha256 beside it; see Advanced: check the download.",
-  },
-  vi: {
-    version: "Phiên bản",
-    download: "Tải",
-    notes: "ghi chú phát hành",
-    from: (v: string) => `của bản ${v}`,
-    none: "Chưa có trong bản phát hành nào: xem trang Ứng dụng desktop",
-    target: {
-      "darwin-arm64": "macOS, Apple silicon",
-      "darwin-amd64": "macOS, Intel",
-      "windows-amd64": "Windows x64",
-      "windows-arm64": "Windows trên Arm",
-      "linux-amd64": "Linux x64",
-      "linux-arm64": "Linux arm64",
-    },
-    button: {
-      "darwin-arm64": "Tải cho Mac (Apple silicon)",
-      "darwin-amd64": "Tải cho Mac (Intel)",
-      "windows-amd64": "Tải cho Windows",
-      "windows-arm64": "Tải cho Windows trên Arm",
-    },
-    other: {
-      "darwin-arm64": "Apple silicon",
-      "darwin-amd64": "Mac Intel",
-      "windows-amd64": "Windows x64",
-      "windows-arm64": "Windows trên Arm",
-      "linux-amd64": "Linux x64",
-      "linux-arm64": "Linux arm64",
-    },
-    deb: "Ubuntu, Debian, Linux Mint, Pop!_OS",
-    rpm: "Fedora, RHEL, openSUSE",
-    portable: "Bản portable",
-    appimage: "AppImage, distro nào cũng chạy",
-    native:
-      "Chạy với server native của Termote (ứng dụng tự cài server nếu máy chưa có); không dùng được với chế độ container.",
-    mobile:
-      "Ứng dụng desktop dành cho máy tính. Trên điện thoại hay máy tính bảng, hãy mở Termote trong trình duyệt rồi thêm vào màn hình chính:",
-    mobileLink: "Bắt đầu",
-    notYours: "Không phải hệ điều hành của bạn? Xem mọi bản tải",
-    all: "Mọi bản tải",
-    system: "Hệ điều hành",
-    installer: "Bộ cài",
-    portableColumn: "Portable",
-    tableNote:
-      "File portable cũng là file mà ứng dụng dùng để tự cập nhật. Cạnh mỗi file có mã sha256 của nó; xem phần Nâng cao: kiểm tra file đã tải.",
-  },
-}[lang];
+const S = textsFor(DOWNLOAD, lang);
 
 const key = (t: Target) => `${t.os}-${t.arch}` as keyof typeof S.target;
 const byKey = Object.fromEntries(targets.map((t) => [key(t), t]));
@@ -161,14 +76,14 @@ const systems = [
                     <a class="dl-button" href={f.file!.url}>
                       <span class="dl-button-label">
                         {os === "linux"
-                          ? `${S.download} ${extLabel(f.ext)}`
+                          ? fill(S.downloadExt, { ext: extLabel(f.ext) })
                           : f.ext === t.portable.ext
                             ? `${S.button[key(t) as keyof typeof S.button]} (${S.portable.toLowerCase()} ${extLabel(f.ext)})`
                             : S.button[key(t) as keyof typeof S.button]}
                       </span>
                       <span class="dl-button-sub">
                         {f.ext === ".deb" ? S.deb : f.ext === ".rpm" ? S.rpm : f.file!.name}
-                        {f.file!.version !== version && ` (${S.from(f.file!.version)})`}
+                        {f.file!.version !== version && ` (${fill(S.from, { version: f.file!.version })})`}
                       </span>
                     </a>
                   ))}
@@ -176,7 +91,7 @@ const systems = [
                 {os === "linux" && t.portable.file && files[0]?.ext !== t.portable.ext && (
                   <p class="dl-more">
                     {S.portable}: <a href={t.portable.file.url}>{S.appimage}</a>
-                    {t.portable.file.version !== version && ` (${S.from(t.portable.file.version)})`}
+                    {t.portable.file.version !== version && ` (${fill(S.from, { version: t.portable.file.version })})`}
                   </p>
                 )}
                 <p class="dl-more">
@@ -201,7 +116,11 @@ const systems = [
     ))
   }
   <p class="dl-mobile">
-    {S.mobile} <a href={`${base}/getting-started/`}>{S.mobileLink}</a>.
+    {
+      parts(S.mobile).map((p) =>
+        p.slot === "link" ? <a href={`${base}/getting-started/`}>{S.mobileLink}</a> : p.text,
+      )
+    }
   </p>
   <p class="dl-not-yours"><a href="#all-downloads">{S.notYours}</a></p>
 </div>

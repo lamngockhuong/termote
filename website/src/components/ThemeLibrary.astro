@@ -5,32 +5,18 @@
 // the copy buttons, whose text is the file's own.
 import type { LibraryTheme } from "../theme-library";
 import { libraryThemes, scriptJson } from "../theme-library";
+import { THEMES } from "../texts/themes.mjs";
+import { textsFor } from "../texts/texts.mjs";
 import ThemeCard from "./ThemeCard.astro";
 
 interface Props {
-  lang: "en" | "vi";
+  // A language tag of src/locales.mjs
+  lang: string;
 }
 
 const { lang } = Astro.props;
 
-const S = {
-  en: {
-    termote: "Made for Termote",
-    termoteDesc: "Designed by Termote. Each one has a dark and a light side.",
-    dark: "Dark themes",
-    light: "Light themes",
-    copied: "Copied",
-    copiedName: "Copied the JSON of {name}",
-  },
-  vi: {
-    termote: "Của Termote",
-    termoteDesc: "Do Termote tự thiết kế, theme nào cũng có cả bản tối và bản sáng.",
-    dark: "Theme tối",
-    light: "Theme sáng",
-    copied: "Đã sao chép",
-    copiedName: "Đã sao chép JSON của {name}",
-  },
-}[lang];
+const S = textsFor(THEMES, lang);
 
 const themes = libraryThemes();
 const own = (t: LibraryTheme) => t.from === undefined;
@@ -39,7 +25,7 @@ const groups = [
   { id: "made-for-termote", title: S.termote, desc: S.termoteDesc, themes: themes.filter(own) },
   ...(["dark", "light"] as const).map((mode) => ({
     id: `${mode}-themes`,
-    title: S[mode],
+    title: S[`${mode}Themes`],
     desc: undefined,
     themes: themes.filter((t: LibraryTheme) => !own(t) && t.sides[0].mode === mode),
   })),
