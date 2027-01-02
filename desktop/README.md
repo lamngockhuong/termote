@@ -565,8 +565,8 @@ with `logs clean --json` after a dialog (`internal/core/logs.go`); Skills runs `
 | `internal/core/autostart*.go`       | Opening at login: each OS's registration, its state read from the OS, the path registered, repair at start      |
 | `internal/core/startup_task*.go`    | The Store copy's opening at login: its StartupTask through WinRT, the states read, waiting for an operation     |
 | `internal/core/activation*.go`      | Whether Windows started the Store copy through that StartupTask: it then opens as with `--autostart`            |
-| `internal/core/native_text.go`      | The words of the native dialogs and menu, in English and Vietnamese, as the page's language says                |
-| `internal/core/page_text.go`        | The words of the app's own pages and of the messages they show, joined to the native ones                       |
+| `internal/core/native_text.go`      | The words of the native dialogs and menu, as the page's language says                                           |
+| `internal/core/texts.go`            | Every word of the app, read from `texts/<locale>.json`: dialogs, menu, its own pages, notifications             |
 | `internal/core/packaged*.go`        | Whether this copy runs from an MSIX package (the Microsoft Store's): no self-update, its own data               |
 | `internal/core/badge.go`            | The icon's count the page posts to `/desktop/badge`; `launcher_entry.go` shows it on Linux                      |
 | `badge.go`                          | That count on the dock (macOS) or the taskbar button (Windows), through Wails' dock service                     |

@@ -252,48 +252,6 @@ func eventMachine(ev feedEvent) string {
 	return ""
 }
 
-// texts are the words of notify-sw.js, in each language of the app.
-var texts = map[string]map[string]string{
-	"en": {
-		"blocked":           "Agent needs you",
-		"done":              "Agent finished",
-		"agent":             "Agent",
-		"settings":          "An agent proposes settings changes",
-		"worktreeSetup":     "An agent proposes a worktree setup",
-		"jobReview":         "Ready for review",
-		"jobFallback":       "A job is ready for you to review",
-		"jobCIFailed":       "Checks failed",
-		"jobMerged":         "Pull requests merged",
-		"jobPRReview":       "New review on a pull request",
-		"jobDispatch":       "Termote could not start a job's agent",
-		"jobCheck":          "A job's check did not pass, or it stopped",
-		"jobOther":          "A job of the plan needs a look",
-		"scheduleMissed":    "A scheduled run did not start",
-		"scheduleSkipped":   "A scheduled run was skipped: the one before is not done",
-		"scheduleProposed":  "An agent proposes a schedule",
-		"prTriggerProposed": "An agent proposes a pull request trigger",
-	},
-	"vi": {
-		"blocked":           "Agent cần bạn",
-		"done":              "Agent đã xong",
-		"agent":             "Agent",
-		"settings":          "Agent đề xuất thay đổi cài đặt",
-		"worktreeSetup":     "Agent đề xuất thiết lập worktree",
-		"jobReview":         "Có việc chờ bạn xem lại",
-		"jobFallback":       "Có một việc đang chờ bạn xem lại",
-		"jobCIFailed":       "Có check không đạt",
-		"jobMerged":         "Đã merge mọi pull request",
-		"jobPRReview":       "Pull request có review mới",
-		"jobDispatch":       "Termote không khởi động được agent của một việc",
-		"jobCheck":          "Một việc chưa qua kiểm tra hoặc đã dừng",
-		"jobOther":          "Một việc trong kế hoạch cần bạn xem",
-		"scheduleMissed":    "Một lượt theo lịch chưa chạy",
-		"scheduleSkipped":   "Đã bỏ qua một lượt theo lịch vì lượt trước chưa xong",
-		"scheduleProposed":  "Agent đề xuất một lịch",
-		"prTriggerProposed": "Agent đề xuất một trigger pull request",
-	},
-}
-
 var (
 	machineIDRe = regexp.MustCompile(`^[0-9a-f]{16}$`)
 	jobHeads    = map[string]string{

@@ -55,8 +55,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `/desktop/starting`, `/desktop/retry`, `/desktop/app-old`, `/desktop/crashed` and `GET`/`HEAD /desktop/update` take no token and show only the
   target's label, the CLI's first line, or the app's own update's output (`GET`/`HEAD /desktop/app-log/view`: the
   app's own log, Desktop app log), HTML-escaped, under `pagePolicy`
-  (no script, no frame), in the page's language: their words are constants of `nativeTexts`
-  (`native_text.go`, `page_text.go`), and every value put into one is escaped first; `/desktop/retry` starts the target's process at most once every 2 s,
+  (no script, no frame), in the page's language: their words are constants the app embeds
+  (`texts/<locale>.json`, read into `nativeTexts` by `texts.go`), and every value put into one is escaped first; `/desktop/retry` starts the target's process at most once every 2 s,
   `/desktop/update?start=1` only asks for the app's update, and `/desktop/update?check=1` (reads the server's
   version again) and `GET /desktop/app-old?start=app&key=<k>` (asks to update the app itself) share the retry's 2 s
   (see Desktop update and Desktop self-update). `GET`/`HEAD /desktop/server` takes no token either: the

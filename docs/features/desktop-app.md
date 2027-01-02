@@ -275,8 +275,8 @@ stateDiagram-v2
 ## Validation and messages
 
 N/A as identifiers: the app's messages are its own strings in
-`desktop/internal/core/native_text.go`, in English and Vietnamese
-(`desktop/internal/core/native_text.go#nativeTexts`).
+`desktop/internal/core/texts/`, in English and Vietnamese
+(`desktop/internal/core/texts.go#loadTexts`).
 
 ## Data touched
 
