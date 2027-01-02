@@ -173,7 +173,7 @@ Punctuation and spaces:
 - A name the user gave stands in “” (`关闭“{name}”`); an agent's or a model's name does not (`给 {agent} 发消息`).
 - Where the code joins texts, the marks between them come from `LANGUAGES` (`pwa/src/i18n/languages.ts`): `：`, `，`
   between facts, `、` between names, `；`, `。`, `（）`, and no space after them.
-  Files, Settings, jobs and worktree setup still join some texts with English marks; make them follow when you
+  Files, jobs and worktree setup still join some texts with English marks; make them follow when you
   translate those areas.
 - A label, a title, a button and a hint of one line have no full stop. The body of a dialog, a banner, a tour
   step or an empty view ends with 。
@@ -206,18 +206,30 @@ Chosen against the Chinese of other tools, read in January 2027:
 - 双指张合: [Chrome's blog](https://developer.chrome.com/blog/300ms-tap-delay-gone-away?hl=zh-CN). 捏合 is only the
   closing half of the gesture.
 
-These names belong to screens not translated yet, and translated texts already use them. Give the screen the same:
+#### Settings
 
-| English (its key)                                  | Simplified Chinese |
-| -------------------------------------------------- | ------------------ |
-| Blocked sessions first (`settings.blockedFirst`)   | 等你处理的会话优先 |
-| Machines (`settings.group.machines`)               | 机器               |
-| About, Files (groups of Settings)                  | 关于，文件         |
-| Shortcuts (group of Settings)                      | 快捷键             |
-| Devices (Settings, as the command palette says it) | 设备               |
-| Show welcome screen                                | 显示欢迎页         |
-| Bypass permissions (a start mode in Settings)      | 绕过权限           |
-| Tasks (the switch that hides the view)             | 脚本               |
+| English                                           | Simplified Chinese       | Why                                                                     |
+| ------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------- |
+| accent color                                      | 强调色                   | VS Code's Chinese; 主题色 would read as a color theme                   |
+| interface style                                   | 界面风格                 | Not 主题, which is the color theme                                      |
+| Editorial, Pastel, Vivid, Plain (Markdown styles) | 杂志, 淡彩, 多彩, 简约   | Names of looks, not descriptions                                        |
+| prompt template                                   | 提示词模板               | 提示词 as in the Claude Code docs                                       |
+| Automation                                        | 自动化                   | The group and the switch's feature; a name, so in “” within a sentence  |
+| full, view-only (a paired device)                 | 完整权限, 仅查看         | The role is 权限                                                        |
+| paired; revoke                                    | 已配对; 撤销配对         | Signing out is 退出登录, another act                                    |
+| trusted network, forget it                        | 受信任的网络, 取消信任   | What the act does; 忘记 is only the phone's word for Wi-Fi              |
+| block (other machines)                            | 拒绝                     | The server answers and refuses; 屏蔽 would read as hiding               |
+| native server                                     | 直接安装在主机上的服务器 | 原生服务器 says nothing to a reader; the contrast is with the container |
+| move to, go back to (a terminal backend)          | 切换到, 切换回           | 迁移 would promise that programs go along                               |
+| status line (Claude Code)                         | 状态栏                   | The Claude Code docs in Chinese                                         |
+| sign-in, token (of an agent)                      | 登录信息, 登录 token     | token stays, as in usage                                                |
+| host key, jump host                               | 主机密钥, 跳板机         | The usual words of SSH                                                  |
+| keep awake, sleep                                 | 保持唤醒, 睡眠           | Windows and macOS say 睡眠                                              |
+| tray, Dock, Login Items                           | 托盘, 程序坞, 登录项     | The names macOS and Windows show                                        |
+| right bar                                         | 右侧竖栏                 | 边栏 is the sidebar's                                                   |
+| word wrap, tab size                               | 自动换行, 制表符大小     | VS Code's Chinese; 标签页 is the other tab                              |
+| release notes, release page                       | 发行说明, 发布页面       | 发行说明 is VS Code's                                                   |
+| checkout                                          | 源码目录                 | 检出 names the act                                                      |
 
 [README.zh-CN.md](../README.zh-CN.md) differs in these, and was left as it is:
 
