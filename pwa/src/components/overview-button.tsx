@@ -1,5 +1,6 @@
 import { LayoutDashboard } from 'lucide-react'
 import { useOpenAsks } from '../hooks/use-jobs'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import { IconButton } from './ui/button'
 
@@ -43,11 +44,11 @@ export function OverviewButton({
   pressed: boolean
   hiddenGroupIds?: ReadonlySet<string>
 }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const count = useOpenAsks(hiddenGroupIds).open.length
   const label =
     count > 0
-      ? `${t('common.overview')}, ${t('common.asksWaiting', { count })}`
+      ? `${t('common.overview')}${LANGUAGES[locale].comma}${t('common.asksWaiting', { count })}`
       : t('common.overview')
   return (
     <IconButton

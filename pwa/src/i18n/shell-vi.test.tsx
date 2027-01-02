@@ -153,12 +153,14 @@ describe('the app frame in Vietnamese', () => {
     expect(moveProblem(new RequestError(409, 'busy', 'x'), tVi)).toBe(
       'Đang có một thao tác di chuyển khác; hãy thử lại',
     )
-    expect(reorderPausedHint(tVi, true, true, true)).toBe(
+    expect(reorderPausedHint(tVi, 'vi', true, true, true)).toBe(
       'Xóa ô tìm, bấm Hiện tất cả và tắt Phiên đang chờ lên đầu để sắp xếp lại',
     )
-    expect(reorderPausedHint(tVi, false, true)).toBe(
+    expect(reorderPausedHint(tVi, 'vi', false, true)).toBe(
       'Tắt Phiên đang chờ lên đầu trong Cài đặt để sắp xếp lại',
     )
-    expect(formatRunning(['vim', 'npm'], tVi)).toBe('Đang chạy: vim, npm.')
+    expect(formatRunning(['vim', 'npm'], tVi, 'vi')).toBe(
+      'Đang chạy: vim, npm.',
+    )
   })
 })

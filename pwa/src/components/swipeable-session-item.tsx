@@ -1,5 +1,6 @@
 import { Pencil, Trash2 } from 'lucide-react'
 import { type ReactNode, useCallback, useRef, useState } from 'react'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { Session } from '../types/session'
 import { tabName } from '../utils/tab-auto-name'
@@ -39,7 +40,7 @@ export function SwipeableSessionItem({
   children,
   surfaceClassName = 'bg-bg ui-native:bg-surface-raised',
 }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const [offsetX, setOffsetX] = useState(0)
   const [isAnimating, setIsAnimating] = useState(false)
   const touchStartRef = useRef({ x: 0, y: 0, time: 0 })
@@ -247,7 +248,9 @@ export function SwipeableSessionItem({
                   {[
                     session.description,
                     session.commands &&
-                      visibleUnsafe(session.commands.join(', ')),
+                      visibleUnsafe(
+                        session.commands.join(LANGUAGES[locale].listComma),
+                      ),
                   ]
                     .filter(Boolean)
                     .join(' · ')}

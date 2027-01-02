@@ -5,6 +5,7 @@ import { useHostStats } from '../hooks/use-host-stats'
 import type { OverviewAccount } from '../hooks/use-mux-api'
 import { usePaneOverview } from '../hooks/use-pane-overview'
 import { useSettings } from '../hooks/use-settings'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { UsageLevel } from '../utils/usage-format'
 import { hostSummary } from './host-chip'
@@ -62,7 +63,7 @@ function StatusMenu({
   onOpenPane,
   accounts,
 }: Props & { accounts: readonly OverviewAccount[] }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const { settings } = useSettings()
   const mode = settings.planLimitsMode
   const [hostOpen, setHostOpen] = useState(false)
@@ -85,7 +86,8 @@ function StatusMenu({
   }, [])
   const now = Date.now()
 
-  const host = settings.showHostChip && stats ? hostSummary(stats, t) : null
+  const host =
+    settings.showHostChip && stats ? hostSummary(stats, t, locale) : null
   const parts =
     usageOn && overview
       ? usageParts(
@@ -95,7 +97,7 @@ function StatusMenu({
           mode,
         )
       : []
-  const usage = parts.length > 0 ? usageSummary(parts, t) : null
+  const usage = parts.length > 0 ? usageSummary(parts, t, locale) : null
   const plan =
     mode !== 'off' && accounts.length > 0
       ? planChipParts(accounts, settings.planLimitsWindow, now)
@@ -119,7 +121,7 @@ function StatusMenu({
     plan && t('shell.planLimits.title'),
   ]
     .filter(Boolean)
-    .join('; ')
+    .join(LANGUAGES[locale].semicolon)
   const label = t('shell.statusMenu.label', { summary })
   const toggle = (e: MouseEvent<HTMLButtonElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()

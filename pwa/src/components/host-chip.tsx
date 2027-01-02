@@ -2,6 +2,7 @@ import { Battery, BatteryCharging, BatteryLow, Gauge } from 'lucide-react'
 import { useState } from 'react'
 import { useHostStats } from '../hooks/use-host-stats'
 import type { HostStats } from '../hooks/use-mux-api'
+import { LANGUAGES, type Locale } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import { batteryLevel, hostLevel, hostPercent } from '../utils/host-format'
 import type { UsageLevel } from '../utils/usage-format'
@@ -57,7 +58,7 @@ type T = ReturnType<typeof useT>['t']
 // What the chip says about the host: its level (the worst of CPU, RAM and
 // the battery), every value for a label, and the one value it shows. Null
 // when the server gave nothing to show.
-export function hostSummary(stats: HostStats, t: T) {
+export function hostSummary(stats: HostStats, t: T, locale: Locale) {
   const parts = hostParts(stats)
   const b = stats.battery
   if (parts.length === 0 && !b) return null
@@ -88,12 +89,18 @@ export function hostSummary(stats: HostStats, t: T) {
   // Without CPU and RAM there is a battery (else nothing was returned above)
   const showBattery =
     !top || (!!battLevel && RANK[battLevel] > RANK[hostLevel(top.percent)])
-  return { level, all: values.join(', '), top, battery: b, showBattery }
+  return {
+    level,
+    all: values.join(LANGUAGES[locale].comma),
+    top,
+    battery: b,
+    showBattery,
+  }
 }
 
 export function HostChip({ stats, isMobile, crowded, onOpen }: Props) {
-  const { t } = useT()
-  const summary = hostSummary(stats, t)
+  const { t, locale } = useT()
+  const summary = hostSummary(stats, t, locale)
   if (!summary) return null
   const { level, all, top, battery: b, showBattery } = summary
   const BatteryIcon = b?.charging

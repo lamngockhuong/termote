@@ -1,6 +1,7 @@
 import { ArrowUpRight } from 'lucide-react'
 import { useEffect, useId, useMemo, useState } from 'react'
 import { useKeymap } from '../hooks/use-shortcuts'
+import { LANGUAGES } from '../i18n'
 import { tFor, useT } from '../i18n/i18n-context'
 import type { AppCommand } from '../utils/app-commands'
 import type { EditorShortcut } from '../utils/editor-shortcuts'
@@ -151,11 +152,12 @@ function ShortcutGroup({
 }
 
 function ShortcutRow({ row }: { row: GuideRow }) {
-  const { t } = useT()
+  const { t, locale } = useT()
+  const { comma, stop } = LANGUAGES[locale]
   const notes = [
     row.custom &&
       (row.defaultKey
-        ? `${t('help.shortcuts.custom')}, ${t('help.shortcuts.default', { key: row.defaultKey })}`
+        ? `${t('help.shortcuts.custom')}${comma}${t('help.shortcuts.default', { key: row.defaultKey })}`
         : t('help.shortcuts.custom')),
     row.replacedBy &&
       t('settings.shortcuts.replacedBy', { name: t(row.replacedBy) }),
@@ -183,7 +185,7 @@ function ShortcutRow({ row }: { row: GuideRow }) {
       </span>
       {notes.length > 0 && (
         <span className="basis-full text-[12px] text-accent">
-          {notes.join('. ')}
+          {notes.join(stop)}
         </span>
       )}
     </li>

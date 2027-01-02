@@ -53,7 +53,10 @@ export function resetLabel(
     return t('tasks.reset.at', { when: `${day} ${time}` })
   }
   return t('tasks.reset.on', {
-    when: `${pad(date.getDate())}/${pad(date.getMonth() + 1)}`,
+    when: t('tasks.reset.date', {
+      day: pad(date.getDate()),
+      month: pad(date.getMonth() + 1),
+    }),
   })
 }
 

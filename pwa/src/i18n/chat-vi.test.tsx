@@ -239,7 +239,7 @@ describe('the conversation in Vietnamese', () => {
       { kind: 'tool' as const, tool: 'Edit' },
       { kind: 'tool' as const, tool: 'Grep' },
     ]
-    expect(runSummary(parts, tVi)).toBe('2 lệnh, 1 lần sửa, 1 lần tìm')
+    expect(runSummary(parts, tVi, 'vi')).toBe('2 lệnh, 1 lần sửa, 1 lần tìm')
     expect(stepLine({ kind: 'tool', tool: 'Read', input: 'x.ts' }, tVi)).toBe(
       'Read x.ts',
     )

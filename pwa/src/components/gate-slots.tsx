@@ -1,6 +1,7 @@
 import { Minus, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { GateSaveState, GateSlotsControl } from '../hooks/use-gate-slots'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
@@ -32,7 +33,7 @@ export function GateSlotsPanel({
   // The machine answered, or may have taken the number all the same
   onSaved: () => void
 }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const { save, set } = control
   // What the user picked and did not save yet; null follows the machine
   const [draft, setDraft] = useState<number | 'default' | null>(null)
@@ -167,7 +168,8 @@ export function GateSlotsPanel({
               </>
             ) : (
               <p className="m-0 text-xs text-fg-muted">
-                {t('shell.gate.set.cli')}{' '}
+                {t('shell.gate.set.cli')}
+                {LANGUAGES[locale].sentenceGap}
                 <code className="font-mono text-fg wrap-anywhere">
                   {command(slots.advice?.suggested ?? slots.default)}
                 </code>

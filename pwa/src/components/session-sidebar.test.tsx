@@ -2621,13 +2621,13 @@ describe('SessionSidebar — reorder', () => {
   })
 
   it('says what to undo while the list is sorted or filtered', () => {
-    expect(reorderPausedHint(tFor('en'), false, true)).toBe(
+    expect(reorderPausedHint(tFor('en'), 'en', false, true)).toBe(
       'Turn off Blocked sessions first in Settings to reorder',
     )
-    expect(reorderPausedHint(tFor('en'), true, false)).toBe(
+    expect(reorderPausedHint(tFor('en'), 'en', true, false)).toBe(
       'Show All to reorder',
     )
-    expect(reorderPausedHint(tFor('en'), true, true)).toBe(
+    expect(reorderPausedHint(tFor('en'), 'en', true, true)).toBe(
       'Show All and turn off Blocked sessions first to reorder',
     )
     const hint = 'Turn off Blocked sessions first in Settings to reorder'
@@ -3000,16 +3000,16 @@ describe('SessionSidebar — search', () => {
   })
 
   it('says what to undo, the search included', () => {
-    expect(reorderPausedHint(tFor('en'), false, false, true)).toBe(
+    expect(reorderPausedHint(tFor('en'), 'en', false, false, true)).toBe(
       'Clear the search to reorder',
     )
-    expect(reorderPausedHint(tFor('en'), true, false, true)).toBe(
+    expect(reorderPausedHint(tFor('en'), 'en', true, false, true)).toBe(
       'Clear the search and Show All to reorder',
     )
-    expect(reorderPausedHint(tFor('en'), false, true, true)).toBe(
+    expect(reorderPausedHint(tFor('en'), 'en', false, true, true)).toBe(
       'Clear the search and turn off Blocked sessions first to reorder',
     )
-    expect(reorderPausedHint(tFor('en'), true, true, true)).toBe(
+    expect(reorderPausedHint(tFor('en'), 'en', true, true, true)).toBe(
       'Clear the search, Show All and turn off Blocked sessions first to reorder',
     )
   })

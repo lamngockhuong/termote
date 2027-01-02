@@ -72,6 +72,7 @@ export default {
   'tasks.reset.now': 'làm mới ngay',
   'tasks.reset.at': 'làm mới lúc {when}',
   'tasks.reset.on': 'làm mới ngày {when}',
+  'tasks.reset.date': '{day}/{month}',
 
   'tasks.overview.title': 'Agent',
   'tasks.overview.searchNoun': 'agent',

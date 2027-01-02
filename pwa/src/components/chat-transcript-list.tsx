@@ -2,6 +2,7 @@ import { type RefObject, useMemo } from 'react'
 import type { TranscriptEntry } from '../hooks/use-mux-api'
 import { ENTER_FROM } from '../hooks/use-new-keys'
 import { useSettings } from '../hooks/use-settings'
+import type { Locale } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
@@ -64,6 +65,7 @@ export function stepTitles(
   entries: TranscriptEntry[],
   items: ChatItem[],
   t: Translate<MessageKey>,
+  locale: Locale,
   trimmed: Map<number, TranscriptEntry | null> = NO_TRIM,
 ): Map<number, string> {
   const out = new Map<number, string>()
@@ -83,7 +85,7 @@ export function stepTitles(
     }
     if (e.role !== 'assistant' || trimmed.get(item.index) === null) continue
     n++
-    const summary = ran.length ? runSummary(toolsOf(ran), t) : ''
+    const summary = ran.length ? runSummary(toolsOf(ran), t, locale) : ''
     ran = []
     const step = t('chat.step', { n })
     out.set(item.index, summary ? `${step} · ${summary}` : step)
@@ -136,7 +138,7 @@ export function ChatTranscriptList({
   settled,
   enters,
 }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const items = chatItems(entries)
   // The bubbles layout only (Settings → Chat → Chat layout): each step's
   // title, and a correction said again left out. The others draw the
@@ -146,7 +148,9 @@ export function ChatTranscriptList({
     () => (bubbles ? withoutRepeatedCorrections(entries, hidden) : NO_TRIM),
     [bubbles, entries, hidden],
   )
-  const steps = bubbles ? stepTitles(entries, items, t, trimmed) : NO_STEPS
+  const steps = bubbles
+    ? stepTitles(entries, items, t, locale, trimmed)
+    : NO_STEPS
   const layout = keptLayout(
     entries.slice(hidden),
     (i) => trimmed.get(i + hidden) !== null,
@@ -187,6 +191,7 @@ export function ChatTranscriptList({
           live,
           runs,
           t,
+          locale,
           {
             key: entries[item.start].id,
             ids: entries.slice(item.start, item.end).map((e) => e.id),

@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { imageThumbnail } from '../utils/image-thumbnail'
@@ -107,7 +108,7 @@ export function useChatAttachments(
   paneId: string,
   onError: (message: string) => void,
 ) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const items = useSyncExternalStore(subscribe, () => lists.get(paneId) ?? NONE)
 
   // Adds file and starts its upload: its token number, null when the list
@@ -137,11 +138,11 @@ export function useChatAttachments(
         }
         const error = uploadErrorKey(result.reason)
         patch(key, { status: 'failed', error })
-        onError(`${t(error)}.`)
+        onError(`${t(error)}${LANGUAGES[locale].stop.trimEnd()}`)
       })
       return { n, done }
     },
-    [paneId, onError, t],
+    [paneId, onError, t, locale],
   )
 
   const remove = useCallback(

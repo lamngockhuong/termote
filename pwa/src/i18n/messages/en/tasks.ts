@@ -79,6 +79,8 @@ export default {
   'tasks.reset.now': 'resets now',
   'tasks.reset.at': 'resets {when}',
   'tasks.reset.on': 'resets {when}',
+  // The day of a reset a week or more away, as {when} of the one above
+  'tasks.reset.date': '{day}/{month}',
 
   // The agent overview (components/overview-screen.tsx)
   'tasks.overview.title': 'Agents',

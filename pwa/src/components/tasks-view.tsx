@@ -17,6 +17,7 @@ import {
   useTasks,
 } from '../hooks/use-tasks'
 import { useUserTasks } from '../hooks/use-user-tasks'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { copyText } from '../utils/copy-text'
@@ -84,7 +85,8 @@ export function TasksView({
   refreshSessions,
 }: ViewProps) {
   const { settings } = useSettings()
-  const { t } = useT()
+  const { t, locale } = useT()
+  const { listComma } = LANGUAGES[locale]
   const { data, error, loading, runs, reload, run } = useTasks(session.paneId)
   const [filter, setFilter] = useState('')
   const { isCollapsed, toggle } = useTaskGroupsCollapsed()
@@ -233,7 +235,7 @@ export function TasksView({
     return <SkeletonLines label={t('tasks.loading')} className="flex-1" />
   }
 
-  const items = taskItems(data)
+  const items = taskItems(data, locale)
   const needle = filter.trim().toLowerCase()
   const shown = (list: TaskItem[]) =>
     needle
@@ -277,12 +279,12 @@ export function TasksView({
       />
       {data.tooLarge.length > 0 && (
         <Banner variant="warning" live={false}>
-          {t('tasks.tooLarge', { files: data.tooLarge.join(', ') })}
+          {t('tasks.tooLarge', { files: data.tooLarge.join(listComma) })}
         </Banner>
       )}
       {data.unreadable.length > 0 && (
         <Banner variant="warning" live={false}>
-          {t('tasks.unreadable', { files: data.unreadable.join(', ') })}
+          {t('tasks.unreadable', { files: data.unreadable.join(listComma) })}
         </Banner>
       )}
       {total > 0 && (

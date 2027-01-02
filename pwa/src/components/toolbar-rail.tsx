@@ -1,5 +1,6 @@
 import { Command, Maximize, Minimize } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { LANGUAGES, type Locale } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import { PanelToggles } from './panel-toggles'
 import { IconButton } from './ui/button'
@@ -28,8 +29,10 @@ interface Props {
 }
 
 // A name with its key, for a tooltip
-const withKey = (name: string, key?: string) =>
-  key ? `${name} (${key})` : name
+const withKey = (name: string, key: string | undefined, locale: Locale) => {
+  const [open, close] = LANGUAGES[locale].parens
+  return key ? `${name}${open}${key}${close}` : name
+}
 
 // Desktop, with the toolbar on the right: a bar down the right edge holding
 // the view switcher, the side panel toggles and the Pane menu at its top,
@@ -40,7 +43,7 @@ const withKey = (name: string, key?: string) =>
 // the views and the side panel, not over them: a maximized panel leaves it
 // in reach, and the terminal fits the width left.
 export function ToolbarRail(p: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const fullscreenName = p.isFullscreen
     ? t('shell.header.exitFullscreen')
     : t('shell.header.enterFullscreen')
@@ -73,7 +76,7 @@ export function ToolbarRail(p: Props) {
             size="sm"
             onClick={p.onToggleFullscreen}
             aria-label={fullscreenName}
-            title={withKey(fullscreenName, p.fullscreenKey)}
+            title={withKey(fullscreenName, p.fullscreenKey, locale)}
           >
             {p.isFullscreen ? (
               <Minimize size={16} aria-hidden="true" />
@@ -88,7 +91,7 @@ export function ToolbarRail(p: Props) {
             onClick={p.onOpenPalette}
             data-tour="palette"
             aria-label={t('common.commandPalette')}
-            title={withKey(t('common.commandPalette'), p.paletteKey)}
+            title={withKey(t('common.commandPalette'), p.paletteKey, locale)}
           >
             <Command size={16} aria-hidden="true" />
           </IconButton>

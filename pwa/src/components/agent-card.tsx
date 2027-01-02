@@ -11,6 +11,7 @@ import type {
 } from '../hooks/use-mux-api'
 import { AgentRequestError } from '../hooks/use-mux-api'
 import { useSubagents } from '../hooks/use-subagents'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
@@ -102,7 +103,8 @@ const WAITING_LABEL: Record<OverviewWaiting['kind'], MessageKey> = {
 // words, so they show in their own type and safe: two lines at most, the
 // whole of it on hover.
 function WaitingFor({ id, waiting }: { id: string; waiting: OverviewWaiting }) {
-  const { t } = useT()
+  const { t, locale } = useT()
+  const { colon } = LANGUAGES[locale]
   const what = [waiting.tool, waiting.text]
     .filter(Boolean)
     .map((s) => visibleUnsafe(s as string))
@@ -116,10 +118,10 @@ function WaitingFor({ id, waiting }: { id: string; waiting: OverviewWaiting }) {
       className="line-clamp-2 break-words text-[12px] text-fg-muted"
     >
       <span className="font-medium text-danger">
-        {what ? `${label}:` : label}
+        {what ? `${label}${colon.trimEnd()}` : label}
       </span>
       {/* Outside both spans: an accessible name trims each one's own */}
-      {what && ' '}
+      {what && colon.endsWith(' ') && ' '}
       {what && <span className="font-term text-[11px] text-fg">{what}</span>}
     </span>
   )
@@ -191,15 +193,17 @@ interface Props {
 // One of the card's figures under its name (Branch, Context, Session): spans
 // only, as the card's open button holds them
 function Metric({ label, children }: { label: string; children: ReactNode }) {
+  const { locale } = useT()
+  const { colon, stop } = LANGUAGES[locale]
   return (
     <>
       <span className="text-fg-subtle">
         {label}
-        <span className="sr-only">: </span>
+        <span className="sr-only">{colon}</span>
       </span>
       <span className="min-w-0">
         {children}
-        <span className="sr-only">. </span>
+        <span className="sr-only">{stop}</span>
       </span>
     </>
   )

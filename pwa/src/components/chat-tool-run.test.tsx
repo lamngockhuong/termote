@@ -156,13 +156,13 @@ describe('runSummary and stepLine', () => {
       { kind: 'tool', tool: 'WebFetch' },
       { kind: 'tool', tool: 'TodoWrite' },
     ]
-    expect(runSummary(parts, en)).toBe(
+    expect(runSummary(parts, en, 'en')).toBe(
       '2 commands, 1 edit, 1 read, 2 searches, 1 other step',
     )
   })
 
   it('a call with no tool name counts as another step', () => {
-    expect(runSummary([{ kind: 'tool' }], en)).toBe('1 other step')
+    expect(runSummary([{ kind: 'tool' }], en, 'en')).toBe('1 other step')
   })
 
   it('says a step by its description, its command or its tool', () => {
@@ -249,7 +249,7 @@ function Run({
       onFocusCapture={(e) => keepRunAt(e, runs)}
       onClickCapture={(e) => keepRunAt(e, runs)}
     >
-      {toolRunRows(entries, layoutOf(entries.length), live, runs, en, {
+      {toolRunRows(entries, layoutOf(entries.length), live, runs, en, 'en', {
         settled: true,
         ...at,
       })}
@@ -641,7 +641,7 @@ describe('stepTitles', () => {
       user('u2'),
       text('e', 'Again'),
     ]
-    const titles = stepTitles(entries, chatItems(entries), en)
+    const titles = stepTitles(entries, chatItems(entries), en, 'en')
     expect(Object.fromEntries(titles)).toEqual({
       1: 'Step 1',
       4: 'Step 2 · 1 command, 1 read',
@@ -663,6 +663,7 @@ describe('stepTitles', () => {
       entries,
       chatItems(entries),
       en,
+      'en',
       new Map([[3, null]]),
     )
     expect(Object.fromEntries(titles)).toEqual({

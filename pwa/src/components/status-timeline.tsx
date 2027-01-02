@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import type { ActivityEvent } from '../hooks/use-mux-api'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { AgentStatus } from '../types/session'
@@ -44,7 +45,7 @@ export function StatusTimeline({ events, paneKey, now }: Props) {
     () => timelineSegments(events, paneKey, now),
     [events, paneKey, now],
   )
-  const { t } = useT()
+  const { t, locale } = useT()
   // A status the server added later shows as it is
   const word = (status: string) =>
     status in STATUS_WORDS ? t(STATUS_WORDS[status]) : status
@@ -58,7 +59,9 @@ export function StatusTimeline({ events, paneKey, now }: Props) {
   const totals = segmentTotals(segments)
   const label = totals.length
     ? t('shell.timeline.label', {
-        totals: totals.map(([s, ms]) => `${word(s)} ${minutes(ms)}`).join(', '),
+        totals: totals
+          .map(([s, ms]) => `${word(s)} ${minutes(ms)}`)
+          .join(LANGUAGES[locale].comma),
       })
     : t('shell.timeline.none')
   return (

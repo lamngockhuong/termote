@@ -9,6 +9,7 @@ import { NOW_TICK, useNow } from '../hooks/use-now'
 import { LEAVE_TO, usePresenceList } from '../hooks/use-presence-list'
 import { useSettings } from '../hooks/use-settings'
 import { useUsageSummary } from '../hooks/use-usage-summary'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type {
@@ -135,7 +136,7 @@ export function OverviewScreen({
   planOwner,
   notify = noNotify,
 }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const sessions = useMemo(
     () => visibleSessions(allSessions, hiddenGroupIds),
     [allSessions, hiddenGroupIds],
@@ -426,7 +427,9 @@ export function OverviewScreen({
     id,
     label: t('tasks.tabs.counted', { name, count }),
     alert,
-    name: [name, countName, alert].filter(Boolean).join(', '),
+    name: [name, countName, alert]
+      .filter(Boolean)
+      .join(LANGUAGES[locale].comma),
   })
   const tabs = [
     tabDef(

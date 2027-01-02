@@ -6,6 +6,7 @@ import {
   LoaderCircle,
 } from 'lucide-react'
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
+import { LANGUAGES } from '../i18n'
 import { useT } from '../i18n/i18n-context'
 import type { AgentStatus, SessionGroup } from '../types/session'
 import { avatarLetter, avatarTone } from '../utils/group-avatar'
@@ -78,7 +79,7 @@ export function CompactGroupRow({
   hidden = false,
   removing = false,
 }: Props) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const name = visibleUnsafe(group.name || group.id)
   const branch = group.worktree?.branch && visibleUnsafe(group.worktree.branch)
   const shownName = nested ? branch || name : name
@@ -97,7 +98,7 @@ export function CompactGroupRow({
     status && t(agentStatusLabel(status)),
   ]
     .filter(Boolean)
-    .join(', ')
+    .join(LANGUAGES[locale].comma)
   return (
     <div
       aria-busy={removing || undefined}
