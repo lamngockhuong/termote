@@ -10,6 +10,7 @@ import { isAbsolutePath, underRoot } from '../utils/chat-file-links'
 import type { TableOp } from '../utils/csv-edits'
 import type { Delimiter } from '../utils/csv-parse'
 import { isDesktop } from '../utils/desktop'
+import { reportUnsaved } from '../utils/desktop-unsaved'
 import { isFileEncoding } from '../utils/file-encoding'
 import { formatMarks, type LineMark } from '../utils/file-position'
 import {
@@ -1584,6 +1585,7 @@ function guardUnload() {
   const lost = [...drafts.values()].some((d) => isDirty(d) && !kept.has(d))
   if (lost) window.addEventListener('beforeunload', askBeforeUnload)
   else window.removeEventListener('beforeunload', askBeforeUnload)
+  reportUnsaved(lost)
 }
 
 // Keeps next, paneId's draft of path, on the device at once (prev: the draft

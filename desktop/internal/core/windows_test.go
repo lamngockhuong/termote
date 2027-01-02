@@ -88,10 +88,11 @@ func TestCleanTitle(t *testing.T) {
 
 // windowProxy is a test proxy whose window routes record their calls.
 type windowCalls struct {
-	open  []string
-	main  []string
-	title []string
-	err   error
+	open    []string
+	main    []string
+	title   []string
+	unsaved []bool
+	err     error
 }
 
 func windowProxy(t *testing.T) (*Proxy, http.Handler, *windowCalls) {
@@ -116,6 +117,13 @@ func windowProxy(t *testing.T) (*Proxy, http.Handler, *windowCalls) {
 		c.title = append(c.title, title)
 		return c.err
 	}
+	p.SetUnsaved = func(sender uint, unsaved bool) error {
+		if sender != 1 && sender != 2 {
+			return ErrNotAWindow
+		}
+		c.unsaved = append(c.unsaved, unsaved)
+		return c.err
+	}
 	return p, h, c
 }
 
@@ -128,14 +136,17 @@ func jsonHeaders(win string, extra ...string) map[string]string {
 // x-wails-window-id itself, standing in for the value Wails writes over the
 // page's.
 func TestWindowRoutesRefuse(t *testing.T) {
-	for _, route := range []string{"/desktop/window", "/desktop/window/main", "/desktop/title"} {
+	for _, route := range []string{"/desktop/window", "/desktop/window/main", "/desktop/title", "/desktop/unsaved"} {
 		_, h, c := windowProxy(t)
 		body := `{"link":"/"}`
 		if route == "/desktop/title" {
 			body = `{"title":"x"}`
 		}
+		if route == "/desktop/unsaved" {
+			body = `{"unsaved":true}`
+		}
 		limit := maxWindowBody
-		if route == "/desktop/title" {
+		if route == "/desktop/title" || route == "/desktop/unsaved" {
 			limit = maxTitleBody
 		}
 		for name, tc := range map[string]struct {
@@ -170,7 +181,7 @@ func TestWindowRoutesRefuse(t *testing.T) {
 				t.Errorf("%s: Allow %q", route, w.Header().Get("Allow"))
 			}
 		}
-		if n := len(c.open) + len(c.main) + len(c.title); n != 1 {
+		if n := len(c.open) + len(c.main) + len(c.title) + len(c.unsaved); n != 1 {
 			t.Errorf("%s: %d calls, want only the good one", route, n)
 		}
 	}
@@ -178,7 +189,7 @@ func TestWindowRoutesRefuse(t *testing.T) {
 
 func TestWindowRoutesUnset(t *testing.T) {
 	_, h := newTestProxy(t, nil)
-	for _, route := range []string{"/desktop/window", "/desktop/window/main", "/desktop/title"} {
+	for _, route := range []string{"/desktop/window", "/desktop/window/main", "/desktop/title", "/desktop/unsaved"} {
 		w := do(h, "POST", route, strings.NewReader(`{}`), jsonHeaders("1"))
 		if w.Code != 404 || code(t, w) != "not_found" {
 			t.Errorf("%s without a handler: %d %s", route, w.Code, w.Body)
@@ -271,5 +282,22 @@ func TestSaveNamesTheWindow(t *testing.T) {
 	}
 	if len(on) != 2 || on[0] != 3 || on[1] != 0 {
 		t.Fatalf("dialog on %v", on)
+	}
+}
+
+func TestWindowUnsaved(t *testing.T) {
+	_, h, c := windowProxy(t)
+	for _, body := range []string{`{"unsaved":true}`, `{"unsaved":false}`} {
+		if w := do(h, "POST", "/desktop/unsaved", strings.NewReader(body), jsonHeaders("2")); w.Code != 204 {
+			t.Fatalf("%s: %d %s", body, w.Code, w.Body)
+		}
+	}
+	if len(c.unsaved) != 2 || !c.unsaved[0] || c.unsaved[1] {
+		t.Fatalf("told %v", c.unsaved)
+	}
+	for _, win := range []string{"9", "0"} {
+		if w := do(h, "POST", "/desktop/unsaved", strings.NewReader(`{"unsaved":true}`), jsonHeaders(win)); w.Code != 403 || code(t, w) != "not_a_window" {
+			t.Errorf("window %s: %d %s", win, w.Code, w.Body)
+		}
 	}
 }

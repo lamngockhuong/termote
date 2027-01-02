@@ -290,6 +290,10 @@ type desktop struct {
 	// quitting: the app quits for good (quit, or Wails' own quit asked
 	// ShouldQuit), so closing the main window no longer hides it.
 	quitting atomic.Bool
+	// discard: the user lets the quit lose unsaved changes; askingUnsaved:
+	// that question, or one like it, is open (unsaved.go).
+	discard       atomic.Bool
+	askingUnsaved atomic.Bool
 	// dumper writes goroutine dumps (dump.go); watchdog watches the main
 	// thread from the app's start until it quits.
 	dumper   dumpWriter
@@ -437,6 +441,7 @@ func (d *desktop) run(files fs.FS) {
 	liveRenderers.Store(d.renderers)
 	d.proxy.Save = d.askSavePath
 	d.proxy.OpenWindow, d.proxy.OpenInMain, d.proxy.SetTitle = d.openWindow, d.openInMain, d.setTitle
+	d.proxy.SetUnsaved = d.setUnsaved
 	d.proxy.Settings = d.settings
 	d.proxy.AppLog = d.appLog
 	d.trayMode = useTray(runtime.GOOS, trayHost(runtime.GOOS, d.atLogin, statusNotifierHost, waitStatusNotifierHost))
@@ -489,6 +494,7 @@ func (d *desktop) run(files fs.FS) {
 	d.self = core.NewSelfUpdater(appVersion)
 	d.speakPageLanguage()
 	d.self.Stage = d.stageSelf
+	d.self.AllowRestart = d.allowRestart
 	d.self.OnRestart = d.restartForUpdate
 	d.self.Skipped = func() string { return d.settings.App().SkippedUpdate }
 	d.self.OnSkip = func(v string) {
@@ -1642,8 +1648,12 @@ func (d *desktop) watchSessionEnd(_ uintptr, msg uint32, wParam, _ uintptr) (uin
 	return 0, false
 }
 
-// shouldQuit is asked by every quit, Wails' own too: the app quits for good.
+// shouldQuit is asked by every quit, Wails' own too: the app quits for good,
+// unless unsaved changes would be lost, which is asked first.
 func (d *desktop) shouldQuit() bool {
+	if d.holdQuit() {
+		return false
+	}
 	d.stopRunning()
 	return true
 }
@@ -1652,6 +1662,8 @@ func (d *desktop) shouldQuit() bool {
 // backend, its cookie store), then quits: the windows and the tray icon
 // go, and afterShutdown starts the new copy.
 func (d *desktop) quitForUpdate() {
+	// Asked before the new version was swapped in (allowRestart).
+	d.discard.Store(true)
 	d.proxy.SetBackend(nil)
 	d.mu.Lock()
 	b := d.backend
@@ -1664,8 +1676,11 @@ func (d *desktop) quitForUpdate() {
 }
 
 // quit ends the app for good, whatever the main window would do on close:
-// the windows and the tray icon go.
+// the windows and the tray icon go. Unsaved changes are asked about first.
 func (d *desktop) quit() {
+	if d.holdQuit() {
+		return
+	}
 	d.stopRunning()
 	appQuit(d)
 }
