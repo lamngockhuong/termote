@@ -189,7 +189,13 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   byte order mark or a NUL byte is refused. Else the deploy fails. CI runs the same check on every
   website build, in a job of its own (`check-website`) that runs no dependency code, on the built
   site downloaded as an artifact by id (the demo included, as deploy builds it), and compares the six
-  files deploy takes from the tag with the ones the build copied from the checkout. `Check Website` is the
+  files deploy takes from the tag with the ones the build copied from the checkout. The job then runs
+  `scripts/check-site-locales.mjs` on the same site (Node alone, no package; it imports `locales.mjs`,
+  `archived.mjs` and `site-pages.mjs` of the checkout's `website/src/`, which import no package either: keep
+  it so): a docs page a language has no file for is the English text under that language's prefix, and must
+  name the English page as its canonical, have no `noindex` but an archived page's, be in no sitemap and be no
+  page's `hreflang`; a folder of a language `locales.mjs` does not have, or a link that leads nowhere on the
+  site, fails too. It guards search results, not installs, so deploy does not run it. `Check Website` is the
   only status check main's ruleset requires, and GitHub counts a skipped required check as passed, so the
   job has `if: always()` and needs both `changes` and `build-website`: its first step, which reads their
   results through env, fails unless both succeeded, or `changes` succeeded and `build-website` was skipped

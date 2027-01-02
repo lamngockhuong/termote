@@ -855,6 +855,11 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `website/src/detect-platform.mjs`                 | Its first choice: the visitor's system and architecture             |
 | `website/src/download-commands.mjs`               | Its commands (a Go test holds the release key to install.sh)        |
 | `website/src/theme-library.json`                  | Theme library: each theme's author, license and source              |
+| `website/src/locales.mjs`                         | The website's languages, which every other list of them is made of  |
+| `website/src/site-pages.mjs`                      | The pages with a source file: the others are in English             |
+| `website/src/texts/`                              | The words of its components and sidebar, per language               |
+| `website/src/route-data.ts`                       | Each page's head: canonical, `hreflang`, JSON-LD, `noindex`         |
+| `scripts/check-site-locales.mjs`                  | Checks the built site's languages, in CI's `check-website`          |
 | `website/src/pages/themes.astro`                  | `/themes/` (`vi/` too): the theme library page                      |
 | `website/src/components/ThemeLibrary.astro`       | Its groups of `ThemeCard.astro`, and the copy button's script       |
 | `website/src/theme-library.ts`                    | Its data at build time, through the app's parser and `deriveTheme`  |

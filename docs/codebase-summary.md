@@ -65,7 +65,7 @@ termote/
 │                               #   perf/ (RAM and CPU before a release, docs/performance-measurement.md),
 │                               #   import-library-themes.mjs (the website's theme files, by hand)
 ├── tests/                      # Shell/PowerShell tests (dev shim, installers, entrypoints, Herdr plugin),
-│                               #   test-perf-*.mjs (node --test)
+│                               #   test-perf-*.mjs, test-check-site-locales.mjs (node --test)
 │   └── fixtures/               # Stand-in Claude Code and Codex for the Chat view E2E (Linux)
 ├── website/                    # Documentation site (Astro Starlight, EN + VI)
 ├── .github/workflows/          # CI, Release Please, release, website deploy (see CI/CD Workflows)
