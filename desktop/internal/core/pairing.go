@@ -274,10 +274,8 @@ func (b *Backend) Check(ctx context.Context) error {
 		return ctx.Err()
 	}
 	// Not one another check, or an update, started meanwhile.
-	b.Link.restartIf(func(s *yamux.Session) bool { return s == used })
-	// It may have waited for another start.
-	if ctx.Err() != nil {
-		return ctx.Err()
+	if err := b.Link.restartIf(ctx, func(s *yamux.Session) bool { return s == used }); err != nil {
+		return err
 	}
 	return b.Link.Check(ctx)
 }

@@ -131,6 +131,12 @@ func runFakeLink(mode string) {
 	case "silent":
 		time.Sleep(time.Minute)
 		os.Exit(0)
+	case "then-silent":
+		// It greets until its marker exists, then as "silent".
+		if _, err := os.Stat(filepath.Join(os.Getenv("CORE_FAKE_APP_DIR"), "silent")); err == nil {
+			time.Sleep(time.Minute)
+			os.Exit(0)
+		}
 	}
 	version := "9.9.9"
 	switch mode {
