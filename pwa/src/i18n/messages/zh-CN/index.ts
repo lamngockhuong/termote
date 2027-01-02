@@ -2,6 +2,7 @@ import type { Messages } from '../en'
 import type { PartialTranslation } from '../types'
 import chat from './chat'
 import common from './common'
+import help from './help'
 import shell from './shell'
 import tour from './tour'
 import welcome from './welcome'
@@ -10,6 +11,7 @@ import welcome from './welcome'
 export default {
   ...chat,
   ...common,
+  ...help,
   ...shell,
   ...tour,
   ...welcome,
