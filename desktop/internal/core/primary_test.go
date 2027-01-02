@@ -603,3 +603,45 @@ func TestSendLink(t *testing.T) {
 	}
 	rec.waitLink(t, link)
 }
+
+// A copy that quits cuts a launch it had not accepted yet: SendLink goes on
+// to the copy that takes over, as the link was never read.
+func TestSendLinkCutByAClosingCopy(t *testing.T) {
+	shortClaimWaits(t)
+	dir := t.TempDir()
+	ln, done, err := listenInstance(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := DeepLink{Group: "g", Tab: "t", Pane: "p"}
+	sent := make(chan error, 1)
+	go func() { sent <- SendLink(dir, link.Query()) }()
+	c, err := ln.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln.Close()
+	done()
+	c.Close()
+	_, rec := serveLinks(t, openLock(t, dir))
+	if err := <-sent; err != nil {
+		t.Fatal(err)
+	}
+	rec.waitLink(t, link)
+}
+
+// SendLink gives up on a copy from before deep links, well before the
+// handover's time.
+func TestSendLinkToACopyWithoutLinks(t *testing.T) {
+	shortClaimWaits(t)
+	claimWaits.handover = time.Minute
+	dir := t.TempDir()
+	servePrimary(t, openLock(t, dir))
+	start := time.Now()
+	if err := SendLink(dir, DeepLink{Group: "g", Tab: "t"}.Query()); !errors.Is(err, errNoOpen) {
+		t.Fatalf("SendLink: %v", err)
+	}
+	if time.Since(start) > claimWaits.handover/2 {
+		t.Fatal("waited for the handover's time")
+	}
+}
