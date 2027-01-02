@@ -12,13 +12,10 @@ import "fmt"
 const localLabel = "This computer"
 
 // NativeText is the text key of the native dialogs and menu in lang
-// (English when lang has none), formatted with a when given. An argument
+// (lookupText: English when lang has none), formatted with a when given. An argument
 // that is this computer's label takes lang's words for it inside a sentence.
 func NativeText(lang, key string, a ...any) string {
-	s, ok := nativeTexts[lang][key]
-	if !ok {
-		s = nativeTexts["en"][key]
-	}
+	s := lookupText(nativeTexts, lang, key)
 	if len(a) == 0 {
 		return s
 	}

@@ -286,20 +286,18 @@ func jobLink(machine, id string) string {
 // compose is the notification of ev; ok false when it shows none.
 func (f *Feed) compose(ctx context.Context, b *Backend, ev feedEvent) (Notification, bool) {
 	prefs := f.proxy.Prefs
-	text := texts[prefs.Locale()]
-	if text == nil {
-		text = texts["en"]
-	}
+	lang := prefs.Locale()
+	text := func(key string) string { return noteText(lang, key) }
 	switch ev.Kind {
 	case "settings":
-		return Notification{ID: "termote-settings", Title: text["settings"], Link: "/"}, true
+		return Notification{ID: "termote-settings", Title: text("settings"), Link: "/"}, true
 	case "worktree-setup":
-		return Notification{ID: "termote-worktree-setup", Title: text["worktreeSetup"], Link: "/"}, true
+		return Notification{ID: "termote-worktree-setup", Title: text("worktreeSetup"), Link: "/"}, true
 	}
 	// A schedule's event, or a proposed trigger's, names none: the Plan shows
 	// them.
 	if head, ok := scheduleHeads[ev.Kind]; ok {
-		return Notification{ID: "termote-" + strings.ReplaceAll(ev.Kind, "_", "-"), Title: text[head], Link: planLink}, true
+		return Notification{ID: "termote-" + strings.ReplaceAll(ev.Kind, "_", "-"), Title: text(head), Link: planLink}, true
 	}
 	if head, ok := jobHeads[ev.Kind]; ok {
 		if !machineIDRe.MatchString(ev.JobID) {
@@ -316,12 +314,12 @@ func (f *Feed) compose(ctx context.Context, b *Backend, ev feedEvent) (Notificat
 			body = ""
 		}
 		if body == "" {
-			body = text["jobOther"]
+			body = text("jobOther")
 			if ev.Kind == "job_review" {
-				body = text["jobFallback"]
+				body = text("jobFallback")
 			}
 		}
-		return Notification{ID: "termote-job-" + ev.JobID, Title: text[head], Body: body, Link: jobLink(machine, ev.JobID)}, true
+		return Notification{ID: "termote-job-" + ev.JobID, Title: text(head), Body: body, Link: jobLink(machine, ev.JobID)}, true
 	}
 	if ev.Kind != "blocked" && ev.Kind != "done" || ev.GroupID == "" || ev.TabID == "" || ev.PaneID == "" {
 		return Notification{}, false
@@ -333,7 +331,7 @@ func (f *Feed) compose(ctx context.Context, b *Backend, ev feedEvent) (Notificat
 		return Notification{}, false
 	}
 	machine := eventMachine(ev)
-	n := Notification{ID: ev.PaneID, Title: text[ev.Kind], Link: paneLink(machine, ev), machine: machine, pane: ev.PaneID}
+	n := Notification{ID: ev.PaneID, Title: text(ev.Kind), Link: paneLink(machine, ev), machine: machine, pane: ev.PaneID}
 	if machine != "" {
 		n.ID = machine + "/" + ev.PaneID
 	}
@@ -347,7 +345,7 @@ func (f *Feed) compose(ctx context.Context, b *Backend, ev feedEvent) (Notificat
 			agent = cleanName(names.agent)
 		}
 		if agent == "" {
-			agent = text["agent"]
+			agent = text("agent")
 		}
 		var place []string
 		for _, s := range []string{cleanName(names.group), names.tab} {

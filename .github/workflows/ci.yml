@@ -372,7 +372,7 @@ jobs:
           go test -count=1 ./...
           # A release build (-tags production, scripts/package-desktop.sh)
           # links Wails without DevTools.
-          go test -count=1 -tags production -run 'TestReleaseBuild' .
+          go test -count=1 -tags production -run 'TestReleaseBuild' . ./internal/core
 
       # The Wails fork go.mod links keeps each Windows menu build's command
       # IDs in one block (wailsapp/wails#6728); TestWailsMenuCommandIDsNeverRestart

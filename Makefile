@@ -140,7 +140,7 @@ test-go:
 # that a release build (-tags production) links Wails without DevTools.
 test-desktop:
 	cd desktop && go test ./...
-	cd desktop && go test -tags production -run 'TestReleaseBuild' .
+	cd desktop && go test -tags production -run 'TestReleaseBuild' . ./internal/core
 
 # Not part of `make test`: needs hc on PATH. Each test starts a core of its
 # own in a temporary directory and stops it; your own core is never reached.

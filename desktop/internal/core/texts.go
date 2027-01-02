@@ -17,8 +17,11 @@ import (
 //     shown: it holds no markup.
 //   - notify: the notifications, with the words of pwa/public/notify-sw.js.
 //
-// A text with verbs takes the same arguments, in the same order, in every
-// language.
+// English and Vietnamese are complete. Any other language may lack texts, and
+// shows the English ones (lookupText); its file may come before the app offers
+// it (locales in prefs.go). A text with verbs takes the same arguments in every
+// language, in another order with indexed verbs (%[2]s), and holds the markup
+// of its English and no other (texts_test.go).
 //
 //go:embed texts/*.json
 var textFiles embed.FS
@@ -48,3 +51,18 @@ func loadTexts() (native, notify map[string]map[string]string) {
 	}
 	return native, notify
 }
+
+// lookupText is the text key of table in lang: the English one when lang has
+// none or an empty one, and the key itself when English has none either, so
+// that no title, button or notification is ever empty.
+func lookupText(table map[string]map[string]string, lang, key string) string {
+	for _, l := range []string{lang, "en"} {
+		if s := table[l][key]; strings.TrimSpace(s) != "" {
+			return s
+		}
+	}
+	return key
+}
+
+// noteText is the text key of the notifications in lang.
+func noteText(lang, key string) string { return lookupText(texts, lang, key) }

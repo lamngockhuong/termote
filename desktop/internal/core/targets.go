@@ -237,7 +237,7 @@ func (s *SettingsStore) SignedIn(t Target) bool {
 
 // SetLocale saves the page's language: only one the app speaks.
 func (s *SettingsStore) SetLocale(locale string) error {
-	if !slices.Contains(locales, locale) {
+	if !speaks(locale) {
 		return errors.New("unknown language")
 	}
 	return s.change(func(st *Settings) { st.Locale = locale })
@@ -246,7 +246,7 @@ func (s *SettingsStore) SetLocale(locale string) error {
 // SavedLocale is the language saved in dir: "en" for none or one the app
 // does not speak (the file is the user's to edit).
 func SavedLocale(dir string) string {
-	if l := LoadSettings(dir).Locale; slices.Contains(locales, l) {
+	if l := LoadSettings(dir).Locale; speaks(l) {
 		return l
 	}
 	return "en"
