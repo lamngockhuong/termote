@@ -595,10 +595,10 @@ Tính năng chạy với Herdr 0.9.2 trở lên, tmux, Zellij và herdr-core, tr
   trùng một thư mục và cái thứ hai bị từ chối. Với tmux và Zellij, group mới mang tên theo slug nếu
   bạn không đặt tên; nếu đã có group trùng tên, checkout vẫn được giữ và **Mở worktree** sẽ mở nó.
 - **Mở worktree** liệt kê các worktree khác của repo: cái đang mở thì được hiện, cái đã đóng thì
-  được mở lại. Nút thùng rác ở cuối mỗi dòng xóa worktree đó, dù đang mở hay đã đóng, và cũng hỏi như
-  **Xóa worktree** bên dưới; danh sách vẫn mở nên bạn xóa tiếp được cái khác. Worktree đã đóng được xóa
-  thẳng, không phải mở lên trước, nhưng bị từ chối khi còn terminal của group nào đó đang làm việc trong
-  thư mục của nó. Với một [máy](/vi/usage/machines/) chạy Termote cũ hơn, chỉ worktree đang mở mới có nút này.
+  được mở lại. Nút thùng rác ở cuối mỗi dòng dùng để xóa worktree đó, dù đang mở hay đã đóng, với các câu hỏi
+  giống **Xóa worktree** bên dưới; danh sách vẫn mở nên bạn có thể xóa liền nhiều worktree. Worktree đã
+  đóng được xóa thẳng, không cần mở lên trước, nhưng Termote sẽ từ chối nếu còn terminal của bất kỳ group
+  nào đang làm việc trong thư mục của nó. Với một [máy](/vi/usage/machines/) chạy Termote cũ hơn, chỉ worktree đang mở mới có nút này.
 - **Xóa worktree**, trên group của chính worktree đó, nêu nhánh và thư mục rồi hỏi trước.
   Thao tác này dừng các terminal của group, đóng group và xóa thư mục, kể cả các file git bỏ qua
   (`.env`, `node_modules`); nhánh được giữ lại. Nếu trong thư mục bị git bỏ qua
@@ -619,7 +619,7 @@ tính là worktree khi pane đầu tiên của nó (ở tab đầu tiên) làm v
 mở hoặc vừa `cd` sang có thể mất vài giây mới hiện dưới repo của nó.
 
 Với Herdr, tạo và xóa chạy git với cấu hình của chính bạn, kể cả hook, như khi bạn tự gõ lệnh. Riêng
-worktree đã đóng xóa từ danh sách **Mở worktree** thì do git của Termote xóa, nên hook của bạn không chạy. Với
+worktree đã đóng mà bạn xóa từ danh sách **Mở worktree** thì do git của Termote xóa, nên hook của bạn không chạy. Với
 tmux, Zellij và herdr-core, Termote tự chạy git, tắt hook (không có `post-checkout`) và tắt filter
 khi checkout: repo dùng Git LFS sẽ chỉ có các file pointer, hãy chạy `git lfs pull` trong terminal
 của worktree mới. Tên nhánh có khoảng trắng, ký tự điều khiển hoặc ký tự vô hình bị từ chối.
@@ -709,7 +709,7 @@ Phiên được quản lý qua các endpoint `/api/mux/*` của Termote:
 | `/api/mux/worktrees?groupId=` | GET  | Các worktree và nhánh local của group (`caps.worktrees`) |
 | `/api/mux/worktrees`        | POST   | Tạo worktree (nội dung `{groupId, branch, base, label}`) |
 | `/api/mux/worktrees/open`   | POST   | Mở worktree (nội dung `{groupId, branch}`)       |
-| `/api/mux/worktrees/{id}`   | DELETE | Gỡ group worktree (nội dung `{force, path, branch}`; kèm `closed: true` thì `{id}` là một group của repo, còn worktree cần xóa là cái không group nào hiện) |
+| `/api/mux/worktrees/{id}`   | DELETE | Gỡ group worktree (nội dung `{force, path, branch}`; khi có `closed: true`, `{id}` là một group của repo, còn worktree cần xóa là worktree không hiện trong group nào) |
 
 ## Xử lý sự cố
 
