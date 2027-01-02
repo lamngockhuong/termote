@@ -91,7 +91,7 @@ export default {
   'settings.server.done.stop': 'Termote 已停止。',
   'settings.server.done.restart': 'Termote 已重新启动。',
   'settings.options.intro':
-    '此 Termote 的运行选项。所有更改会一起应用，只重新启动一次；如果 Termote 未能恢复运行，应用会还原为原来的选项。',
+    '此 Termote 的运行选项。所有更改会一起应用，只重新启动一次；如果 Termote 未能恢复运行，应用会恢复原来的选项。',
   'settings.options.access': '访问',
   'settings.options.port': '端口',
   'settings.options.web': '网页访问（TCP 端口）',
@@ -171,7 +171,7 @@ export default {
   'settings.phone.wslNatSome':
     '未列出它的局域网地址：WSL 运行在 NAT 模式下，手机无法访问这些地址。',
   'settings.phone.hidden_other':
-    '未列出 {count} 个虚拟网络（Docker、虚拟机、VPN）的地址。',
+    '未列出虚拟网络（Docker、虚拟机、VPN）的 {count} 个地址。',
   'settings.phone.address': '地址',
   'settings.phone.firewall':
     '手机必须连接到同一网络。如果打不开，可能是这台电脑的防火墙拦截了此端口。',
@@ -188,7 +188,7 @@ export default {
     '登录验证已关闭：打开链接即可使用 Termote，无需密码。',
   'settings.phone.plainQr': '地址的二维码',
   'settings.phone.plainHint':
-    '手机需要再用你设置的密码登录。Termote 不保存密码，因此无法在这里显示。配对更安全：可以单独撤销某台设备的配对。',
+    '手机还需要用你设置的密码登录。Termote 不保存密码，因此无法在这里显示。配对更安全：可以单独撤销某台设备的配对。',
   'settings.phone.scan': '用手机扫描，或在手机上打开链接。',
   'settings.phone.fullWarn':
     '扫描的人能像你一样在所有终端中输入，并更改你的文件。请只用自己的手机扫描。',
@@ -483,7 +483,7 @@ export default {
     '只有用安装程序或 Homebrew 安装的 Termote，或从源码目录运行的 Termote，才能用作状态栏。',
   'settings.planLimitsStatusline.unavailable': '此服务器不支持。',
   'settings.planLimitsStatusline.changed':
-    '未还原“{name}”：Termote 设置状态栏之后，它又被更改过',
+    '未还原“{name}”中的状态栏：Termote 设置之后，它又被更改过',
   'settings.planLimitsStatusline.lastAt': '上次收到数据：{ago}',
   'settings.planLimitsDocs': '读取哪些内容，有哪些风险',
   'settings.planLimitsConsent.title': '读取智能体的登录信息？',
@@ -516,7 +516,7 @@ export default {
     '机器有余力时，Termote 会逐个启动你已批准运行的任务。默认关闭。',
   'settings.dispatch.browserOnly': '只有登录此服务器的浏览器才能更改',
   'settings.dispatch.browserOnlyMachine':
-    '只有登录了提供此页面的 Termote 的浏览器才能更改',
+    '浏览器要先登录提供此页面的 Termote，才能更改',
   'settings.dispatch.machine': '这是当前打开的机器“{machine}”的设置',
   'settings.dispatch.confirm.title': '在“{machine}”上开启“自动化”？',
   'settings.dispatch.confirm.body':
@@ -627,7 +627,7 @@ export default {
   'settings.save': '保存',
   'settings.changedElsewhere': '已在其他设备上更改',
   'settings.deletedElsewhere': '已在其他设备上删除',
-  'settings.loadTheirs': '加载对方的版本',
+  'settings.loadTheirs': '加载其他设备的版本',
   'settings.keepMine': '保留我的版本',
   'settings.saveAsNew': '另存为新条目',
   'settings.nameTooLong': '名称超过了 {max} 个字符',
@@ -653,7 +653,7 @@ export default {
   'settings.devices.validUntil': '有效期至 {date}',
   'settings.devices.revoked': '已撤销“{name}”的配对',
   'settings.devices.revokedAlso':
-    '已撤销“{name}”的配对，由它配对的设备也已撤销：{names}',
+    '已撤销“{name}”的配对，由它配对的设备也已一并撤销配对：{names}',
   'settings.devices.revokeFailed': '无法撤销“{name}”的配对，请重试',
   'settings.devices.none': '还没有已配对的设备。',
   'settings.devices.list': '已配对的设备',
@@ -668,7 +668,7 @@ export default {
     '“{name}”会在下次发出请求时退出登录，它打开的终端也会关闭。',
   'settings.devices.confirmPaired': '由它配对的设备也会一并撤销配对：{names}。',
   'settings.devices.confirmFull':
-    '拥有完整权限的设备可以在运行 Termote 的电脑上打开终端。要确保它没有留下任何可用的东西，请再运行 <code>termote start --fresh</code>。',
+    '拥有完整权限的设备可以在运行 Termote 的电脑上打开终端。要让它可能留下的登录全部失效，请再运行 <code>termote start --fresh</code>。',
   'settings.signins.intro':
     '退出登录会使浏览器的 cookie 失效。如果密码可能已被他人知道，请运行 <code>termote start --fresh</code>。',
   'settings.signins.viaForm': '登录表单',
@@ -731,7 +731,7 @@ export default {
   'settings.updates.runInTab': '在新标签页中运行',
   'settings.updates.startingRun': '正在打开标签页…',
   'settings.updates.runInApp': '更新 Termote',
-  'settings.updates.startingApp': '正在请求应用…',
+  'settings.updates.startingApp': '正在启动更新…',
   'settings.updates.appRefused': '桌面应用未能启动更新',
   'settings.updates.versions': '应用 v{app} · 服务器 v{server}',
   'settings.updates.runWithApp': '更新 Termote 和应用',
@@ -823,7 +823,7 @@ export default {
   'settings.backendSwitch.agent.session_live': '它的会话已在另一个进程中打开',
   'settings.backendSwitch.agent.session_not_found': '在新窗格中找不到它的会话',
   'settings.backendSwitch.agent.shared': '另一个进程也打开了它的会话',
-  'settings.backendSwitch.agent.skipped': '没有供它使用的窗格',
+  'settings.backendSwitch.agent.skipped': '没有为它创建新窗格',
   'settings.backendSwitch.agent.started_there': '它不是从 {to} 一起切换过来的',
   'settings.backendSwitch.agent.status': '状态未知',
   'settings.backendSwitch.agent.target_busy':
@@ -883,7 +883,7 @@ export default {
   'settings.backend.warn.ends_sessions':
     '请先停止 psmux。这会结束所有会话，包括 Termote 的会话。',
   'settings.backend.warn.restart_backend':
-    '正在运行的服务器仍是 {version}。你重新启动它之后才会使用新版本，而重新启动会结束它的会话。Termote 不会替你重新启动它。',
+    '正在运行的后端仍是 {version}。你重新启动它之后才会使用新版本，而重新启动会结束它的会话。Termote 不会替你重新启动它。',
   'settings.star.prompt':
     '已更新到 v{version}。如果 Termote 对你有帮助，欢迎在 GitHub 上点个 Star，让更多人看到它。',
   'settings.star.link': '在 GitHub 上点 Star',
@@ -1112,7 +1112,8 @@ export default {
   'settings.diff.skip.invalid': '已跳过：不是它支持的值',
   'settings.diff.skip.device': '已跳过：此设备不能使用',
   'settings.diff.skip.deviceOnly': '已跳过：需要在每台设备上单独设置',
-  'settings.diff.skip.noTheme': '已跳过：此浏览器没有可用于该模式的这个主题',
+  'settings.diff.skip.noTheme':
+    '已跳过：此浏览器没有这个主题，或它不适用于该模式',
   'settings.diff.skip.themesFull': '已跳过：已有 {max} 个主题',
   'settings.diff.colorTheme': '我的主题',
   'settings.diff.themeNew': '无',
@@ -1127,9 +1128,10 @@ export default {
   'settings.lan.blockDesc':
     '开启后，只有与受信任的网络处于同一子网的设备才能连接。来自网络的其他连接一律拒绝，包括 VPN 和其他 Wi-Fi。运行 Termote 的电脑自己始终可以连接。',
   'settings.lan.served': '目前只有 {subnets} 中的设备可以通过局域网连接。',
-  'settings.lan.noEffect': '未生效：此系统不让 Termote 得知它所在的网络。',
+  'settings.lan.noEffect':
+    '未生效：在此系统上，Termote 无法得知电脑连接了哪些网络。',
   'settings.lan.fileUnusable':
-    '无法读取已保存的网络，因此目前没有受信任的网络，此开关也视为已开启。关闭它会新建一份列表，旧文件会保留在旁边。',
+    '无法读取已保存的网络，因此目前没有受信任的网络，此开关也视为已开启。关闭它会新建一份列表，旧文件会保留在同一文件夹中。',
   'settings.lan.trusted': '受信任的网络',
   'settings.lan.none': '还没有受信任的网络。',
   'settings.lan.inUse': '正在使用',
@@ -1152,7 +1154,7 @@ export default {
   'settings.lan.undone': '连接中断，没有任何更改。请重试。',
   'settings.group.machines': '机器',
   'settings.machines.intro':
-    '此 Termote 通过 SSH 连接的其他电脑，会列在侧边栏中。添加时使用你自己的 ssh（包括 ~/.ssh/config 和其中的跳板机）；应用会在连接前询问你，显示那台机器提供的主机密钥，并在那里安装任何东西之前再次询问。',
+    '此 Termote 通过 SSH 连接的其他电脑，会列在侧边栏中。添加时使用你自己的 ssh（包括 ~/.ssh/config 和其中的跳板机）；应用会在连接前询问你，并显示那台机器提供的主机密钥；在那里安装任何东西之前，还会再次询问。',
   'settings.machines.viewIntro':
     '此 Termote 通过 SSH 连接的其他电脑，可以从侧边栏打开。',
   'settings.machines.viewManage':
@@ -1164,7 +1166,7 @@ export default {
   'settings.machines.disableNamed': '停用“{name}”',
   'settings.machines.enableNamed': '启用“{name}”',
   'settings.machines.disabled': '已停用“{name}”，Termote 不再连接它。',
-  'settings.machines.retryOnline': '“{name}”已重新在线。',
+  'settings.machines.retryOnline': '“{name}”已恢复在线。',
   'settings.machines.retryStill': '仍无法连接“{name}”：{status}。',
   'settings.machines.retryFailed': '无法重试连接“{name}”。',
   'settings.machines.removeNamed': '移除“{name}”',
@@ -1251,12 +1253,12 @@ export default {
     '托盘、后台、关闭窗口、退出、程序坞、保持唤醒、睡眠、休眠、电池、全局快捷键、热键、缩放、界面大小、文字大小、登录、启动、开机启动、自动启动、更新、自动更新、下载更新',
   'settings.desktopApp.closeToBackground': '关闭窗口后继续在后台运行',
   'settings.desktopApp.closeToBackgroundDesc.tray':
-    '通知和等你处理的智能体数量会继续更新。要退出，请在托盘图标的菜单中选择“退出 Termote”。',
+    '通知以及在等你的智能体数量会继续更新。要退出，请在托盘图标的菜单中选择“退出 Termote”。',
   'settings.desktopApp.closeToBackgroundDesc.dock':
     '通知和程序坞图标上的数量会继续更新。要退出，请按 Cmd+Q，或在程序坞图标的菜单中选择“退出”。',
   'settings.desktopApp.autoDownloadUpdates': '自动下载更新',
   'settings.desktopApp.autoDownloadUpdatesDesc':
-    '在后台下载并校验应用的新版本，然后等你重新启动。关闭应用时会安装。未经你同意，不会更新服务器。',
+    '在后台下载并校验应用的新版本，然后等你重新启动。退出应用时也会安装。未经你同意，不会更新服务器。',
   'settings.desktopApp.debug': '调试模式',
   'settings.desktopApp.debugDesc':
     '在应用日志中额外记录：托盘图标的点击、菜单等待重建的时间，以及每个窗口的显示、隐藏、获得焦点、最小化和关闭。窗口只记录编号，不记录标题、链接或文本。24 小时后自动关闭。',
@@ -1268,7 +1270,7 @@ export default {
     '你的桌面环境不显示托盘图标，因此关闭窗口会退出 Termote。',
   'settings.desktopApp.launchAtLogin': '登录系统时打开 Termote',
   'settings.desktopApp.launchAtLoginDesc.tray':
-    '启动后隐藏在托盘中，通知和等你处理的智能体数量立即可用。',
+    '启动后隐藏在托盘中，通知以及在等你的智能体数量立即可用。',
   'settings.desktopApp.launchAtLoginDesc.dock':
     '启动后隐藏在程序坞中，通知和图标上的数量立即可用。',
   'settings.desktopApp.launchAtLoginDesc.minimised':
@@ -1343,7 +1345,7 @@ export default {
   'settings.desktopApp.shortcuts.desc':
     '正在使用其他应用，或 Termote 已隐藏时也有效。你选择按键之前，不会设置任何快捷键。',
   'settings.desktopApp.shortcuts.toggle': '显示或隐藏 Termote',
-  'settings.desktopApp.shortcuts.nextWaiting': '下一个等你处理的智能体',
+  'settings.desktopApp.shortcuts.nextWaiting': '下一个在等你的智能体',
   'settings.desktopApp.shortcuts.notSet': '未设置',
   'settings.desktopApp.shortcuts.needsModifier':
     '请将 {mod} 或 {meta} 与其他按键组合使用',
@@ -1405,12 +1407,12 @@ export default {
     '消息中不含链接，因为此服务器没有保存其他设备能打开的地址。请通过局域网或 Tailscale 地址打开 Termote，然后重新保存。',
   'settings.alertWebhook.blocked': '等你处理',
   'settings.alertWebhook.done': '一轮结束',
-  'settings.alertWebhook.jobReview': '任务可以审查',
+  'settings.alertWebhook.jobReview': '任务可以审查了',
   'settings.alertWebhook.jobCiFailed': '检查未通过',
   'settings.alertWebhook.jobMerged': '拉取请求已合并',
-  'settings.alertWebhook.jobPrReview': '拉取请求有新的审查',
+  'settings.alertWebhook.jobPrReview': '拉取请求有新的审查意见',
   'settings.alertWebhook.jobDispatchFailed': 'Termote 未能启动任务',
-  'settings.alertWebhook.scheduleMissed': '定时任务未按时运行',
+  'settings.alertWebhook.scheduleMissed': '定时任务未按时启动',
   'settings.alertWebhook.link': '附上窗格链接',
   'settings.alertWebhook.offTitle': '停止发送提醒？',
   'settings.alertWebhook.offBody': '此服务器上保存的{preset}目标会被移除。',
