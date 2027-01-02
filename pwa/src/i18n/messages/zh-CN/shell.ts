@@ -227,7 +227,7 @@ export default {
   'shell.gate.advice.keep_other':
     '从最近 {count} 条命令来看，这台机器不需要调整槽位数量。',
   'shell.gate.advice.notEnough':
-    '数据还不够，暂时无法给出建议。已有 {commands} 条命令、{days} 天的数据；需要 3 天内至少 30 条。',
+    '数据还不够，暂时无法给出建议。已有 {commands} 条命令、{days} 天的数据；至少需要 30 条命令、3 天的数据。',
   'shell.gate.advice.notMeasured': '无法给出建议：缺少这段时间的机器负载数据。',
   'shell.gate.slotsUnknown': '共 {limit} 个槽位，已用数量未知',
   'shell.gate.queueUnknown': '队列情况未知',
