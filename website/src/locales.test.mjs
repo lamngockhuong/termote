@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { ARCHIVED, MOVED } from "./archived.mjs";
 import { anyLocale, ENGLISH, englishPath, LOCALES, localeOfPath, pathPrefix } from "./locales.mjs";
-import { sitePages } from "./site-pages.mjs";
+import { SOURCE_MARK, sitePages, WHOLE_PAGES } from "./site-pages.mjs";
 
 const WEBSITE = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 // With a language whose folder is not its tag
@@ -55,21 +55,13 @@ test("the pages with a source file, from the docs and from src/pages", () => {
   for (const path of pages) assert.match(path, /^\/(?:[^/]+\/)*$/);
 });
 
-// A page translated as a whole file names the English one it was made from
-// and that file's SHA-256 then, so that a later change of it can be told
-const WHOLE_PAGES = [
-  ["content/docs", "index.mdx"],
-  ["pages", "download.astro"],
-  ["pages", "themes.astro"],
-];
-
 test("a page translated as a whole names its English source and hash", () => {
   for (const { prefix } of LOCALES.slice(1)) {
     for (const [folder, page] of WHOLE_PAGES) {
       const file = resolve(WEBSITE, "src", folder, prefix, page);
-      const mark = /^(?:#|\/\/) translation-source: (\S+) sha256:[0-9a-f]{64}$/m.exec(readFileSync(file, "utf8"));
+      const mark = SOURCE_MARK.exec(readFileSync(file, "utf8"));
       assert.ok(mark, `${file} has no translation-source line`);
-      const source = resolve(dirname(file), mark[1]);
+      const source = resolve(dirname(file), mark[2]);
       assert.equal(source, resolve(WEBSITE, "src", folder, page));
       assert.ok(existsSync(source));
     }
