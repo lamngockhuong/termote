@@ -64,13 +64,18 @@ its own, fetched when it is wanted; no such language is offered today.
 - At start the app waits for it at most 1 second, on the page's own background, then shows in English
   and changes when it comes (`pwa/src/i18n/catalogs.ts#renderWhenReady`, `#FIRST_RENDER_WAIT_MS`). The
   page preloads the catalog of the saved language (`pwa/vite.config.ts#catalogPreload`).
-- When it cannot be loaded, the app is in English and offers the reload of a new version. It never
-  reloads by itself for it, and keeps the saved language and the push language. It tries again when the
-  browser is back online and when the page is shown again
-  (`pwa/src/utils/app-update.ts#onPreloadError`, `#setCatalogMissing`,
-  `pwa/src/i18n/catalogs.ts#takeCatalogError`, `pwa/src/i18n/i18n-context.tsx#I18nProvider`).
-- The service worker never installs it upfront, and keeps it once fetched, so a picked language works
-  offline (`pwa/vite.config.ts#CATALOG`, `scripts/check-precache.mjs#FORBIDDEN`).
+- When it cannot be loaded, the app is in English and a banner says so, with **Try again**; the banner
+  of a new version takes its place when there is one. The app never reloads by itself for it, and keeps
+  the saved language and the push language. It tries again when the browser is back online and when the
+  page is shown again (`pwa/src/components/catalog-notice.tsx#CatalogNotice`,
+  `pwa/src/utils/app-update.ts#onPreloadError`, `pwa/src/i18n/catalogs.ts#takeCatalogError`,
+  `pwa/src/i18n/i18n-context.tsx#I18nProvider`).
+- Another try asks for the file with a query (`?retry=1`): some browsers keep a failed import for as
+  long as the page lives and would not ask the network for the same address again. Seen in Chromium 147
+  and WebKit 26.0, not in Chromium 156 and WebKit 27.2; Firefox was not tried. The page names the files
+  to the app (`pwa/src/i18n/catalogs.ts#importCatalog`, `pwa/vite.config.ts#catalogPreload`).
+- The service worker never installs it upfront, and keeps it once fetched, without that query, so a
+  picked language works offline (`pwa/vite.config.ts#CATALOG`, `scripts/check-precache.mjs#FORBIDDEN`).
 
 ### The one-time banner
 
@@ -149,7 +154,9 @@ its own, fetched when it is wanted; no such language is offered today.
   (`pwa/src/i18n/messages/en/welcome.ts#welcome.language`),
   `shell.languageNotice.body|english|dismiss`
   (`pwa/src/i18n/messages/en/shell.ts#shell.languageNotice.english`,
-  `#shell.languageNotice.dismiss`).
+  `#shell.languageNotice.dismiss`), `shell.catalog.missing|retry|retrying`
+  (`pwa/src/i18n/messages/en/shell.ts#shell.catalog.missing`, `#shell.catalog.retry`,
+  `#shell.catalog.retrying`).
 - `check-i18n` message: `check-i18n: put interface text in src/i18n/messages and read it with t() …`
   (`pwa/scripts/check-i18n.mjs#main`).
 
@@ -166,7 +173,7 @@ its own, fetched when it is wanted; no such language is offered today.
 - Auto reads the browser's languages when the app renders; it does not listen for a later change of
   the browser's language (`pwa/src/i18n/i18n-context.tsx#I18nProvider`).
 - A catalog that failed to load because the server was unreachable, with the device itself online, is
-  tried again only when the page is shown again (`pwa/src/i18n/i18n-context.tsx#I18nProvider`).
+  tried again by itself only when the page is shown again (`pwa/src/i18n/i18n-context.tsx#I18nProvider`).
 - After an update a language other than English and Vietnamese needs the network once: the new
   version's catalog is not installed with it (`pwa/vite.config.ts#CATALOG`).
 

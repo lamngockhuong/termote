@@ -7,10 +7,15 @@ import {
   useSyncExternalStore,
 } from 'react'
 import { readSettings, useSettings } from '../hooks/use-settings'
-import { setCatalogMissing } from '../utils/app-update'
 import { keepNotifyLocale } from '../utils/notify-locale'
 import { browserLanguages, type Locale, resolveLocale } from '.'
-import { catalogStatus, loadLocale, subscribeCatalogs, tFor } from './catalogs'
+import {
+  type CatalogStatus,
+  catalogStatus,
+  loadLocale,
+  subscribeCatalogs,
+  tFor,
+} from './catalogs'
 import type { MessageKey } from './messages/en'
 import type { Translate } from './translate'
 
@@ -25,17 +30,23 @@ export function wantedLocale(): Locale {
   return resolveLocale(readSettings().language, browserLanguages())
 }
 
+// The same inside it, and whether its catalog is there
+export function useWantedLocale(): { wanted: Locale; status: CatalogStatus } {
+  const { settings } = useSettings()
+  const wanted = resolveLocale(settings.language, browserLanguages())
+  const status = useSyncExternalStore(subscribeCatalogs, () =>
+    catalogStatus(wanted),
+  )
+  return { wanted, status }
+}
+
 // The language picked in Settings (or the browser's), for everything below;
 // <html lang> and the words of a push notification follow it. One whose
 // catalog is being fetched leaves the app in the language it shows until the
 // catalog is there, and one that cannot be had leaves it in English, the
 // push notifications in theirs.
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const { settings } = useSettings()
-  const wanted = resolveLocale(settings.language, browserLanguages())
-  const status = useSyncExternalStore(subscribeCatalogs, () =>
-    catalogStatus(wanted),
-  )
+  const { wanted, status } = useWantedLocale()
   const [shown, setShown] = useState<Locale>(status === 'ready' ? wanted : 'en')
   const locale =
     status === 'ready' ? wanted : status === 'missing' ? 'en' : shown
@@ -51,7 +62,6 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   const missing = status === 'missing'
   useEffect(() => {
-    setCatalogMissing(missing)
     if (!missing) return
     const retry = () => {
       if (document.visibilityState === 'visible') void loadLocale(wanted)

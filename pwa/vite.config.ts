@@ -263,6 +263,8 @@ function renderBlockingEntry(): Plugin {
 
 // Preloads the catalog of the language saved in Settings while the entry is
 // still on its way: a script in the page, where the chunks' names are known.
+// It leaves the names to the app, which needs them to ask for a catalog again
+// (window.termoteCatalogs, src/i18n/catalogs.ts).
 // Nothing with no such catalog among the offered languages.
 function catalogPreload(base: string): Plugin {
   let offered: readonly string[] = LOCALES
@@ -283,7 +285,7 @@ function catalogPreload(base: string): Plugin {
         if (Object.keys(urls).length === 0) return html
         const script = `(function() {
       try {
-        var urls = ${JSON.stringify(urls)};
+        var urls = window.termoteCatalogs = ${JSON.stringify(urls)};
         var saved = JSON.parse(localStorage.getItem('termote-settings') || '{}').language;
         if (!Object.prototype.hasOwnProperty.call(urls, saved)) return;
         var link = document.createElement('link');
@@ -577,6 +579,15 @@ export default defineConfig(({ mode }) => {
                 // One catalog a language and build. No age: the picked
                 // language must still be there after a month offline.
                 expiration: { maxEntries: 10 },
+                // One that came at another try has a query (catalogs.ts): kept
+                // without it, as the next start asks for it. Runs in the
+                // worker, so it uses nothing from here.
+                plugins: [
+                  {
+                    cacheKeyWillBeUsed: async ({ request }) =>
+                      request.url.split('?')[0],
+                  },
+                ],
               },
             },
             {

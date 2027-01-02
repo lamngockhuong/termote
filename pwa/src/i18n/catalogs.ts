@@ -19,6 +19,17 @@ export const LOADERS = import.meta.glob<Catalog>(
   { import: 'default' },
 )
 
+declare global {
+  interface Window {
+    // The built file of each such catalog the page offers, by its language: a
+    // script in the page sets it (catalogPreload in vite.config.ts), none in dev
+    termoteCatalogs?: Record<string, string>
+  }
+}
+
+// How often a catalog's import was tried again on this page
+let retries = 0
+
 // One t per language, made once
 type Ts = Partial<Record<Locale, Translate<MessageKey>>>
 const EN = createT<MessageKey>(en, en, 'en')
@@ -37,6 +48,7 @@ export function resetCatalogsForTest() {
   loading.clear()
   missing.clear()
   errors.clear()
+  retries = 0
 }
 
 // t of a language; English while its catalog is not there
@@ -57,9 +69,20 @@ export function subscribeCatalogs(listener: () => void) {
   return () => listeners.delete(listener)
 }
 
+// A browser may keep a failed import for as long as the page lives, and fail
+// the same import() again without asking the network (Chromium before 156,
+// Safari 26): another try asks for the file under an address it has not
+// failed at. The service worker keeps the file without the query.
+async function importCatalog(locale: Locale): Promise<Catalog> {
+  const file = missing.has(locale) && window.termoteCatalogs?.[locale]
+  if (!file) return LOADERS[`./messages/${locale}/index.ts`]()
+  const url = `${file}?retry=${++retries}`
+  return (await import(/* @vite-ignore */ url)).default
+}
+
 async function fetchCatalog(locale: Locale) {
   try {
-    const messages = await LOADERS[`./messages/${locale}/index.ts`]()
+    const messages = await importCatalog(locale)
     loaded[locale] = createT(messages, en, locale)
     missing.delete(locale)
   } catch (err) {

@@ -33,6 +33,7 @@ import {
   type HistoryTarget,
 } from './components/agent-history-sheet'
 import { AppHeader } from './components/app-header'
+import { CatalogNotice } from './components/catalog-notice'
 import { CommandHistoryDropdown } from './components/command-history-dropdown'
 import type { CommandPaletteProps } from './components/command-palette'
 import { type ConnectionState, isDown } from './components/connection-indicator'
@@ -3433,6 +3434,8 @@ export default function App({
               </Banner>
             )}
           </div>
+          {/* A new version brings its own catalog: that banner alone then */}
+          <CatalogNotice hidden={appUpdate.stale} />
           {settings.language === 'vi' && !settings.languageNoticeSeen && (
             <LanguageNotice
               onEnglish={() => updateSetting('language', 'en')}

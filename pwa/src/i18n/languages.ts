@@ -13,6 +13,10 @@ interface Language {
   // Before the path of its docs, written in English and Vietnamese only: ''
   // (the English page) for any other language
   docsPrefix: '' | '/vi'
+  // Between a name and what it is, where the code joins the two
+  colon: ': ' | '：'
+  // Between two sentences the code joins: none after a full-width 。
+  sentenceGap: ' ' | ''
   // What the Excalidraw editor calls it
   drawingCode: string
   // What the server words an alert webhook in, which knows only these two
@@ -26,6 +30,8 @@ export const LANGUAGES = {
     shortName: 'EN',
     sitePrefix: '',
     docsPrefix: '',
+    colon: ': ',
+    sentenceGap: ' ',
     drawingCode: 'en',
     webhookLang: 'en',
   },
@@ -34,8 +40,21 @@ export const LANGUAGES = {
     shortName: 'VI',
     sitePrefix: '/vi',
     docsPrefix: '/vi',
+    colon: ': ',
+    sentenceGap: ' ',
     drawingCode: 'vi-VN',
     webhookLang: 'vi',
+  },
+  'zh-CN': {
+    name: '简体中文',
+    shortName: '中文',
+    // The website has no pages in it yet: the English ones
+    sitePrefix: '',
+    docsPrefix: '',
+    colon: '：',
+    sentenceGap: '',
+    drawingCode: 'zh-CN',
+    webhookLang: 'en',
   },
 } as const satisfies Record<string, Language>
 

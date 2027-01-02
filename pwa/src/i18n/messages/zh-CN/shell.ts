@@ -1,0 +1,32 @@
+import type en from '../en/shell'
+import type { PartialTranslation } from '../types'
+
+export default {
+  'shell.chip.sessions_other': '{count} 个会话',
+  'shell.tabs.add': '新建会话',
+  'shell.connection.connecting': '正在连接…',
+  'shell.connection.connected': '已连接',
+  'shell.connection.disconnected': '连接已断开',
+  'shell.agent.blocked': '智能体等你处理',
+  'shell.agent.working': '智能体正在工作',
+  'shell.agent.done': '智能体已完成',
+  'shell.agent.idle': '智能体空闲',
+  'shell.view': '视图',
+  'shell.view.agents': '智能体',
+  'shell.header.fontSmaller': '减小字号',
+  'shell.header.fontLarger': '增大字号',
+  'shell.header.exitFullscreen': '退出全屏',
+  'shell.header.enterFullscreen': '进入全屏',
+  'shell.menu.more': '更多',
+  'shell.menu.fontSize': '字号 · {n}',
+  'shell.menu.help': '帮助',
+  'shell.menu.helpGestures': '帮助和手势',
+  'shell.menu.about': '关于',
+  'shell.menu.copyLink': '复制链接',
+  'shell.menu.newWindow': '在新窗口中打开',
+  'shell.menu.logout': '退出登录',
+  'shell.menu.logoutClear': '退出登录并清除此设备的数据',
+  'shell.menu.clearCache': '清除缓存并重新加载',
+  'shell.sidebar.agents': '智能体',
+  'shell.sidebar.new': '新建会话',
+} satisfies PartialTranslation<typeof en>

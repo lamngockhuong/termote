@@ -197,9 +197,9 @@ The PWA's words live in `pwa/src/i18n/messages/<locale>/<area>.ts`, one file per
   `locale: 'en-US'`); `renderWithLocale(ui, 'vi')` from `src/i18n/test-utils.tsx` renders in
   Vietnamese.
 
-`src/i18n/languages.ts` has a row per language (its name, the prefix of its website pages and docs, what
-Excalidraw and the alert webhook call it) and `LOCALES`, the offered ones. Nothing else names a
-language: read the row instead of testing for `vi`. To add one:
+`src/i18n/languages.ts` has a row per language (its name, the prefix of its website pages and docs, the
+colon and the gap between sentences where the code joins two texts, what Excalidraw and the alert webhook call
+it) and `LOCALES`, the offered ones. Nothing else names a language: read the row instead of testing for `vi`. To add one:
 
 1. Write its area files and `src/i18n/messages/<locale>/index.ts`, which imports and spreads them (as `vi`'s does)
    in a default export with `satisfies PartialTranslation<Messages>`, and its row. Keep no text in `index.ts`

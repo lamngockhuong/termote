@@ -1,5 +1,6 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CatalogNotice } from '../components/catalog-notice'
 import { useSettings } from '../hooks/use-settings'
 import {
   onPreloadError,
@@ -63,8 +64,11 @@ const show = () =>
   render(
     <I18nProvider>
       <Show />
+      <CatalogNotice />
     </I18nProvider>,
   )
+const NOTICE =
+  'J could not be loaded, so Termote is in English for now. Check your connection, then try again.'
 // Past the macrotask the failure is looked at in, and what a reload awaits
 const settle = () => act(() => new Promise((r) => setTimeout(r, 20)))
 const saved = () =>
@@ -92,6 +96,7 @@ describe('a catalog that cannot be loaded', () => {
     reload.mockReset()
     put.mockReset()
     delete LOADERS[JA]
+    delete window.termoteCatalogs
     resetCatalogsForTest()
     resetAppUpdate()
     document.documentElement.lang = 'en'
@@ -107,8 +112,10 @@ describe('a catalog that cannot be loaded', () => {
       show()
       await settle()
       expect(
-        screen.getByText('en:Next saved:ja stale:true'),
+        screen.getByText('en:Next saved:ja stale:false'),
       ).toBeInTheDocument()
+      // Not as a new version, which it need not be
+      expect(screen.getByText(NOTICE)).toBeInTheDocument()
       expect(document.documentElement.lang).toBe('en')
       expect(saved()).toBe('ja')
       expect(reload).not.toHaveBeenCalled()
@@ -152,11 +159,49 @@ describe('a catalog that cannot be loaded', () => {
     show()
     act(() => pick(ja))
     await settle()
-    expect(screen.getByText('en:Next saved:ja stale:true')).toBeInTheDocument()
+    expect(screen.getByText('en:Next saved:ja stale:false')).toBeInTheDocument()
     expect(await kept()).toEqual(['vi'])
     act(() => pick('vi'))
     expect(screen.getByText('vi:Tiếp saved:vi stale:false')).toBeInTheDocument()
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument()
     expect(reload).not.toHaveBeenCalled()
+  })
+
+  // The loader keeps failing, as the import() of a browser that keeps a
+  // failed module does. So does the file at an address it failed at once:
+  // the one address the page names must be asked for in another form.
+  it('asks for the file at another address when it tries again', async () => {
+    const source = `if (!globalThis.catalogThere) throw new Error('gone')
+      export default { 'common.next': '次へ' }//`
+    window.termoteCatalogs = {
+      ja: `data:text/javascript,${encodeURIComponent(source)}`,
+    }
+    show()
+    await settle()
+    expect(LOADERS[JA]).toHaveBeenCalledTimes(1)
+    // Still away: said as before, and tried again the next time
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(screen.getByRole('button', { name: 'Trying…' })).toBeDisabled()
+    await settle()
+    expect(screen.getByText(NOTICE)).toBeInTheDocument()
+
+    vi.stubGlobal('catalogThere', true)
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await settle()
+    expect(screen.getByText('ja:次へ saved:ja stale:false')).toBeInTheDocument()
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument()
+    expect(LOADERS[JA]).toHaveBeenCalledTimes(1)
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('leaves the word to another banner', async () => {
+    render(
+      <I18nProvider>
+        <CatalogNotice hidden />
+      </I18nProvider>,
+    )
+    await settle()
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument()
   })
 
   it('still reloads for the chunk of a view', async () => {

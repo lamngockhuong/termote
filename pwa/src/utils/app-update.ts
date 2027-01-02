@@ -44,9 +44,8 @@ export interface ServerInfo {
 export interface AppUpdateState {
   // What the server reported at its last health read
   server: ServerInfo | null
-  // The server runs another version than this page, a new service worker
-  // waits, or the catalog of the app's language cannot be had (an update may
-  // have taken it away): a reload brings the new page.
+  // The server runs another version than this page, or a new service worker
+  // waits: a reload brings the new page.
   stale: boolean
   // reloadToNewVersion is waiting for the new worker (up to two timeouts)
   reloading: boolean
@@ -55,10 +54,9 @@ export interface AppUpdateState {
 const INITIAL: AppUpdateState = { server: null, stale: false, reloading: false }
 let state = INITIAL
 // The reasons for stale: a health read can clear its own (an update rolled
-// back), a catalog that loads in the end its own, nothing the worker's.
+// back), nothing the worker's.
 let versionStale = false
 let workerWaiting = false
-let catalogMissing = false
 let lastCheck = 0
 const listeners = new Set<() => void>()
 
@@ -68,7 +66,7 @@ function setState(next: Partial<AppUpdateState>) {
 }
 
 function setStale() {
-  const stale = versionStale || workerWaiting || catalogMissing
+  const stale = versionStale || workerWaiting
   if (state.stale !== stale) setState({ stale })
 }
 
@@ -86,7 +84,6 @@ export function resetAppUpdate() {
   state = INITIAL
   versionStale = false
   workerWaiting = false
-  catalogMissing = false
   lastCheck = 0
 }
 
@@ -229,21 +226,14 @@ export async function onChunkLoadError(): Promise<void> {
 /**
  * Vite's vite:preloadError: a chunk could not be fetched. A message catalog
  * never reloads the page for it: offline at start, the page would find it
- * missing again and reload for ever. The app goes on in English and tries
- * again (i18n-context.tsx). Vite sends the event just before the import
+ * missing again and reload for ever. The app goes on in English, says so and
+ * tries again (i18n-context.tsx, catalog-notice.tsx). Vite sends the event just before the import
  * rejects, so whose chunk it was is known a task later.
  */
 export function onPreloadError(event: VitePreloadErrorEvent): void {
   setTimeout(() => {
     if (!takeCatalogError(event.payload)) void onChunkLoadError()
   })
-}
-
-// Whether the catalog of the app's language could not be loaded: offers the
-// reload, never starts one
-export function setCatalogMissing(missing: boolean) {
-  catalogMissing = missing
-  setStale()
 }
 
 // A new service worker waits (registerSW's onNeedRefresh), or another tab
