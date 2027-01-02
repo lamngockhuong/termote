@@ -73,8 +73,72 @@ func (d *desktop) askLose(what string) bool {
 	return d.ask(context.Background(), d.tr("unsaved.title."+what), d.tr("unsaved.message"), d.tr("unsaved.yes."+what))
 }
 
-// setUnsaved takes what the page of window id tells.
-func (d *desktop) setUnsaved(id uint, unsaved bool) error { return d.wins.setUnsaved(id, unsaved) }
+// setUnsaved takes what the page of window id tells. Once a window kept
+// while the target was not reached has no changes left (saved, discarded),
+// the target is tried again: the offline page shows when it still is not.
+func (d *desktop) setUnsaved(id uint, unsaved bool) error {
+	if err := d.wins.setUnsaved(id, unsaved); err != nil {
+		return err
+	}
+	if !unsaved && d.wins.takeKept() {
+		d.refreshAsync()
+	}
+	return nil
+}
+
+// pageReplaced forgets the changes of window id's last page, as a new one
+// loads there; a kept window's target is then tried again, as in setUnsaved.
+func (d *desktop) pageReplaced(id uint) {
+	was := d.wins.isUnsaved(id)
+	d.wins.dropUnsaved(id)
+	if was && d.wins.takeKept() {
+		d.refreshAsync()
+	}
+}
+
+// leaveUnreached is what the windows do once the target was not reached: the
+// main one goes to the offline page (main) and the ones Go opened close
+// (others), except those whose page alone holds unsaved changes: they keep
+// it, and go on by themselves once the target is back.
+func (s *windowSet) leaveUnreached() (main bool, others []appWindow) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	// A window being opened closes as it is made.
+	s.epoch++
+	s.kept = false
+	if s.main != nil && s.unsavedLocked(s.main.ID()) {
+		s.kept = true
+	} else {
+		main, s.mainOffline = true, true
+		if s.main != nil {
+			delete(s.pageTitles, s.main.ID())
+		}
+	}
+	for id, w := range s.secondaries {
+		if s.unsaved[id] {
+			s.kept = true
+		} else {
+			others = append(others, w)
+		}
+	}
+	return main, others
+}
+
+// takeKept reports whether windows were kept on an unreached target, and
+// forgets it: true once, for the one that tries the target again.
+func (s *windowSet) takeKept() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	was := s.kept
+	s.kept = false
+	return was
+}
+
+func (s *windowSet) isKept() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.kept
+}
 
 // setUnsaved keeps whether the page of window id holds unsaved changes.
 func (s *windowSet) setUnsaved(id uint, unsaved bool) error {

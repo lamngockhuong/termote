@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -175,5 +176,94 @@ func TestSetUnsavedOfNoWindow(t *testing.T) {
 	td := newTestDesktop(t)
 	if err := td.setUnsaved(9, true); !errors.Is(err, core.ErrNotAWindow) {
 		t.Fatalf("got %v", err)
+	}
+}
+
+// keptHarness is a main window (1) and two Go opened (2, 3) on a target
+// that is not reached until up.
+func keptHarness(t *testing.T) (h *connectHarness, two, three *fakeWindow, up *atomic.Bool) {
+	t.Helper()
+	up = new(atomic.Bool)
+	h = newStartingHarness(t, func(context.Context, *core.Backend) (string, error) {
+		if up.Load() {
+			return "2.54.0", nil
+		}
+		return "", &core.LinkError{NotRunning: true}
+	})
+	h.badge = core.NewBadge(func(int) error { return nil })
+	h.backend = newReachableBackend(t, core.NativeTarget(""))
+	h.wins.setMain(&fakeWindow{id: 1})
+	two, three = &fakeWindow{id: 2}, &fakeWindow{id: 3}
+	for _, w := range []*fakeWindow{two, three} {
+		w.onClose = func() { h.wins.closed(w.id) }
+		epoch, err := h.wins.reserve()
+		if err != nil || !h.wins.add(epoch, w) {
+			t.Fatal("not added", err)
+		}
+		h.wins.lastOpen = time.Time{}
+	}
+	return h, two, three, up
+}
+
+// A server that cannot be reached leaves a page with unsaved changes as it
+// is; the offline page shows once they are gone.
+func TestUnreachedKeepsUnsavedPage(t *testing.T) {
+	for name, end := range map[string]func(*connectHarness){
+		"discarded": func(h *connectHarness) { _ = h.setUnsaved(1, false) },
+		"new page":  func(h *connectHarness) { h.pageReplaced(1) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, two, three, _ := keptHarness(t)
+			_ = h.setUnsaved(1, true)
+			_, _ = h.wins.setPageTitle(1, "work")
+			if h.refreshNow() || h.wins.isOffline() || len(h.sent()) != 0 {
+				t.Fatalf("offline %v, sent %q", h.wins.isOffline(), h.sent())
+			}
+			if two.closes.Load() != 1 || three.closes.Load() != 1 || h.wins.title(1) == h.wins.title(0) {
+				t.Fatalf("closed %d %d, title %q", two.closes.Load(), three.closes.Load(), h.wins.title(1))
+			}
+			// Still asked about as the app quits.
+			if !h.wins.anyUnsaved() {
+				t.Fatal("the changes were forgotten")
+			}
+			end(h)
+			h.bg.Wait()
+			if urls := h.sent(); !h.wins.isOffline() || len(urls) != 1 || urls[0] != "/desktop/offline" {
+				t.Fatalf("offline %v, sent %q", h.wins.isOffline(), urls)
+			}
+		})
+	}
+}
+
+// A window Go opened stays too, alone, and closes once its changes are gone.
+func TestUnreachedKeepsUnsavedWindow(t *testing.T) {
+	h, two, three, _ := keptHarness(t)
+	_ = h.setUnsaved(2, true)
+	h.refreshNow()
+	if !h.wins.isOffline() || two.closes.Load() != 0 || three.closes.Load() != 1 || !h.wins.isUnsaved(2) {
+		t.Fatalf("offline %v, closed %d %d", h.wins.isOffline(), two.closes.Load(), three.closes.Load())
+	}
+	_ = h.setUnsaved(2, false)
+	h.bg.Wait()
+	if two.closes.Load() != 1 {
+		t.Fatal("the window stayed open")
+	}
+}
+
+// Once the target is back the kept page goes on by itself: no navigation,
+// then or as its changes are saved.
+func TestKeptPageGoesOnOnceReached(t *testing.T) {
+	h, _, _, up := keptHarness(t)
+	_ = h.setUnsaved(1, true)
+	h.refreshNow()
+	up.Store(true)
+	h.backOnline()
+	if !h.offlineInfo().Reached || h.wins.isKept() {
+		t.Fatal("the target was not tried again")
+	}
+	_ = h.setUnsaved(1, false)
+	h.bg.Wait()
+	if len(h.sent()) != 0 || h.wins.isOffline() {
+		t.Fatalf("sent %q", h.sent())
 	}
 }

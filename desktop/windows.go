@@ -85,6 +85,9 @@ type windowSet struct {
 	// unsaved are the windows whose page holds changes only it has
 	// (unsaved.go).
 	unsaved map[uint]bool
+	// kept: the target was not reached, and windows with unsaved changes
+	// keep their page (leaveUnreached).
+	kept bool
 	// label names the target when there are several, "" otherwise; lang,
 	// when set, is the page's language, which this computer's label takes.
 	label string
@@ -465,7 +468,7 @@ func (d *desktop) onWindowCreated(w application.Window) {
 	ww.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
 		// A new page: what the one before held is gone. Before the token,
 		// which the page needs to tell of its own.
-		d.wins.dropUnsaved(ww.ID())
+		d.pageReplaced(ww.ID())
 		d.giveToken(ww)
 		d.giveWebAddress(ww)
 		d.syncZoom(ww)

@@ -125,7 +125,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   scheme and host (as the token): when the link has a fragment and the document shows the same path and
   query, it sets `location.hash` (WKWebView would load the page again on any URL Go sets, dropping the
   terminal streams), otherwise it loads the app's origin joined to the link. The windows Go opened close, and the proxy waits for them and for any being opened (2 s at most) **before** it reaches another target; from then until the main window was sent to the new target no window opens (409 `not_ready`), so none loads the new target on a link of the old; they close too when the main window shows
-  the offline page and after the app's update. Closing the main window while the app keeps running in the
+  the offline page (but for one with unsaved changes: Desktop unsaved changes) and after the app's update. Closing the main window while the app keeps running in the
   background (Desktop app settings: the setting on, and a tray icon or macOS's Dock to show it again) only
   hides it (`windowClosing` cancels the close): the windows Go opened stay, and still close at every place
   above. Otherwise, and always once the app quits (`quitting`, set by `quit` and by Wails' `ShouldQuit`,
@@ -181,7 +181,13 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   one question at a time; its words are Go's own. The page can only make the app ask, never quit, and never
   stop a quit the user confirms. Nothing is asked once the app quits for good, as Windows ends the session
   (`sessionEnding`), or for windows Go closes itself. The state is dropped as a new page loads and as its
-  window closes, and does not count under the offline and startup pages.
+  window closes, and does not count under the offline and startup pages. When a connection ends without
+  reaching the target (`unreached`), a window whose state is set keeps its page (`leaveUnreached`): the main one
+  is not sent to the offline page, one Go opened is not closed; the menu, the badge and the other windows
+  change as always. Once its changes are gone, or the event feed is back, the target is tried again, and the
+  offline page shows if it still is not reached. So a page can only put off the offline page, which grants it
+  nothing: the proxy reaches no server meanwhile. A target change and Reload still replace the page without
+  asking.
 - **Desktop webview recovery** (`desktop/internal/core/renderer_gone.go`, `desktop/webview_gone*.go`,
   `desktop/internal/core/proxy.go` `serveCrashed`, `servePage`): when the process of a window's page ends (a
   crash, out of memory, the OS killing it), the app only ever loads again the page that window's own view
