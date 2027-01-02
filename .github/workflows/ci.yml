@@ -163,9 +163,19 @@ jobs:
         working-directory: pwa
         run: pnpm build
 
-      # The document viewers (pdf.js, SheetJS, mammoth) load when first used
+      # The document viewers (pdf.js, SheetJS, mammoth) load when first used,
+      # a language other than English and Vietnamese when it is picked
       - name: Check precache
         run: node scripts/check-precache.mjs pwa/dist/sw.js
+
+      # VITE_I18N_PREVIEW offers a language whose translation is not ready:
+      # its mark (previewMark in pwa/vite.config.ts) is never in a release
+      - name: Check the release previews no language
+        run: |
+          if grep -q termote-i18n-preview pwa/dist/index.html; then
+            echo "::error::the release build was made with VITE_I18N_PREVIEW"
+            exit 1
+          fi
 
       # The demo layer (pwa/src/demo) is built only with --mode demo: the
       # release the server embeds must not hold it (its marker, DEMO_MARKER
@@ -1595,6 +1605,9 @@ jobs:
 
       - name: Run theme library import tests
         run: node --test scripts/import-library-themes.test.mjs
+
+      - name: Run precache check tests
+        run: node --test scripts/check-precache.test.mjs
 
   # install.sh is POSIX sh; macOS has BSD tools and shasum. Cancelled with no
   # step run: no arm64 macOS runner took the job (see go-test).

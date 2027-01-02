@@ -8,6 +8,7 @@ import { build, defineConfig, type Plugin, type Rolldown } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import pkg from './package.json'
+import { LOCALES, offeredLocales } from './src/i18n/languages.ts'
 
 // The packages of the editor's languages and of Vim mode, each imported the
 // first time it is needed (@lezer/lr runs only their grammars). The syntax
@@ -27,6 +28,10 @@ const DOC_ENTRY = /\/src\/components\/document-preview\.tsx$/
 
 // The lazy module FileViewer imports for an Excalidraw file's drawing
 const DRAW_ENTRY = /\/src\/components\/drawing-preview\.tsx$/
+
+// A message catalog other than the app's own two (src/i18n/catalogs.ts), by
+// its language: a chunk of its own, fetched when its language is picked
+const CATALOG = /\/src\/i18n\/messages\/(?!en\/|vi\/)([^/]+)\/[^/]+\.ts$/
 
 // The modules the app reaches without going through DRAW_ENTRY (statically
 // or by import()), known once the build has read them all: any other is
@@ -55,12 +60,16 @@ function drawingModules(): Plugin {
 }
 
 // Where a chunk goes: one made only of the editor's packages under
-// assets/cm/, of the document viewers' under assets/doc/, neither installed
-// upfront by the service worker; any other where Vite puts it
+// assets/cm/, of the document viewers' under assets/doc/, a message catalog
+// under assets/i18n/, none installed upfront by the service worker; any other
+// where Vite puts it
 function chunkFileName({ moduleIds }: { moduleIds: string[] }) {
   const only = (re: RegExp) =>
     moduleIds.length > 0 && moduleIds.every((id) => re.test(id))
   if (only(EDITOR_EXTRA)) return 'assets/cm/[name]-[hash].js'
+  // Every catalog's entry is an index.ts: named by its language instead
+  if (only(CATALOG))
+    return `assets/i18n/${CATALOG.exec(moduleIds[0])![1]}-[hash].js`
   // The viewers' own chunk carries what only they import with it
   if (only(DOC_EXTRA) || moduleIds.some((id) => DOC_ENTRY.test(id)))
     return 'assets/doc/[name]-[hash].js'
@@ -252,6 +261,61 @@ function renderBlockingEntry(): Plugin {
   }
 }
 
+// Preloads the catalog of the language saved in Settings while the entry is
+// still on its way: a script in the page, where the chunks' names are known.
+// Nothing with no such catalog among the offered languages.
+function catalogPreload(base: string): Plugin {
+  let offered: readonly string[] = LOCALES
+  return {
+    name: 'termote-catalog-preload',
+    apply: 'build',
+    configResolved(c) {
+      offered = offeredLocales(c.env.VITE_I18N_PREVIEW, LOCALES)
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, { bundle }) {
+        const urls: Record<string, string> = {}
+        for (const file of Object.keys(bundle ?? {})) {
+          const locale = /^assets\/i18n\/(.+)-[\w-]{8}\.js$/.exec(file)?.[1]
+          if (locale && offered.includes(locale)) urls[locale] = `${base}${file}`
+        }
+        if (Object.keys(urls).length === 0) return html
+        const script = `(function() {
+      try {
+        var urls = ${JSON.stringify(urls)};
+        var saved = JSON.parse(localStorage.getItem('termote-settings') || '{}').language;
+        if (!Object.prototype.hasOwnProperty.call(urls, saved)) return;
+        var link = document.createElement('link');
+        link.rel = 'modulepreload';
+        link.href = urls[saved];
+        document.head.appendChild(link);
+      } catch (e) {}
+    })();`
+        const charset = '<meta charset="UTF-8" />'
+        if (!html.includes(charset)) throw new Error('no <meta charset> to put the catalog preload after')
+        return html.replace(charset, () => `${charset}\n    <script>${script}</script>`)
+      },
+    },
+  }
+}
+
+// Marks the page of a build that offers a language before it is ready
+// (VITE_I18N_PREVIEW): CI refuses a release build that holds it
+function previewMark(): Plugin {
+  let preview: string | undefined
+  return {
+    name: 'termote-i18n-preview-mark',
+    configResolved(c) {
+      preview = c.env.VITE_I18N_PREVIEW
+    },
+    transformIndexHtml: () =>
+      preview
+        ? [{ tag: 'meta', attrs: { name: 'termote-i18n-preview', content: preview } }]
+        : undefined,
+  }
+}
+
 // The demo page's head: its policy, after its last change (one hash per
 // inline script without attributes, the theme script, as the server allows
 // them), and DEMO_HEAD in place of the bare title
@@ -402,6 +466,9 @@ export default defineConfig(({ mode }) => {
       excalidrawAssets(base),
       drawingModules(),
       renderBlockingEntry(),
+      // Before demoHead, which hashes the page's scripts
+      catalogPreload(base),
+      previewMark(),
       mermaidSandbox(base, demo || desktop ? DEMO_CSP.sandbox : undefined),
       ...(demo ? [demoHead()] : []),
       ...(desktop ? [desktopOutput()] : []),
@@ -459,7 +526,8 @@ export default defineConfig(({ mode }) => {
           // Likewise the editor's languages and Vim mode (assets/cm/), and the
           // document viewers with pdf.js's maps, fonts and decoders
           // (assets/doc/), and the Excalidraw editor with its fonts
-          // (assets/drawing/).
+          // (assets/drawing/), and the catalogs of the languages other than
+          // English and Vietnamese (assets/i18n/).
           // The Mermaid sandbox page (Pele inline) likewise.
           globIgnores: [
             '**/assets/mermaid-sandbox-*.html',
@@ -467,6 +535,7 @@ export default defineConfig(({ mode }) => {
             '**/assets/cm/**',
             '**/assets/doc/**',
             '**/assets/drawing/**',
+            '**/assets/i18n/**',
           ],
           // Notification click (and push) handlers: public/notify-sw.js
           importScripts: ['notify-sw.js'],
@@ -498,6 +567,16 @@ export default defineConfig(({ mode }) => {
                 cacheName: 'cm',
                 // About 50 language chunks and Vim mode
                 expiration: { maxEntries: 150, maxAgeSeconds: 30 * 24 * 3600 },
+              },
+            },
+            {
+              urlPattern: ({ url }) => url.pathname.startsWith('/assets/i18n/'),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'i18n',
+                // One catalog a language and build. No age: the picked
+                // language must still be there after a month offline.
+                expiration: { maxEntries: 10 },
               },
             },
             {

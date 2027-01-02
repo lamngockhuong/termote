@@ -1,20 +1,20 @@
-import { createContext, type ReactNode, useContext, useEffect } from 'react'
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { readSettings, useSettings } from '../hooks/use-settings'
+import { setCatalogMissing } from '../utils/app-update'
 import { keepNotifyLocale } from '../utils/notify-locale'
 import { browserLanguages, type Locale, resolveLocale } from '.'
-import { en, type MessageKey } from './messages/en'
-import { vi } from './messages/vi'
-import { createT, type Translate } from './translate'
+import { catalogStatus, loadLocale, subscribeCatalogs, tFor } from './catalogs'
+import type { MessageKey } from './messages/en'
+import type { Translate } from './translate'
 
-// One t per locale, made once
-const T: Record<Locale, Translate<MessageKey>> = {
-  en: createT(en, en, 'en'),
-  vi: createT(vi, en, 'vi'),
-}
-
-export function tFor(locale: Locale): Translate<MessageKey> {
-  return T[locale]
-}
+export { tFor }
 
 // English everywhere until a provider says otherwise (a component rendered
 // on its own, in a test)
@@ -26,14 +26,44 @@ export function wantedLocale(): Locale {
 }
 
 // The language picked in Settings (or the browser's), for everything below;
-// <html lang> and the words of a push notification follow it
+// <html lang> and the words of a push notification follow it. One whose
+// catalog is being fetched leaves the app in the language it shows until the
+// catalog is there, and one that cannot be had leaves it in English, the
+// push notifications in theirs.
 export function I18nProvider({ children }: { children: ReactNode }) {
   const { settings } = useSettings()
-  const locale = resolveLocale(settings.language, browserLanguages())
+  const wanted = resolveLocale(settings.language, browserLanguages())
+  const status = useSyncExternalStore(subscribeCatalogs, () =>
+    catalogStatus(wanted),
+  )
+  const [shown, setShown] = useState<Locale>(status === 'ready' ? wanted : 'en')
+  const locale =
+    status === 'ready' ? wanted : status === 'missing' ? 'en' : shown
+  if (locale !== shown) setShown(locale)
+
+  useEffect(() => {
+    void loadLocale(wanted)
+  }, [wanted])
   useEffect(() => {
     document.documentElement.lang = locale
-    void keepNotifyLocale(locale)
-  }, [locale])
+    if (locale === wanted) void keepNotifyLocale(locale)
+  }, [locale, wanted])
+
+  const missing = status === 'missing'
+  useEffect(() => {
+    setCatalogMissing(missing)
+    if (!missing) return
+    const retry = () => {
+      if (document.visibilityState === 'visible') void loadLocale(wanted)
+    }
+    window.addEventListener('online', retry)
+    document.addEventListener('visibilitychange', retry)
+    return () => {
+      window.removeEventListener('online', retry)
+      document.removeEventListener('visibilitychange', retry)
+    }
+  }, [missing, wanted])
+
   return <I18nContext.Provider value={locale}>{children}</I18nContext.Provider>
 }
 
