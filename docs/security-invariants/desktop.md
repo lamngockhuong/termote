@@ -192,7 +192,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   change as always. Once its changes are gone, or the event feed is back, the target is tried again, and the
   offline page shows if it still is not reached. So a page can only put off the offline page, which grants it
   nothing: the proxy reaches no server meanwhile. Once the user agreed to a reload or a
-  change of target, Go runs one constant script in the page (`letGoScript`) that stops its `beforeunload`, so the
+  change of target, Go runs one constant script in the page (`letGoScript`) that makes it drop its `beforeunload` question, so the
   web view does not ask again. A reload or navigation the page starts itself asks in the page's own dialog
   (`pwa/src/utils/leave-guard.ts`): WKWebView runs no `beforeunload` question.
 - **Desktop webview recovery** (`desktop/internal/core/renderer_gone.go`, `desktop/webview_gone*.go`,

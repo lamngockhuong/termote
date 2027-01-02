@@ -2,12 +2,16 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   confirmLeave,
+  LEAVE_EVENT,
   leavingLoses,
   resetLeaveForTest,
   setUnsavedDrafts,
   stayedOnPage,
 } from '../utils/leave-guard'
 import { LeaveDialog } from './leave-dialog'
+
+const desktop = { on: false }
+vi.mock('../utils/desktop', () => ({ isDesktop: () => desktop.on }))
 
 const browserAsks = () => {
   const ev = new Event('beforeunload', { cancelable: true })
@@ -84,6 +88,15 @@ describe('LeaveDialog', () => {
     expect(browserAsks()).toBe(false)
     stayedOnPage()
     expect(browserAsks()).toBe(true)
+  })
+
+  it('the desktop app that asked itself ends the question of the browser', () => {
+    desktop.on = true
+    setUnsavedDrafts({ dirty: true, lost: true })
+    expect(browserAsks()).toBe(true)
+    window.dispatchEvent(new Event(LEAVE_EVENT))
+    expect(browserAsks()).toBe(false)
+    desktop.on = false
   })
 
   it('changes kept on the device are asked about only when it is cleared', () => {

@@ -1,3 +1,4 @@
+import { isDesktop } from './desktop'
 import { reportUnsaved } from './desktop-unsaved'
 
 // Changes of files that leaving the page loses. The browser asks by itself
@@ -5,6 +6,10 @@ import { reportUnsaved } from './desktop-unsaved'
 // leaves at once. So whatever in the app itself leaves the page asks first
 // with confirmLeave, drawn by components/leave-dialog.tsx; beforeunload stays
 // for what the app does not start (a closed tab, the browser's reload).
+
+// The desktop app asked itself and is about to replace the page
+// (letGoScript in desktop/unsaved.go)
+export const LEAVE_EVENT = 'termote-desktop-leave'
 
 // keep: what this device keeps stays; clear: it goes too, and the drafts
 // kept there with it
@@ -31,7 +36,14 @@ function changed() {
   for (const fn of listeners) fn()
 }
 
+function letGo() {
+  agreed = true
+  guard()
+}
+
 export function setUnsavedDrafts(next: { dirty: boolean; lost: boolean }) {
+  // Added once, however often
+  if (isDesktop()) window.addEventListener(LEAVE_EVENT, letGo)
   dirty = next.dirty
   lost = next.lost
   guard()
@@ -54,10 +66,7 @@ export async function confirmLeave(leaving: Leaving = 'keep') {
     answer = resolve
     changed()
   })
-  if (yes) {
-    agreed = true
-    guard()
-  }
+  if (yes) letGo()
   return yes
 }
 
@@ -92,5 +101,6 @@ export function subscribeLeave(fn: () => void): () => void {
 export function resetLeaveForTest() {
   answer = undefined
   dirty = lost = agreed = false
+  window.removeEventListener(LEAVE_EVENT, letGo)
   guard()
 }

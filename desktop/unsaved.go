@@ -100,9 +100,11 @@ func (d *desktop) letGo(id uint) {
 	}
 }
 
-// letGoScript keeps the page's beforeunload listeners from running: the web
-// view would ask a second time, and could keep a page Go believes gone.
-const letGoScript = "window.addEventListener('beforeunload',function(e){e.stopImmediatePropagation()},true)"
+// letGoScript tells the page that the user agreed to lose its changes
+// (LEAVE_EVENT in pwa/src/utils/leave-guard.ts): it drops its beforeunload
+// question, which WebView2 would ask a second time. Stopped from outside it
+// would still run: a window's listeners run in the order they were added.
+const letGoScript = "window.dispatchEvent(new Event('termote-desktop-leave'))"
 
 // letPageGo runs letGoScript in window id; a test replaces it.
 var letPageGo = func(d *desktop, id uint) {
