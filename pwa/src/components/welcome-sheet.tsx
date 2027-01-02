@@ -106,6 +106,7 @@ function OpenWelcome({
   closing: boolean
 }) {
   const { t, locale } = useT()
+  const { colon, sentenceGap } = LANGUAGES[locale]
   const titleId = useId()
   const restoreFocus = useRestoreFocus()
   // A stable callback: the host passes a new function at each render, and
@@ -130,7 +131,8 @@ function OpenWelcome({
           host: (s) => <span className="font-mono text-fg">{s}</span>,
         }}
       />
-      {mobile && ` ${t(readOnly ? 'welcome.introView' : 'welcome.introType')}`}
+      {mobile &&
+        `${sentenceGap}${t(readOnly ? 'welcome.introView' : 'welcome.introType')}`}
     </p>
   )
 
@@ -194,7 +196,9 @@ function OpenWelcome({
         ›
       </span>
       <span>
-        <b className="font-semibold">{name}</b>: {t(desc)}
+        <b className="font-semibold">{name}</b>
+        {colon}
+        {t(desc)}
       </span>
     </li>
   )

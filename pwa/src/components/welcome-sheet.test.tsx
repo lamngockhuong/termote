@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { loadLocale } from '../i18n/catalogs'
 import { renderWithLocale } from '../i18n/test-utils'
 import type { WelcomeFacts } from '../utils/welcome'
 import { WelcomeSheet } from './welcome-sheet'
@@ -280,5 +281,26 @@ describe('WelcomeSheet', () => {
     expect(screen.getByText('Tạo phiên đầu tiên')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Tiếng Việt' })).toBeChecked()
     expect(screen.getByRole('button', { name: 'Bỏ qua' })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['en', 'Terminal: Esc', /tmux\. Everything you type/],
+    ['vi', 'Terminal: ', /tmux\. Những gì/],
+  ] as const)(
+    'joins texts with a colon and a space in %s',
+    (locale, item, intro) => {
+      renderWithLocale(<WelcomeSheet {...props()} />, locale)
+      const sheet = screen.getByTestId('welcome')
+      expect(sheet.textContent).toContain(item)
+      expect(sheet.querySelector('h1 + p')?.textContent).toMatch(intro)
+    },
+  )
+
+  it('joins them without a space in Chinese', async () => {
+    await loadLocale('zh-CN')
+    renderWithLocale(<WelcomeSheet {...props()} />, 'zh-CN')
+    const sheet = screen.getByTestId('welcome')
+    expect(sheet.textContent).toContain('终端：工具栏')
+    expect(sheet.querySelector('h1 + p')?.textContent).toMatch(/。这里/)
   })
 })
