@@ -148,6 +148,9 @@ its own, fetched when it is wanted; no such language is offered today.
 
 - Setting values: `auto`, `en`, `vi` only (`pwa/src/i18n/index.ts#resolveLanguage`). Each language is
   listed by its own name (`pwa/src/i18n/languages.ts#LANGUAGES`).
+- Texts the code joins (a name and its description, a list, two sentences) take the marks of the
+  language, and Simplified Chinese gets a space where a value meets the other script
+  (`pwa/src/i18n/languages.ts#LANGUAGES`, `pwa/src/i18n/translate.ts#interpolate`).
 - Labels: `settings.language`, `settings.languageDesc`, `settings.languageAuto`
   (`pwa/src/i18n/messages/en/settings.ts#settings.language`, `#settings.languageDesc`,
   `#settings.languageAuto`), `welcome.language`
