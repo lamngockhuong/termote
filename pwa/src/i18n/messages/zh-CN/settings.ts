@@ -171,7 +171,7 @@ export default {
   'settings.phone.wslNatSome':
     '未列出它的局域网地址：WSL 运行在 NAT 模式下，手机无法访问这些地址。',
   'settings.phone.hidden_other':
-    '未列出 {count} 个虚拟网络（Docker、虚拟机、VPN）的地址。',
+    '未列出虚拟网络（Docker、虚拟机、VPN）的 {count} 个地址。',
   'settings.phone.address': '地址',
   'settings.phone.firewall':
     '手机必须连接到同一网络。如果打不开，可能是这台电脑的防火墙拦截了此端口。',
